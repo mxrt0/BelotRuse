@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/BelotRuse.Api/BelotRuse.Api.csproj" />
+  </Folder>
+</Solution>
