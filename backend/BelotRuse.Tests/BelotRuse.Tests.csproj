@@ -24,4 +24,9 @@
     <Using Include="NUnit.Framework" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Cards\" />
+    <Folder Include="Rules\" />
+  </ItemGroup>
+
 </Project>

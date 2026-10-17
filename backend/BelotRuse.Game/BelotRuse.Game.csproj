@@ -6,4 +6,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Folder Include="Cards\" />
+    <Folder Include="Match\" />
+    <Folder Include="Services\" />
+    <Folder Include="Rules\" />
+  </ItemGroup>
+
 </Project>
