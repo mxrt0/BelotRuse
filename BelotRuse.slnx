@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/backend/">
     <Project Path="backend/BelotRuse.Api/BelotRuse.Api.csproj" />
+    <Project Path="backend/BelotRuse.Game/BelotRuse.Game.csproj" Id="fa158081-c184-41cf-9e82-ead17144544d" />
   </Folder>
+  <Project Path="backend/BelotRuse.Tests/BelotRuse.Tests.csproj" Id="af49a1d9-c541-4993-a048-689d6d98f293" />
 </Solution>
