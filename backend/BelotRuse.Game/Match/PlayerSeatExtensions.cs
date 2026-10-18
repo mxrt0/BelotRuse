@@ -11,4 +11,11 @@ public static class PlayerSeatExtensions
     {
         return (PlayerSeat)(((int)seat + 2) % 4);
     }
+
+    public static TeamId GetTeam(this PlayerSeat seat)
+    {
+        return seat is PlayerSeat.North or PlayerSeat.South
+            ? TeamId.NorthSouth
+            : TeamId.WestEast;
+    }
 }
