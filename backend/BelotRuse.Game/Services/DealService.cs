@@ -60,8 +60,8 @@ public sealed class DealService
     }
 
     public void CompleteBiddingAndDealRemaining(
-        GameState state,
-        ContractType contract)
+    GameState state,
+    ContractType contract)
     {
         ArgumentNullException.ThrowIfNull(state);
 
@@ -90,10 +90,12 @@ public sealed class DealService
         }
 
         state.Contract = contract;
+        state.ContractOwnerSeat = state.HighestBidderSeat;
         state.Phase = GamePhase.Dealing;
 
         DealCardsToPlayers(state, state.DealerSeat, 3);
 
+        state.CurrentPlayerSeat = state.DealerSeat.NextCounterClockwise();
         state.Phase = GamePhase.Playing;
     }
 
