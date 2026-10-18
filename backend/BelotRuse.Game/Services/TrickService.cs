@@ -1,0 +1,81 @@
+﻿using BelotRoom.Game.Cards;
+using BelotRoom.Game.Match;
+using BelotRoom.Game.Rules;
+using BelotRoom.Game.Tricks;
+using BelotRuse.Game.Cards;
+
+namespace BelotRoom.Game.Services;
+
+public sealed class TrickService
+{
+    private readonly PlayRules _playRules;
+
+    public TrickService(PlayRules playRules)
+    {
+        _playRules = playRules;
+    }
+
+    public PlayResult PlayCard(
+        GameState state,
+        PlayerSeat actingSeat,
+        Card card)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(card);
+
+        var legalCards =
+            _playRules.GetLegalCards(state, actingSeat);
+
+        if (!legalCards.Contains(card))
+        {
+            throw new InvalidOperationException(
+                "This card cannot legally be played.");
+        }
+
+        var player = state.GetPlayer(actingSeat);
+
+        if (!player.RemoveCard(card))
+        {
+            throw new InvalidOperationException(
+                "The player does not have this card.");
+        }
+
+        var trick = state.CurrentTrick;
+
+        if (trick is null)
+        {
+            trick = new Trick(actingSeat);
+            state.CurrentTrick = trick;
+        }
+
+        trick.AddPlay(new PlayedCard(actingSeat, card));
+
+        if (!trick.IsComplete)
+        {
+            state.CurrentPlayerSeat =
+                actingSeat.NextCounterClockwise();
+
+            return new PlayResult(false, null, false);
+        }
+
+        var winningPlay = CardRules.GetWinningPlay(
+            trick,
+            state.Contract!.Value);
+
+        state.ArchiveCurrentTrick(trick);
+        state.CurrentPlayerSeat = winningPlay.Seat;
+
+        var dealCompleted =
+            state.Players.All(p => p.Hand.Count == 0);
+
+        if (dealCompleted)
+        {
+            state.Phase = GamePhase.Scoring;
+        }
+
+        return new PlayResult(
+            true,
+            winningPlay.Seat,
+            dealCompleted);
+    }
+}
