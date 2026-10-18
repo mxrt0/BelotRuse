@@ -47,4 +47,9 @@ public sealed class GamePlayer
     {
         _hand.Clear();
     }
+
+    internal bool RemoveCard(Card card)
+    {
+        return _hand.Remove(card);
+    }
 }
