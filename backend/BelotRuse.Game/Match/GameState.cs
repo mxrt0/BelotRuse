@@ -19,7 +19,17 @@ public sealed class GameState
 
     public GamePhase Phase { get; internal set; }
 
+    public ContractType? HighestBid { get; internal set; }
+
+    public PlayerSeat? HighestBidderSeat { get; internal set; }
+
     public ContractType? Contract { get; internal set; }
+
+    public PlayerSeat? ContractOwnerSeat { get; internal set; }
+
+    public int ContractMultiplier { get; internal set; } = 1;
+
+    public int ConsecutivePasses { get; internal set; }
 
     public int UndealtCardCount => _undealtCards.Count;
 
@@ -54,5 +64,15 @@ public sealed class GameState
         }
 
         return _undealtCards.Dequeue();
+    }
+
+    internal void DiscardDeal()
+    {
+        foreach (var player in _players)
+        {
+            player.ClearHand();
+        }
+
+        _undealtCards.Clear();
     }
 }
