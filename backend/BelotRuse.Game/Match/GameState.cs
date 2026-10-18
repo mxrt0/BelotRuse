@@ -1,4 +1,5 @@
 ﻿using BelotRoom.Game.Cards;
+using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
 
 namespace BelotRoom.Game.Match;
@@ -8,6 +9,8 @@ public sealed class GameState
     private readonly List<GamePlayer> _players;
     private readonly IReadOnlyList<GamePlayer> _playersView;
     private readonly Queue<Card> _undealtCards;
+    private readonly List<Trick> _completedTricks = new();
+    private readonly IReadOnlyList<Trick> _completedTricksView;
 
     public Guid Id { get; } = Guid.NewGuid();
 
@@ -27,6 +30,10 @@ public sealed class GameState
 
     public PlayerSeat? ContractOwnerSeat { get; internal set; }
 
+    public Trick? CurrentTrick { get; internal set; }
+
+    public IReadOnlyList<Trick> CompletedTricks => _completedTricksView;
+
     public int ContractMultiplier { get; internal set; } = 1;
 
     public int ConsecutivePasses { get; internal set; }
@@ -44,6 +51,7 @@ public sealed class GameState
 
         _playersView = _players.AsReadOnly();
         _undealtCards = new Queue<Card>(shuffledDeck);
+        _completedTricksView = _completedTricks.AsReadOnly();
 
         DealerSeat = dealerSeat;
         CurrentPlayerSeat = dealerSeat.NextCounterClockwise();
@@ -74,5 +82,23 @@ public sealed class GameState
         }
 
         _undealtCards.Clear();
+    }
+
+    internal void ArchiveCurrentTrick(Trick trick)
+    {
+        if (!ReferenceEquals(CurrentTrick, trick))
+        {
+            throw new InvalidOperationException(
+                "The trick is not the current trick.");
+        }
+
+        if (!trick.IsComplete)
+        {
+            throw new InvalidOperationException(
+                "An incomplete trick cannot be archived.");
+        }
+
+        _completedTricks.Add(trick);
+        CurrentTrick = null;
     }
 }
