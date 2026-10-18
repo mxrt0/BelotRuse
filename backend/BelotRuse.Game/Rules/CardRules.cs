@@ -74,12 +74,18 @@ public static class CardRules
         var candidateIsTrump = candidate.Suit == trumpSuit;
         var currentIsTrump = currentWinningCard.Suit == trumpSuit;
 
-        if (candidateIsTrump && !currentIsTrump)
+        if (candidateIsTrump && currentIsTrump)
+        {
+            return GetStrength(candidate, contract) >
+                   GetStrength(currentWinningCard, contract);
+        }
+
+        if (candidateIsTrump)
         {
             return true;
         }
 
-        if (!candidateIsTrump && currentIsTrump)
+        if (currentIsTrump)
         {
             return false;
         }
