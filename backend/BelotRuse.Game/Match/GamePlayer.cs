@@ -42,4 +42,9 @@ public sealed class GamePlayer
     {
         _hand.Add(card);
     }
+
+    internal void ClearHand()
+    {
+        _hand.Clear();
+    }
 }
