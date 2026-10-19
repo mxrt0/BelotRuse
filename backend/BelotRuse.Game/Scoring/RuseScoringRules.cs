@@ -15,19 +15,27 @@ public sealed class RuseScoringRules : IScoringRules
     {
         _options = options ?? new RuseScoringOptions();
 
-        if (_options.RawPointsPerMatchPoint <= 0)
+        if (_options.RawPointsPerMatchPoint <= 0 ||
+            _options.WinningScore <= 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(options),
-                "RawPointsPerMatchPoint must be positive.");
+                "The scoring divisor and winning score must be positive.");
         }
 
-        if (_options.FailedContractKertik < 0 ||
-            _options.FailedNoTrumpKertik < 0 ||
-            _options.LastTrickBonus < 0 ||
-            _options.CapotBonus < 0 ||
-            _options.NoTrumpCapotBonus < 0 ||
-            _options.FourAcesNoTrumpBonus < 0)
+        var values = new[]
+        {
+            _options.LastTrickBonus,
+            _options.CapotBonus,
+            _options.NoTrumpCapotBonus,
+            _options.FourAcesNoTrumpBonus,
+            _options.FailedContractKertik,
+            _options.FailedNoTrumpKertik,
+            _options.CapotKertik,
+            _options.NoTrumpCapotKertik
+        };
+
+        if (values.Any(value => value < 0))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(options),
@@ -46,68 +54,67 @@ public sealed class RuseScoringRules : IScoringRules
         if (state.Phase != GamePhase.Scoring)
         {
             throw new InvalidOperationException(
-                "A deal can only be scored after all tricks have been played.");
+                "The deal must be complete before scoring.");
         }
 
-        if (state.CompletedTricks.Count != 8)
-        {
-            throw new InvalidOperationException(
-                "A completed deal must contain exactly eight tricks.");
-        }
-
-        if (state.CurrentTrick is not null ||
+        if (state.CompletedTricks.Count != 8 ||
+            state.CurrentTrick is not null ||
             state.CompletedTricks.Any(trick => !trick.IsComplete))
         {
             throw new InvalidOperationException(
-                "All tricks must be complete before scoring.");
+                "Scoring requires exactly eight completed tricks.");
         }
 
         var contract = state.Contract
             ?? throw new InvalidOperationException(
-                "The deal has no selected contract.");
+                "No contract was selected.");
 
-        var contractOwnerSeat = state.ContractOwnerSeat
+        var contractOwner = state.ContractOwnerSeat
             ?? throw new InvalidOperationException(
-                "The deal has no contract owner.");
+                "The contract has no owner.");
 
-        var contractMultiplier = state.ContractMultiplier;
+        var multiplier = state.ContractMultiplier;
 
-        if (contractMultiplier < 1)
+        if (multiplier < 1)
         {
             throw new InvalidOperationException(
                 "The contract multiplier must be positive.");
         }
 
-        var playedCards = state.CompletedTricks
+        if (contract == ContractType.NoTrump && bonuses.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "Standard announcements are not allowed in No Trump " +
+                "under these rules. Four aces are handled separately.");
+        }
+
+        ValidateBonuses(state, bonuses);
+
+        var plays = state.CompletedTricks
             .SelectMany(trick => trick.Plays)
             .ToArray();
 
-        if (playedCards.Length != 32 ||
-            playedCards.Distinct().Count() != 32)
+        if (plays.Length != 32 ||
+            plays.Select(play => play.Card).Distinct().Count() != 32)
         {
             throw new InvalidOperationException(
-                "The completed deal must contain all 32 distinct cards.");
+                "Scoring requires all 32 distinct cards.");
         }
 
-        ValidateBonuses(state, contract, bonuses);
-
-        var northSouthRawPoints = 0;
-        var westEastRawPoints = 0;
-
+        var northSouthRaw = 0;
+        var westEastRaw = 0;
         var northSouthTricks = 0;
         var westEastTricks = 0;
 
         var trickWinners = new List<PlayerSeat>(8);
 
-        // 1. Find every trick's winner and count that trick's card points.
+        // 1. Count trick wins and card points.
         foreach (var trick in state.CompletedTricks)
         {
-            var winnerSeat = GetTrickWinner(trick, contract);
-            var winnerTeam = winnerSeat.GetTeam();
+            var winner = GetTrickWinner(trick, contract);
+            trickWinners.Add(winner);
 
-            trickWinners.Add(winnerSeat);
-
-            if (winnerTeam == TeamId.NorthSouth)
+            if (winner.GetTeam() == TeamId.NorthSouth)
             {
                 northSouthTricks++;
             }
@@ -123,124 +130,289 @@ public sealed class RuseScoringRules : IScoringRules
                     contract);
 
                 AddTeamPoints(
-                    ref northSouthRawPoints,
-                    ref westEastRawPoints,
+                    ref northSouthRaw,
+                    ref westEastRaw,
                     play.Seat.GetTeam(),
                     points);
             }
         }
 
-        // 2. Award 10 points for the final trick.
-        var lastTrickWinner = trickWinners[^1];
-
+        // 2. Last trick: +10.
         AddTeamPoints(
-            ref northSouthRawPoints,
-            ref westEastRawPoints,
-            lastTrickWinner.GetTeam(),
+            ref northSouthRaw,
+            ref westEastRaw,
+            trickWinners[^1].GetTeam(),
             _options.LastTrickBonus);
 
-        // 3. In No Trump, double the card points and last-trick bonus.
+        // 3. No Trump: double card points and last-trick points.
+        // Capot and announcement bonuses are added afterwards.
         if (contract == ContractType.NoTrump)
         {
-            northSouthRawPoints *= 2;
-            westEastRawPoints *= 2;
+            northSouthRaw = checked(northSouthRaw * 2);
+            westEastRaw = checked(westEastRaw * 2);
         }
 
-        // 4. Add any already-validated bonuses.
-        // In Ruse No Trump, four aces is handled separately below.
+        // 4. Add future announcements / belote bonuses.
         foreach (var bonus in bonuses)
         {
             AddTeamPoints(
-                ref northSouthRawPoints,
-                ref westEastRawPoints,
+                ref northSouthRaw,
+                ref westEastRaw,
                 bonus.AwardedToSeat.GetTeam(),
                 bonus.Points);
         }
 
-        // 5. Detect capot and add its bonus.
+        // 5. Ruse exception: four aces in No Trump = 400.
+        // This is added after the ordinary No Trump doubling.
+        if (contract == ContractType.NoTrump)
+        {
+            var fourAcesHolder = FindFourAcesHolder(plays);
+
+            if (fourAcesHolder is { } holder)
+            {
+                AddTeamPoints(
+                    ref northSouthRaw,
+                    ref westEastRaw,
+                    holder.GetTeam(),
+                    _options.FourAcesNoTrumpBonus);
+            }
+        }
+
+        // 6. Capot detection and bonus.
+        TeamId? capotLoser = null;
+
         var isCapot =
             northSouthTricks == 8 ||
             westEastTricks == 8;
 
         if (isCapot)
         {
-            var capotTeam = northSouthTricks == 8
+            var capotWinner = northSouthTricks == 8
                 ? TeamId.NorthSouth
                 : TeamId.WestEast;
+
+            capotLoser = GetOpposingTeam(capotWinner);
 
             var capotBonus = contract == ContractType.NoTrump
                 ? _options.NoTrumpCapotBonus
                 : _options.CapotBonus;
 
             AddTeamPoints(
-                ref northSouthRawPoints,
-                ref westEastRawPoints,
-                capotTeam,
+                ref northSouthRaw,
+                ref westEastRaw,
+                capotWinner,
                 capotBonus);
         }
 
-        // 6. Ruse special rule: four aces in No Trump are worth 400.
-        // We can identify their original holder by who played each ace.
-        if (contract == ContractType.NoTrump)
-        {
-            var fourAcesHolder = FindFourAcesHolder(playedCards);
-
-            if (fourAcesHolder is { } holderSeat)
-            {
-                AddTeamPoints(
-                    ref northSouthRawPoints,
-                    ref westEastRawPoints,
-                    holderSeat.GetTeam(),
-                    _options.FourAcesNoTrumpBonus);
-            }
-        }
-
-        // 7. Apply the contract result, multiplier, and kertik.
+        // 7. Allocate the deal's points.
         return AllocatePoints(
             contract,
-            contractOwnerSeat,
-            contractMultiplier,
-            northSouthRawPoints,
-            westEastRawPoints,
-            isCapot);
+            contractOwner,
+            multiplier,
+            northSouthRaw,
+            westEastRaw,
+            capotLoser);
     }
 
-    private static void ValidateBonuses(
-        GameState state,
+    internal DealScore AllocatePoints(
         ContractType contract,
-        IReadOnlyCollection<ScoreBonus> bonuses)
+        PlayerSeat contractOwnerSeat,
+        int contractMultiplier,
+        int northSouthRawPoints,
+        int westEastRawPoints,
+        TeamId? capotLoserTeam)
     {
-        if (contract == ContractType.NoTrump && bonuses.Count > 0)
+        if (contractMultiplier < 1 ||
+            northSouthRawPoints < 0 ||
+            westEastRawPoints < 0)
         {
-            throw new InvalidOperationException(
-                "Under the Ruse rules, No Trump allows no standard " +
-                "announcements. Four aces are detected automatically.");
+            throw new ArgumentOutOfRangeException(
+                nameof(contractMultiplier),
+                "The multiplier must be positive and raw scores non-negative.");
         }
 
-        foreach (var bonus in bonuses)
+        var contractTeam = contractOwnerSeat.GetTeam();
+
+        var contractPoints = GetPointsForTeam(
+            contractTeam,
+            northSouthRawPoints,
+            westEastRawPoints);
+
+        var opposingTeam = GetOpposingTeam(contractTeam);
+
+        var opposingPoints = GetPointsForTeam(
+            opposingTeam,
+            northSouthRawPoints,
+            westEastRawPoints);
+
+        var outcome = contractPoints.CompareTo(opposingPoints) switch
         {
-            if (string.IsNullOrWhiteSpace(bonus.Code))
-            {
-                throw new ArgumentException(
-                    "Every bonus must have a code.",
-                    nameof(bonuses));
-            }
+            > 0 => ContractOutcome.Made,
+            < 0 => ContractOutcome.Failed,
+            _ => ContractOutcome.Hanging
+        };
 
-            if (bonus.Points < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(bonuses),
-                    "Bonus points cannot be negative.");
-            }
+        TeamId? winningTeam = outcome switch
+        {
+            ContractOutcome.Made => contractTeam,
+            ContractOutcome.Failed => opposingTeam,
+            _ => null
+        };
 
-            if (!state.Players.Any(
-                    player => player.Seat == bonus.AwardedToSeat))
+        var northSouthDelta = 0;
+        var westEastDelta = 0;
+        var northSouthKertik = 0;
+        var westEastKertik = 0;
+        var hangingPoints = 0;
+
+        var isCapot = capotLoserTeam.HasValue;
+
+        var totalRawPoints = checked(
+            northSouthRawPoints + westEastRawPoints);
+
+        // Hanging deals.
+        if (outcome == ContractOutcome.Hanging)
+        {
+            if (contractMultiplier == 1)
             {
-                throw new ArgumentException(
-                    $"No player occupies seat {bonus.AwardedToSeat}.",
-                    nameof(bonuses));
+                // With no contra, the defending team records its share.
+                // The caller's share hangs until the next decisive deal.
+                //
+                // Round the whole pool first, then split it. This handles
+                // tied scores such as 106-106 correctly: 10 is recorded,
+                // 11 hangs.
+                var roundedPool = ToMatchPoints(totalRawPoints);
+                var defendingShare = roundedPool / 2;
+                hangingPoints = roundedPool - defendingShare;
+
+                AddTeamPoints(
+                    ref northSouthDelta,
+                    ref westEastDelta,
+                    opposingTeam,
+                    defendingShare);
+            }
+            else
+            {
+                // With contra/recontra, all points multiplied by 2/4 hang.
+                hangingPoints = ToMatchPoints(
+                    checked(totalRawPoints * contractMultiplier));
             }
         }
+        else if (contractMultiplier == 1 &&
+                 outcome == ContractOutcome.Made)
+        {
+            // Normal successful contract: each team records its own points.
+            var split = RoundTeamPoints(
+                contract,
+                northSouthRawPoints,
+                westEastRawPoints);
+
+            northSouthDelta = split.NorthSouth;
+            westEastDelta = split.WestEast;
+        }
+        else
+        {
+            // Failed normal contract, or any decisive contra/recontra deal:
+            // the team with more points receives the whole deal score.
+            var multipliedTotal = checked(
+                totalRawPoints * contractMultiplier);
+
+            var wholeDealPoints = ToMatchPoints(multipliedTotal);
+
+            AddTeamPoints(
+                ref northSouthDelta,
+                ref westEastDelta,
+                winningTeam!.Value,
+                wholeDealPoints);
+        }
+
+        // Kertik for a failed contract.
+        if (outcome == ContractOutcome.Failed)
+        {
+            var baseKertik = contract == ContractType.NoTrump
+                ? _options.FailedNoTrumpKertik
+                : _options.FailedContractKertik;
+
+            var penalty = checked(baseKertik * contractMultiplier);
+
+            ApplyKertik(
+                contractTeam,
+                penalty,
+                ref northSouthDelta,
+                ref westEastDelta,
+                ref northSouthKertik,
+                ref westEastKertik);
+        }
+
+        // Separate Ruse capot penalty, if the deal ended with a capot.
+        if (capotLoserTeam is { } capotLoser)
+        {
+            var baseCapotKertik = contract == ContractType.NoTrump
+                ? _options.NoTrumpCapotKertik
+                : _options.CapotKertik;
+
+            var penalty = checked(
+                baseCapotKertik * contractMultiplier);
+
+            ApplyKertik(
+                capotLoser,
+                penalty,
+                ref northSouthDelta,
+                ref westEastDelta,
+                ref northSouthKertik,
+                ref westEastKertik);
+        }
+
+        return new DealScore(
+            Outcome: outcome,
+            ContractTeam: contractTeam,
+            WinningTeam: winningTeam,
+            IsCapot: isCapot,
+            ContractMultiplier: contractMultiplier,
+            NorthSouthRawPoints: northSouthRawPoints,
+            WestEastRawPoints: westEastRawPoints,
+            NorthSouthDelta: northSouthDelta,
+            WestEastDelta: westEastDelta,
+            NorthSouthKertikPenalty: northSouthKertik,
+            WestEastKertikPenalty: westEastKertik,
+            HangingPointsAdded: hangingPoints);
+    }
+
+    private (int NorthSouth, int WestEast) RoundTeamPoints(
+        ContractType contract,
+        int northSouthRaw,
+        int westEastRaw)
+    {
+        var northSouth = ToMatchPoints(northSouthRaw);
+        var westEast = ToMatchPoints(westEastRaw);
+
+        // Belot.BG's All Trump rounding exception:
+        // when both raw totals end in 4, the lower total rounds up.
+        if (contract == ContractType.AllTrump &&
+            northSouthRaw % 10 == 4 &&
+            westEastRaw % 10 == 4 &&
+            northSouthRaw != westEastRaw)
+        {
+            if (northSouthRaw < westEastRaw)
+            {
+                northSouth = northSouthRaw / 10 + 1;
+                westEast = westEastRaw / 10;
+            }
+            else
+            {
+                westEast = westEastRaw / 10 + 1;
+                northSouth = northSouthRaw / 10;
+            }
+        }
+
+        return (northSouth, westEast);
+    }
+
+    private int ToMatchPoints(int rawPoints)
+    {
+        return (int)Math.Round(
+            rawPoints / (decimal)_options.RawPointsPerMatchPoint,
+            MidpointRounding.AwayFromZero);
     }
 
     private static PlayerSeat GetTrickWinner(
@@ -268,20 +440,13 @@ public sealed class RuseScoringRules : IScoringRules
     }
 
     internal static PlayerSeat? FindFourAcesHolder(
-        IEnumerable<PlayedCard> playedCards)
+        IEnumerable<PlayedCard> plays)
     {
-        var aceGroups = playedCards
-            .Where(play => play.Card.Rank == Rank.Ace)
-            .GroupBy(play => play.Seat);
-
-        foreach (var group in aceGroups)
+        foreach (var group in plays
+                     .Where(play => play.Card.Rank == Rank.Ace)
+                     .GroupBy(play => play.Seat))
         {
-            var distinctAceSuits = group
-                .Select(play => play.Card.Suit)
-                .Distinct()
-                .Count();
-
-            if (distinctAceSuits == 4)
+            if (group.Select(play => play.Card.Suit).Distinct().Count() == 4)
             {
                 return group.Key;
             }
@@ -290,122 +455,69 @@ public sealed class RuseScoringRules : IScoringRules
         return null;
     }
 
-    internal DealScore AllocatePoints(
-        ContractType contract,
-        PlayerSeat contractOwnerSeat,
-        int contractMultiplier,
-        int northSouthRawPoints,
-        int westEastRawPoints,
-        bool isCapot)
+    private static void ValidateBonuses(
+        GameState state,
+        IReadOnlyCollection<ScoreBonus> bonuses)
     {
-        if (contractMultiplier < 1)
+        foreach (var bonus in bonuses)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(contractMultiplier));
+            if (string.IsNullOrWhiteSpace(bonus.Code))
+            {
+                throw new ArgumentException(
+                    "Every bonus needs a code.",
+                    nameof(bonuses));
+            }
+
+            if (bonus.Points < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(bonuses),
+                    "Bonus points cannot be negative.");
+            }
+
+            if (!state.Players.Any(
+                    player => player.Seat == bonus.AwardedToSeat))
+            {
+                throw new ArgumentException(
+                    $"No player occupies seat {bonus.AwardedToSeat}.",
+                    nameof(bonuses));
+            }
         }
+    }
 
-        if (northSouthRawPoints < 0 || westEastRawPoints < 0)
+    private static void ApplyKertik(
+        TeamId team,
+        int penalty,
+        ref int northSouthDelta,
+        ref int westEastDelta,
+        ref int northSouthKertik,
+        ref int westEastKertik)
+    {
+        AddTeamPoints(
+            ref northSouthDelta,
+            ref westEastDelta,
+            team,
+            -penalty);
+
+        if (team == TeamId.NorthSouth)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(northSouthRawPoints),
-                "Raw points cannot be negative.");
-        }
-
-        var contractTeam = contractOwnerSeat.GetTeam();
-
-        var contractTeamPoints = GetPointsForTeam(
-            contractTeam,
-            northSouthRawPoints,
-            westEastRawPoints);
-
-        var opposingTeamPoints = GetPointsForTeam(
-            GetOpposingTeam(contractTeam),
-            northSouthRawPoints,
-            westEastRawPoints);
-
-        // The declaring team must finish with strictly more points.
-        // A tie therefore counts as a failed contract in this ruleset.
-        var contractMade = contractTeamPoints > opposingTeamPoints;
-
-        var northSouthDelta = 0;
-        var westEastDelta = 0;
-        var kertikPenaltyApplied = 0;
-
-        if (contractMade && contractMultiplier == 1)
-        {
-            // Ordinary successful contract:
-            // both teams record their own points.
-            northSouthDelta = ToMatchPoints(northSouthRawPoints);
-            westEastDelta = ToMatchPoints(westEastRawPoints);
+            northSouthKertik = checked(northSouthKertik + penalty);
         }
         else
         {
-            // A failed contract awards the whole deal to the opponents.
-            // With contra/recontra, the whole deal is multiplied and
-            // awarded to whichever team won the contract.
-            var pointsReceivingWholeDeal = contractMade
-                ? contractTeam
-                : GetOpposingTeam(contractTeam);
-
-            var wholeDealRawPoints = checked(
-                (northSouthRawPoints + westEastRawPoints)
-                * contractMultiplier);
-
-            var wholeDealMatchPoints = ToMatchPoints(
-                wholeDealRawPoints);
-
-            AddTeamPoints(
-                ref northSouthDelta,
-                ref westEastDelta,
-                pointsReceivingWholeDeal,
-                wholeDealMatchPoints);
-
-            if (!contractMade)
-            {
-                var baseKertik = contract == ContractType.NoTrump
-                    ? _options.FailedNoTrumpKertik
-                    : _options.FailedContractKertik;
-
-                kertikPenaltyApplied = checked(
-                    baseKertik * contractMultiplier);
-
-                // The declaring team loses the kertik as well.
-                AddTeamPoints(
-                    ref northSouthDelta,
-                    ref westEastDelta,
-                    contractTeam,
-                    -kertikPenaltyApplied);
-            }
+            westEastKertik = checked(westEastKertik + penalty);
         }
-
-        return new DealScore(
-            ContractTeam: contractTeam,
-            ContractMade: contractMade,
-            IsCapot: isCapot,
-            ContractMultiplier: contractMultiplier,
-            NorthSouthRawPoints: northSouthRawPoints,
-            WestEastRawPoints: westEastRawPoints,
-            NorthSouthDelta: northSouthDelta,
-            WestEastDelta: westEastDelta,
-            KertikPenaltyApplied: kertikPenaltyApplied);
-    }
-
-    private int ToMatchPoints(int rawPoints)
-    {
-        return (int)Math.Round(
-            rawPoints / (decimal)_options.RawPointsPerMatchPoint,
-            MidpointRounding.AwayFromZero);
     }
 
     private static int GetPointsForTeam(
         TeamId team,
-        int northSouthPoints,
-        int westEastPoints)
+        int northSouth,
+        int westEast)
     {
         return team switch
         {
-            TeamId.NorthSouth => northSouthPoints,
-            TeamId.WestEast => westEastPoints,
+            TeamId.NorthSouth => northSouth,
+            TeamId.WestEast => westEast,
             _ => throw new ArgumentOutOfRangeException(nameof(team))
         };
     }
@@ -421,18 +533,18 @@ public sealed class RuseScoringRules : IScoringRules
     }
 
     private static void AddTeamPoints(
-        ref int northSouthPoints,
-        ref int westEastPoints,
+        ref int northSouth,
+        ref int westEast,
         TeamId team,
         int points)
     {
         if (team == TeamId.NorthSouth)
         {
-            northSouthPoints = checked(northSouthPoints + points);
+            northSouth = checked(northSouth + points);
         }
         else
         {
-            westEastPoints = checked(westEastPoints + points);
+            westEast = checked(westEast + points);
         }
     }
 }
