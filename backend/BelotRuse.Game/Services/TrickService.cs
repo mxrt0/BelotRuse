@@ -3,13 +3,20 @@ using BelotRoom.Game.Match;
 using BelotRoom.Game.Rules;
 using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
+using BelotRoom.Game.Announcements;
 
 namespace BelotRoom.Game.Services;
 
 public sealed class TrickService
 {
-    private readonly PlayRules _playRules;
+    private readonly PlayRules? _playRules;
+    private readonly AnnouncementService? _announcementService;
 
+    public TrickService(AnnouncementService? announcementService = null)
+    {
+        _announcementService =
+            announcementService ?? new AnnouncementService();
+    }
     public TrickService(PlayRules playRules)
     {
         _playRules = playRules;
@@ -18,19 +25,27 @@ public sealed class TrickService
     public PlayResult PlayCard(
         GameState state,
         PlayerSeat actingSeat,
-        Card card)
+        Card card,
+        bool announceBelote = false)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(card);
 
         var legalCards =
-            _playRules.GetLegalCards(state, actingSeat);
+            _playRules!.GetLegalCards(state, actingSeat);
 
         if (!legalCards.Contains(card))
         {
             throw new InvalidOperationException(
                 "This card cannot legally be played.");
         }
+
+        BeloteDeclaration? beloteDeclaration = announceBelote
+            ? _announcementService!.ValidateBeloteDeclaration(
+                state,
+                actingSeat,
+                card)
+            : null;
 
         var player = state.GetPlayer(actingSeat);
 
@@ -49,6 +64,11 @@ public sealed class TrickService
         }
 
         trick.AddPlay(new PlayedCard(actingSeat, card));
+
+        if (beloteDeclaration is not null)
+        {
+            state.RecordBeloteDeclaration(beloteDeclaration);
+        }
 
         if (!trick.IsComplete)
         {
