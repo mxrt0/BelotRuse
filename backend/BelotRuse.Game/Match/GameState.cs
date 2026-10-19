@@ -1,6 +1,7 @@
 ﻿using BelotRoom.Game.Cards;
 using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
+using BelotRoom.Game.Announcements;
 
 namespace BelotRoom.Game.Match;
 
@@ -11,6 +12,14 @@ public sealed class GameState
     private readonly Queue<Card> _undealtCards;
     private readonly List<Trick> _completedTricks = new();
     private readonly IReadOnlyList<Trick> _completedTricksView;
+    private readonly List<AnnouncementClaim> _announcementClaims = [];
+    private readonly List<BeloteDeclaration> _beloteDeclarations = [];
+
+    internal IReadOnlyList<AnnouncementClaim> AnnouncementClaims =>
+        _announcementClaims.AsReadOnly();
+
+    internal IReadOnlyList<BeloteDeclaration> BeloteDeclarations =>
+        _beloteDeclarations.AsReadOnly();
 
     public Guid Id { get; } = Guid.NewGuid();
 
@@ -82,6 +91,8 @@ public sealed class GameState
         }
 
         _undealtCards.Clear();
+        _announcementClaims.Clear();
+        _beloteDeclarations.Clear();
     }
 
     internal void ArchiveCurrentTrick(Trick trick)
@@ -100,5 +111,15 @@ public sealed class GameState
 
         _completedTricks.Add(trick);
         CurrentTrick = null;
+    }
+
+    internal void RecordAnnouncement(AnnouncementClaim claim)
+    {
+        _announcementClaims.Add(claim);
+    }
+
+    internal void RecordBeloteDeclaration(BeloteDeclaration declaration)
+    {
+        _beloteDeclarations.Add(declaration);
     }
 }
