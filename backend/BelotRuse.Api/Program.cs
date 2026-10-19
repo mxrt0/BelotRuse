@@ -1,3 +1,4 @@
+using BelotRoom.Game.Announcements;
 using BelotRoom.Game.Scoring;
 using BelotRoom.Game.Scoring.Interfaces;
 using BelotRoom.Game.Services;
@@ -15,6 +16,8 @@ builder.Services.AddSignalR();
 // Game engine services
 builder.Services.AddSingleton<DealService>();
 builder.Services.AddSingleton<BiddingService>();
+
+builder.Services.AddSingleton<AnnouncementService>();
 builder.Services.AddSingleton<TrickService>();
 
 // Scoring configuration and rules
