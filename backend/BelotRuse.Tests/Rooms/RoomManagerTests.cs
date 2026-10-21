@@ -1,4 +1,5 @@
 ﻿using BelotRoom.Api.Rooms;
+using BelotRoom.Game.Services
 using NUnit.Framework;
 
 namespace BelotRoom.Game.Tests.Rooms;
@@ -11,7 +12,7 @@ public sealed class RoomManagerTests
     [SetUp]
     public void SetUp()
     {
-        _manager = new RoomManager();
+        _manager = new RoomManager(new DealService());
     }
 
     [Test]
