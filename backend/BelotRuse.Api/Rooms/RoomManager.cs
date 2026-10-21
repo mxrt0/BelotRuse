@@ -190,7 +190,28 @@ public sealed class RoomManager
             Players: publicPlayers,
             YourHand: privateHand);
     }
+    public GameSnapshot GetMyGame(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
 
+            if (!_games.TryGetValue(code, out var state))
+            {
+                throw new InvalidOperationException(
+                    "There is no active game in this room.");
+            }
+
+            var player = _rooms[code].Single(
+                player => player.ConnectionId == connectionId);
+
+            return CreateGameSnapshot(code, state, player.Seat);
+        }
+    }
     public RoomSnapshot GetSnapshot(string code)
     {
         code = NormalizeCode(code);
