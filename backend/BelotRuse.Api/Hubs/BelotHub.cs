@@ -107,4 +107,43 @@ public sealed class BelotHub : Hub
 
         await base.OnDisconnectedAsync(exception);
     }
+
+    public async Task<GameSnapshot> StartGame()
+    {
+        IReadOnlyDictionary<string, GameSnapshot> snapshots;
+
+        try
+        {
+            snapshots = _rooms.StartGame(Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        foreach (var (connectionId, snapshot) in snapshots)
+        {
+            if (connectionId == Context.ConnectionId)
+            {
+                continue;
+            }
+
+            await Clients.Client(connectionId)
+                .SendAsync("GameStarted", snapshot);
+        }
+
+        return snapshots[Context.ConnectionId];
+    }
+
+    public GameSnapshot GetMyGame()
+    {
+        try
+        {
+            return _rooms.GetMyGame(Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
 }
