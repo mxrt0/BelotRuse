@@ -1,5 +1,5 @@
 ﻿using BelotRoom.Api.Rooms;
-using BelotRoom.Game.Services
+using BelotRoom.Game.Services;
 using NUnit.Framework;
 
 namespace BelotRoom.Game.Tests.Rooms;

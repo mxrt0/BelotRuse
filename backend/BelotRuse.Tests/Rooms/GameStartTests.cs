@@ -1,0 +1,119 @@
+﻿using BelotRoom.Api.Rooms;
+using BelotRoom.Game.Services;
+using NUnit.Framework;
+
+namespace BelotRoom.Game.Tests.Rooms;
+
+[TestFixture]
+public sealed class GameStartTests
+{
+    private RoomManager _manager = null!;
+
+    private string _roomCode = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _manager = new RoomManager(new DealService());
+
+        var room = _manager.CreateRoom("conn-1", "North");
+        _roomCode = room.Code;
+
+        _manager.JoinRoom("conn-2", _roomCode, "West");
+        _manager.JoinRoom("conn-3", _roomCode, "South");
+        _manager.JoinRoom("conn-4", _roomCode, "East");
+    }
+
+    [Test]
+    public void HostCanStartFullRoom()
+    {
+        var snapshots = _manager.StartGame("conn-1");
+
+        Assert.That(snapshots, Has.Count.EqualTo(4));
+
+        foreach (var snapshot in snapshots.Values)
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(snapshot.Phase, Is.EqualTo("Bidding"));
+                Assert.That(snapshot.Players, Has.Count.EqualTo(4));
+                Assert.That(snapshot.YourHand, Has.Count.EqualTo(5));
+                Assert.That(snapshot.CurrentPlayerSeat, Is.EqualTo("West"));
+            });
+        }
+    }
+
+    [Test]
+    public void EachPlayerReceivesDifferentHand()
+    {
+        var snapshots = _manager.StartGame("conn-1");
+
+        var hands = snapshots.Values
+            .SelectMany(snapshot => snapshot.YourHand)
+            .ToArray();
+
+        // 4 players * 5 cards = 20 dealt cards.
+        Assert.That(hands, Has.Length.EqualTo(20));
+
+        // A 32-card deck cannot give the same card to two players.
+        Assert.That(hands.Distinct(), Has.Exactly(20).Items);
+    }
+
+    [Test]
+    public void PrivateSnapshotContainsOnlyViewerHand()
+    {
+        _manager.StartGame("conn-1");
+
+        var snapshot = _manager.GetMyGame("conn-2");
+
+        Assert.That(snapshot.YourSeat, Is.EqualTo("West"));
+        Assert.That(snapshot.YourHand, Has.Count.EqualTo(5));
+
+        // Other players' public information contains only card counts.
+        Assert.That(
+            snapshot.Players.All(player => player.CardCount == 5),
+            Is.True);
+    }
+
+    [Test]
+    public void NonHostCannotStartGame()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            _manager.StartGame("conn-2"));
+    }
+
+    [Test]
+    public void GameCannotBeStartedTwice()
+    {
+        _manager.StartGame("conn-1");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            _manager.StartGame("conn-1"));
+    }
+
+    [Test]
+    public void FifthPlayerCannotJoinStartedGame()
+    {
+        _manager.StartGame("conn-1");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            _manager.JoinRoom(
+                "conn-5",
+                _roomCode,
+                "FifthPlayer"));
+    }
+
+    [Test]
+    public void ActiveGameIsClosedWhenPlayerLeaves()
+    {
+        _manager.StartGame("conn-1");
+
+        var result = _manager.LeaveRoom("conn-2");
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Value.Snapshot, Is.Null);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            _manager.GetMyGame("conn-1"));
+    }
+}
