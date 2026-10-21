@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using BelotRoom.Game.Match;
-
+using BelotRoom.Game.Cards;
+using BelotRoom.Game.Services;
 namespace BelotRoom.Api.Rooms;
 
 public sealed class RoomManager
@@ -12,6 +13,15 @@ public sealed class RoomManager
 
     private readonly Dictionary<string, List<RoomPlayer>> _rooms = [];
     private readonly Dictionary<string, string> _connectionRooms = [];
+    
+    private readonly DealService _dealService;
+
+    private readonly Dictionary<string, GameState> _games = [];
+
+    public RoomManager(DealService dealService)
+    {
+        _dealService = dealService;
+    }
 
     public RoomSnapshot CreateRoom(
         string connectionId,
@@ -91,6 +101,94 @@ public sealed class RoomManager
 
             return GetSnapshotInternal(code);
         }
+    }
+    public IReadOnlyDictionary<string, GameSnapshot> StartGame(
+    string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            var roomPlayers = _rooms[code];
+
+            var requester = roomPlayers.Single(
+                player => player.ConnectionId == connectionId);
+
+            if (!requester.IsHost)
+            {
+                throw new InvalidOperationException(
+                    "Only the room host can start the game.");
+            }
+
+            if (roomPlayers.Count != 4)
+            {
+                throw new InvalidOperationException(
+                    "Four players are required to start.");
+            }
+
+            if (_games.ContainsKey(code))
+            {
+                throw new InvalidOperationException(
+                    "This room already has a game in progress.");
+            }
+
+            var gamePlayers = roomPlayers
+                .Select(player => new GamePlayer(
+                    Guid.NewGuid(),
+                    player.DisplayName,
+                    player.Seat))
+                .ToArray();
+
+            var dealerSeat = requester.Seat;
+
+            var state = _dealService.CreateInitialDeal(
+                gamePlayers,
+                dealerSeat);
+
+            _games.Add(code, state);
+
+            return roomPlayers.ToDictionary(
+                player => player.ConnectionId,
+                player => CreateGameSnapshot(
+                    code,
+                    state,
+                    player.Seat));
+        }
+    }
+
+    private static GameSnapshot CreateGameSnapshot(
+    string code,
+    GameState state,
+    PlayerSeat viewingSeat)
+    {
+        var viewer = state.Players.Single(
+            player => player.Seat == viewingSeat);
+
+        var publicPlayers = state.Players
+            .Select(player => new GamePlayerInfo(
+                DisplayName: player.DisplayName,
+                Seat: player.Seat.ToString(),
+                CardCount: player.Hand.Count))
+            .ToArray();
+
+        var privateHand = viewer.Hand
+            .Select(card => new CardDto(
+                card.Suit.ToString(),
+                card.Rank.ToString()))
+            .ToArray();
+
+        return new GameSnapshot(
+            RoomCode: code,
+            YourSeat: viewingSeat.ToString(),
+            Phase: state.Phase.ToString(),
+            DealerSeat: state.DealerSeat.ToString(),
+            CurrentPlayerSeat: state.CurrentPlayerSeat.ToString(),
+            Players: publicPlayers,
+            YourHand: privateHand);
     }
 
     public RoomSnapshot GetSnapshot(string code)
