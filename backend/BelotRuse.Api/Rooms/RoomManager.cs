@@ -73,6 +73,11 @@ public sealed class RoomManager
                 throw new InvalidOperationException(
                     "Room not found.");
             }
+            if (_games.ContainsKey(code))
+            {
+                throw new InvalidOperationException(
+                    "This game has already started.");
+            }
 
             if (players.Count >= MaxPlayers)
             {
@@ -270,7 +275,8 @@ public sealed class RoomManager
         return new RoomSnapshot(
             code,
             publicPlayers,
-            CanStart: players.Count == MaxPlayers);
+            CanStart: players.Count == MaxPlayers &&
+              !_games.ContainsKey(code));
     }
 
     private void EnsureNotInRoom(string connectionId)
