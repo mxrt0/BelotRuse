@@ -228,7 +228,7 @@ public sealed class RoomManager
     }
 
     public (string Code, RoomSnapshot? Snapshot)? LeaveRoom(
-        string connectionId)
+    string connectionId)
     {
         lock (_lock)
         {
@@ -238,6 +238,18 @@ public sealed class RoomManager
             }
 
             var players = _rooms[code];
+
+            if (_games.Remove(code))
+            {
+                // Temporary policy: closing any seat closes an active game.
+                foreach (var player in players)
+                {
+                    _connectionRooms.Remove(player.ConnectionId);
+                }
+
+                _rooms.Remove(code);
+                return (code, null);
+            }
 
             players.RemoveAll(player =>
                 player.ConnectionId == connectionId);
