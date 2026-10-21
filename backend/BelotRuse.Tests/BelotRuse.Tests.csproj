@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\BelotRuse.Api\BelotRuse.Api.csproj" />
     <ProjectReference Include="..\BelotRuse.Game\BelotRuse.Game.csproj" />
   </ItemGroup>
 
