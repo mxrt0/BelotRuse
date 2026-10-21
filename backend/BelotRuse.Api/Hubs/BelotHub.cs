@@ -93,16 +93,29 @@ public sealed class BelotHub : Hub
             await Clients.Group(code)
                 .SendAsync("RoomUpdated", snapshot);
         }
+        else
+        {
+            await Clients.Group(code)
+                .SendAsync("RoomClosed");
+        }
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         var result = _rooms.LeaveRoom(Context.ConnectionId);
 
-        if (result is { } room && room.Snapshot is not null)
+        if (result is { } room)
         {
-            await Clients.Group(room.Code)
-                .SendAsync("RoomUpdated", room.Snapshot);
+            if (room.Snapshot is not null)
+            {
+                await Clients.Group(room.Code)
+                    .SendAsync("RoomUpdated", room.Snapshot);
+            }
+            else
+            {
+                await Clients.Group(room.Code)
+                    .SendAsync("RoomClosed");
+            }
         }
 
         await base.OnDisconnectedAsync(exception);
