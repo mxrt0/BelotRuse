@@ -183,6 +183,60 @@ public sealed class RoomManager
         }
     }
 
+    public NextDealResult StartNextDeal(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            if (!_games.TryGetValue(code, out var oldState))
+            {
+                throw new InvalidOperationException(
+                    "There is no active game.");
+            }
+
+            var player = _rooms[code].Single(
+                p => p.ConnectionId == connectionId);
+
+            if (!player.IsHost)
+            {
+                throw new InvalidOperationException(
+                    "Only the host can start the next deal.");
+            }
+
+            if (oldState.Phase != GamePhase.Scoring)
+            {
+                throw new InvalidOperationException(
+                    "The current deal has not finished.");
+            }
+
+            var scoreboard = _scoreboards[code];
+
+            if (scoreboard.Winner is not null)
+            {
+                throw new InvalidOperationException(
+                    "The match has already finished.");
+            }
+
+            var nextDealer = oldState.DealerSeat
+                .GetNextCounterClockwise();
+
+            var newState = _dealService.CreateInitialDeal(
+                oldState.Players.ToArray(),
+                nextDealer);
+
+            _games[code] = newState;
+
+            return new NextDealResult(
+                CreateBiddingSnapshot(code, newState),
+                CreatePrivateSnapshots(code, newState));
+        }
+    }
+
     private static GameSnapshot CreateGameSnapshot(
     string code,
     GameState state,
