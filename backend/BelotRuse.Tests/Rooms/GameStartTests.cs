@@ -14,7 +14,12 @@ public sealed class GameStartTests
     [SetUp]
     public void SetUp()
     {
-        _manager = new RoomManager(new DealService());
+        var dealService = new DealService();
+        var biddingService = new BiddingService(dealService);
+
+        _manager = new RoomManager(
+            dealService,
+            biddingService);
 
         var room = _manager.CreateRoom("conn-1", "North");
         _roomCode = room.Code;
