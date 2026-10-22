@@ -34,6 +34,7 @@ public sealed class RoomManagerTests
             biddingService,
             trickService,
             scoringService,
+            announcementService,
             options);
     }
 

@@ -39,6 +39,7 @@ public sealed class RoomTrickTests
             new ScoringService(
                 new RuseScoringRules(options),
                 announcements),
+            announcements,
             options);
 
         var room = _manager.CreateRoom("conn-1", "North");

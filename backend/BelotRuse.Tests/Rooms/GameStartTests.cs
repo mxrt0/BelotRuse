@@ -37,6 +37,7 @@ public sealed class GameStartTests
             biddingService,
             trickService,
             scoringService,
+            announcementService,
             options);
 
         var room = _manager.CreateRoom("conn-1", "North");
