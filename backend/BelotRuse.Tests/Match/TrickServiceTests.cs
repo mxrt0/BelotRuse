@@ -1,4 +1,5 @@
-﻿using BelotRoom.Game.Cards;
+﻿using BelotRoom.Game.Announcements;
+using BelotRoom.Game.Cards;
 using BelotRoom.Game.Match;
 using BelotRoom.Game.Rules;
 using BelotRoom.Game.Services;
@@ -44,7 +45,11 @@ public class TrickServiceTests
             clubTen,
             new Card(Suit.Diamonds, Rank.Nine));
 
-        var service = new TrickService(new PlayRules());
+        var announcements = new AnnouncementService();
+
+        var service = new TrickService(
+            new PlayRules(),
+            announcements);
 
         service.PlayCard(state, PlayerSeat.East, clubAce);
         service.PlayCard(state, PlayerSeat.North, clubSeven);

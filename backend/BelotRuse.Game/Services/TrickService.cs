@@ -9,17 +9,17 @@ namespace BelotRoom.Game.Services;
 
 public sealed class TrickService
 {
-    private readonly PlayRules? _playRules;
+    private readonly PlayRules _playRules;
     private readonly AnnouncementService? _announcementService;
 
-    public TrickService(AnnouncementService? announcementService = null)
+    public TrickService(
+    PlayRules playRules,
+    AnnouncementService announcementService)
     {
-        _announcementService =
-            announcementService ?? new AnnouncementService();
-    }
-    public TrickService(PlayRules playRules)
-    {
-        _playRules = playRules;
+        _playRules = playRules
+            ?? throw new ArgumentNullException(nameof(playRules));
+
+        _announcementService = announcementService;
     }
 
     public PlayResult PlayCard(
@@ -32,7 +32,7 @@ public sealed class TrickService
         ArgumentNullException.ThrowIfNull(card);
 
         var legalCards =
-            _playRules!.GetLegalCards(state, actingSeat);
+            _playRules.GetLegalCards(state, actingSeat);
 
         if (!legalCards.Contains(card))
         {

@@ -1,5 +1,6 @@
 ﻿using BelotRoom.Api.Rooms;
 using BelotRoom.Game.Announcements;
+using BelotRoom.Game.Rules;
 using BelotRoom.Game.Scoring;
 using BelotRoom.Game.Services;
 using NUnit.Framework;
@@ -17,7 +18,9 @@ public sealed class RoomManagerTests
         var dealService = new DealService();
         var biddingService = new BiddingService(dealService);
         var announcementService = new AnnouncementService();
-        var trickService = new TrickService(announcementService);
+        var trickService = new TrickService(
+            new PlayRules(),
+            announcementService);
 
         var options = new RuseScoringOptions();
         var scoringRules = new RuseScoringRules(options);

@@ -1,6 +1,7 @@
 using BelotRoom.Api.Hubs;
 using BelotRoom.Api.Rooms;
 using BelotRoom.Game.Announcements;
+using BelotRoom.Game.Rules;
 using BelotRoom.Game.Scoring;
 using BelotRoom.Game.Scoring.Interfaces;
 using BelotRoom.Game.Services;
@@ -30,6 +31,7 @@ builder.Services.AddSingleton<DealService>();
 builder.Services.AddSingleton<BiddingService>();
 
 builder.Services.AddSingleton<AnnouncementService>();
+builder.Services.AddSingleton<PlayRules>();
 builder.Services.AddSingleton<TrickService>();
 
 // Scoring configuration and rules
