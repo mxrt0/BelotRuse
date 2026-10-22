@@ -15,12 +15,16 @@ public sealed class RoomManager
     private readonly Dictionary<string, string> _connectionRooms = [];
     
     private readonly DealService _dealService;
+    private readonly BiddingService _biddingService;
 
     private readonly Dictionary<string, GameState> _games = [];
 
-    public RoomManager(DealService dealService)
+    public RoomManager(
+    DealService dealService,
+    BiddingService biddingService)
     {
         _dealService = dealService;
+        _biddingService = biddingService;
     }
 
     public RoomSnapshot CreateRoom(
@@ -156,12 +160,7 @@ public sealed class RoomManager
 
             _games.Add(code, state);
 
-            return roomPlayers.ToDictionary(
-                player => player.ConnectionId,
-                player => CreateGameSnapshot(
-                    code,
-                    state,
-                    player.Seat));
+            return CreatePrivateSnapshots(code, state);
         }
     }
 
@@ -195,6 +194,19 @@ public sealed class RoomManager
             Players: publicPlayers,
             YourHand: privateHand);
     }
+
+    private IReadOnlyDictionary<string, GameSnapshot> CreatePrivateSnapshots(
+    string code,
+    GameState state)
+    {
+        return _rooms[code].ToDictionary(
+            player => player.ConnectionId,
+            player => CreateGameSnapshot(
+                code,
+                state,
+                player.Seat));
+    }
+
     public GameSnapshot GetMyGame(string connectionId)
     {
         lock (_lock)
@@ -217,6 +229,108 @@ public sealed class RoomManager
             return CreateGameSnapshot(code, state, player.Seat);
         }
     }
+    public BidSubmissionResult SubmitBid(
+    string connectionId,
+    BidRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            if (!_games.TryGetValue(code, out var state))
+            {
+                throw new InvalidOperationException(
+                    "No game is running in this room.");
+            }
+
+            var roomPlayer = _rooms[code].Single(
+                player => player.ConnectionId == connectionId);
+
+            if (state.Phase != GamePhase.Bidding)
+            {
+                throw new InvalidOperationException(
+                    "The game is not in the bidding phase.");
+            }
+
+            var action = ParseBidAction(request);
+
+            var result = _biddingService.SubmitAction(
+                state,
+                roomPlayer.Seat,
+                action);
+
+            GameState updatedState = state;
+
+            switch (result.Outcome)
+            {
+                case BiddingOutcome.InProgress:
+                    break;
+
+                case BiddingOutcome.ContractAccepted:
+                    break;
+
+                case BiddingOutcome.RedealRequired:
+                    {
+                        var nextDealer = result.NextDealerSeat
+                            ?? throw new InvalidOperationException(
+                                "The bidding service did not provide a new dealer.");
+
+                        updatedState = _dealService.CreateInitialDeal(
+                            state.Players.ToArray(),
+                            nextDealer);
+
+                        _games[code] = updatedState;
+                        break;
+                    }
+
+                default:
+                    throw new InvalidOperationException(
+                        "Unknown bidding outcome.");
+            }
+
+            var publicSnapshot = CreateBiddingSnapshot(
+                code,
+                updatedState);
+
+            IReadOnlyDictionary<string, GameSnapshot>? privateSnapshots = null;
+
+            if (result.Outcome is
+                BiddingOutcome.ContractAccepted or
+                BiddingOutcome.RedealRequired)
+            {
+                privateSnapshots = CreatePrivateSnapshots(
+                    code,
+                    updatedState);
+            }
+
+            return new BidSubmissionResult(
+                publicSnapshot,
+                privateSnapshots);
+        }
+    }
+    private static BiddingSnapshot CreateBiddingSnapshot(
+    string code,
+    GameState state)
+    {
+        return new BiddingSnapshot(
+            RoomCode: code,
+            Phase: state.Phase.ToString(),
+            DealerSeat: state.DealerSeat.ToString(),
+            CurrentPlayerSeat: state.CurrentPlayerSeat.ToString(),
+            HighestBid: state.HighestBid?.ToString(),
+            HighestBidderSeat: state.HighestBidderSeat?.ToString(),
+            ContractMultiplier: state.ContractMultiplier,
+            ConsecutivePasses: state.ConsecutivePasses,
+            Contract: state.Contract?.ToString(),
+            ContractOwnerSeat: state.ContractOwnerSeat?.ToString());
+    }
+
     public RoomSnapshot GetSnapshot(string code)
     {
         code = NormalizeCode(code);
@@ -312,6 +426,62 @@ public sealed class RoomManager
         }
 
         return displayName;
+    }
+
+    private static BidAction ParseBidAction(BidRequest request)
+    {
+        var action = request.Action?.Trim();
+
+        if (string.IsNullOrWhiteSpace(action))
+        {
+            throw new ArgumentException(
+                "A bidding action is required.");
+        }
+
+        if (action.Equals("Pass", StringComparison.OrdinalIgnoreCase))
+        {
+            RequireNoContract(request);
+            return BidAction.Pass();
+        }
+
+        if (action.Equals("Contra", StringComparison.OrdinalIgnoreCase))
+        {
+            RequireNoContract(request);
+            return BidAction.Contra();
+        }
+
+        if (action.Equals("Recontra", StringComparison.OrdinalIgnoreCase))
+        {
+            RequireNoContract(request);
+            return BidAction.Recontra();
+        }
+
+        if (action.Equals("Bid", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Enum.TryParse<ContractType>(
+                    request.Contract,
+                    ignoreCase: true,
+                    out var contract) ||
+                !Enum.IsDefined(contract))
+            {
+                throw new ArgumentException(
+                    "A valid contract is required for a bid.");
+            }
+
+            return BidAction.Bid(contract);
+        }
+
+        throw new ArgumentException(
+            $"Unknown bidding action: {action}");
+    }
+
+    private static void RequireNoContract(BidRequest request)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Contract))
+        {
+            throw new ArgumentException(
+                "Only Bid actions can specify a contract.");
+        }
     }
 
     private static string NormalizeCode(string? code)
