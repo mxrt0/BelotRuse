@@ -1,4 +1,6 @@
 ﻿using BelotRoom.Api.Rooms;
+using BelotRoom.Game.Announcements;
+using BelotRoom.Game.Scoring;
 using BelotRoom.Game.Services;
 using NUnit.Framework;
 
@@ -16,10 +18,22 @@ public sealed class GameStartTests
     {
         var dealService = new DealService();
         var biddingService = new BiddingService(dealService);
+        var announcementService = new AnnouncementService();
+        var trickService = new TrickService(announcementService);
+
+        var options = new RuseScoringOptions();
+        var scoringRules = new RuseScoringRules(options);
+
+        var scoringService = new ScoringService(
+            scoringRules,
+            announcementService);
 
         _manager = new RoomManager(
             dealService,
-            biddingService);
+            biddingService,
+            trickService,
+            scoringService,
+            options);
 
         var room = _manager.CreateRoom("conn-1", "North");
         _roomCode = room.Code;
