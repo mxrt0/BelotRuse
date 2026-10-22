@@ -1,4 +1,5 @@
-﻿using BelotRoom.Game.Cards;
+﻿using BelotRoom.Game.Announcements;
+using BelotRoom.Game.Cards;
 using BelotRoom.Game.Match;
 using BelotRoom.Game.Rules;
 using BelotRoom.Game.Scoring;
@@ -23,6 +24,7 @@ public sealed class RoomManager
     private readonly BiddingService _biddingService;
     private readonly TrickService _trickService;
     private readonly ScoringService _scoringService;
+    private readonly AnnouncementService _announcementService;
     private readonly RuseScoringOptions _scoringOptions;
 
     private readonly Dictionary<string, MatchScoreboard> _scoreboards = [];
@@ -34,12 +36,14 @@ public sealed class RoomManager
     BiddingService biddingService,
     TrickService trickService,
     ScoringService scoringService,
+    AnnouncementService announcementService,
     RuseScoringOptions scoringOptions)
     {
         _dealService = dealService;
         _biddingService = biddingService;
         _trickService = trickService;
         _scoringService = scoringService;
+        _announcementService = announcementService;
         _scoringOptions = scoringOptions;
     }
 
@@ -504,6 +508,92 @@ public sealed class RoomManager
                 privateSnapshots);
         }
     }
+
+    public AnnouncementUpdate SubmitAnnouncement(
+    string connectionId,
+    AnnouncementRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            if (!_games.TryGetValue(code, out var state))
+            {
+                throw new InvalidOperationException(
+                    "No game is running in this room.");
+            }
+
+            if (state.Phase != GamePhase.Playing)
+            {
+                throw new InvalidOperationException(
+                    "Announcements can only be declared while playing.");
+            }
+
+            var player = _rooms[code].Single(
+                p => p.ConnectionId == connectionId);
+
+            if (string.IsNullOrWhiteSpace(request.Kind))
+            {
+                throw new ArgumentException(
+                    "Announcement kind is required.");
+            }
+
+            switch (request.Kind.Trim().ToLowerInvariant())
+            {
+                case "sequence":
+                    {
+                        var suit = ParseSuit(request.Suit);
+                        var startingRank = ParseRank(request.StartingRank);
+
+                        _announcementService.DeclareSequence(
+                            state,
+                            player.Seat,
+                            suit,
+                            startingRank);
+
+                        break;
+                    }
+
+                case "fourofakind":
+                    {
+                        var rank = ParseRank(request.Rank);
+
+                        _announcementService.DeclareFourOfAKind(
+                            state,
+                            player.Seat,
+                            rank);
+
+                        break;
+                    }
+
+                default:
+                    throw new ArgumentException(
+                        "Unknown announcement type.");
+            }
+
+            // The service has validated and recorded the claim.
+            // Read that claim, rather than trusting client-supplied cards.
+            var claim = state.AnnouncementClaims[^1];
+
+            return new AnnouncementUpdate(
+                RoomCode: code,
+                Seat: claim.Seat.ToString(),
+                Kind: claim.Kind.ToString(),
+                Cards: claim.Cards
+                    .Select(card => new CardDto(
+                        card.Suit.ToString(),
+                        card.Rank.ToString()))
+                    .ToArray(),
+                Points: claim.Points);
+        }
+    }
+
     private static BiddingSnapshot CreateBiddingSnapshot(
     string code,
     GameState state)
@@ -717,5 +807,33 @@ public sealed class RoomManager
                 .Select(_ => CodeCharacters[
                     RandomNumberGenerator.GetInt32(CodeCharacters.Length)])
                 .ToArray());
+    }
+
+    private static Suit ParseSuit(string? value)
+    {
+        if (!Enum.TryParse<Suit>(
+                value,
+                ignoreCase: true,
+                out var suit) ||
+            !Enum.IsDefined(suit))
+        {
+            throw new ArgumentException("Invalid suit.");
+        }
+
+        return suit;
+    }
+
+    private static Rank ParseRank(string? value)
+    {
+        if (!Enum.TryParse<Rank>(
+                value,
+                ignoreCase: true,
+                out var rank) ||
+            !Enum.IsDefined(rank))
+        {
+            throw new ArgumentException("Invalid rank.");
+        }
+
+        return rank;
     }
 }
