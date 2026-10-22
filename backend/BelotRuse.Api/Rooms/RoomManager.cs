@@ -1,7 +1,12 @@
-﻿using System.Security.Cryptography;
+﻿using BelotRoom.Game.Cards;
 using BelotRoom.Game.Match;
-using BelotRoom.Game.Cards;
+using BelotRoom.Game.Rules;
+using BelotRoom.Game.Scoring;
 using BelotRoom.Game.Services;
+using BelotRoom.Game.Tricks;
+using BelotRuse.Game.Cards;
+using System.Security.Cryptography;
+
 namespace BelotRoom.Api.Rooms;
 
 public sealed class RoomManager
@@ -16,15 +21,26 @@ public sealed class RoomManager
     
     private readonly DealService _dealService;
     private readonly BiddingService _biddingService;
+    private readonly TrickService _trickService;
+    private readonly ScoringService _scoringService;
+    private readonly RuseScoringOptions _scoringOptions;
+
+    private readonly Dictionary<string, MatchScoreboard> _scoreboards = [];
 
     private readonly Dictionary<string, GameState> _games = [];
 
     public RoomManager(
     DealService dealService,
-    BiddingService biddingService)
+    BiddingService biddingService,
+    TrickService trickService,
+    ScoringService scoringService,
+    RuseScoringOptions scoringOptions)
     {
         _dealService = dealService;
         _biddingService = biddingService;
+        _trickService = trickService;
+        _scoringService = scoringService;
+        _scoringOptions = scoringOptions;
     }
 
     public RoomSnapshot CreateRoom(
@@ -159,6 +175,9 @@ public sealed class RoomManager
                 dealerSeat);
 
             _games.Add(code, state);
+            _scoreboards.Add(
+                code,
+                new MatchScoreboard(_scoringOptions));
 
             return CreatePrivateSnapshots(code, state);
         }
@@ -195,6 +214,31 @@ public sealed class RoomManager
             YourHand: privateHand);
     }
 
+    private static TrickSnapshot CreateTrickSnapshot(
+    IReadOnlyList<PlayedCard> plays,
+    PlayerSeat? winnerSeat = null)
+    {
+        return new TrickSnapshot(
+            Plays: plays
+                .Select(play => new PlayedCardInfo(
+                    Seat: play.Seat.ToString(),
+                    Card: new CardDto(
+                        play.Card.Suit.ToString(),
+                        play.Card.Rank.ToString())))
+                .ToArray(),
+            WinnerSeat: winnerSeat?.ToString());
+    }
+
+    private static MatchScoreSnapshot CreateMatchScoreSnapshot(
+        MatchScoreboard scoreboard)
+    {
+        return new MatchScoreSnapshot(
+            NorthSouthScore: scoreboard.NorthSouthScore,
+            WestEastScore: scoreboard.WestEastScore,
+            PendingHangingPoints: scoreboard.PendingHangingPoints,
+            MatchWinner: scoreboard.Winner?.ToString());
+    }
+
     private IReadOnlyDictionary<string, GameSnapshot> CreatePrivateSnapshots(
     string code,
     GameState state)
@@ -229,6 +273,98 @@ public sealed class RoomManager
             return CreateGameSnapshot(code, state, player.Seat);
         }
     }
+
+    public CardPlaySubmissionResult SubmitCard(
+    string connectionId,
+    CardPlayRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            if (!_games.TryGetValue(code, out var state))
+            {
+                throw new InvalidOperationException(
+                    "No game is running in this room.");
+            }
+
+            if (state.Phase != GamePhase.Playing)
+            {
+                throw new InvalidOperationException(
+                    "Cards can only be played during the Playing phase.");
+            }
+
+            var roomPlayer = _rooms[code].Single(
+                player => player.ConnectionId == connectionId);
+
+            var card = ParseCard(request);
+
+            var result = _trickService.PlayCard(
+                state,
+                roomPlayer.Seat,
+                card,
+                request.AnnounceBelote);
+
+            TrickSnapshot? currentTrick = null;
+            TrickSnapshot? completedTrick = null;
+
+            if (state.CurrentTrick is { } activeTrick)
+            {
+                currentTrick = CreateTrickSnapshot(activeTrick.Plays);
+            }
+
+            if (result.TrickCompleted)
+            {
+                var finishedTrick = state.CompletedTricks[^1];
+
+                completedTrick = CreateTrickSnapshot(
+                    finishedTrick.Plays,
+                    result.TrickWinner);
+            }
+
+            var scoreboard = _scoreboards[code];
+            DealScore? dealScore = null;
+
+            if (result.DealCompleted)
+            {
+                dealScore = _scoringService.Score(state);
+
+                scoreboard.Apply(dealScore);
+            }
+
+            var publicUpdate = new TrickUpdate(
+                RoomCode: code,
+                Phase: state.Phase.ToString(),
+                CurrentPlayerSeat: state.CurrentPlayerSeat.ToString(),
+                LastPlay: new PlayedCardInfo(
+                    roomPlayer.Seat.ToString(),
+                    new CardDto(
+                        card.Suit.ToString(),
+                        card.Rank.ToString())),
+                CurrentTrick: currentTrick,
+                CompletedTrick: completedTrick,
+                CompletedTrickCount: state.CompletedTricks.Count,
+                DealCompleted: result.DealCompleted,
+                DealScore: dealScore,
+                MatchScore: CreateMatchScoreSnapshot(scoreboard));
+
+            var privateSnapshot = CreateGameSnapshot(
+                code,
+                state,
+                roomPlayer.Seat);
+
+            return new CardPlaySubmissionResult(
+                publicUpdate,
+                privateSnapshot);
+        }
+    }
+
     public BidSubmissionResult SubmitBid(
     string connectionId,
     BidRequest request)
@@ -355,6 +491,7 @@ public sealed class RoomManager
 
             if (_games.Remove(code))
             {
+                _scoreboards.Remove(code);
                 // Temporary policy: closing any seat closes an active game.
                 foreach (var player in players)
                 {
@@ -403,6 +540,31 @@ public sealed class RoomManager
             publicPlayers,
             CanStart: players.Count == MaxPlayers &&
               !_games.ContainsKey(code));
+    }
+
+    private static Card ParseCard(CardPlayRequest request)
+    {
+        if (!Enum.TryParse<Suit>(
+                request.Suit,
+                ignoreCase: true,
+                out var suit) ||
+            !Enum.IsDefined(suit))
+        {
+            throw new ArgumentException(
+                "Invalid card suit.");
+        }
+
+        if (!Enum.TryParse<Rank>(
+                request.Rank,
+                ignoreCase: true,
+                out var rank) ||
+            !Enum.IsDefined(rank))
+        {
+            throw new ArgumentException(
+                "Invalid card rank.");
+        }
+
+        return new Card(suit, rank);
     }
 
     private void EnsureNotInRoom(string connectionId)
