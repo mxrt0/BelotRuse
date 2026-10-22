@@ -132,7 +132,7 @@ public sealed class RuseScoringRules : IScoringRules
                 AddTeamPoints(
                     ref northSouthRaw,
                     ref westEastRaw,
-                    play.Seat.GetTeam(),
+                    winner.GetTeam(),
                     points);
             }
         }
