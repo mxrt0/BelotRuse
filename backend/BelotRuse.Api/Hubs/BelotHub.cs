@@ -232,6 +232,29 @@ public sealed class BelotHub : Hub
         return result.PublicState;
     }
 
+    public async Task<AnnouncementUpdate> DeclareAnnouncement(
+    AnnouncementRequest request)
+    {
+        AnnouncementUpdate update;
+
+        try
+        {
+            update = _rooms.SubmitAnnouncement(
+                Context.ConnectionId,
+                request);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Clients.Group(update.RoomCode)
+            .SendAsync("AnnouncementDeclared", update);
+
+        return update;
+    }
+
     public GameSnapshot GetMyGame()
     {
         try
