@@ -205,6 +205,33 @@ public sealed class BelotHub : Hub
         return result.PublicState;
     }
 
+    public async Task<BiddingSnapshot> NextDeal()
+    {
+        NextDealResult result;
+
+        try
+        {
+            result = _rooms.StartNextDeal(
+                Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        foreach (var (connectionId, snapshot)
+                 in result.PrivateSnapshots)
+        {
+            await Clients.Client(connectionId)
+                .SendAsync("GameStateUpdated", snapshot);
+        }
+
+        await Clients.Group(result.PublicState.RoomCode)
+            .SendAsync("BiddingUpdated", result.PublicState);
+
+        return result.PublicState;
+    }
+
     public GameSnapshot GetMyGame()
     {
         try
