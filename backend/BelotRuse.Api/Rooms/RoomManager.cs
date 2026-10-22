@@ -223,7 +223,7 @@ public sealed class RoomManager
             }
 
             var nextDealer = oldState.DealerSeat
-                .GetNextCounterClockwise();
+                .NextCounterClockwise();
 
             var newState = _dealService.CreateInitialDeal(
                 oldState.Players.ToArray(),
