@@ -15,7 +15,7 @@ public sealed class GameState
     private readonly List<AnnouncementClaim> _announcementClaims = [];
     private readonly List<BeloteDeclaration> _beloteDeclarations = [];
 
-    internal IReadOnlyList<AnnouncementClaim> AnnouncementClaims =>
+    public IReadOnlyList<AnnouncementClaim> AnnouncementClaims =>
         _announcementClaims.AsReadOnly();
 
     internal IReadOnlyList<BeloteDeclaration> BeloteDeclarations =>
