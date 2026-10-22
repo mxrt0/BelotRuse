@@ -178,6 +178,33 @@ public sealed class BelotHub : Hub
 
         return result.PublicState;
     }
+
+    public async Task<TrickUpdate> PlayCard(CardPlayRequest request)
+    {
+        CardPlaySubmissionResult result;
+
+        try
+        {
+            result = _rooms.SubmitCard(
+                Context.ConnectionId,
+                request);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Clients.Caller.SendAsync(
+            "GameStateUpdated",
+            result.PrivateSnapshot);
+
+        await Clients.Group(result.PublicState.RoomCode)
+            .SendAsync("TrickUpdated", result.PublicState);
+
+        return result.PublicState;
+    }
+
     public GameSnapshot GetMyGame()
     {
         try
