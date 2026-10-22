@@ -837,4 +837,24 @@ public sealed class RoomManager
 
         return rank;
     }
+
+    public MatchScoreSnapshot GetMatchScore(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            if (!_scoreboards.TryGetValue(code, out var scoreboard))
+            {
+                throw new InvalidOperationException(
+                    "No active match exists.");
+            }
+
+            return CreateMatchScoreSnapshot(scoreboard);
+        }
+    }
 }
