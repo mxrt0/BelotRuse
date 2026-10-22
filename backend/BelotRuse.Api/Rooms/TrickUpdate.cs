@@ -12,4 +12,5 @@ public sealed record TrickUpdate(
     int CompletedTrickCount,
     bool DealCompleted,
     DealScore? DealScore,
-    MatchScoreSnapshot MatchScore);
+    MatchScoreSnapshot MatchScore,
+    bool BeloteAnnounced);

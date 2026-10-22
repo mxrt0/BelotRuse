@@ -410,7 +410,8 @@ public sealed class RoomManager
                 CompletedTrickCount: state.CompletedTricks.Count,
                 DealCompleted: result.DealCompleted,
                 DealScore: dealScore,
-                MatchScore: CreateMatchScoreSnapshot(scoreboard));
+                MatchScore: CreateMatchScoreSnapshot(scoreboard),
+                BeloteAnnounced: request.AnnounceBelote);
 
             var privateSnapshot = CreateGameSnapshot(
                 code,
