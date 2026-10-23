@@ -3,7 +3,8 @@
 public sealed record RoomPlayerInfo(
     string DisplayName,
     string Seat,
-    bool IsHost);
+    bool IsHost,
+    bool IsConnected);
 
 public sealed record RoomSnapshot(
     string Code,
