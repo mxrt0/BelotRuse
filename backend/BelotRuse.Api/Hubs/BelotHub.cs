@@ -38,6 +38,8 @@ public sealed class BelotHub : Hub
         await Clients.Group(snapshot.Code)
             .SendAsync("RoomUpdated", snapshot);
 
+        await PublishRoomChanged(snapshot.Code);
+
         return new RoomSession(
              snapshot,
              _rooms.GetReconnectToken(Context.ConnectionId));
@@ -71,6 +73,8 @@ public sealed class BelotHub : Hub
 
         await Clients.Group(snapshot.Code)
             .SendAsync("RoomUpdated", snapshot);
+
+        await PublishRoomChanged(snapshot.Code);
 
         return new RoomSession(
             snapshot,
@@ -118,16 +122,15 @@ public sealed class BelotHub : Hub
                 room.Code);
         }
 
-        // A reconnected SignalR connection must join the group again.
         await Groups.AddToGroupAsync(
             Context.ConnectionId,
             room.Code);
 
-        // Send the updated presence information to everyone.
         await Clients.Group(room.Code)
             .SendAsync("RoomUpdated", _rooms.GetSnapshot(room.Code));
 
-        // Return the full personalized state to the reconnecting player.
+        await PublishRoomChanged(room.Code);
+
         return _rooms.SyncRoom(Context.ConnectionId);
     }
 
@@ -150,6 +153,8 @@ public sealed class BelotHub : Hub
         {
             await Clients.Group(code)
                 .SendAsync("RoomUpdated", snapshot);
+
+            await PublishRoomChanged(snapshot.Code);
         }
         else
         {
@@ -196,6 +201,9 @@ public sealed class BelotHub : Hub
                 .SendAsync("GameStarted", snapshot);
         }
 
+        await PublishRoomChanged(
+            snapshots.Values.First().RoomCode);
+
         return snapshots[Context.ConnectionId];
     }
     public async Task<BiddingSnapshot> SubmitBid(BidRequest request)
@@ -227,6 +235,8 @@ public sealed class BelotHub : Hub
         await Clients.Group(result.PublicState.RoomCode)
             .SendAsync("BiddingUpdated", result.PublicState);
 
+        await PublishRoomChanged(result.PublicState.RoomCode);
+
         return result.PublicState;
     }
 
@@ -252,6 +262,8 @@ public sealed class BelotHub : Hub
 
         await Clients.Group(result.PublicState.RoomCode)
             .SendAsync("TrickUpdated", result.PublicState);
+
+        await PublishRoomChanged(result.PublicState.RoomCode);
 
         return result.PublicState;
     }
@@ -280,6 +292,8 @@ public sealed class BelotHub : Hub
         await Clients.Group(result.PublicState.RoomCode)
             .SendAsync("BiddingUpdated", result.PublicState);
 
+        await PublishRoomChanged(result.PublicState.RoomCode);
+
         return result.PublicState;
     }
 
@@ -303,6 +317,8 @@ public sealed class BelotHub : Hub
         await Clients.Group(update.RoomCode)
             .SendAsync("AnnouncementDeclared", update);
 
+        await PublishRoomChanged(result.PublicState.RoomCode);
+
         return update;
     }
 
@@ -316,5 +332,22 @@ public sealed class BelotHub : Hub
         {
             throw new HubException(ex.Message);
         }
+    }
+
+    private async Task PublishRoomChanged(string roomCode)
+    {
+        RoomChanged update;
+
+        try
+        {
+            update = _rooms.GetRoomChange(roomCode);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        await Clients.Group(roomCode)
+            .SendAsync("RoomChanged", update);
     }
 }
