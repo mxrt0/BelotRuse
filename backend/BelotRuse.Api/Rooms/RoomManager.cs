@@ -71,7 +71,8 @@ public sealed class RoomManager
                     connectionId,
                     displayName,
                     PlayerSeat.North,
-                    IsHost: true)
+                    IsHost: true,
+                    ReconnectToken: GenerateReconnectToken())
             ];
 
             _connectionRooms.Add(connectionId, code);
@@ -124,7 +125,8 @@ public sealed class RoomManager
                 connectionId,
                 displayName,
                 freeSeat,
-                IsHost: false));
+                IsHost: false,
+                ReconnectToken: GenerateReconnectToken()));
 
             _connectionRooms.Add(connectionId, code);
 
@@ -677,7 +679,8 @@ public sealed class RoomManager
             .Select(player => new RoomPlayerInfo(
                 player.DisplayName,
                 player.Seat.ToString(),
-                player.IsHost))
+                player.IsHost,
+                player.IsConnected))
             .ToArray();
 
         return new RoomSnapshot(
@@ -799,6 +802,12 @@ public sealed class RoomManager
         }
 
         return code.Trim().ToUpperInvariant();
+    }
+
+    private static string GenerateReconnectToken()
+    {
+        return Convert.ToHexString(
+            RandomNumberGenerator.GetBytes(32));
     }
 
     private static string GenerateRoomCode()
