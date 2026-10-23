@@ -6,4 +6,6 @@ public sealed record RoomPlayer(
     string ConnectionId,
     string DisplayName,
     PlayerSeat Seat,
-    bool IsHost);
+    bool IsHost,
+    string ReconnectToken,
+    bool IsConnected = true);
