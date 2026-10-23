@@ -767,6 +767,7 @@ public sealed class RoomManager
                 out var lastDealScore);
 
             return new RoomSyncSnapshot(
+                Version: _roomVersions[code],
                 Room: lobby,
                 Game: privateGame,
                 Bidding: bidding,
