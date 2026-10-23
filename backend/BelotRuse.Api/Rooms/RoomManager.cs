@@ -19,7 +19,8 @@ public sealed class RoomManager
 
     private readonly Dictionary<string, List<RoomPlayer>> _rooms = [];
     private readonly Dictionary<string, string> _connectionRooms = [];
-    
+    private readonly Dictionary<string, long> _roomVersions = [];
+
     private readonly DealService _dealService;
     private readonly BiddingService _biddingService;
     private readonly TrickService _trickService;
@@ -32,6 +33,7 @@ public sealed class RoomManager
     private readonly Dictionary<string, GameState> _games = [];
 
     private readonly Dictionary<string, DealScore> _lastDealScores = [];
+
 
     public RoomManager(
     DealService dealService,
@@ -77,6 +79,7 @@ public sealed class RoomManager
                     ReconnectToken: GenerateReconnectToken())
             ];
 
+            _roomVersions.Add(code, 1);
             _connectionRooms.Add(connectionId, code);
 
             return GetSnapshotInternal(code);
@@ -131,6 +134,8 @@ public sealed class RoomManager
                 ReconnectToken: GenerateReconnectToken()));
 
             _connectionRooms.Add(connectionId, code);
+
+            IncrementVersion(code);
 
             return GetSnapshotInternal(code);
         }
@@ -193,6 +198,8 @@ public sealed class RoomManager
                 code,
                 new MatchScoreboard(_scoringOptions));
 
+            IncrementVersion(code);
+
             return CreatePrivateSnapshots(code, state);
         }
     }
@@ -245,6 +252,8 @@ public sealed class RoomManager
 
             _games[code] = newState;
             _lastDealScores.Remove(code);
+
+            IncrementVersion(code);
 
             return new NextDealResult(
                 CreateBiddingSnapshot(code, newState),
@@ -431,6 +440,8 @@ public sealed class RoomManager
                 state,
                 roomPlayer.Seat);
 
+            IncrementVersion(code);
+
             return new CardPlaySubmissionResult(
                 publicUpdate,
                 privateSnapshot);
@@ -517,6 +528,8 @@ public sealed class RoomManager
                     updatedState);
             }
 
+            IncrementVersion(code);
+
             return new BidSubmissionResult(
                 publicSnapshot,
                 privateSnapshots);
@@ -595,6 +608,8 @@ public sealed class RoomManager
             // Read that claim, rather than trusting client-supplied cards.
             var claim = state.AnnouncementClaims[^1];
 
+            IncrementVersion(code);
+
             return new AnnouncementUpdate(
                 RoomCode: code,
                 Seat: claim.Seat.ToString(),
@@ -667,8 +682,11 @@ public sealed class RoomManager
             if (players.Count == 0)
             {
                 _rooms.Remove(code);
+                _roomVersions.Remove(code);
                 return (code, null);
             }
+
+            IncrementVersion(code);
 
             if (!players.Any(player => player.IsHost))
             {
@@ -694,6 +712,7 @@ public sealed class RoomManager
             if (!_games.TryGetValue(code, out var state))
             {
                 return new RoomSyncSnapshot(
+                    Version: _roomVersions[code],
                     Room: lobby,
                     Game: null,
                     Bidding: null,
@@ -811,6 +830,8 @@ public sealed class RoomManager
 
             _connectionRooms.Add(connectionId, code);
 
+            IncrementVersion(code);
+
             return (
                 GetSnapshotInternal(code),
                 existing.IsConnected ? existing.ConnectionId : null);
@@ -840,6 +861,8 @@ public sealed class RoomManager
             {
                 IsConnected = false
             };
+
+            IncrementVersion(code);
 
             return GetSnapshotInternal(code);
         }
@@ -892,6 +915,25 @@ public sealed class RoomManager
         }
 
         return new Card(suit, rank);
+    }
+
+    private void IncrementVersion(string code)
+    {
+        _roomVersions[code]++;
+    }
+
+    public RoomChanged GetRoomChange(string code)
+    {
+        lock (_lock)
+        {
+            if (!_roomVersions.TryGetValue(code, out var version))
+            {
+                throw new InvalidOperationException(
+                    "Room not found.");
+            }
+
+            return new RoomChanged(code, version);
+        }
     }
 
     private void EnsureNotInRoom(string connectionId)
