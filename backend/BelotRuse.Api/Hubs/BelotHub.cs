@@ -317,7 +317,7 @@ public sealed class BelotHub : Hub
         await Clients.Group(update.RoomCode)
             .SendAsync("AnnouncementDeclared", update);
 
-        await PublishRoomChanged(result.PublicState.RoomCode);
+        await PublishRoomChanged(update.RoomCode);
 
         return update;
     }
