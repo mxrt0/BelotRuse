@@ -12,7 +12,7 @@ public sealed class BelotHub : Hub
         _rooms = rooms;
     }
 
-    public async Task<RoomSnapshot> CreateRoom(string displayName)
+    public async Task<RoomSession> CreateRoom(string displayName)
     {
         RoomSnapshot snapshot;
 
@@ -38,10 +38,12 @@ public sealed class BelotHub : Hub
         await Clients.Group(snapshot.Code)
             .SendAsync("RoomUpdated", snapshot);
 
-        return snapshot;
+        return new RoomSession(
+             snapshot,
+             _rooms.GetReconnectToken(Context.ConnectionId));
     }
 
-    public async Task<RoomSnapshot> JoinRoom(
+    public async Task<RoomSession> JoinRoom(
         string code,
         string displayName)
     {
@@ -70,7 +72,63 @@ public sealed class BelotHub : Hub
         await Clients.Group(snapshot.Code)
             .SendAsync("RoomUpdated", snapshot);
 
-        return snapshot;
+        return new RoomSession(
+            snapshot,
+            _rooms.GetReconnectToken(Context.ConnectionId));
+    }
+
+    public RoomSyncSnapshot SyncRoom()
+    {
+        try
+        {
+            return _rooms.SyncRoom(Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
+    public async Task<RoomSyncSnapshot> RejoinRoom(
+    string roomCode,
+    string reconnectToken)
+    {
+        RoomSnapshot room;
+        string? previousConnectionId;
+
+        try
+        {
+            (room, previousConnectionId) = _rooms.Reconnect(
+                Context.ConnectionId,
+                roomCode,
+                reconnectToken);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        // Remove an older still-active connection from the group.
+        if (previousConnectionId is not null &&
+            previousConnectionId != Context.ConnectionId)
+        {
+            await Groups.RemoveFromGroupAsync(
+                previousConnectionId,
+                room.Code);
+        }
+
+        // A reconnected SignalR connection must join the group again.
+        await Groups.AddToGroupAsync(
+            Context.ConnectionId,
+            room.Code);
+
+        // Send the updated presence information to everyone.
+        await Clients.Group(room.Code)
+            .SendAsync("RoomUpdated", _rooms.GetSnapshot(room.Code));
+
+        // Return the full personalized state to the reconnecting player.
+        return _rooms.SyncRoom(Context.ConnectionId);
     }
 
     public async Task LeaveRoom()
@@ -100,22 +158,15 @@ public sealed class BelotHub : Hub
         }
     }
 
-    public override async Task OnDisconnectedAsync(Exception? exception)
+    public override async Task OnDisconnectedAsync(
+    Exception? exception)
     {
-        var result = _rooms.LeaveRoom(Context.ConnectionId);
+        var room = _rooms.Disconnect(Context.ConnectionId);
 
-        if (result is { } room)
+        if (room is not null)
         {
-            if (room.Snapshot is not null)
-            {
-                await Clients.Group(room.Code)
-                    .SendAsync("RoomUpdated", room.Snapshot);
-            }
-            else
-            {
-                await Clients.Group(room.Code)
-                    .SendAsync("RoomClosed");
-            }
+            await Clients.Group(room.Code)
+                .SendAsync("RoomUpdated", room);
         }
 
         await base.OnDisconnectedAsync(exception);
