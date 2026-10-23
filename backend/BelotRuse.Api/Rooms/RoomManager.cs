@@ -161,6 +161,12 @@ public sealed class RoomManager
                     "Four players are required to start.");
             }
 
+            if (roomPlayers.Any(p => !p.IsConnected))
+            {
+                throw new InvalidOperationException(
+                    "All four players must be connected to start.");
+            }
+
             if (_games.ContainsKey(code))
             {
                 throw new InvalidOperationException(
@@ -667,6 +673,92 @@ public sealed class RoomManager
         }
     }
 
+    public (RoomSnapshot Snapshot, string? PreviousConnectionId) Reconnect(
+    string connectionId,
+    string roomCode,
+    string reconnectToken)
+    {
+        lock (_lock)
+        {
+            if (_connectionRooms.ContainsKey(connectionId))
+            {
+                throw new InvalidOperationException(
+                    "This connection is already in a room.");
+            }
+
+            if (string.IsNullOrWhiteSpace(roomCode) ||
+                string.IsNullOrWhiteSpace(reconnectToken))
+            {
+                throw new ArgumentException(
+                    "Room code and reconnect token are required.");
+            }
+
+            var code = roomCode.Trim().ToUpperInvariant();
+
+            if (!_rooms.TryGetValue(code, out var players))
+            {
+                throw new InvalidOperationException(
+                    "Room not found.");
+            }
+
+            var index = players.FindIndex(p =>
+                string.Equals(
+                    p.ReconnectToken,
+                    reconnectToken,
+                    StringComparison.Ordinal));
+
+            if (index < 0)
+            {
+                throw new InvalidOperationException(
+                    "Invalid reconnect credentials.");
+            }
+
+            var existing = players[index];
+
+            _connectionRooms.Remove(existing.ConnectionId);
+
+            players[index] = existing with
+            {
+                ConnectionId = connectionId,
+                IsConnected = true
+            };
+
+            _connectionRooms.Add(connectionId, code);
+
+            return (
+                GetSnapshotInternal(code),
+                existing.IsConnected ? existing.ConnectionId : null);
+        }
+    }
+
+    public RoomSnapshot? Disconnect(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.Remove(connectionId, out var code))
+            {
+                return null;
+            }
+
+            var players = _rooms[code];
+
+            var index = players.FindIndex(
+                p => p.ConnectionId == connectionId);
+
+            if (index < 0)
+            {
+                return null;
+            }
+
+            players[index] = players[index] with
+            {
+                IsConnected = false
+            };
+
+            return GetSnapshotInternal(code);
+        }
+    }
+
     private RoomSnapshot GetSnapshotInternal(string code)
     {
         if (!_rooms.TryGetValue(code, out var players))
@@ -686,7 +778,8 @@ public sealed class RoomManager
         return new RoomSnapshot(
             code,
             publicPlayers,
-            CanStart: players.Count == MaxPlayers &&
+            CanStart: players.Count == 4 &&
+              players.All(p => p.IsConnected) &&
               !_games.ContainsKey(code));
     }
 
@@ -802,6 +895,22 @@ public sealed class RoomManager
         }
 
         return code.Trim().ToUpperInvariant();
+    }
+
+    public string GetReconnectToken(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            return _rooms[code]
+                .Single(p => p.ConnectionId == connectionId)
+                .ReconnectToken;
+        }
     }
 
     private static string GenerateReconnectToken()
