@@ -3,6 +3,7 @@
 namespace BelotRoom.Api.Rooms;
 
 public sealed record RoomSyncSnapshot(
+    long Version,
     RoomSnapshot Room,
     GameSnapshot? Game,
     BiddingSnapshot? Bidding,
