@@ -31,6 +31,8 @@ public sealed class RoomManager
 
     private readonly Dictionary<string, GameState> _games = [];
 
+    private readonly Dictionary<string, DealScore> _lastDealScores = [];
+
     public RoomManager(
     DealService dealService,
     BiddingService biddingService,
@@ -242,6 +244,7 @@ public sealed class RoomManager
                 nextDealer);
 
             _games[code] = newState;
+            _lastDealScores.Remove(code);
 
             return new NextDealResult(
                 CreateBiddingSnapshot(code, newState),
@@ -402,6 +405,8 @@ public sealed class RoomManager
                 dealScore = _scoringService.Score(state);
 
                 scoreboard.Apply(dealScore);
+
+                _lastDealScores[code] = dealScore;
             }
 
             var publicUpdate = new TrickUpdate(
@@ -645,6 +650,7 @@ public sealed class RoomManager
             if (_games.Remove(code))
             {
                 _scoreboards.Remove(code);
+                _lastDealScores.Remove(code);
                 // Temporary policy: closing any seat closes an active game.
                 foreach (var player in players)
                 {
@@ -670,6 +676,86 @@ public sealed class RoomManager
             }
 
             return (code, GetSnapshotInternal(code));
+        }
+    }
+
+    public RoomSyncSnapshot SyncRoom(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            var lobby = GetSnapshotInternal(code);
+
+            if (!_games.TryGetValue(code, out var state))
+            {
+                return new RoomSyncSnapshot(
+                    Room: lobby,
+                    Game: null,
+                    Bidding: null,
+                    CurrentTrick: null,
+                    CompletedTricks: [],
+                    Announcements: [],
+                    MatchScore: null,
+                    LastDealScore: null);
+            }
+
+            var player = _rooms[code].Single(
+                p => p.ConnectionId == connectionId);
+
+            var privateGame = CreateGameSnapshot(
+                code,
+                state,
+                player.Seat);
+
+            var bidding = CreateBiddingSnapshot(
+                code,
+                state);
+
+            TrickSnapshot? currentTrick = null;
+
+            if (state.CurrentTrick is { } trick)
+            {
+                currentTrick = CreateTrickSnapshot(trick.Plays);
+            }
+
+            var completedTricks = state.CompletedTricks
+                .Select(trick => CreateTrickSnapshot(trick.Plays))
+                .ToArray();
+
+            var announcements = state.AnnouncementClaims
+                .Select(claim => new AnnouncementUpdate(
+                    RoomCode: code,
+                    Seat: claim.Seat.ToString(),
+                    Kind: claim.Kind.ToString(),
+                    Cards: claim.Cards
+                        .Select(card => new CardDto(
+                            card.Suit.ToString(),
+                            card.Rank.ToString()))
+                        .ToArray(),
+                    Points: claim.Points))
+                .ToArray();
+
+            var matchScore = CreateMatchScoreSnapshot(
+                _scoreboards[code]);
+
+            _lastDealScores.TryGetValue(
+                code,
+                out var lastDealScore);
+
+            return new RoomSyncSnapshot(
+                Room: lobby,
+                Game: privateGame,
+                Bidding: bidding,
+                CurrentTrick: currentTrick,
+                CompletedTricks: completedTricks,
+                Announcements: announcements,
+                MatchScore: matchScore,
+                LastDealScore: lastDealScore);
         }
     }
 
