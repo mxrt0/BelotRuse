@@ -19,6 +19,9 @@ import {
     saveSession
 } from "./services/session";
 
+import GameTable from "./components/GameTable";
+import type { CardDto } from "./types/game";
+
 const API_URL = import.meta.env.VITE_API_URL as string;
 
 type ConnectionStatus =
@@ -361,6 +364,97 @@ function App() {
         }
     };
 
+    const submitBid = async (
+    action: "Pass" | "Bid" | "Contra" | "Recontra",
+    contract?: string
+): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("SubmitBid", {
+            action,
+            contract: contract ?? null
+        });
+
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
+const playCard = async (
+    card: CardDto,
+    announceBelote: boolean
+): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("PlayCard", {
+            suit: card.suit,
+            rank: card.rank,
+            announceBelote
+        });
+
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
+const declareAnnouncement = async (
+    kind: string,
+    suit?: string,
+    rank?: string
+): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("DeclareAnnouncement", {
+            kind,
+            suit: suit ?? null,
+            startingRank:
+                kind === "Sequence" ? rank ?? null : null,
+            rank:
+                kind === "FourOfAKind" ? rank ?? null : null
+        });
+
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
+const nextDeal = async (): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("NextDeal");
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
     const room = roomState?.room;
     const game = roomState?.game;
     const bidding = roomState?.bidding;
@@ -568,212 +662,94 @@ return (
                         </div>
                     </div>
 
-                    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-                        {/* Players panel */}
-                        <section className="min-w-0 rounded-2xl border border-felt-700 bg-felt-800 p-5 shadow-xl shadow-black/10 sm:p-7">
-                            <div className="mb-6 flex items-center justify-between">
-                                <h2 className="text-xl font-bold">
-                                    Players
-                                </h2>
-                                <span className="rounded-full bg-felt-700 px-3 py-1 text-xs text-muted">
-                                    {room.players.filter(
-                                        (p) => p.isConnected
-                                    ).length}{" "}
-                                    online
+                    {game ? (
+    <GameTable
+        state={roomState!}
+        busy={busy || status !== "connected"}
+        onBid={submitBid}
+        onPlayCard={playCard}
+        onAnnounce={declareAnnouncement}
+        onNextDeal={nextDeal}
+    />
+) : (
+    <section className="mx-auto max-w-2xl rounded-2xl border border-felt-700 bg-felt-800 p-6 sm:p-8">
+        <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-xl font-bold">
+                Room lobby
+            </h2>
+
+            <span className="rounded-full bg-felt-700 px-3 py-1 text-xs text-muted">
+                {room.players.length}/4 players
+            </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+            {seats.map((seat) => {
+                const player = room.players.find(
+                    (p) => p.seat === seat
+                );
+
+                const isYou =
+                    roomState?.yourSeat === seat;
+
+                return (
+                    <div
+                        key={seat}
+                        className={`min-h-32 rounded-xl border p-4 ${
+                            isYou
+                                ? "border-gold-500/60 bg-gold-500/5"
+                                : "border-felt-700 bg-felt-900"
+                        }`}
+                    >
+                        <div className="mb-3 flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase text-gold-500">
+                                {seat}
+                            </span>
+
+                            {isYou && (
+                                <span className="text-xs text-gold-400">
+                                    YOU
                                 </span>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3">
-                                {seats.map((seat) => {
-                                    const player = room.players.find(
-                                        (p) => p.seat === seat
-                                    );
-
-                                    const isYou =
-                                        seat === roomState?.yourSeat;
-
-                                    return (
-                                        <div
-                                            key={seat}
-                                            className={`relative flex min-h-36 flex-col gap-2 rounded-xl border p-4 transition ${
-                                                isYou
-                                                    ? "border-gold-500/60 bg-gold-500/5"
-                                                    : "border-felt-700 bg-felt-900"
-                                            }`}
-                                        >
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs font-bold uppercase tracking-wider text-gold-500">
-                                                    {seat}
-                                                </span>
-
-                                                {isYou && (
-                                                    <span className="rounded bg-gold-500/15 px-2 py-0.5 text-[10px] font-semibold text-gold-400">
-                                                        YOU
-                                                    </span>
-                                                )}
-                                            </div>
-
-                                            {player ? (
-                                                <>
-                                                    <strong className="wrap-break-word text-sm sm:text-base">
-                                                        {player.displayName}
-                                                    </strong>
-
-                                                    <div className="mt-auto flex flex-wrap items-center gap-2">
-                                                        <span
-                                                            className={`flex items-center gap-1.5 text-xs ${
-                                                                player.isConnected
-                                                                    ? "text-emerald-400"
-                                                                    : "text-amber-400"
-                                                            }`}
-                                                        >
-                                                            <span
-                                                                className={`h-1.5 w-1.5 rounded-full ${
-                                                                    player.isConnected
-                                                                        ? "bg-emerald-400"
-                                                                        : "bg-amber-400"
-                                                                }`}
-                                                            />
-                                                            {player.isConnected
-                                                                ? "Online"
-                                                                : "Offline"}
-                                                        </span>
-
-                                                        {player.isHost && (
-                                                            <span className="rounded bg-gold-500/15 px-2 py-0.5 text-[10px] font-semibold text-gold-400">
-                                                                HOST
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </>
-                                            ) : (
-                                                <div className="mt-3 flex flex-1 items-center text-sm text-muted">
-                                                    Waiting for player...
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-
-                            {!game && (
-                                <div className="mt-7 border-t border-felt-700 pt-6">
-                                    <button
-                                        type="button"
-                                        disabled={!canStart}
-                                        onClick={startGame}
-                                        className="w-full cursor-pointer rounded-lg bg-gold-500 px-5 py-3.5 font-bold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40"
-                                    >
-                                        Start game
-                                    </button>
-
-                                    <p className="mt-3 text-center text-xs text-muted">
-                                        The host can start when all four
-                                        players are connected.
-                                    </p>
-                                </div>
                             )}
-                        </section>
+                        </div>
 
-                        {/* Game panel */}
-                        <section className="min-w-0 rounded-2xl border border-felt-700 bg-felt-800 p-5 shadow-xl shadow-black/10 sm:p-7">
-                            <h2 className="mb-6 text-xl font-bold">
-                                {game ? "Your game" : "Game preview"}
-                            </h2>
+                        {player ? (
+                            <>
+                                <p className="font-semibold">
+                                    {player.displayName}
+                                </p>
 
-                            {!game ? (
-                                <div className="flex min-h-72 flex-col items-center justify-center rounded-xl border border-dashed border-felt-700 bg-felt-900/50 px-5 text-center">
-                                    <span className="mb-5 text-6xl text-gold-500">
-                                        ♠
-                                    </span>
-                                    <h3 className="text-lg font-semibold">
-                                        Ready for a match?
-                                    </h3>
-                                    <p className="mt-2 max-w-xs text-sm leading-6 text-muted">
-                                        Invite three friends using your
-                                        room code to begin playing.
-                                    </p>
-                                </div>
-                            ) : (
-                                <div>
-                                    <div className="mb-8 grid grid-cols-2 gap-3">
-                                        {[
-                                            ["Your seat", game.yourSeat],
-                                            ["Phase", game.phase],
-                                            ["Dealer", game.dealerSeat],
-                                            [
-                                                "Current turn",
-                                                game.currentPlayerSeat
-                                            ],
-                                            [
-                                                "Contract",
-                                                bidding?.contract ??
-                                                    bidding?.highestBid ??
-                                                    "Not selected"
-                                            ]
-                                        ].map(([label, value]) => (
-                                            <div
-                                                key={label}
-                                                className="rounded-lg border border-felt-700 bg-felt-900/60 p-4"
-                                            >
-                                                <p className="mb-2 text-xs text-muted">
-                                                    {label}
-                                                </p>
-                                                <p className="font-semibold text-slate-100">
-                                                    {value}
-                                                </p>
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    <div className="mb-4 flex items-center justify-between">
-                                        <h3 className="text-base font-bold">
-                                            Your hand
-                                        </h3>
-                                        <span className="rounded-full bg-felt-700 px-3 py-1 text-xs text-muted">
-                                            {game.yourHand.length} cards
-                                        </span>
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-2">
-                                        {game.yourHand.map((card) => {
-                                            const isRed =
-                                                card.suit === "Hearts" ||
-                                                card.suit === "Diamonds";
-
-                                            return (
-                                                <div
-                                                    key={`${card.suit}-${card.rank}`}
-                                                    className={`flex h-24 w-16 flex-col justify-between rounded-lg border border-white/70 bg-[#f7f6ee] p-2.5 font-bold shadow-md shadow-black/20 ${
-                                                        isRed
-                                                            ? "text-red-600"
-                                                            : "text-slate-900"
-                                                    }`}
-                                                >
-                                                    <span className="text-xl leading-none">
-                                                        {rankSymbols[
-                                                            card.rank
-                                                        ] ?? card.rank}
-                                                    </span>
-                                                    <span className="self-end text-2xl leading-none">
-                                                        {suitSymbols[
-                                                            card.suit
-                                                        ] ?? card.suit}
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-
-                                    <p className="mt-6 text-xs leading-6 text-muted">
-                                        Bidding and interactive card
-                                        controls will be added to the
-                                        playing table next.
-                                    </p>
-                                </div>
-                            )}
-                        </section>
+                                <p className="mt-2 text-xs text-muted">
+                                    {player.isHost ? "Host · " : ""}
+                                    {player.isConnected
+                                        ? "Online"
+                                        : "Disconnected"}
+                                </p>
+                            </>
+                        ) : (
+                            <p className="text-sm text-muted">
+                                Waiting for player...
+                            </p>
+                        )}
                     </div>
+                );
+            })}
+        </div>
+
+        <button
+            type="button"
+            disabled={!canStart}
+            onClick={startGame}
+            className="mt-7 w-full cursor-pointer rounded-xl bg-gold-500 px-6 py-3.5 font-bold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+            Start game
+        </button>
+
+        <p className="mt-3 text-center text-xs text-muted">
+            The host can start when four players are connected.
+        </p>
+    </section>
+)}
                 </section>
             )}
         </div>
