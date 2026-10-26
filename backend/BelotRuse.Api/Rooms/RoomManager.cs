@@ -731,27 +731,36 @@ public sealed class RoomManager
 
             var seat = player.Seat;
 
-            var legalCards = _trickService
+            var playableCards = _trickService
                 .GetLegalCards(state, seat)
                 .Select(card => new CardDto(
                     card.Suit.ToString(),
                     card.Rank.ToString()))
                 .ToArray();
 
-            var alreadyPlayedFirstCard =
-                state.CompletedTricks.Any(trick =>
-                    trick.Plays.Any(play => play.Seat == seat)) ||
-                (state.CurrentTrick?.Plays.Any(play => play.Seat == seat)
-                    ?? false);
+            var availableBids = _biddingService
+                .GetAvailableBids(state, seat);
 
-            var canAnnounce =
-                state.Phase == GamePhase.Playing &&
-                state.CurrentPlayerSeat == seat &&
-                !alreadyPlayedFirstCard;
+            var availableAnnouncements = _announcementService
+                .GetAvailableAnnouncements(state, seat)
+                .Select(item => new AvailableAnnouncementDto(
+                    Kind: item.Kind.ToString(),
+                    Suit: item.Suit?.ToString(),
+                    StartingRank: item.StartingRank?.ToString(),
+                    Rank: item.Rank?.ToString(),
+                    Points: item.Points,
+                    Cards: item.Cards
+                        .Select(card => new CardDto(
+                            card.Suit.ToString(),
+                            card.Rank.ToString()))
+                        .ToArray()))
+                .ToArray();
 
             var legalActions = new LegalActionsSnapshot(
-                legalCards,
-                canAnnounce);
+                PlayableCards: playableCards,
+                AvailableBidActions: availableBids.Actions,
+                AvailableContracts: availableBids.Contracts,
+                AvailableAnnouncements: availableAnnouncements);
 
             var privateGame = CreateGameSnapshot(
                 code,
