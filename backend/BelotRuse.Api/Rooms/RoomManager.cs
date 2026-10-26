@@ -709,10 +709,14 @@ public sealed class RoomManager
 
             var lobby = GetSnapshotInternal(code);
 
+            var player = _rooms[code].Single(
+                p => p.ConnectionId == connectionId);
+
             if (!_games.TryGetValue(code, out var state))
             {
                 return new RoomSyncSnapshot(
                     Version: _roomVersions[code],
+                    YourSeat: player.Seat.ToString(),
                     Room: lobby,
                     Game: null,
                     Bidding: null,
@@ -723,8 +727,6 @@ public sealed class RoomManager
                     LastDealScore: null);
             }
 
-            var player = _rooms[code].Single(
-                p => p.ConnectionId == connectionId);
 
             var privateGame = CreateGameSnapshot(
                 code,
@@ -768,6 +770,7 @@ public sealed class RoomManager
 
             return new RoomSyncSnapshot(
                 Version: _roomVersions[code],
+                YourSeat: player.Seat.ToString(),
                 Room: lobby,
                 Game: privateGame,
                 Bidding: bidding,
