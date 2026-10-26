@@ -98,4 +98,19 @@ public sealed class TrickService
             winningPlay.Seat,
             dealCompleted);
     }
+
+    public IReadOnlyList<Card> GetLegalCards(
+    GameState state,
+    PlayerSeat seat)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (state.Phase != GamePhase.Playing ||
+            state.CurrentPlayerSeat != seat)
+        {
+            return [];
+        }
+
+        return _playRules.GetLegalCards(state, seat).ToArray();
+    }
 }

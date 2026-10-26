@@ -12,4 +12,5 @@ public sealed record RoomSyncSnapshot(
     IReadOnlyList<TrickSnapshot> CompletedTricks,
     IReadOnlyList<AnnouncementUpdate> Announcements,
     MatchScoreSnapshot? MatchScore,
-    DealScore? LastDealScore);
+    DealScore? LastDealScore,
+    LegalActionsSnapshot? LegalActions);

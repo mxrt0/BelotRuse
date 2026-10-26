@@ -714,6 +714,7 @@ public sealed class RoomManager
 
             if (!_games.TryGetValue(code, out var state))
             {
+
                 return new RoomSyncSnapshot(
                     Version: _roomVersions[code],
                     YourSeat: player.Seat.ToString(),
@@ -724,9 +725,33 @@ public sealed class RoomManager
                     CompletedTricks: [],
                     Announcements: [],
                     MatchScore: null,
-                    LastDealScore: null);
+                    LastDealScore: null,
+                    LegalActions: null);
             }
 
+            var seat = player.Seat;
+
+            var legalCards = _trickService
+                .GetLegalCards(state, seat)
+                .Select(card => new CardDto(
+                    card.Suit.ToString(),
+                    card.Rank.ToString()))
+                .ToArray();
+
+            var alreadyPlayedFirstCard =
+                state.CompletedTricks.Any(trick =>
+                    trick.Plays.Any(play => play.Seat == seat)) ||
+                (state.CurrentTrick?.Plays.Any(play => play.Seat == seat)
+                    ?? false);
+
+            var canAnnounce =
+                state.Phase == GamePhase.Playing &&
+                state.CurrentPlayerSeat == seat &&
+                !alreadyPlayedFirstCard;
+
+            var legalActions = new LegalActionsSnapshot(
+                legalCards,
+                canAnnounce);
 
             var privateGame = CreateGameSnapshot(
                 code,
@@ -778,7 +803,8 @@ public sealed class RoomManager
                 CompletedTricks: completedTricks,
                 Announcements: announcements,
                 MatchScore: matchScore,
-                LastDealScore: lastDealScore);
+                LastDealScore: lastDealScore,
+                LegalActions: legalActions);
         }
     }
 
