@@ -36,7 +36,7 @@ export default function BiddingPanel({
     const disabled = !yourTurn || busy;
 
     return (
-        <section className="rounded-2xl border border-felt-700 bg-felt-800 p-5">
+        <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5 shadow-xl shadow-black/10">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-lg font-bold">

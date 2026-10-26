@@ -1,1 +1,30 @@
-@import 'tailwindcss'
+@import 'tailwindcss';
+
+@theme {
+    --color-felt-950: #0b1413;
+    --color-felt-900: #101e19;
+    --color-felt-800: #15251f;
+    --color-felt-700: #29463b;
+
+    --color-gold-400: #f5d99c;
+    --color-gold-500: #e5be78;
+
+    --color-muted: #9dbbac;
+}
+
+html {
+    background: #0b1413;
+    color-scheme: dark;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid #e5be78;
+    outline-offset: 3px;
+}

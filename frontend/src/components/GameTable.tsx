@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+
 import type {
     CardDto,
     RoomSyncSnapshot,
@@ -9,17 +10,13 @@ import type {
 import PlayingCard from "./PlayingCard";
 import BiddingPanel from "./BiddingPanel";
 
+type BidAction = "Pass" | "Bid" | "Contra" | "Recontra";
+
 interface GameTableProps {
     state: RoomSyncSnapshot;
     busy: boolean;
-    onBid: (
-        action: "Pass" | "Bid" | "Contra" | "Recontra",
-        contract?: string
-    ) => Promise<void>;
-    onPlayCard: (
-        card: CardDto,
-        announceBelote: boolean
-    ) => Promise<void>;
+    onBid: (action: BidAction, contract?: string) => Promise<void>;
+    onPlayCard: (card: CardDto, belote: boolean) => Promise<boolean>;
     onAnnounce: (
         kind: string,
         suit?: string,
@@ -37,117 +34,101 @@ const ranks = [
     "Jack", "Queen", "King", "Ace"
 ];
 
-const symbols: Record<string, string> = {
-    Clubs: "♣",
-    Diamonds: "♦",
-    Hearts: "♥",
-    Spades: "♠"
-};
-
-function cardKey(card: CardDto): string {
-    return `${card.suit}-${card.rank}`;
+function keyOf(card: CardDto): string {
+    return `${card.suit}:${card.rank}`;
 }
 
-function relativeSeats(yourSeat: string) {
-    const index = seats.indexOf(yourSeat);
+function positionsFor(yourSeat: string) {
+    const i = seats.indexOf(yourSeat);
 
     return {
         bottom: yourSeat,
-        right: seats[(index + 1) % 4],
-        top: seats[(index + 2) % 4],
-        left: seats[(index + 3) % 4]
+        left: seats[(i + 1) % 4],
+        top: seats[(i + 2) % 4],
+        right: seats[(i + 3) % 4]
     };
 }
 
-function PlayerBadge({
+function Player({
     seat,
     state,
-    compact = false
+    partner = false
 }: {
     seat: string;
     state: RoomSyncSnapshot;
-    compact?: boolean;
+    partner?: boolean;
 }) {
-    const player = state.room.players.find(
-        (p) => p.seat === seat
-    );
+    const person = state.room.players.find(p => p.seat === seat);
+    const gamePerson = state.game?.players.find(p => p.seat === seat);
 
-    const gamePlayer = state.game?.players.find(
-        (p) => p.seat === seat
-    );
-
-    const isTurn =
+    const active =
         state.game?.currentPlayerSeat === seat &&
-        state.game.phase !== "Scoring";
+        (state.game.phase === "Playing" ||
+         state.game.phase === "Bidding");
+
+    const you = seat === state.yourSeat;
 
     return (
-        <div
-            className={[
-                "flex min-w-0 flex-col items-center gap-1 rounded-xl",
-                "border bg-felt-950/85 text-center shadow-lg",
-                compact ? "px-2 py-2" : "px-3 py-2.5",
-                isTurn
-                    ? "border-gold-500 ring-2 ring-gold-500/30"
-                    : "border-white/15"
-            ].join(" ")}
-        >
-            <div className="max-w-28 truncate text-xs font-bold text-slate-100 sm:text-sm">
-                {player?.displayName ?? seat}
-            </div>
+        <div className={[
+            "flex min-w-0 max-w-[160px] flex-col items-center",
+            "rounded-xl border px-3 py-2.5 text-center",
+            "bg-[#0a2925]/95 shadow-xl",
+            active
+                ? "border-amber-400 ring-2 ring-amber-400/25"
+                : "border-white/15"
+        ].join(" ")}>
+            <div className="flex items-center gap-2">
+                <span className={`h-2 w-2 rounded-full ${
+                    person?.isConnected
+                        ? "bg-emerald-400"
+                        : "bg-orange-400"
+                }`} />
 
-            <div className="text-[11px] text-slate-300">
-                {seat === state.yourSeat
-                    ? "You"
-                    : seat}
-                {" · "}
-                {gamePlayer?.cardCount ?? 0} cards
-            </div>
-
-            {isTurn && (
-                <span className="text-[10px] font-bold text-gold-400">
-                    PLAYING
+                <span className="truncate text-sm font-semibold text-white">
+                    {person?.displayName ?? seat}
                 </span>
-            )}
+            </div>
 
-            {player && !player.isConnected && (
-                <span className="text-[10px] text-amber-400">
-                    Disconnected
+            <span className="mt-1 text-[11px] text-emerald-100/75">
+                {you ? "YOU" : partner ? "PARTNER" : seat}
+                {" · "}
+                {gamePerson?.cardCount ?? 0} cards
+            </span>
+
+            {active && (
+                <span className="mt-1 text-[10px] font-bold tracking-wider text-amber-300">
+                    CURRENT TURN
                 </span>
             )}
         </div>
     );
 }
 
-function TableTrick({
+function CenterTrick({
     trick,
     positions
 }: {
     trick: TrickSnapshot | null;
-    positions: ReturnType<typeof relativeSeats>;
+    positions: ReturnType<typeof positionsFor>;
 }) {
-    const played = (seat: string) =>
-        trick?.plays.find((p) => p.seat === seat);
+    const getCard = (seat: string) =>
+        trick?.plays.find(p => p.seat === seat)?.card;
 
-    const placement = [
-        { seat: positions.top, className: "col-start-2 row-start-1" },
-        { seat: positions.left, className: "col-start-1 row-start-2" },
-        { seat: positions.right, className: "col-start-3 row-start-2" },
-        { seat: positions.bottom, className: "col-start-2 row-start-3" }
+    const cards = [
+        { seat: positions.top, placement: "col-start-2 row-start-1" },
+        { seat: positions.left, placement: "col-start-1 row-start-2" },
+        { seat: positions.right, placement: "col-start-3 row-start-2" },
+        { seat: positions.bottom, placement: "col-start-2 row-start-3" }
     ];
 
     return (
-        <div className="grid grid-cols-[3rem_3rem_3rem] grid-rows-[5.25rem_5.25rem_5.25rem] items-center justify-items-center gap-1 sm:grid-cols-[3.5rem_3.5rem_3.5rem]">
-            {placement.map(({ seat, className }) => {
-                const play = played(seat);
+        <div className="grid grid-cols-[52px_52px_52px] grid-rows-[76px_76px_76px] items-center justify-items-center gap-1 sm:grid-cols-[64px_64px_64px] sm:grid-rows-[92px_92px_92px]">
+            {cards.map(({ seat, placement }) => {
+                const card = getCard(seat);
 
                 return (
-                    <div key={seat} className={className}>
-                        {play && (
-                            <PlayingCard
-                                card={play.card}
-                                small
-                            />
-                        )}
+                    <div key={seat} className={placement}>
+                        {card && <PlayingCard card={card} small />}
                     </div>
                 );
             })}
@@ -164,308 +145,313 @@ export default function GameTable({
     onNextDeal
 }: GameTableProps) {
     const game = state.game!;
-    const bidding = state.bidding;
+    const bid = state.bidding;
     const score = state.matchScore;
+    const legal = state.legalActions;
 
-    const positions = relativeSeats(state.yourSeat);
+    const positions = positionsFor(state.yourSeat);
 
-    const [selectedCard, setSelectedCard] =
-        useState<string | null>(null);
-
-    const [announceBelote, setAnnounceBelote] =
-        useState(false);
+    const [selectedKey, setSelectedKey] = useState<string | null>(null);
+    const [belote, setBelote] = useState(false);
 
     const [announcementKind, setAnnouncementKind] =
         useState("Sequence");
-
     const [announcementSuit, setAnnouncementSuit] =
-        useState("Clubs");
-
+        useState("Hearts");
     const [announcementRank, setAnnouncementRank] =
         useState("Seven");
 
-    const yourTurn =
-        game.currentPlayerSeat === state.yourSeat;
-
     const playing = game.phase === "Playing";
+    const bidding = game.phase === "Bidding";
     const scoring = game.phase === "Scoring";
 
-    const canPlay = playing && yourTurn && !busy;
+    const yourTurn = game.currentPlayerSeat === state.yourSeat;
 
-    const selected = game.yourHand.find(
-        (card) => cardKey(card) === selectedCard
+    const playableKeys = new Set(
+        legal?.playableCards.map(keyOf) ?? []
     );
 
+    const selected = game.yourHand.find(
+        card => keyOf(card) === selectedKey
+    );
+
+    const canPlaySelected =
+        playing &&
+        yourTurn &&
+        !busy &&
+        !!selected &&
+        playableKeys.has(keyOf(selected));
+
     useEffect(() => {
-        // Clear old selections when the authoritative hand changes.
         if (
-            selectedCard &&
-            !game.yourHand.some(
-                (card) => cardKey(card) === selectedCard
-            )
+            selectedKey &&
+            (!game.yourHand.some(c => keyOf(c) === selectedKey) ||
+             (playing &&
+              yourTurn &&
+              !playableKeys.has(selectedKey)))
         ) {
-            setSelectedCard(null);
-            setAnnounceBelote(false);
+            setSelectedKey(null);
+            setBelote(false);
         }
-    }, [game.yourHand, selectedCard]);
+    }, [
+        selectedKey,
+        game.yourHand,
+        playing,
+        yourTurn,
+        legal
+    ]);
 
-    const playSelected = async () => {
-        if (!selected || !canPlay) return;
+    async function submitSelected() {
+        if (!selected || !canPlaySelected) return;
 
-        await onPlayCard(selected, announceBelote);
-        setSelectedCard(null);
-        setAnnounceBelote(false);
-    };
+        const success = await onPlayCard(selected, belote);
 
-    const submitAnnouncement = async () => {
-        await onAnnounce(
-            announcementKind,
-            announcementKind === "Sequence"
-                ? announcementSuit
-                : undefined,
-            announcementRank
-        );
-    };
+        if (success) {
+            setSelectedKey(null);
+            setBelote(false);
+        }
+    }
 
-    // After completing a trick, the engine archives it.
-    // Display the latest one until a new trick starts.
-    const lastTrick =
-        state.completedTricks.at(-1) ?? null;
+    const lastTrick = state.completedTricks.at(-1) ?? null;
 
     const displayedTrick =
         state.currentTrick?.plays.length
             ? state.currentTrick
             : lastTrick;
 
-    const showingCompletedTrick =
-        !state.currentTrick?.plays.length &&
-        lastTrick !== null;
-
     const isHost = state.room.players.some(
-        (p) =>
-            p.seat === state.yourSeat &&
-            p.isHost
+        p => p.seat === state.yourSeat && p.isHost
     );
 
-    const canStartNextDeal =
-        scoring &&
-        isHost &&
-        !score?.matchWinner &&
-        !busy;
+    const yourTeam =
+        state.yourSeat === "North" ||
+        state.yourSeat === "South"
+            ? "NorthSouth"
+            : "WestEast";
+
+    const yourScore =
+        yourTeam === "NorthSouth"
+            ? score?.northSouthScore ?? 0
+            : score?.westEastScore ?? 0;
+
+    const opponentScore =
+        yourTeam === "NorthSouth"
+            ? score?.westEastScore ?? 0
+            : score?.northSouthScore ?? 0;
+
+    const canAnnounce =
+        playing &&
+        yourTurn &&
+        !busy &&
+        (legal?.canAnnounce ?? false);
 
     return (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
+
+            {/* Main table area */}
             <div className="min-w-0 space-y-5">
-                {/* Match information */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {[
-                        ["Phase", game.phase],
-                        [
-                            "Contract",
-                            bidding?.contract ??
-                                bidding?.highestBid ??
-                                "Not selected"
-                        ],
-                        ["Dealer", game.dealerSeat],
-                        [
-                            "Multiplier",
-                            `×${bidding?.contractMultiplier ?? 1}`
-                        ]
-                    ].map(([label, value]) => (
-                        <div
-                            key={label}
-                            className="rounded-xl border border-felt-700 bg-felt-800 px-4 py-3"
-                        >
-                            <p className="mb-1 text-xs text-muted">
-                                {label}
-                            </p>
-                            <strong className="text-sm">
-                                {value}
-                            </strong>
-                        </div>
-                    ))}
+
+                {/* Match status */}
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#29463b] bg-[#15251f] px-5 py-4">
+                    <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#e5be78]">
+                            Private match
+                        </p>
+                        <h2 className="mt-1 text-lg font-semibold text-white">
+                            {bid?.contract ??
+                             bid?.highestBid ??
+                             "Awaiting contract"}
+                        </h2>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                        <span className="rounded-lg bg-[#263d31] px-3 py-2 text-xs font-medium text-[#d2e5d5]">
+                            Dealer: {game.dealerSeat}
+                        </span>
+                        <span className="rounded-lg bg-[#263d31] px-3 py-2 text-xs font-medium text-[#d2e5d5]">
+                            {game.phase}
+                        </span>
+                        <span className="rounded-lg bg-[#473824] px-3 py-2 text-xs font-bold text-[#f5d99c]">
+                            ×{bid?.contractMultiplier ?? 1}
+                        </span>
+                    </div>
                 </div>
 
-                {/* Felt playing table */}
-                <section className="relative flex min-h-97.5 flex-col justify-between overflow-hidden rounded-4xl 
-                    border-8 border-[#493525] bg-[#15543c] px-2 py-4 shadow-2xl shadow-black/30 sm:min-h-117.5 sm:px-7">
-                    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,#277953_0%,#15543c_65%,#0c3628_100%)]" />
+                {/* Table */}
+                <section className="relative isolate flex min-h-[410px] flex-col justify-between overflow-hidden rounded-[36px] border-[9px] border-[#513b2b] bg-[#13563f] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:min-h-[520px] sm:p-7">
 
-                    <div className="relative z-10 flex justify-center">
-                        <PlayerBadge
+                    {/* Felt texture made with Tailwind gradients */}
+                    <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,#237a56_0%,#14583f_55%,#0a342a_100%)]" />
+
+                    <div className="pointer-events-none absolute inset-5 -z-10 rounded-[110px] border border-white/10 sm:inset-9" />
+
+                    {/* Partner */}
+                    <div className="flex justify-center">
+                        <Player
                             seat={positions.top}
                             state={state}
+                            partner
                         />
                     </div>
 
-                    <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
+                    {/* Opponents and cards */}
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
                         <div className="flex justify-start">
-                            <PlayerBadge
-                                seat={positions.left}
-                                state={state}
-                                compact
-                            />
+                            <Player seat={positions.left} state={state} />
                         </div>
 
                         <div className="relative flex flex-col items-center">
-                            <TableTrick
+                            <CenterTrick
                                 trick={displayedTrick}
                                 positions={positions}
                             />
-
-                            <p className="absolute -bottom-5 whitespace-nowrap text-[11px] text-emerald-100">
-                                {showingCompletedTrick
-                                    ? `Last trick · Won by ${
-                                        displayedTrick?.winnerSeat ??
-                                        "—"
-                                    }`
-                                    : `Tricks completed: ${
-                                        state.completedTricks.length
-                                    } / 8`}
-                            </p>
+                            <span className="mt-1 rounded-full bg-[#092e25]/75 px-3 py-1 text-[11px] text-[#e5f5e9]">
+                                {state.currentTrick?.plays.length
+                                    ? "Current trick"
+                                    : `Tricks: ${state.completedTricks.length}/8`}
+                            </span>
                         </div>
 
                         <div className="flex justify-end">
-                            <PlayerBadge
-                                seat={positions.right}
-                                state={state}
-                                compact
-                            />
+                            <Player seat={positions.right} state={state} />
                         </div>
                     </div>
 
-                    <div className="relative z-10 flex justify-center">
-                        <PlayerBadge
-                            seat={positions.bottom}
-                            state={state}
-                        />
+                    {/* You */}
+                    <div className="flex justify-center">
+                        <Player seat={positions.bottom} state={state} />
                     </div>
                 </section>
 
-                {/* Your private hand */}
-                <section className="rounded-2xl border border-felt-700 bg-felt-800 p-4 sm:p-6">
+                {/* Hand */}
+                <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-4 sm:p-6">
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h2 className="text-lg font-bold">
+                            <h2 className="text-xl font-bold text-[#f6f4eb]">
                                 Your hand
                             </h2>
-                            <p className="mt-1 text-xs text-muted">
+                            <p className="mt-1 text-sm text-[#9dbbac]">
                                 {game.yourHand.length} cards
                                 {" · "}
-                                {yourTurn
-                                    ? "Your turn"
-                                    : `Waiting for ${game.currentPlayerSeat}`}
+                                {playing
+                                    ? yourTurn
+                                        ? "Choose a highlighted card"
+                                        : `Waiting for ${game.currentPlayerSeat}`
+                                    : game.phase}
                             </p>
                         </div>
 
                         {playing && yourTurn && (
-                            <span className="rounded-full bg-gold-500/15 px-3 py-1 text-xs font-bold text-gold-400">
+                            <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-bold text-emerald-300">
                                 YOUR TURN
                             </span>
                         )}
                     </div>
 
-                    <div className="flex min-h-36 flex-wrap items-end justify-center gap-1.5 sm:gap-2">
-                        {game.yourHand.map((card) => (
-                            <PlayingCard
-                                key={cardKey(card)}
-                                card={card}
-                                selected={
-                                    selectedCard === cardKey(card)
-                                }
-                                disabled={!canPlay}
-                                onClick={() => {
-                                    setSelectedCard(cardKey(card));
-                                    setAnnounceBelote(false);
-                                }}
-                            />
-                        ))}
+                    <div className="flex min-h-[155px] flex-wrap items-end justify-center gap-2">
+                        {game.yourHand.map(card => {
+                            const playable =
+                                playing &&
+                                yourTurn &&
+                                playableKeys.has(keyOf(card));
+
+                            return (
+                                <PlayingCard
+                                    key={keyOf(card)}
+                                    card={card}
+                                    selected={selectedKey === keyOf(card)}
+                                    playable={playable}
+                                    disabled={busy}
+                                    onClick={
+                                        playing && yourTurn
+                                            ? () => {
+                                                setSelectedKey(keyOf(card));
+                                                setBelote(false);
+                                            }
+                                            : undefined
+                                    }
+                                />
+                            );
+                        })}
                     </div>
 
                     {playing && (
-                        <div className="mt-6 flex flex-col items-center gap-4 border-t border-felt-700 pt-5">
-                            <label className="flex items-center gap-2 text-sm text-slate-300">
+                        <div className="mt-6 flex flex-col gap-4 border-t border-[#29463b] pt-5 sm:flex-row sm:items-center sm:justify-between">
+
+                            <label className="flex items-center gap-3 text-sm text-[#d6e5d9]">
                                 <input
                                     type="checkbox"
-                                    checked={announceBelote}
-                                    onChange={(e) =>
-                                        setAnnounceBelote(e.target.checked)
-                                    }
-                                    disabled={!canPlay || !selected}
-                                    className="accent-amber-500"
+                                    checked={belote}
+                                    onChange={e => setBelote(e.target.checked)}
+                                    disabled={!canPlaySelected}
+                                    className="h-4 w-4 accent-[#e5be78]"
                                 />
-                                Announce belote with this card
+                                Announce belote
                             </label>
 
                             <button
                                 type="button"
-                                disabled={!canPlay || !selected}
-                                onClick={() => void playSelected()}
-                                className="w-full max-w-xs cursor-pointer rounded-xl bg-gold-500 px-6 py-3 font-bold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40"
+                                disabled={!canPlaySelected}
+                                onClick={() => void submitSelected()}
+                                className="rounded-xl bg-[#e5be78] px-8 py-3.5 font-bold text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-35"
                             >
-                                Play selected card
+                                {selected
+                                    ? `Play ${selected.rank} of ${selected.suit}`
+                                    : "Select a card"}
                             </button>
                         </div>
                     )}
                 </section>
             </div>
 
-            {/* Right sidebar */}
+            {/* Side panels */}
             <aside className="min-w-0 space-y-5">
-                {/* Scoreboard */}
-                <section className="rounded-2xl border border-felt-700 bg-felt-800 p-5">
-                    <h2 className="mb-4 text-lg font-bold">
-                        Scoreboard
-                    </h2>
 
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between rounded-lg bg-felt-900 p-4">
-                            <div>
-                                <p className="font-semibold">
-                                    North / South
-                                </p>
-                                <p className="text-xs text-muted">
-                                    Team 1
-                                </p>
-                            </div>
-                            <strong className="text-2xl text-gold-400">
-                                {score?.northSouthScore ?? 0}
-                            </strong>
+                {/* Scoreboard */}
+                <section className="overflow-hidden rounded-2xl border border-[#29463b] bg-[#15251f]">
+                    <div className="border-b border-[#29463b] px-5 py-4">
+                        <h2 className="font-bold text-[#f6f4eb]">
+                            Match score
+                        </h2>
+                    </div>
+
+                    <div className="grid grid-cols-2 divide-x divide-[#29463b]">
+                        <div className="p-5 text-center">
+                            <p className="text-xs font-semibold text-[#9dbbac]">
+                                Your team
+                            </p>
+                            <p className="mt-2 text-4xl font-bold text-[#e5be78]">
+                                {yourScore}
+                            </p>
                         </div>
 
-                        <div className="flex items-center justify-between rounded-lg bg-felt-900 p-4">
-                            <div>
-                                <p className="font-semibold">
-                                    West / East
-                                </p>
-                                <p className="text-xs text-muted">
-                                    Team 2
-                                </p>
-                            </div>
-                            <strong className="text-2xl text-gold-400">
-                                {score?.westEastScore ?? 0}
-                            </strong>
+                        <div className="p-5 text-center">
+                            <p className="text-xs font-semibold text-[#9dbbac]">
+                                Opponents
+                            </p>
+                            <p className="mt-2 text-4xl font-bold text-white">
+                                {opponentScore}
+                            </p>
                         </div>
                     </div>
 
                     {!!score?.pendingHangingPoints && (
-                        <p className="mt-4 text-xs text-amber-300">
-                            Hanging points:{" "}
-                            {score.pendingHangingPoints}
+                        <p className="border-t border-[#29463b] px-5 py-3 text-xs text-amber-300">
+                            Hanging: {score.pendingHangingPoints} points
                         </p>
                     )}
 
                     {score?.matchWinner && (
-                        <p className="mt-4 rounded-lg bg-gold-500/15 p-3 text-sm font-bold text-gold-400">
-                            Match winner: {score.matchWinner}
+                        <p className="border-t border-[#29463b] px-5 py-3 text-sm font-bold text-amber-300">
+                            Winner: {score.matchWinner}
                         </p>
                     )}
                 </section>
 
                 {/* Bidding */}
-                {game.phase === "Bidding" && bidding && (
+                {bidding && bid && (
                     <BiddingPanel
-                        bidding={bidding}
+                        bidding={bid}
                         yourSeat={state.yourSeat}
                         busy={busy}
                         onBid={onBid}
@@ -474,87 +460,86 @@ export default function GameTable({
 
                 {/* Announcements */}
                 {playing && (
-                    <section className="rounded-2xl border border-felt-700 bg-felt-800 p-5">
-                        <h2 className="mb-2 text-lg font-bold">
+                    <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5">
+                        <h2 className="text-base font-bold text-white">
                             Announcements
                         </h2>
 
-                        <p className="mb-5 text-xs leading-5 text-muted">
-                            Optional before playing your first card
-                            of the deal. The server checks the timing
-                            and combination.
+                        <p className="mt-1 text-xs leading-5 text-[#9dbbac]">
+                            Optional before your first card.
                         </p>
 
-                        <select
-                            value={announcementKind}
-                            onChange={(e) =>
-                                setAnnouncementKind(e.target.value)
-                            }
-                            className="mb-3 w-full rounded-lg border border-felt-700 bg-felt-900 p-3 text-sm"
-                        >
-                            <option value="Sequence">
-                                Tierce / Quarte / Quint
-                            </option>
-                            <option value="FourOfAKind">
-                                Four of a kind
-                            </option>
-                        </select>
-
-                        {announcementKind === "Sequence" && (
-                            <select
-                                value={announcementSuit}
-                                onChange={(e) =>
-                                    setAnnouncementSuit(e.target.value)
-                                }
-                                className="mb-3 w-full rounded-lg border border-felt-700 bg-felt-900 p-3 text-sm"
-                            >
-                                {suits.map((suit) => (
-                                    <option key={suit} value={suit}>
-                                        {symbols[suit]} {suit}
+                        {canAnnounce && (
+                            <div className="mt-4 space-y-3">
+                                <select
+                                    value={announcementKind}
+                                    onChange={e => setAnnouncementKind(e.target.value)}
+                                    className="w-full rounded-lg border border-[#365447] bg-[#0c1b17] p-3 text-sm text-white"
+                                >
+                                    <option value="Sequence">
+                                        Tierce / Quarte / Quint
                                     </option>
-                                ))}
-                            </select>
+                                    <option value="FourOfAKind">
+                                        Four of a kind
+                                    </option>
+                                </select>
+
+                                {announcementKind === "Sequence" && (
+                                    <select
+                                        value={announcementSuit}
+                                        onChange={e => setAnnouncementSuit(e.target.value)}
+                                        className="w-full rounded-lg border border-[#365447] bg-[#0c1b17] p-3 text-sm text-white"
+                                    >
+                                        {suits.map(suit => (
+                                            <option key={suit} value={suit}>
+                                                {suit}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+
+                                <select
+                                    value={announcementRank}
+                                    onChange={e => setAnnouncementRank(e.target.value)}
+                                    className="w-full rounded-lg border border-[#365447] bg-[#0c1b17] p-3 text-sm text-white"
+                                >
+                                    {ranks.map(rank => (
+                                        <option key={rank} value={rank}>
+                                            {rank}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void onAnnounce(
+                                        announcementKind,
+                                        announcementKind === "Sequence"
+                                            ? announcementSuit
+                                            : undefined,
+                                        announcementRank
+                                    )}
+                                    className="w-full rounded-lg border border-[#e5be78]/50 bg-[#e5be78]/10 py-3 text-sm font-bold text-[#e5be78] hover:bg-[#e5be78]/20 disabled:opacity-40"
+                                >
+                                    Declare
+                                </button>
+                            </div>
                         )}
 
-                        <select
-                            value={announcementRank}
-                            onChange={(e) =>
-                                setAnnouncementRank(e.target.value)
-                            }
-                            className="mb-4 w-full rounded-lg border border-felt-700 bg-felt-900 p-3 text-sm"
-                        >
-                            {ranks.map((rank) => (
-                                <option key={rank} value={rank}>
-                                    {rank}
-                                </option>
-                            ))}
-                        </select>
-
-                        <button
-                            type="button"
-                            disabled={!canPlay}
-                            onClick={() =>
-                                void submitAnnouncement()
-                            }
-                            className="w-full cursor-pointer rounded-lg border border-gold-500/40 bg-gold-500/10 px-4 py-3 text-sm font-bold text-gold-400 transition hover:bg-gold-500/20 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                            Declare announcement
-                        </button>
+                        {!canAnnounce && (
+                            <p className="mt-4 text-xs text-[#9dbbac]">
+                                The announcement window is not currently open.
+                            </p>
+                        )}
 
                         {state.announcements.length > 0 && (
-                            <div className="mt-5 border-t border-felt-700 pt-4">
-                                <p className="mb-3 text-xs text-muted">
-                                    Declared combinations
-                                </p>
-
-                                {state.announcements.map((claim, index) => (
-                                    <p
-                                        key={index}
-                                        className="mb-2 text-xs text-slate-300"
-                                    >
+                            <div className="mt-4 space-y-2 border-t border-[#29463b] pt-4">
+                                {state.announcements.map((claim, i) => (
+                                    <p key={i} className="text-xs text-[#d6e5d9]">
                                         {claim.seat}: {claim.kind}
                                         {" · "}
-                                        {claim.points} claimed points
+                                        {claim.points} claimed
                                     </p>
                                 ))}
                             </div>
@@ -562,28 +547,23 @@ export default function GameTable({
                     </section>
                 )}
 
-                {/* Deal transition */}
+                {/* Next deal */}
                 {scoring && (
-                    <section className="rounded-2xl border border-felt-700 bg-felt-800 p-5">
-                        <h2 className="mb-2 text-lg font-bold">
-                            Deal finished
+                    <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5">
+                        <h2 className="text-lg font-bold text-white">
+                            Deal complete
                         </h2>
 
-                        <p className="mb-5 text-sm text-muted">
-                            All eight tricks have been played.
-                            The match scores have been updated.
+                        <p className="my-3 text-sm text-[#9dbbac]">
+                            Scores have been updated.
                         </p>
 
-                        {score?.matchWinner ? (
-                            <p className="text-gold-400">
-                                The match is complete.
-                            </p>
-                        ) : (
+                        {!score?.matchWinner && (
                             <button
                                 type="button"
-                                disabled={!canStartNextDeal}
+                                disabled={!isHost || busy}
                                 onClick={() => void onNextDeal()}
-                                className="w-full cursor-pointer rounded-lg bg-gold-500 px-4 py-3 font-bold text-felt-950 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="w-full rounded-lg bg-[#e5be78] py-3 font-bold text-[#17241d] disabled:opacity-40"
                             >
                                 {isHost
                                     ? "Start next deal"

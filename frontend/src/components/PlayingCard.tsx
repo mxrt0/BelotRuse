@@ -1,14 +1,23 @@
+
 import type { CardDto } from "../types/game";
 
 interface PlayingCardProps {
     card: CardDto;
     onClick?: () => void;
-    disabled?: boolean;
+    playable?: boolean;
     selected?: boolean;
     small?: boolean;
+    disabled?: boolean;
 }
 
-const rankSymbols: Record<string, string> = {
+const suits: Record<string, string> = {
+    Clubs: "♣",
+    Diamonds: "♦",
+    Hearts: "♥",
+    Spades: "♠"
+};
+
+const ranks: Record<string, string> = {
     Seven: "7",
     Eight: "8",
     Nine: "9",
@@ -19,77 +28,82 @@ const rankSymbols: Record<string, string> = {
     Ace: "A"
 };
 
-const suitSymbols: Record<string, string> = {
-    Clubs: "♣",
-    Diamonds: "♦",
-    Hearts: "♥",
-    Spades: "♠"
-};
-
 export default function PlayingCard({
     card,
     onClick,
-    disabled = false,
+    playable = false,
     selected = false,
-    small = false
+    small = false,
+    disabled = false
 }: PlayingCardProps) {
-    const red =
-        card.suit === "Hearts" ||
-        card.suit === "Diamonds";
+    const red = card.suit === "Hearts" ||
+                card.suit === "Diamonds";
 
-    const className = [
+    const canClick = !!onClick && playable && !disabled;
+
+    const classes = [
         "relative flex shrink-0 flex-col justify-between",
-        "rounded-lg border border-slate-200 bg-[#fffdf5]",
-        "font-bold shadow-lg shadow-black/20 transition-all",
+        "rounded-xl border-2 bg-[#fff9eb] p-2",
+        "font-bold shadow-lg shadow-black/30",
+        "transition-all duration-150 select-none",
         small
-            ? "h-17 w-12 p-1.5 sm:h-21 sm:w-14"
-            : "h-24 w-16 p-2 sm:h-32 sm:w-22 sm:p-3",
-        red ? "text-red-600" : "text-slate-900",
-        selected ? "-translate-y-3 ring-2 ring-gold-500" : "",
-        onClick && !disabled
-            ? "cursor-pointer hover:-translate-y-2 hover:shadow-xl"
+            ? "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]"
+            : "h-[112px] w-[75px] sm:h-[135px] sm:w-[92px]",
+        red ? "text-[#be2940]" : "text-[#192333]",
+        selected
+            ? "-translate-y-4 border-amber-400 ring-4 ring-amber-400/30"
+            : playable
+              ? "border-emerald-400 shadow-emerald-400/20"
+              : "border-stone-300",
+        canClick
+            ? "cursor-pointer hover:-translate-y-3 hover:shadow-xl hover:shadow-emerald-400/20"
             : "",
-        disabled && onClick
-            ? "cursor-not-allowed opacity-65"
-            : ""
+        onClick && !playable
+            ? "cursor-not-allowed opacity-45 grayscale-[40%]"
+            : "",
+        disabled && playable ? "opacity-70" : ""
     ].join(" ");
 
     const content = (
         <>
-            <span className={small ? "text-base" : "text-xl"}>
-                {rankSymbols[card.rank] ?? card.rank}
-            </span>
+            <div className="flex flex-col items-start leading-none">
+                <span className={small ? "text-lg" : "text-2xl"}>
+                    {ranks[card.rank] ?? card.rank}
+                </span>
+                <span className={small ? "text-base" : "text-xl"}>
+                    {suits[card.suit] ?? card.suit}
+                </span>
+            </div>
 
             <span
                 className={
-                    small
-                        ? "self-end text-xl"
-                        : "self-end text-3xl"
+                    "self-end leading-none " +
+                    (small ? "text-2xl" : "text-4xl")
                 }
             >
-                {suitSymbols[card.suit] ?? card.suit}
+                {suits[card.suit] ?? card.suit}
             </span>
         </>
     );
 
-    if (onClick) {
+    if (!onClick) {
         return (
-            <button
-                type="button"
-                disabled={disabled}
-                onClick={onClick}
-                className={className}
-                aria-label={`${card.rank} of ${card.suit}`}
-                aria-pressed={selected}
-            >
+            <div className={classes}>
                 {content}
-            </button>
+            </div>
         );
     }
 
     return (
-        <div className={className}>
+        <button
+            type="button"
+            disabled={!canClick}
+            onClick={onClick}
+            aria-label={`${card.rank} of ${card.suit}`}
+            aria-pressed={selected}
+            className={classes}
+        >
             {content}
-        </div>
+        </button>
     );
 }

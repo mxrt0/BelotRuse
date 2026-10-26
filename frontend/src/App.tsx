@@ -390,8 +390,8 @@ function App() {
 const playCard = async (
     card: CardDto,
     announceBelote: boolean
-): Promise<void> => {
-    if (busy) return;
+): Promise<boolean> => {
+    if (busy) return false;
 
     setBusy(true);
     setError(null);
@@ -404,8 +404,14 @@ const playCard = async (
         });
 
         await syncRoom();
+        return true;
     } catch (err) {
         setError(getErrorMessage(err));
+
+        // Keep the card selected after a rejected move.
+        await syncRoom();
+
+        return false;
     } finally {
         setBusy(false);
     }
@@ -479,12 +485,12 @@ const nextDeal = async (): Promise<void> => {
         !busy;
 
 return (
-    <main className="min-h-screen bg-felt-950 text-slate-100 selection:bg-gold-500/30">
+    <main className="min-h-screen bg-[#0b1413] text-[#f6f4eb] selection:bg-amber-400/30">
         <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-7">
             {/* Header */}
-            <header className="flex h-20 items-center justify-between border-b border-felt-700">
+            <header className="flex h-20 items-center justify-between border-b border-[#29463b]">
                 <div className="flex items-center gap-3">
                     <span className="text-4xl text-gold-500">♠</span>
                     <span className="text-2xl font-bold tracking-tight">
