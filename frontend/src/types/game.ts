@@ -94,7 +94,18 @@ export interface RoomChanged {
     version: number;
 }
 
+export interface AvailableAnnouncement {
+    kind: "Sequence" | "FourOfAKind";
+    suit: string | null;
+    startingRank: string | null;
+    rank: string | null;
+    points: number;
+    cards: CardDto[];
+}
+
 export interface LegalActionsSnapshot {
     playableCards: CardDto[];
-    canAnnounce: boolean;
+    availableBidActions: string[];
+    availableContracts: string[];
+    availableAnnouncements: AvailableAnnouncement[];
 }
