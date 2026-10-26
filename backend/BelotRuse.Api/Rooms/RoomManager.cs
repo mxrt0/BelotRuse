@@ -34,6 +34,7 @@ public sealed class RoomManager
 
     private readonly Dictionary<string, DealScore> _lastDealScores = [];
 
+    private readonly Dictionary<string, List<PlayerSeat>> _trickWinners = [];
 
     public RoomManager(
     DealService dealService,
@@ -197,6 +198,7 @@ public sealed class RoomManager
             _scoreboards.Add(
                 code,
                 new MatchScoreboard(_scoringOptions));
+            _trickWinners.Add(code, []);
 
             IncrementVersion(code);
 
@@ -252,6 +254,7 @@ public sealed class RoomManager
 
             _games[code] = newState;
             _lastDealScores.Remove(code);
+            _trickWinners[code].Clear();
 
             IncrementVersion(code);
 
@@ -399,11 +402,19 @@ public sealed class RoomManager
 
             if (result.TrickCompleted)
             {
+                if (result.TrickWinner is not PlayerSeat winner)
+                {
+                    throw new InvalidOperationException(
+                        "Completed trick has no winner.");
+                }
+
+                _trickWinners[code].Add(winner);
+
                 var finishedTrick = state.CompletedTricks[^1];
 
                 completedTrick = CreateTrickSnapshot(
                     finishedTrick.Plays,
-                    result.TrickWinner);
+                    winner);
             }
 
             var scoreboard = _scoreboards[code];
@@ -505,6 +516,7 @@ public sealed class RoomManager
                             nextDealer);
 
                         _games[code] = updatedState;
+                        _trickWinners[code].Clear();
                         break;
                     }
 
@@ -673,6 +685,7 @@ public sealed class RoomManager
                 }
 
                 _rooms.Remove(code);
+                _trickWinners.Remove(code);
                 return (code, null);
             }
 
@@ -778,8 +791,13 @@ public sealed class RoomManager
                 currentTrick = CreateTrickSnapshot(trick.Plays);
             }
 
+            var winners = _trickWinners[code];
+
             var completedTricks = state.CompletedTricks
-                .Select(trick => CreateTrickSnapshot(trick.Plays))
+                .Select((trick, index) =>
+                    CreateTrickSnapshot(
+                        trick.Plays,
+                        winners[index]))
                 .ToArray();
 
             var announcements = state.AnnouncementClaims
@@ -801,6 +819,12 @@ public sealed class RoomManager
             _lastDealScores.TryGetValue(
                 code,
                 out var lastDealScore);
+
+            if (state.CompletedTricks.Count != winners.Count)
+            {
+                throw new InvalidOperationException(
+                    "Completed trick history is inconsistent.");
+            }
 
             return new RoomSyncSnapshot(
                 Version: _roomVersions[code],
