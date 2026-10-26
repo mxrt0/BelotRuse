@@ -242,6 +242,109 @@ public sealed class AnnouncementService
             state.BeloteDeclarations);
     }
 
+    public IReadOnlyList<AvailableAnnouncement> GetAvailableAnnouncements(
+    GameState state,
+    PlayerSeat seat)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (state.Phase != GamePhase.Playing ||
+            state.CurrentPlayerSeat != seat ||
+            state.Contract == ContractType.NoTrump)
+        {
+            return [];
+        }
+
+        // The declaration window closes after the player
+        // has played their first card of this deal.
+        bool alreadyPlayed =
+            state.CompletedTricks.Any(trick =>
+                trick.Plays.Any(play => play.Seat == seat)) ||
+            (state.CurrentTrick?.Plays.Any(
+                play => play.Seat == seat) ?? false);
+
+        if (alreadyPlayed)
+        {
+            return [];
+        }
+
+        var player = state.Players.Single(p => p.Seat == seat);
+        var hand = player.Hand;
+
+        // Avoid suggesting combinations that reuse cards
+        // from claims this player has already registered.
+        var claimedCards = state.AnnouncementClaims
+            .Where(claim => claim.Seat == seat)
+            .SelectMany(claim => claim.Cards)
+            .ToHashSet();
+
+        var available = hand
+            .Where(card => !claimedCards.Contains(card))
+            .ToHashSet();
+
+        var result = new List<AvailableAnnouncement>();
+
+        // Sequences: three or more consecutive ranks in a suit.
+        foreach (var suit in Enum.GetValues<Suit>())
+        {
+            var run = new List<Card>();
+
+            for (int i = 0; i < SequenceRanks.Length; i++)
+            {
+                var card = new Card(suit, SequenceRanks[i]);
+
+                if (available.Contains(card))
+                {
+                    run.Add(card);
+                }
+                else
+                {
+                    AddSequenceIfValid(run, suit, result);
+                    run.Clear();
+                }
+            }
+
+            AddSequenceIfValid(run, suit, result);
+        }
+
+        // Four-of-a-kind combinations.
+        foreach (var rank in Enum.GetValues<Rank>())
+        {
+            if (rank is Rank.Seven or Rank.Eight)
+            {
+                continue;
+            }
+
+            var cards = Enum.GetValues<Suit>()
+                .Select(suit => new Card(suit, rank))
+                .ToArray();
+
+            if (!cards.All(available.Contains))
+            {
+                continue;
+            }
+
+            int points = rank switch
+            {
+                Rank.Jack => 200,
+                Rank.Nine => 150,
+                _ => 100
+            };
+
+            result.Add(new AvailableAnnouncement(
+                AnnouncementKind.FourOfAKind,
+                Suit: null,
+                StartingRank: null,
+                Rank: rank,
+                Points: points,
+                Cards: cards));
+        }
+
+        return result
+            .OrderByDescending(item => item.Points)
+            .ToArray();
+    }
+
     internal static IReadOnlyList<ScoreBonus> ResolveScoringBonuses(
         ContractType contract,
         IReadOnlyCollection<AnnouncementClaim> claims,
@@ -486,5 +589,43 @@ public sealed class AnnouncementService
         }
 
         return strongest;
+    }
+
+    private static readonly Rank[] SequenceRanks =
+    [
+        Rank.Seven,
+    Rank.Eight,
+    Rank.Nine,
+    Rank.Ten,
+    Rank.Jack,
+    Rank.Queen,
+    Rank.King,
+    Rank.Ace
+    ];
+
+    private static void AddSequenceIfValid(
+        List<Card> run,
+        Suit suit,
+        List<AvailableAnnouncement> result)
+    {
+        if (run.Count < 3)
+        {
+            return;
+        }
+
+        int points = run.Count switch
+        {
+            3 => 20,
+            4 => 50,
+            _ => 100
+        };
+
+        result.Add(new AvailableAnnouncement(
+            AnnouncementKind.Sequence,
+            Suit: suit,
+            StartingRank: run[0].Rank,
+            Rank: null,
+            Points: points,
+            Cards: run.ToArray()));
     }
 }
