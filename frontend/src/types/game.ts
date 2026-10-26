@@ -77,6 +77,7 @@ export interface MatchScoreSnapshot {
 
 export interface RoomSyncSnapshot {
     version: number;
+    yourSeat: string;
     room: RoomSnapshot;
     game: GameSnapshot | null;
     bidding: BiddingSnapshot | null;
