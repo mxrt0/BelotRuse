@@ -1,4 +1,5 @@
-﻿using BelotRoom.Game.Match;
+﻿
+using BelotRoom.Game.Match;
 
 namespace BelotRoom.Game.Services;
 
@@ -8,30 +9,20 @@ public sealed class BiddingService
 
     public BiddingService(DealService dealService)
     {
-        _dealService = dealService;
+        _dealService = dealService
+            ?? throw new ArgumentNullException(nameof(dealService));
     }
+
+    // --------------------------------------------------
+    // Execute a bidding action
+    // --------------------------------------------------
 
     public BiddingResult SubmitAction(
         GameState state,
         PlayerSeat actingSeat,
         BidAction action)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(action);
-
-        if (state.Phase != GamePhase.Bidding)
-        {
-            throw new InvalidOperationException(
-                "The game is not in the bidding phase.");
-        }
-
-        if (actingSeat != state.CurrentPlayerSeat)
-        {
-            throw new InvalidOperationException(
-                "It is not this player's turn.");
-        }
-
-        ValidateActionShape(action);
+        ValidateAction(state, actingSeat, action);
 
         switch (action.Type)
         {
@@ -66,74 +57,20 @@ public sealed class BiddingService
                 break;
 
             case BidActionType.Bid:
-                var proposedContract = action.Contract!.Value;
-
-                if (state.HighestBid is not null &&
-                    (int)proposedContract <= (int)state.HighestBid.Value)
-                {
-                    throw new InvalidOperationException(
-                        "A new bid must be higher than the current bid.");
-                }
-
-                state.HighestBid = proposedContract;
+                state.HighestBid = action.Contract!.Value;
                 state.HighestBidderSeat = actingSeat;
                 state.ContractMultiplier = 1;
                 state.ConsecutivePasses = 0;
-
                 break;
 
             case BidActionType.Contra:
-                if (state.HighestBid is null ||
-                    state.HighestBidderSeat is null)
-                {
-                    throw new InvalidOperationException(
-                        "Contra requires an existing contract bid.");
-                }
-
-                if (state.ContractMultiplier != 1)
-                {
-                    throw new InvalidOperationException(
-                        "The contract has already been countered.");
-                }
-
-                if (AreTeammates(
-                    actingSeat,
-                    state.HighestBidderSeat.Value))
-                {
-                    throw new InvalidOperationException(
-                        "You cannot contra your own team's contract.");
-                }
-
                 state.ContractMultiplier = 2;
                 state.ConsecutivePasses = 0;
-
                 break;
 
             case BidActionType.Recontra:
-                if (state.HighestBid is null ||
-                    state.HighestBidderSeat is null)
-                {
-                    throw new InvalidOperationException(
-                        "Recontra requires an existing contract bid.");
-                }
-
-                if (state.ContractMultiplier != 2)
-                {
-                    throw new InvalidOperationException(
-                        "Recontra requires a previous contra.");
-                }
-
-                if (!AreTeammates(
-                    actingSeat,
-                    state.HighestBidderSeat.Value))
-                {
-                    throw new InvalidOperationException(
-                        "Only the contract owner's team can recontra.");
-                }
-
                 state.ContractMultiplier = 4;
                 state.ConsecutivePasses = 0;
-
                 break;
 
             default:
@@ -147,6 +84,202 @@ public sealed class BiddingService
         return new BiddingResult(BiddingOutcome.InProgress);
     }
 
+    // --------------------------------------------------
+    // Read-only bidding validation
+    // --------------------------------------------------
+
+    public bool CanSubmitAction(
+        GameState state,
+        PlayerSeat actingSeat,
+        BidAction action)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(action);
+
+        try
+        {
+            ValidateAction(state, actingSeat, action);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    public (
+        IReadOnlyList<string> Actions,
+        IReadOnlyList<string> Contracts
+    ) GetAvailableBids(
+        GameState state,
+        PlayerSeat actingSeat)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (state.Phase != GamePhase.Bidding ||
+            state.CurrentPlayerSeat != actingSeat)
+        {
+            return ([], []);
+        }
+
+        var actions = new List<string>();
+        var contracts = new List<string>();
+
+        if (CanSubmitAction(
+            state,
+            actingSeat,
+            BidAction.Pass()))
+        {
+            actions.Add(nameof(BidActionType.Pass));
+        }
+
+        if (CanSubmitAction(
+            state,
+            actingSeat,
+            BidAction.Contra()))
+        {
+            actions.Add(nameof(BidActionType.Contra));
+        }
+
+        if (CanSubmitAction(
+            state,
+            actingSeat,
+            BidAction.Recontra()))
+        {
+            actions.Add(nameof(BidActionType.Recontra));
+        }
+
+        foreach (var contract in Enum.GetValues<ContractType>())
+        {
+            if (CanSubmitAction(
+                state,
+                actingSeat,
+                BidAction.Bid(contract)))
+            {
+                contracts.Add(contract.ToString());
+            }
+        }
+
+        if (contracts.Count > 0)
+        {
+            actions.Add(nameof(BidActionType.Bid));
+        }
+
+        return (actions, contracts);
+    }
+
+    // --------------------------------------------------
+    // Shared validation - DOES NOT mutate GameState
+    // --------------------------------------------------
+
+    private static void ValidateAction(
+        GameState state,
+        PlayerSeat actingSeat,
+        BidAction action)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(action);
+
+        if (state.Phase != GamePhase.Bidding)
+        {
+            throw new InvalidOperationException(
+                "The game is not in the bidding phase.");
+        }
+
+        if (actingSeat != state.CurrentPlayerSeat)
+        {
+            throw new InvalidOperationException(
+                "It is not this player's turn.");
+        }
+
+        ValidateActionShape(action);
+
+        switch (action.Type)
+        {
+            case BidActionType.Pass:
+                // Passing is always allowed during your bidding turn.
+                break;
+
+            case BidActionType.Bid:
+                {
+                    var proposedContract = action.Contract!.Value;
+
+                    if (state.HighestBid is not null &&
+                        (int)proposedContract <= (int)state.HighestBid.Value)
+                    {
+                        throw new InvalidOperationException(
+                            "A new bid must be higher than the current bid.");
+                    }
+
+                    break;
+                }
+
+            case BidActionType.Contra:
+                {
+                    if (state.HighestBid is null ||
+                        state.HighestBidderSeat is null)
+                    {
+                        throw new InvalidOperationException(
+                            "Contra requires an existing contract bid.");
+                    }
+
+                    if (state.ContractMultiplier != 1)
+                    {
+                        throw new InvalidOperationException(
+                            "The contract has already been countered.");
+                    }
+
+                    if (AreTeammates(
+                        actingSeat,
+                        state.HighestBidderSeat.Value))
+                    {
+                        throw new InvalidOperationException(
+                            "You cannot contra your own team's contract.");
+                    }
+
+                    break;
+                }
+
+            case BidActionType.Recontra:
+                {
+                    if (state.HighestBid is null ||
+                        state.HighestBidderSeat is null)
+                    {
+                        throw new InvalidOperationException(
+                            "Recontra requires an existing contract bid.");
+                    }
+
+                    if (state.ContractMultiplier != 2)
+                    {
+                        throw new InvalidOperationException(
+                            "Recontra requires a previous contra.");
+                    }
+
+                    if (!AreTeammates(
+                        actingSeat,
+                        state.HighestBidderSeat.Value))
+                    {
+                        throw new InvalidOperationException(
+                            "Only the contract owner's team can recontra.");
+                    }
+
+                    break;
+                }
+
+            default:
+                throw new ArgumentOutOfRangeException(
+                    nameof(action.Type));
+        }
+    }
+
+    // --------------------------------------------------
+    // Action format validation
+    // --------------------------------------------------
+
     private static void ValidateActionShape(BidAction action)
     {
         if (!Enum.IsDefined(action.Type))
@@ -159,7 +292,8 @@ public sealed class BiddingService
             if (action.Contract is null)
             {
                 throw new ArgumentException(
-                    "A bid must specify a contract.", nameof(action));
+                    "A bid must specify a contract.",
+                    nameof(action));
             }
 
             if (!Enum.IsDefined(action.Contract.Value))
