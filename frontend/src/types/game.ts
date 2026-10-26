@@ -86,9 +86,15 @@ export interface RoomSyncSnapshot {
     announcements: AnnouncementUpdate[];
     matchScore: MatchScoreSnapshot | null;
     lastDealScore: unknown | null;
+    legalActions: LegalActionsSnapshot | null;
 }
 
 export interface RoomChanged {
     roomCode: string;
     version: number;
+}
+
+export interface LegalActionsSnapshot {
+    playableCards: CardDto[];
+    canAnnounce: boolean;
 }
