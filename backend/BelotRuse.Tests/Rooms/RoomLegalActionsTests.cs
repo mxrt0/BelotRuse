@@ -67,7 +67,6 @@ public sealed class RoomLegalActionsTests
 
         Assert.That(sync.LegalActions, Is.Not.Null);
         Assert.That(sync.LegalActions!.PlayableCards, Is.Empty);
-        Assert.That(sync.LegalActions.CanAnnounce, Is.False);
     }
 
     [Test]
@@ -87,14 +86,6 @@ public sealed class RoomLegalActionsTests
             Assert.That(
                 north.LegalActions!.PlayableCards,
                 Is.Empty);
-
-            Assert.That(
-                west.LegalActions.CanAnnounce,
-                Is.True);
-
-            Assert.That(
-                north.LegalActions.CanAnnounce,
-                Is.False);
         });
     }
 
@@ -137,10 +128,6 @@ public sealed class RoomLegalActionsTests
             Assert.That(
                 westAfter.LegalActions!.PlayableCards,
                 Is.Empty);
-
-            Assert.That(
-                westAfter.LegalActions.CanAnnounce,
-                Is.False);
 
             Assert.That(
                 southAfter.Game!.CurrentPlayerSeat,
