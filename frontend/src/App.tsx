@@ -10,7 +10,6 @@ import {
 import type {
     RoomChanged,
     RoomSession,
-    RoomSnapshot,
     RoomSyncSnapshot
 } from "./types/game";
 
@@ -368,23 +367,16 @@ function App() {
     const game = roomState?.game;
     const bidding = roomState?.bidding;
 
-    const isHost =
-        room?.players.some(
-            player =>
-                player.isHost &&
-                player.seat === game?.yourSeat
-        ) ?? false;
-
     // Before a game starts, identify the host using the
     // saved host session and an explicit server-side flag.
     // For now, find host ownership in the room lobby by
     // matching the display name supplied at creation.
     const isLobbyHost =
-        room?.players.some(
-            player =>
-                player.isHost &&
-                player.displayName === displayName.trim()
-        ) ?? false;
+    room?.players.some(
+        player =>
+            player.isHost &&
+            player.seat === roomState?.yourSeat
+    ) ?? false;
 
     const canStart =
         room !== undefined &&
