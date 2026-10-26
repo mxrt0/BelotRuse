@@ -39,9 +39,9 @@ builder.Services.AddSingleton<RuseScoringOptions>();
 builder.Services.AddSingleton<IScoringRules, RuseScoringRules>();
 builder.Services.AddSingleton<ScoringService>();
 
-var app = builder.Build();
-
 builder.Services.AddSingleton<RoomManager>();
+
+var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
