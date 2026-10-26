@@ -80,15 +80,7 @@ public sealed class PlayRules
 
         var trumpSuit = CardRules.GetTrumpSuit(contract);
 
-        if (contract != ContractType.AllTrump &&
-            trumpSuit == leadSuit)
-        {
-            var currentWinner =
-                CardRules.GetWinningPlay(trick, contract);
-
-            mustOvertakeInSuit =
-                !AreTeammates(actingSeat, currentWinner.Seat);
-        }
+        mustOvertakeInSuit = leadSuit == trumpSuit || contract == ContractType.AllTrump;
 
         if (!mustOvertakeInSuit)
         {
