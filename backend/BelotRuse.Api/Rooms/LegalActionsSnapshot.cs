@@ -2,4 +2,6 @@
 
 public sealed record LegalActionsSnapshot(
     IReadOnlyList<CardDto> PlayableCards,
-    bool CanAnnounce);
+    IReadOnlyList<string> AvailableBidActions,
+    IReadOnlyList<string> AvailableContracts,
+    IReadOnlyList<AvailableAnnouncementDto> AvailableAnnouncements);
