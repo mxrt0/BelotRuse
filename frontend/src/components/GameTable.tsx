@@ -10,6 +10,9 @@ import type {
 import PlayingCard from "./PlayingCard";
 import BiddingPanel from "./BiddingPanel";
 
+import type { AvailableAnnouncement } from "../types/game";
+import AnnouncementPanel from "./AnnouncementPanel";
+
 type BidAction = "Pass" | "Bid" | "Contra" | "Recontra";
 
 interface GameTableProps {
@@ -18,9 +21,7 @@ interface GameTableProps {
     onBid: (action: BidAction, contract?: string) => Promise<void>;
     onPlayCard: (card: CardDto, belote: boolean) => Promise<boolean>;
     onAnnounce: (
-        kind: string,
-        suit?: string,
-        rank?: string
+        announcement: AvailableAnnouncement
     ) => Promise<void>;
     onNextDeal: () => Promise<void>;
 }
@@ -154,13 +155,6 @@ export default function GameTable({
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const [belote, setBelote] = useState(false);
 
-    const [announcementKind, setAnnouncementKind] =
-        useState("Sequence");
-    const [announcementSuit, setAnnouncementSuit] =
-        useState("Hearts");
-    const [announcementRank, setAnnouncementRank] =
-        useState("Seven");
-
     const playing = game.phase === "Playing";
     const bidding = game.phase === "Bidding";
     const scoring = game.phase === "Scoring";
@@ -238,12 +232,6 @@ export default function GameTable({
         yourTeam === "NorthSouth"
             ? score?.westEastScore ?? 0
             : score?.northSouthScore ?? 0;
-
-    const canAnnounce =
-        playing &&
-        yourTurn &&
-        !busy &&
-        (legal?.canAnnounce ?? false);
 
     return (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_310px]">
@@ -452,6 +440,7 @@ export default function GameTable({
                 {bidding && bid && (
                     <BiddingPanel
                         bidding={bid}
+                        legalActions={state.legalActions}
                         yourSeat={state.yourSeat}
                         busy={busy}
                         onBid={onBid}
@@ -460,92 +449,34 @@ export default function GameTable({
 
                 {/* Announcements */}
                 {playing && (
-                    <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5">
-                        <h2 className="text-base font-bold text-white">
-                            Announcements
-                        </h2>
+    <>
+        <AnnouncementPanel
+            announcements={
+                state.legalActions?.availableAnnouncements ?? []
+            }
+            busy={busy}
+            onDeclare={onAnnounce}
+        />
 
-                        <p className="mt-1 text-xs leading-5 text-[#9dbbac]">
-                            Optional before your first card.
-                        </p>
+        {state.announcements.length > 0 && (
+            <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5">
+                <h2 className="mb-3 font-bold text-white">
+                    Declared combinations
+                </h2>
 
-                        {canAnnounce && (
-                            <div className="mt-4 space-y-3">
-                                <select
-                                    value={announcementKind}
-                                    onChange={e => setAnnouncementKind(e.target.value)}
-                                    className="w-full rounded-lg border border-[#365447] bg-[#0c1b17] p-3 text-sm text-white"
-                                >
-                                    <option value="Sequence">
-                                        Tierce / Quarte / Quint
-                                    </option>
-                                    <option value="FourOfAKind">
-                                        Four of a kind
-                                    </option>
-                                </select>
-
-                                {announcementKind === "Sequence" && (
-                                    <select
-                                        value={announcementSuit}
-                                        onChange={e => setAnnouncementSuit(e.target.value)}
-                                        className="w-full rounded-lg border border-[#365447] bg-[#0c1b17] p-3 text-sm text-white"
-                                    >
-                                        {suits.map(suit => (
-                                            <option key={suit} value={suit}>
-                                                {suit}
-                                            </option>
-                                        ))}
-                                    </select>
-                                )}
-
-                                <select
-                                    value={announcementRank}
-                                    onChange={e => setAnnouncementRank(e.target.value)}
-                                    className="w-full rounded-lg border border-[#365447] bg-[#0c1b17] p-3 text-sm text-white"
-                                >
-                                    {ranks.map(rank => (
-                                        <option key={rank} value={rank}>
-                                            {rank}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void onAnnounce(
-                                        announcementKind,
-                                        announcementKind === "Sequence"
-                                            ? announcementSuit
-                                            : undefined,
-                                        announcementRank
-                                    )}
-                                    className="w-full rounded-lg border border-[#e5be78]/50 bg-[#e5be78]/10 py-3 text-sm font-bold text-[#e5be78] hover:bg-[#e5be78]/20 disabled:opacity-40"
-                                >
-                                    Declare
-                                </button>
-                            </div>
-                        )}
-
-                        {!canAnnounce && (
-                            <p className="mt-4 text-xs text-[#9dbbac]">
-                                The announcement window is not currently open.
-                            </p>
-                        )}
-
-                        {state.announcements.length > 0 && (
-                            <div className="mt-4 space-y-2 border-t border-[#29463b] pt-4">
-                                {state.announcements.map((claim, i) => (
-                                    <p key={i} className="text-xs text-[#d6e5d9]">
-                                        {claim.seat}: {claim.kind}
-                                        {" · "}
-                                        {claim.points} claimed
-                                    </p>
-                                ))}
-                            </div>
-                        )}
-                    </section>
-                )}
+                {state.announcements.map((claim, index) => (
+                    <p
+                        key={index}
+                        className="mb-2 text-sm text-[#d6e5d9]"
+                    >
+                        {claim.seat} — {claim.kind},
+                        {" "}{claim.points} claimed points
+                    </p>
+                ))}
+            </section>
+        )}
+    </>
+)}
 
                 {/* Next deal */}
                 {scoring && (

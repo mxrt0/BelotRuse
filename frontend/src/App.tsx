@@ -8,6 +8,7 @@ import {
 } from "@microsoft/signalr";
 
 import type {
+    AvailableAnnouncement,
     RoomChanged,
     RoomSession,
     RoomSyncSnapshot
@@ -418,9 +419,7 @@ const playCard = async (
 };
 
 const declareAnnouncement = async (
-    kind: string,
-    suit?: string,
-    rank?: string
+    announcement: AvailableAnnouncement
 ): Promise<void> => {
     if (busy) return;
 
@@ -429,12 +428,10 @@ const declareAnnouncement = async (
 
     try {
         await invoke("DeclareAnnouncement", {
-            kind,
-            suit: suit ?? null,
-            startingRank:
-                kind === "Sequence" ? rank ?? null : null,
-            rank:
-                kind === "FourOfAKind" ? rank ?? null : null
+            kind: announcement.kind,
+            suit: announcement.suit,
+            startingRank: announcement.startingRank,
+            rank: announcement.rank
         });
 
         await syncRoom();
