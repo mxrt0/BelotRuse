@@ -26,6 +26,7 @@ public sealed class RoomManager
     private readonly TrickService _trickService;
     private readonly ScoringService _scoringService;
     private readonly AnnouncementService _announcementService;
+    private readonly DropCardsService _dropCardsService;
     private readonly RuseScoringOptions _scoringOptions;
 
     private readonly Dictionary<string, MatchScoreboard> _scoreboards = [];
@@ -42,6 +43,7 @@ public sealed class RoomManager
     TrickService trickService,
     ScoringService scoringService,
     AnnouncementService announcementService,
+    DropCardsService dropCardsService,
     RuseScoringOptions scoringOptions)
     {
         _dealService = dealService;
@@ -50,6 +52,7 @@ public sealed class RoomManager
         _scoringService = scoringService;
         _announcementService = announcementService;
         _scoringOptions = scoringOptions;
+        _dropCardsService = dropCardsService;
     }
 
     public RoomSnapshot CreateRoom(
@@ -773,7 +776,8 @@ public sealed class RoomManager
                 PlayableCards: playableCards,
                 AvailableBidActions: availableBids.Actions,
                 AvailableContracts: availableBids.Contracts,
-                AvailableAnnouncements: availableAnnouncements);
+                AvailableAnnouncements: availableAnnouncements,
+                CanDropRemaining: _dropCardsService.CanDrop(state, player.Seat));
 
             var privateGame = CreateGameSnapshot(
                 code,
