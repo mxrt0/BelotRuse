@@ -322,6 +322,18 @@ public sealed class BelotHub : Hub
         return update;
     }
 
+    public async Task DropRemaining()
+    {
+        var connectionId = Context.ConnectionId;
+
+        var room = _rooms.SyncRoom(connectionId);
+        var roomCode = room.Room.Code;
+
+        _rooms.DropRemaining(connectionId);
+
+       await PublishRoomChanged(roomCode);
+    }
+
     public GameSnapshot GetMyGame()
     {
         try
