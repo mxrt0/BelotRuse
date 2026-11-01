@@ -462,6 +462,22 @@ const nextDeal = async (): Promise<void> => {
     }
 };
 
+const dropRemaining = async (): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("DropRemaining");
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
     const room = roomState?.room;
     const game = roomState?.game;
     const bidding = roomState?.bidding;
@@ -686,6 +702,7 @@ return (
         onPlayCard={playCard}
         onAnnounce={declareAnnouncement}
         onNextDeal={nextDeal}
+        onDropRemaining={dropRemaining}
     />
 ) : (
     <section className="mx-auto max-w-2xl rounded-2xl border border-felt-700 bg-felt-800 p-6 sm:p-8">

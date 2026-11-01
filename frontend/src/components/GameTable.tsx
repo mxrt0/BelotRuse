@@ -24,6 +24,7 @@ interface GameTableProps {
         announcement: AvailableAnnouncement
     ) => Promise<void>;
     onNextDeal: () => Promise<void>;
+    onDropRemaining: () => Promise<void>;
 }
 
 const seats = ["North", "West", "South", "East"];
@@ -143,7 +144,8 @@ export default function GameTable({
     onBid,
     onPlayCard,
     onAnnounce,
-    onNextDeal
+    onNextDeal,
+    onDropRemaining
 }: GameTableProps) {
     const game = state.game!;
     const bid = state.bidding;
@@ -365,6 +367,29 @@ export default function GameTable({
                 
                 {/* Hand */}
                 <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-4 sm:p-6">
+                    {state.legalActions?.canDropRemaining && (
+                <div className="mb-5 rounded-xl border border-amber-400/40 bg-amber-400/10 p-4">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <p className="font-bold text-amber-200">
+                                Your remaining cards are unbeatable
+                            </p>
+                            <p className="mt-1 text-sm text-amber-100/70">
+                                You can automatically finish the remaining tricks.
+                            </p>
+                        </div>
+
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void onDropRemaining()}
+                                className="shrink-0 rounded-xl bg-amber-400 px-5 py-3 font-bold text-[#17241d] transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                Drop all cards
+                            </button>
+                    </div>
+                </div>
+)}
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h2 className="text-xl font-bold text-[#f6f4eb]">
