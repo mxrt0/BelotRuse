@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type {
     CardDto,
@@ -154,6 +154,8 @@ export default function GameTable({
 
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const [belote, setBelote] = useState(false);
+    const [showCompletedTrick, setShowCompletedTrick] =
+    useState(false);
 
     const playing = game.phase === "Playing";
     const bidding = game.phase === "Bidding";
@@ -175,6 +177,36 @@ export default function GameTable({
         !busy &&
         !!selected &&
         playableKeys.has(keyOf(selected));
+
+    const completedCount = state.completedTricks.length;
+    const previousCompletedCount = useRef<number | null>(null);
+
+    useEffect(() => {
+    const previous = previousCompletedCount.current;
+
+    previousCompletedCount.current = completedCount;
+
+    // First render: we're restoring existing state.
+    // Do not replay old animations.
+    if (previous === null) {
+        return;
+    }
+
+    // A new deal began, or no new trick has finished.
+    if (completedCount <= previous) {
+        setShowCompletedTrick(false);
+        return;
+    }
+
+    // The completed-trick count increased.
+    setShowCompletedTrick(true);
+
+    const timeout = window.setTimeout(() => {
+        setShowCompletedTrick(false);
+    }, 1400);
+
+    return () => window.clearTimeout(timeout);
+}, [completedCount]);
 
     useEffect(() => {
         if (
@@ -208,10 +240,12 @@ export default function GameTable({
 
     const lastTrick = state.completedTricks.at(-1) ?? null;
 
-    const displayedTrick =
+    const displayedTrick: TrickSnapshot | null =
         state.currentTrick?.plays.length
             ? state.currentTrick
-            : lastTrick;
+            : showCompletedTrick
+            ? lastTrick
+            : null;
 
     const isHost = state.room.players.some(
         p => p.seat === state.yourSeat && p.isHost
@@ -288,29 +322,47 @@ export default function GameTable({
                             <Player seat={positions.left} state={state} />
                         </div>
 
-                        <div className="relative flex flex-col items-center">
+                        <div
+                        className={`transition-all duration-500 ${
+                            showCompletedTrick &&
+                            !state.currentTrick?.plays.length
+                                ? "scale-95 opacity-85"
+                                : "scale-100 opacity-100"
+                        }`}
+                        >
                             <CenterTrick
                                 trick={displayedTrick}
                                 positions={positions}
                             />
-                            <span className="mt-1 rounded-full bg-[#092e25]/75 px-3 py-1 text-[11px] text-[#e5f5e9]">
-                                {state.currentTrick?.plays.length
-                                    ? "Current trick"
-                                    : `Tricks: ${state.completedTricks.length}/8`}
-                            </span>
-                        </div>
+                        </div>                      
+                    </div>
 
                         <div className="flex justify-end">
                             <Player seat={positions.right} state={state} />
                         </div>
-                    </div>
-
+                    
                     {/* You */}
                     <div className="flex justify-center">
                         <Player seat={positions.bottom} state={state} />
                     </div>
                 </section>
 
+                {playing && (
+                    <div
+                        className={`mb-4 rounded-xl border px-5 py-3 text-center text-sm font-semibold ${
+                            yourTurn
+                                ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
+                                : "border-[#29463b] bg-[#101e19] text-[#9dbbac]"
+                        }`}
+                    >
+                        {yourTurn
+                            ? "Your turn — choose a highlighted card"
+                            : `Waiting for ${state.room.players.find(
+                                p => p.seat === game.currentPlayerSeat
+                            )?.displayName ?? game.currentPlayerSeat}`}
+                    </div>
+                )}
+                
                 {/* Hand */}
                 <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-4 sm:p-6">
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -328,7 +380,6 @@ export default function GameTable({
                                     : game.phase}
                             </p>
                         </div>
-
                         {playing && yourTurn && (
                             <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-bold text-emerald-300">
                                 YOUR TURN

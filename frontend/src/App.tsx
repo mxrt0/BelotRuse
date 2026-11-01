@@ -77,20 +77,23 @@ function App() {
     const [error, setError] = useState<string | null>(null);
 
     const applySnapshot = useCallback(
-        (snapshot: RoomSyncSnapshot) => {
-            if (snapshot.room.code !== roomCodeRef.current) {
-                return;
-            }
+    (snapshot: RoomSyncSnapshot) => {
+        // Ignore snapshots from an old room.
+        if (snapshot.room.code !== roomCodeRef.current) {
+            return;
+        }
 
-            if (snapshot.version < versionRef.current) {
-                return;
-            }
+        // Ignore responses older than the latest accepted state.
+        if (snapshot.version < versionRef.current) {
+            return;
+        }
 
-            versionRef.current = snapshot.version;
-            setRoomState(snapshot);
-        },
-        []
-    );
+        versionRef.current = snapshot.version;
+
+        setRoomState(snapshot);
+    },
+    []
+);
 
     const syncRoom = useCallback(async () => {
         const connection = connectionRef.current;
@@ -124,6 +127,7 @@ function App() {
                 }
 
                 applySnapshot(snapshot);
+                setError(null);
             }
         } catch (err) {
             setError(getErrorMessage(err));
@@ -661,6 +665,15 @@ return (
                                 className="flex-1 cursor-pointer rounded-lg border border-red-900/50 bg-red-950/40 px-5 py-3 text-sm font-semibold text-red-300 transition hover:bg-red-950/80 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
                             >
                                 Leave room
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => void syncRoom()}
+                                disabled={status !== "connected" || busy}
+                                className="rounded-lg border border-[#365447] bg-[#21372c] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#304d3c] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                Resync
                             </button>
                         </div>
                     </div>
