@@ -209,6 +209,71 @@ public sealed class RoomManager
         }
     }
 
+
+    public void DropRemaining(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(
+                connectionId, out var code))
+            {
+                throw new InvalidOperationException(
+                    "You are not in a room.");
+            }
+
+            if (!_games.TryGetValue(code, out var state))
+            {
+                throw new InvalidOperationException(
+                    "There is no active game.");
+            }
+
+            var players = _rooms[code];
+
+            var actor = players.Single(
+                player => player.ConnectionId == connectionId);
+
+            if (players.Any(player => !player.IsConnected))
+            {
+                throw new InvalidOperationException(
+                    "All players must be connected to drop cards.");
+            }
+
+            if (!_dropCardsService.CanDrop(state, actor.Seat))
+            {
+                throw new InvalidOperationException(
+                    "Your remaining cards are not guaranteed to win.");
+            }
+
+            while (state.Phase == GamePhase.Playing)
+            {
+                var currentSeat = state.CurrentPlayerSeat;
+
+                var currentPlayer = players.Single(
+                    player => player.Seat == currentSeat);
+
+                var snapshot = SyncRoom(
+                    currentPlayer.ConnectionId);
+
+                var legalCards = snapshot.LegalActions?
+                    .PlayableCards;
+
+                if (legalCards is null || legalCards.Count == 0)
+                {
+                    throw new InvalidOperationException(
+                        "No legal card is available.");
+                }
+
+                var card = legalCards[0];
+
+                SubmitCard(
+                    currentPlayer.ConnectionId,
+                    new CardPlayRequest(
+                        card.Suit,
+                        card.Rank));
+            }
+        }
+    }
+
     public NextDealResult StartNextDeal(string connectionId)
     {
         lock (_lock)
