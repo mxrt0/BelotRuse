@@ -108,4 +108,5 @@ export interface LegalActionsSnapshot {
     availableBidActions: string[];
     availableContracts: string[];
     availableAnnouncements: AvailableAnnouncement[];
+    canDropRemaining: boolean;
 }
