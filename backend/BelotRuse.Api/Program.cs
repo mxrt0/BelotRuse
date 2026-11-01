@@ -38,6 +38,7 @@ builder.Services.AddSingleton<TrickService>();
 builder.Services.AddSingleton<RuseScoringOptions>();
 builder.Services.AddSingleton<IScoringRules, RuseScoringRules>();
 builder.Services.AddSingleton<ScoringService>();
+builder.Services.AddSingleton<DropCardsService>();
 
 builder.Services.AddSingleton<RoomManager>();
 
