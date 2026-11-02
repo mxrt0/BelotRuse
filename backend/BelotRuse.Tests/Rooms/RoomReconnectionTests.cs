@@ -39,6 +39,7 @@ public sealed class RoomReconnectionTests
             tricks,
             scoring,
             announcements,
+            new DropCardsService(),
             options);
 
         var room = _manager.CreateRoom(North, "North");

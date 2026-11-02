@@ -39,6 +39,7 @@ public sealed class RoomVersionTests
             tricks,
             scoring,
             announcements,
+            new DropCardsService(),
             options);
 
         var room = _manager.CreateRoom(North, "North");
@@ -293,6 +294,7 @@ public sealed class RoomVersionTests
                 new RuseScoringRules(options),
                 announcements),
             announcements,
+            new DropCardsService(),
             options);
     }
 }

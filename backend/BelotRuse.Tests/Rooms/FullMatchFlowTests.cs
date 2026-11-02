@@ -49,6 +49,7 @@ public sealed class FullMatchFlowTests
                 new RuseScoringRules(options),
                 announcements),
             announcements,
+            new DropCardsService(),
             options);
 
         var room = _manager.CreateRoom(North, "North");

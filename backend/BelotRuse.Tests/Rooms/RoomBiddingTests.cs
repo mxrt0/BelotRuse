@@ -36,6 +36,7 @@ public sealed class RoomBiddingTests
             trickService,
             scoringService,
             announcementService,
+            new DropCardsService(),
             options);
 
         var room = _manager.CreateRoom("conn-1", "North");

@@ -34,6 +34,7 @@ public sealed class RoomLegalActionsTests
                 new RuseScoringRules(options),
                 announcements),
             announcements,
+            new DropCardsService(),
             options);
 
         var room = _manager.CreateRoom(North, "North");

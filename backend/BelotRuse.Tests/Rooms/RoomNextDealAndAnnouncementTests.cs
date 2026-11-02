@@ -428,6 +428,7 @@ public sealed class RoomNextDealAndAnnouncementTests
             trickService,
             scoringService,
             announcements,
+            new DropCardsService(),
             options);
     }
 

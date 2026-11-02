@@ -40,6 +40,7 @@ public sealed class RoomTrickTests
                 new RuseScoringRules(options),
                 announcements),
             announcements,
+            new DropCardsService(),
             options);
 
         var room = _manager.CreateRoom("conn-1", "North");
@@ -225,7 +226,7 @@ public sealed class RoomTrickTests
         }
         catch (Exception ex)
         {
-            TestContext.WriteLine(ex.ToString());
+            TestContext.Out.WriteLine(ex.ToString());
             throw;
         }
     }

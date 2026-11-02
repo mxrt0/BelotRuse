@@ -35,6 +35,7 @@ public sealed class RoomManagerTests
             trickService,
             scoringService,
             announcementService,
+            new DropCardsService(),
             options);
     }
 
