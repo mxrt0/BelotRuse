@@ -37,13 +37,13 @@ public sealed class RoomManager
     private readonly Dictionary<string, List<PlayerSeat>> _trickWinners = [];
 
     public RoomManager(
-    DealService dealService,
-    BiddingService biddingService,
-    TrickService trickService,
-    ScoringService scoringService,
-    AnnouncementService announcementService,
-    DropCardsService dropCardsService,
-    RuseScoringOptions scoringOptions)
+        DealService dealService,
+        BiddingService biddingService,
+        TrickService trickService,
+        ScoringService scoringService,
+        AnnouncementService announcementService,
+        DropCardsService dropCardsService,
+        RuseScoringOptions scoringOptions)
     {
         _dealService = dealService;
         _biddingService = biddingService;

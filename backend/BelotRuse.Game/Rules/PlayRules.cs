@@ -53,7 +53,6 @@ public sealed class PlayRules
         {
             return GetLegalFollowingCards(
                 cardsOfLedSuit,
-                actingSeat,
                 trick,
                 leadSuit,
                 contract);
@@ -69,17 +68,13 @@ public sealed class PlayRules
 
     private static IReadOnlyList<Card> GetLegalFollowingCards(
         Card[] cardsOfLedSuit,
-        PlayerSeat actingSeat,
         Trick trick,
         Suit leadSuit,
         ContractType contract)
     {
-        var mustOvertakeInSuit =
-            contract == ContractType.AllTrump;
-
         var trumpSuit = CardRules.GetTrumpSuit(contract);
-
-        mustOvertakeInSuit = leadSuit == trumpSuit || contract == ContractType.AllTrump;
+        var mustOvertakeInSuit =
+            leadSuit == trumpSuit || contract == ContractType.AllTrump;
 
         if (!mustOvertakeInSuit)
         {
