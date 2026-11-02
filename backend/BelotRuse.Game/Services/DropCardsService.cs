@@ -1,9 +1,8 @@
-﻿
-using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRuse.Game.Cards;
 
-namespace BelotRoom.Game.Services;
+using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+
+namespace BelotRuse.Game.Services;
 
 public sealed class DropCardsService
 {

@@ -1,7 +1,6 @@
-﻿using BelotRoom.Game.Cards;
 using BelotRuse.Game.Cards;
 
-namespace BelotRoom.Game.Announcements;
+namespace BelotRuse.Game.Announcements;
 
 public sealed record AvailableAnnouncement(
     AnnouncementKind Kind,

@@ -1,9 +1,8 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
 
-namespace BelotRoom.Game.Scoring;
+namespace BelotRuse.Game.Scoring;
 
 public static class CardPointValues
 {

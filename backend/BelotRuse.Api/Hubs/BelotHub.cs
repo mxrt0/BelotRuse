@@ -1,7 +1,7 @@
-﻿using BelotRoom.Api.Rooms;
+using BelotRuse.Api.Rooms;
 using Microsoft.AspNetCore.SignalR;
 
-namespace BelotRoom.Api.Hubs;
+namespace BelotRuse.Api.Hubs;
 
 public sealed class BelotHub : Hub
 {

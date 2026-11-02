@@ -1,9 +1,9 @@
-﻿using BelotRoom.Game.Announcements;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Scoring;
-using BelotRoom.Game.Scoring.Interfaces;
+using BelotRuse.Game.Announcements;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Scoring;
+using BelotRuse.Game.Scoring.Interfaces;
 
-namespace BelotRoom.Game.Services;
+namespace BelotRuse.Game.Services;
 
 public sealed class ScoringService
 {

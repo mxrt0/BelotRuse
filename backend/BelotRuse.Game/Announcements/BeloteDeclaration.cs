@@ -1,8 +1,7 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Game.Announcements;
+namespace BelotRuse.Game.Announcements;
 
 public sealed record BeloteDeclaration(
     PlayerSeat Seat,

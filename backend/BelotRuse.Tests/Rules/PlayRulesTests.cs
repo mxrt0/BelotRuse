@@ -1,12 +1,11 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Services;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Services;
+using BelotRuse.Game.Tricks;
 using NUnit.Framework;
 
-namespace BelotRoom.Game.Tests.Rules;
+namespace BelotRuse.Tests.Rules;
 
 [TestFixture]
 public class PlayRulesTests

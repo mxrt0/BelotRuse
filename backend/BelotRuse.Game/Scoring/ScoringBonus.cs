@@ -1,6 +1,6 @@
-﻿using BelotRoom.Game.Match;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Game.Scoring;
+namespace BelotRuse.Game.Scoring;
 
 public sealed record ScoreBonus(
     string Code,

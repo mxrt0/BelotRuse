@@ -1,7 +1,7 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
+using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Game.Services;
+namespace BelotRuse.Game.Services;
 
 public sealed class DealService
 {

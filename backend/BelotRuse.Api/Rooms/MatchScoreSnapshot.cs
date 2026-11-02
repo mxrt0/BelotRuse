@@ -1,4 +1,4 @@
-﻿namespace BelotRoom.Api.Rooms;
+namespace BelotRuse.Api.Rooms;
 
 public sealed record MatchScoreSnapshot(
     int NorthSouthScore,

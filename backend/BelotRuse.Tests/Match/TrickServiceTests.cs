@@ -1,12 +1,11 @@
-﻿using BelotRoom.Game.Announcements;
-using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Services;
+using BelotRuse.Game.Announcements;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Services;
 using NUnit.Framework;
 
-namespace BelotRoom.Game.Tests.Match;
+namespace BelotRuse.Tests.Match;
 
 [TestFixture]
 public class TrickServiceTests

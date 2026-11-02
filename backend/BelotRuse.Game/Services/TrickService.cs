@@ -1,11 +1,10 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
-using BelotRoom.Game.Announcements;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Tricks;
+using BelotRuse.Game.Announcements;
 
-namespace BelotRoom.Game.Services;
+namespace BelotRuse.Game.Services;
 
 public sealed class TrickService
 {

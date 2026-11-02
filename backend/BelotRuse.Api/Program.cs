@@ -1,10 +1,10 @@
-using BelotRoom.Api.Hubs;
-using BelotRoom.Api.Rooms;
-using BelotRoom.Game.Announcements;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Scoring;
-using BelotRoom.Game.Scoring.Interfaces;
-using BelotRoom.Game.Services;
+using BelotRuse.Api.Hubs;
+using BelotRuse.Api.Rooms;
+using BelotRuse.Game.Announcements;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring;
+using BelotRuse.Game.Scoring.Interfaces;
+using BelotRuse.Game.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 

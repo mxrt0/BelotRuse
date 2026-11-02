@@ -1,11 +1,10 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Scoring.Interfaces;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring.Interfaces;
+using BelotRuse.Game.Tricks;
 
-namespace BelotRoom.Game.Scoring;
+namespace BelotRuse.Game.Scoring;
 
 public sealed class RuseScoringRules : IScoringRules
 {

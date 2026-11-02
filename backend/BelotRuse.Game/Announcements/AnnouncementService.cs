@@ -1,10 +1,9 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Scoring;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring;
 
-namespace BelotRoom.Game.Announcements;
+namespace BelotRuse.Game.Announcements;
 
 public sealed class AnnouncementService
 {

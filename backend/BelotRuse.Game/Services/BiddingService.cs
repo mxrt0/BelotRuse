@@ -1,7 +1,7 @@
-﻿
-using BelotRoom.Game.Match;
 
-namespace BelotRoom.Game.Services;
+using BelotRuse.Game.Match;
+
+namespace BelotRuse.Game.Services;
 
 public sealed class BiddingService
 {

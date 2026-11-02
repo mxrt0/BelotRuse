@@ -1,10 +1,9 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Scoring;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Scoring;
 using NUnit.Framework;
 
-namespace BelotRoom.Game.Tests.Scoring;
+namespace BelotRuse.Tests.Scoring;
 
 [TestFixture]
 public sealed class CardPointValuesTests

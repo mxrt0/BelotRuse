@@ -1,6 +1,6 @@
-﻿using BelotRoom.Game.Match;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Game.Scoring.Interfaces;
+namespace BelotRuse.Game.Scoring.Interfaces;
 
 public interface IScoringRules
 {

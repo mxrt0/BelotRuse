@@ -1,6 +1,6 @@
-﻿using BelotRoom.Game.Scoring;
+using BelotRuse.Game.Scoring;
 
-namespace BelotRoom.Api.Rooms;
+namespace BelotRuse.Api.Rooms;
 
 public sealed record TrickUpdate(
     string RoomCode,

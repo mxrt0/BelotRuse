@@ -1,10 +1,9 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
 using NUnit.Framework;
 
-namespace BelotRoom.Game.Tests.Rules;
+namespace BelotRuse.Tests.Rules;
 
 [TestFixture]
 public class CardRulesTests

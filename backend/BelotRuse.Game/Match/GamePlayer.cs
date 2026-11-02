@@ -1,7 +1,6 @@
-﻿using BelotRoom.Game.Cards;
 using BelotRuse.Game.Cards;
 
-namespace BelotRoom.Game.Match;
+namespace BelotRuse.Game.Match;
 
 public sealed class GamePlayer
 {

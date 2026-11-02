@@ -1,9 +1,8 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
-using BelotRoom.Game.Announcements;
+using BelotRuse.Game.Tricks;
+using BelotRuse.Game.Announcements;
 
-namespace BelotRoom.Game.Match;
+namespace BelotRuse.Game.Match;
 
 public sealed class GameState
 {

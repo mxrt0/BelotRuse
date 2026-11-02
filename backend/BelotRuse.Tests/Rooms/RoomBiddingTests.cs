@@ -1,11 +1,11 @@
-﻿using BelotRoom.Api.Rooms;
-using BelotRoom.Game.Announcements;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Scoring;
-using BelotRoom.Game.Services;
+using BelotRuse.Api.Rooms;
+using BelotRuse.Game.Announcements;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring;
+using BelotRuse.Game.Services;
 using NUnit.Framework;
 
-namespace BelotRoom.Game.Tests.Rooms;
+namespace BelotRuse.Tests.Rooms;
 
 [TestFixture]
 public sealed class RoomBiddingTests

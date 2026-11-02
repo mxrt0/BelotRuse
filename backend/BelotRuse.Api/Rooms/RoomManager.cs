@@ -1,14 +1,13 @@
-﻿using BelotRoom.Game.Announcements;
-using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Scoring;
-using BelotRoom.Game.Services;
-using BelotRoom.Game.Tricks;
+using BelotRuse.Game.Announcements;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring;
+using BelotRuse.Game.Services;
+using BelotRuse.Game.Tricks;
 using System.Security.Cryptography;
 
-namespace BelotRoom.Api.Rooms;
+namespace BelotRuse.Api.Rooms;
 
 public sealed class RoomManager
 {

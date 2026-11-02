@@ -1,7 +1,7 @@
-﻿using BelotRoom.Game.Match;
-using BelotRoom.Game.Services;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Services;
 
-namespace BelotRoom.Game.Tests.Match;
+namespace BelotRuse.Tests.Match;
 
 public class BiddingServiceTests
 {

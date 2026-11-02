@@ -1,8 +1,8 @@
-﻿using BelotRoom.Game.Match;
-using BelotRoom.Game.Services;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Services;
 using NUnit.Framework;
 
-namespace BelotRoom.Game.Tests.Services;
+namespace BelotRuse.Tests.Services;
 
 [TestFixture]
 public sealed class BiddingAvailabilityTests

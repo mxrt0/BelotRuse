@@ -1,6 +1,6 @@
-﻿using BelotRoom.Game.Match;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Api.Rooms;
+namespace BelotRuse.Api.Rooms;
 
 public sealed record RoomPlayer(
     string ConnectionId,

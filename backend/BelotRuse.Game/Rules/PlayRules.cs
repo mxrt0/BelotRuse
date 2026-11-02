@@ -1,9 +1,8 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Tricks;
 
-namespace BelotRoom.Game.Rules;
+namespace BelotRuse.Game.Rules;
 
 public sealed class PlayRules
 {
