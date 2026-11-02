@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type {
     BiddingSnapshot,
     LegalActionsSnapshot
@@ -31,13 +31,16 @@ export default function BiddingPanel({
     onBid,
     legalActions
 }: BiddingPanelProps) {
-    const [contract, setContract] = useState("Clubs");
+    const [preferredContract, setContract] = useState("Clubs");
 
     const yourTurn = bidding.currentPlayerSeat === yourSeat;
 
     const actions = legalActions?.availableBidActions ?? [];
     const availableContracts =
         legalActions?.availableContracts ?? [];
+    const contract = availableContracts.includes(preferredContract)
+        ? preferredContract
+        : availableContracts[0] ?? preferredContract;
 
     const canBid =
         yourTurn &&
@@ -47,15 +50,6 @@ export default function BiddingPanel({
 
     const canPerform = (action: string) =>
         yourTurn && !busy && actions.includes(action);
-
-    useEffect(() => {
-        if (
-            availableContracts.length > 0 &&
-            !availableContracts.includes(contract)
-        ) {
-            setContract(availableContracts[0]);
-        }
-    }, [availableContracts, contract]);
 
     return (
         <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5 shadow-xl shadow-black/10">

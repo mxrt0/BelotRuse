@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type {
     CardDto,
@@ -28,13 +28,6 @@ interface GameTableProps {
 }
 
 const seats = ["North", "West", "South", "East"];
-
-const suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
-
-const ranks = [
-    "Seven", "Eight", "Nine", "Ten",
-    "Jack", "Queen", "King", "Ace"
-];
 
 function keyOf(card: CardDto): string {
     return `${card.suit}:${card.rank}`;
@@ -181,53 +174,34 @@ export default function GameTable({
         playableKeys.has(keyOf(selected));
 
     const completedCount = state.completedTricks.length;
-    const previousCompletedCount = useRef<number | null>(null);
+    const [previousCompletedCount, setPreviousCompletedCount] =
+        useState(completedCount);
 
-    useEffect(() => {
-    const previous = previousCompletedCount.current;
-
-    previousCompletedCount.current = completedCount;
-
-    // First render: we're restoring existing state.
-    // Do not replay old animations.
-    if (previous === null) {
-        return;
+    // Adjust local state when a new server snapshot changes the trick count.
+    // Initial snapshots establish the count without replaying old tricks.
+    if (completedCount !== previousCompletedCount) {
+        setPreviousCompletedCount(completedCount);
+        setShowCompletedTrick(completedCount > previousCompletedCount);
     }
 
-    // A new deal began, or no new trick has finished.
-    if (completedCount <= previous) {
-        setShowCompletedTrick(false);
-        return;
-    }
-
-    // The completed-trick count increased.
-    setShowCompletedTrick(true);
-
-    const timeout = window.setTimeout(() => {
-        setShowCompletedTrick(false);
-    }, 1400);
-
-    return () => window.clearTimeout(timeout);
-}, [completedCount]);
-
     useEffect(() => {
-        if (
-            selectedKey &&
-            (!game.yourHand.some(c => keyOf(c) === selectedKey) ||
-             (playing &&
-              yourTurn &&
-              !playableKeys.has(selectedKey)))
-        ) {
-            setSelectedKey(null);
-            setBelote(false);
-        }
-    }, [
-        selectedKey,
-        game.yourHand,
-        playing,
-        yourTurn,
-        legal
-    ]);
+        if (!showCompletedTrick) return;
+
+        const timeout = window.setTimeout(() => {
+            setShowCompletedTrick(false);
+        }, 1400);
+
+        return () => window.clearTimeout(timeout);
+    }, [completedCount, showCompletedTrick]);
+
+    if (
+        selectedKey &&
+        (!selected ||
+         (playing && yourTurn && !playableKeys.has(selectedKey)))
+    ) {
+        setSelectedKey(null);
+        setBelote(false);
+    }
 
     async function submitSelected() {
         if (!selected || !canPlaySelected) return;

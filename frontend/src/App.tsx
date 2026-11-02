@@ -33,24 +33,6 @@ type ConnectionStatus =
 
 const seats = ["North", "West", "South", "East"] as const;
 
-const suitSymbols: Record<string, string> = {
-    Clubs: "♣",
-    Diamonds: "♦",
-    Hearts: "♥",
-    Spades: "♠"
-};
-
-const rankSymbols: Record<string, string> = {
-    Seven: "7",
-    Eight: "8",
-    Nine: "9",
-    Ten: "10",
-    Jack: "J",
-    Queen: "Q",
-    King: "K",
-    Ace: "A"
-};
-
 function getErrorMessage(error: unknown): string {
     return error instanceof Error
         ? error.message
@@ -480,12 +462,7 @@ const dropRemaining = async (): Promise<void> => {
 
     const room = roomState?.room;
     const game = roomState?.game;
-    const bidding = roomState?.bidding;
-
-    // Before a game starts, identify the host using the
-    // saved host session and an explicit server-side flag.
-    // For now, find host ownership in the room lobby by
-    // matching the display name supplied at creation.
+    // Identify the host by the seat in the server snapshot.
     const isLobbyHost =
     room?.players.some(
         player =>
@@ -511,7 +488,7 @@ return (
                 <div className="flex items-center gap-3">
                     <span className="text-4xl text-gold-500">♠</span>
                     <span className="text-2xl font-bold tracking-tight">
-                        Belot<span className="text-gold-500">Room</span>
+                        Belot<span className="text-gold-500">Ruse</span>
                     </span>
                 </div>
 
