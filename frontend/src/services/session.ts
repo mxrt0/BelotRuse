@@ -3,17 +3,21 @@ export interface SavedSession {
     reconnectToken: string;
 }
 
-const STORAGE_KEY = "belotroom_session";
+const STORAGE_KEY = "belotruse_session";
+// Read existing sessions once so the rename preserves reconnection.
+const LEGACY_STORAGE_KEY = "belotroom_session";
 
 export function saveSession(session: SavedSession): void {
     sessionStorage.setItem(
         STORAGE_KEY,
         JSON.stringify(session)
     );
+    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
 }
 
 export function loadSession(): SavedSession | null {
-    const value = sessionStorage.getItem(STORAGE_KEY);
+    const value = sessionStorage.getItem(STORAGE_KEY) ??
+        sessionStorage.getItem(LEGACY_STORAGE_KEY);
 
     if (!value) {
         return null;
@@ -33,10 +37,12 @@ export function loadSession(): SavedSession | null {
             return null;
         }
 
-        return {
+        const session = {
             roomCode: parsed.roomCode,
             reconnectToken: parsed.reconnectToken
         };
+        saveSession(session);
+        return session;
     } catch {
         return null;
     }
@@ -44,4 +50,5 @@ export function loadSession(): SavedSession | null {
 
 export function clearSession(): void {
     sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
 }
