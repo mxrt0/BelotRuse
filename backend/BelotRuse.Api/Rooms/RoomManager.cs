@@ -250,13 +250,9 @@ public sealed class RoomManager
                 var currentPlayer = players.Single(
                     player => player.Seat == currentSeat);
 
-                var snapshot = SyncRoom(
-                    currentPlayer.ConnectionId);
+                var legalCards = _trickService.GetLegalCards(state, currentSeat);
 
-                var legalCards = snapshot.LegalActions?
-                    .PlayableCards;
-
-                if (legalCards is null || legalCards.Count == 0)
+                if (legalCards.Count == 0)
                 {
                     throw new InvalidOperationException(
                         "No legal card is available.");
@@ -267,8 +263,8 @@ public sealed class RoomManager
                 SubmitCard(
                     currentPlayer.ConnectionId,
                     new CardPlayRequest(
-                        card.Suit,
-                        card.Rank));
+                        card.Suit.ToString(),
+                        card.Rank.ToString()));
             }
         }
     }
@@ -841,7 +837,8 @@ public sealed class RoomManager
                 AvailableBidActions: availableBids.Actions,
                 AvailableContracts: availableBids.Contracts,
                 AvailableAnnouncements: availableAnnouncements,
-                CanDropRemaining: _dropCardsService.CanDrop(state, player.Seat));
+                CanDropRemaining: _rooms[code].All(p => p.IsConnected) &&
+                    _dropCardsService.CanDrop(state, player.Seat));
 
             var privateGame = CreateGameSnapshot(
                 code,

@@ -172,6 +172,7 @@ public sealed class BelotHub : Hub
         {
             await Clients.Group(room.Code)
                 .SendAsync("RoomUpdated", room);
+            await PublishRoomChanged(room.Code);
         }
 
         await base.OnDisconnectedAsync(exception);
@@ -325,13 +326,18 @@ public sealed class BelotHub : Hub
     public async Task DropRemaining()
     {
         var connectionId = Context.ConnectionId;
+        string roomCode;
+        try
+        {
+            roomCode = _rooms.SyncRoom(connectionId).Room.Code;
+            _rooms.DropRemaining(connectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
 
-        var room = _rooms.SyncRoom(connectionId);
-        var roomCode = room.Room.Code;
-
-        _rooms.DropRemaining(connectionId);
-
-       await PublishRoomChanged(roomCode);
+        await PublishRoomChanged(roomCode);
     }
 
     public GameSnapshot GetMyGame()

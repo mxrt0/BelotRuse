@@ -39,6 +39,9 @@ builder.Services.AddSingleton<RuseScoringOptions>();
 builder.Services.AddSingleton<IScoringRules, RuseScoringRules>();
 builder.Services.AddSingleton<ScoringService>();
 builder.Services.AddSingleton<DropCardsService>();
+builder.Services.AddSingleton<IDropSimulation, DropSimulation>();
+builder.Services.AddSingleton<DropProofSolver>();
+builder.Services.AddSingleton<DropAnnouncementGuard>();
 
 builder.Services.AddSingleton<RoomManager>();
 
