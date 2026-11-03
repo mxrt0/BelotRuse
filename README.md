@@ -37,6 +37,18 @@ Open that address in four separate tabs, create a room, and join with its code.
 Each tab keeps its own player session. The host starts the match once all four
 players are connected.
 
+## Automatic finish
+
+The drop-cards action is available at the start of a trick after the first trick
+has finished, with all four players connected. It requires proof that the current
+player wins every remaining trick regardless of legal play order. This supports
+suit contracts, No Trump, and All Trump, including mixed-suit hands.
+
+Dropping is blocked while an undeclared belote pair remains in a player's hand.
+Automatic completion uses the normal card-play and scoring rules. The proof
+search is bounded; if it cannot establish a guarantee within its limit, play
+continues normally.
+
 ## Verify
 
 From the repository root:
