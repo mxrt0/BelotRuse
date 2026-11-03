@@ -43,8 +43,16 @@ public sealed class DropProofSolver
                 nameof(maximumPositions));
         }
 
-        if (original.Phase != GamePhase.Playing ||
+        if (original.Phase != GamePhase.Playing || original.Contract is null ||
             original.CurrentPlayerSeat != claimant)
+        {
+            return false;
+        }
+
+        var player = original.Players.SingleOrDefault(player => player.Seat == claimant);
+        if (player is null || player.Hand.Count == 0 ||
+            original.Players.Count != 4 ||
+            original.Players.Any(other => other.Hand.Count != player.Hand.Count))
         {
             return false;
         }

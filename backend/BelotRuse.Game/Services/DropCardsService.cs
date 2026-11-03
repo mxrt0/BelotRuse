@@ -1,11 +1,33 @@
 
 using BelotRuse.Game.Cards;
 using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using System.Runtime.CompilerServices;
 
 namespace BelotRuse.Game.Services;
 
 public sealed class DropCardsService
 {
+    private readonly DropProofSolver _solver;
+    private readonly DropAnnouncementGuard _announcements;
+    private readonly DropSimulation _positions = new();
+    private readonly ConditionalWeakTable<GameState, CachedProof> _proofs = new();
+
+    public DropCardsService()
+        : this(new DropProofSolver(new DropSimulation()), new DropAnnouncementGuard()) { }
+
+    public DropCardsService(DropProofSolver solver, DropAnnouncementGuard announcements)
+    {
+        _solver = solver ?? throw new ArgumentNullException(nameof(solver));
+        _announcements = announcements ?? throw new ArgumentNullException(nameof(announcements));
+    }
+
+    private sealed class CachedProof
+    {
+        public string? Position { get; set; }
+        public bool CanDrop { get; set; }
+    }
+
     private static readonly Rank[] TrumpStrength =
     [
         Rank.Jack,
@@ -38,10 +60,7 @@ public sealed class DropCardsService
             return false;
         }
 
-        if (state.Contract is null ||
-            !Enum.TryParse<Suit>(
-                state.Contract.Value.ToString(),
-                out var trumpSuit))
+        if (!_announcements.CanAutomaticallyFinish(state))
         {
             return false;
         }
@@ -66,10 +85,25 @@ public sealed class DropCardsService
             .SelectMany(other => other.Hand)
             .ToArray();
 
-        return CanProveTrumpSweep(
-            player.Hand.ToArray(),
-            otherCards,
-            trumpSuit);
+        var trumpSuit = CardRules.GetTrumpSuit(state.Contract!.Value);
+        if (trumpSuit is { } trump &&
+            CanProveTrumpSweep(player.Hand, otherCards, trump))
+        {
+            return true;
+        }
+
+        // Cache repeated private snapshots, but invalidate after any card changes.
+        var proof = _proofs.GetOrCreateValue(state);
+        var position = _positions.GetPositionKey(state);
+        lock (proof)
+        {
+            if (proof.Position != position)
+            {
+                proof.CanDrop = _solver.CanGuaranteeEveryTrick(state, seat, 10_000);
+                proof.Position = position;
+            }
+            return proof.CanDrop;
+        }
     }
 
     public bool CanProveTrumpSweep(

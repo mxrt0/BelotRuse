@@ -71,6 +71,41 @@ public sealed class GameState
         return _players.Single(player => player.Seat == seat);
     }
 
+    internal GameState CloneForSimulation()
+    {
+        var players = _players.Select(player =>
+        {
+            var copy = new GamePlayer(player.Id, player.DisplayName, player.Seat);
+            foreach (var card in player.Hand) copy.AddCard(card);
+            return copy;
+        }).ToArray();
+
+        var clone = new GameState(players, DealerSeat, _undealtCards)
+        {
+            CurrentPlayerSeat = CurrentPlayerSeat,
+            Phase = Phase,
+            HighestBid = HighestBid,
+            HighestBidderSeat = HighestBidderSeat,
+            Contract = Contract,
+            ContractOwnerSeat = ContractOwnerSeat,
+            ContractMultiplier = ContractMultiplier,
+            ConsecutivePasses = ConsecutivePasses
+        };
+
+        // Archived tricks and announcement records are never mutated by play.
+        clone._completedTricks.AddRange(_completedTricks);
+        clone._announcementClaims.AddRange(_announcementClaims);
+        clone._beloteDeclarations.AddRange(_beloteDeclarations);
+
+        if (CurrentTrick is { } trick)
+        {
+            clone.CurrentTrick = new Trick(trick.LeaderSeat);
+            foreach (var play in trick.Plays) clone.CurrentTrick.AddPlay(play);
+        }
+
+        return clone;
+    }
+
     internal Card DrawNextCard()
     {
         if (_undealtCards.Count == 0)

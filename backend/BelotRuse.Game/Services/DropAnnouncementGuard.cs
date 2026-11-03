@@ -1,5 +1,6 @@
 using BelotRuse.Game.Cards;
 using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
 
 namespace BelotRuse.Game.Services;
 
@@ -35,25 +36,15 @@ public sealed class DropAnnouncementGuard
             return true;
         }
 
-        if (state.Contract == ContractType.AllTrump)
-        {
-            return !state.Players
-                .SelectMany(player => player.Hand)
-                .Any(card =>
-                    card.Rank is Rank.King or Rank.Queen);
-        }
+        // Automatic play must not silently consume an optional belote claim.
+        var suits = state.Contract == ContractType.AllTrump
+            ? Enum.GetValues<Suit>()
+            : new[] { CardRules.GetTrumpSuit(state.Contract.Value)!.Value };
 
-        if (!Enum.TryParse<Suit>(
-            state.Contract.Value.ToString(),
-            out var trumpSuit))
-        {
-            return false;
-        }
-
-        return !state.Players
-            .SelectMany(player => player.Hand)
-            .Any(card =>
-                card.Suit == trumpSuit &&
-                card.Rank is Rank.King or Rank.Queen);
+        return !state.Players.Any(player => suits.Any(suit =>
+            player.Hand.Contains(new Card(suit, Rank.King)) &&
+            player.Hand.Contains(new Card(suit, Rank.Queen)) &&
+            !state.BeloteDeclarations.Any(declaration =>
+                declaration.Seat == player.Seat && declaration.Suit == suit)));
     }
 }
