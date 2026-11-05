@@ -9,6 +9,8 @@ import {
 
 import type {
     AvailableAnnouncement,
+    PlayerCallout,
+    VisibleCallout,
     RoomChanged,
     RoomSession,
     RoomSyncSnapshot
@@ -21,6 +23,7 @@ import {
 } from "./services/session";
 
 import GameTable from "./components/GameTable";
+import { calloutText } from "./services/callouts";
 import type { CardDto } from "./types/game";
 
 const API_URL = import.meta.env.VITE_API_URL as string;
@@ -53,6 +56,7 @@ function App() {
         useState<RoomSyncSnapshot | null>(null);
 
     const [displayName, setDisplayName] = useState("");
+    const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
     const [roomCodeInput, setRoomCodeInput] = useState("");
 
     const [busy, setBusy] = useState(false);
@@ -128,6 +132,25 @@ function App() {
             .build();
 
         connectionRef.current = connection;
+        const calloutTimers = new Set<number>();
+
+        connection.on("PlayerCalled", (call: PlayerCallout) => {
+            if (disposed || call.roomCode !== roomCodeRef.current) return;
+            const text = calloutText(call);
+            if (!text) return;
+            const id = crypto.randomUUID();
+            const announcementKinds = ["Sequence", "FourOfAKind", "Belote"];
+            setCallouts(previous => [
+                ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
+                    (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
+                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, text }
+            ].slice(-12));
+            const timer = window.setTimeout(() => {
+                calloutTimers.delete(timer);
+                setCallouts(previous => previous.filter(item => item.id !== id));
+            }, 4000);
+            calloutTimers.add(timer);
+        });
 
         const restoreSession = async () => {
             const saved = loadSession();
@@ -173,6 +196,7 @@ function App() {
         });
 
         connection.on("RoomClosed", () => {
+            setCallouts([]);
             clearSession();
             roomCodeRef.current = null;
             versionRef.current = -1;
@@ -181,6 +205,7 @@ function App() {
         });
 
         connection.onreconnecting(() => {
+            setCallouts([]);
             if (!disposed) {
                 setStatus("reconnecting");
             }
@@ -229,6 +254,7 @@ function App() {
 
         return () => {
             disposed = true;
+            for (const timer of calloutTimers) window.clearTimeout(timer);
 
             if (connectionRef.current === connection) {
                 connectionRef.current = null;
@@ -405,27 +431,47 @@ const playCard = async (
 };
 
 const declareAnnouncement = async (
-    announcement: AvailableAnnouncement
-): Promise<void> => {
-    if (busy) return;
+    announcements: AvailableAnnouncement[]
+): Promise<boolean> => {
+    if (busy) return false;
 
     setBusy(true);
     setError(null);
 
     try {
-        await invoke("DeclareAnnouncement", {
-            kind: announcement.kind,
-            suit: announcement.suit,
-            startingRank: announcement.startingRank,
-            rank: announcement.rank
-        });
+        for (const announcement of announcements) {
+            await invoke("DeclareAnnouncement", {
+                kind: announcement.kind,
+                suit: announcement.suit,
+                startingRank: announcement.startingRank,
+                rank: announcement.rank
+            });
+        }
 
         await syncRoom();
+        return true;
     } catch (err) {
         setError(getErrorMessage(err));
+        await syncRoom();
+        return false;
     } finally {
         setBusy(false);
     }
+};
+
+const cutDeck = async (position: number): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    setError(null);
+    try {
+        await invoke("CutDeck", position);
+        await syncRoom();
+        return true;
+    } catch (err) {
+        setError(getErrorMessage(err));
+        await syncRoom();
+        return false;
+    } finally { setBusy(false); }
 };
 
 const nextDeal = async (): Promise<void> => {
@@ -484,7 +530,7 @@ return (
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-7">
             {/* Header */}
-            <header className="flex h-20 items-center justify-between border-b border-[#29463b]">
+            <header className={`flex items-center justify-between border-b border-[#29463b] ${game ? "h-12" : "h-20"}`}>
                 <div className="flex items-center gap-3">
                     <span className="text-4xl text-gold-500">♠</span>
                     <span className="text-2xl font-bold tracking-tight">
@@ -614,18 +660,18 @@ return (
                 </section>
             ) : (
                 /* Room screen */
-                <section className="py-10 sm:py-14">
-                    <div className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                <section className={game ? "py-3" : "py-10 sm:py-14"}>
+                    <div className={game ? "mb-3 flex items-center justify-between gap-3" : "mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-center"}>
                         <div>
-                            <p className="mb-2 text-xs font-bold tracking-[0.25em] text-gold-500">
+                            <p className={game ? "hidden" : "mb-2 text-xs font-bold tracking-[0.25em] text-gold-500"}>
                                 PRIVATE ROOM
                             </p>
 
-                            <h1 className="font-mono text-4xl font-extrabold tracking-[0.15em] sm:text-5xl">
+                            <h1 className={game ? "font-mono text-xs tracking-widest text-muted" : "font-mono text-4xl font-extrabold tracking-[0.15em] sm:text-5xl"}>
                                 {room.code}
                             </h1>
 
-                            <p className="mt-3 text-sm text-muted">
+                            <p className={game ? "hidden" : "mt-3 text-sm text-muted"}>
                                 {room.players.length}/4 players
                                 <span className="mx-2 text-felt-700">
                                     |
@@ -636,7 +682,7 @@ return (
                             </p>
                         </div>
 
-                        <div className="flex gap-3">
+                        <div className={game ? "flex gap-2 [&>button]:px-3 [&>button]:py-1.5 [&>button]:text-xs" : "flex gap-3"}>
                             <button
                                 type="button"
                                 onClick={() =>
@@ -660,26 +706,21 @@ return (
                                 Leave room
                             </button>
 
-                            <button
-                                type="button"
-                                onClick={() => void syncRoom()}
-                                disabled={status !== "connected" || busy}
-                                className="rounded-lg border border-[#365447] bg-[#21372c] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#304d3c] disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                Resync
-                            </button>
+
                         </div>
                     </div>
 
                     {game ? (
     <GameTable
         state={roomState!}
+        callouts={callouts}
         busy={busy || status !== "connected"}
         onBid={submitBid}
         onPlayCard={playCard}
         onAnnounce={declareAnnouncement}
         onNextDeal={nextDeal}
         onDropRemaining={dropRemaining}
+        onCutDeck={cutDeck}
     />
 ) : (
     <section className="mx-auto max-w-2xl rounded-2xl border border-felt-700 bg-felt-800 p-6 sm:p-8">

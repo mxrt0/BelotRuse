@@ -28,6 +28,9 @@ export interface GamePlayerInfo {
 }
 
 export interface GameSnapshot {
+    actionDeadlineUtc: string | null;
+    serverTimeUtc: string;
+    actionDurationSeconds: number;
     roomCode: string;
     yourSeat: string;
     phase: string;
@@ -48,6 +51,8 @@ export interface BiddingSnapshot {
     consecutivePasses: number;
     contract: string | null;
     contractOwnerSeat: string | null;
+    contraSeat: string | null;
+    recontraSeat: string | null;
 }
 
 export interface PlayedCardInfo {
@@ -119,6 +124,22 @@ export interface RoomSyncSnapshot {
 export interface RoomChanged {
     roomCode: string;
     version: number;
+}
+
+export interface PlayerCallout {
+    roomCode: string;
+    seat: string;
+    kind: string;
+    contract?: string | null;
+    cardCount?: number | null;
+}
+
+export interface VisibleCallout {
+    id: string;
+    roomCode: string;
+    seat: string;
+    text: string;
+    kind: string;
 }
 
 export interface AvailableAnnouncement {

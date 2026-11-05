@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { RoomSyncSnapshot } from "../types/game";
+import SuitIcon from "./SuitIcon";
 
 const contracts: Record<string, { symbol: string; label: string }> = {
     Clubs: { symbol: "♣", label: "Clubs" },
@@ -45,7 +46,6 @@ export default function DealResultsPanel({ state, busy, onNextDeal }: {
     const raw = [deal.northSouthRawPoints, deal.westEastRawPoints];
     const deltas = [deal.northSouthDelta, deal.westEastDelta];
     const penalties = [deal.northSouthKertikPenalty, deal.westEastKertikPenalty];
-    const totals = [state.matchScore?.northSouthScore ?? 0, state.matchScore?.westEastScore ?? 0];
     const contract = contracts[state.bidding?.contract ?? ""];
     const host = state.room.players.some(p => p.seat === state.yourSeat && p.isHost);
     const winner = state.matchScore?.matchWinner;
@@ -61,7 +61,7 @@ export default function DealResultsPanel({ state, busy, onNextDeal }: {
             <header className="relative overflow-hidden border-b border-[#e5be78]/20 bg-[radial-gradient(ellipse_at_top,#294b38,transparent_80%)] px-5 py-7 text-center sm:py-9">
                 <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#9dbbac]">{winner ? "Match complete" : "Deal complete"}</p>
                 <h2 id="deal-results-title" className="mt-3 flex flex-wrap items-center justify-center gap-3 text-2xl font-semibold sm:text-3xl">
-                    <span aria-hidden="true" className={`text-4xl ${state.bidding?.contract === "Hearts" || state.bidding?.contract === "Diamonds" ? "text-rose-300" : "text-[#f6f4eb]"}`}>{contract?.symbol}</span>
+                    <span aria-hidden="true" className={`flex h-9 items-center justify-center text-3xl leading-none ${state.bidding?.contract === "Hearts" || state.bidding?.contract === "Diamonds" ? "text-rose-300" : "text-[#f6f4eb]"}`}>{["Clubs", "Diamonds", "Hearts", "Spades"].includes(state.bidding?.contract ?? "") ? <SuitIcon suit={state.bidding!.contract!} className="h-9 w-9" /> : contract?.symbol}</span>
                     {contract?.label ?? "Deal results"}
                     <span className="text-base font-normal text-[#b4cbbd]">({deal.contractTeam === us ? "Us" : "Them"})</span>
                     {deal.contractMultiplier > 1 && <span className="rounded-full border border-[#e5be78]/35 bg-[#e5be78]/10 px-3 py-1 text-sm text-[#e5be78]">×{deal.contractMultiplier} · {deal.contractMultiplier === 4 ? "Recontra" : "Contra"}</span>}
@@ -97,7 +97,6 @@ export default function DealResultsPanel({ state, busy, onNextDeal }: {
                         <th scope="row" className="px-4 py-5 text-left text-sm font-bold uppercase tracking-wider sm:px-6">Result</th>
                         {result.map((value, index) => <td key={index} className="py-5 text-center text-3xl font-bold tabular-nums">{signed(value)}</td>)}
                     </tr>
-                    <Row label="Match score" values={teams.map(t => totals[t])} emphasis />
                 </tbody>
             </table>
 

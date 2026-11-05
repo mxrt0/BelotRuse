@@ -1,148 +1,48 @@
-import { useState } from "react";
-import type {
-    BiddingSnapshot,
-    LegalActionsSnapshot
-} from "../types/game";
+import type { BiddingSnapshot, LegalActionsSnapshot } from "../types/game";
+import SuitIcon from "./SuitIcon";
 
-interface BiddingPanelProps {
+interface Props {
     bidding: BiddingSnapshot;
     legalActions: LegalActionsSnapshot | null;
     yourSeat: string;
     busy: boolean;
-    onBid: (
-        action: "Pass" | "Bid" | "Contra" | "Recontra",
-        contract?: string
-    ) => Promise<void>;
+    onBid: (action: "Pass" | "Bid" | "Contra" | "Recontra", contract?: string) => Promise<void>;
 }
 
-const contracts = [
-    { value: "Clubs", label: "♣ Clubs" },
-    { value: "Diamonds", label: "♦ Diamonds" },
-    { value: "Hearts", label: "♥ Hearts" },
-    { value: "Spades", label: "♠ Spades" },
-    { value: "NoTrump", label: "No trump" },
-    { value: "AllTrump", label: "All trump" }
+const bids = [
+    { value: "Clubs", symbol: "♣", label: "Clubs" },
+    { value: "NoTrump", symbol: "A", label: "No trump" },
+    { value: "Diamonds", symbol: "♦", label: "Diamonds", red: true },
+    { value: "AllTrump", symbol: "J", label: "All trump", red: true },
+    { value: "Hearts", symbol: "♥", label: "Hearts", red: true },
+    { value: "Contra", symbol: "×2", label: "Contra" },
+    { value: "Spades", symbol: "♠", label: "Spades" },
+    { value: "Recontra", symbol: "×4", label: "Recontra" }
 ];
 
-export default function BiddingPanel({
-    bidding,
-    yourSeat,
-    busy,
-    onBid,
-    legalActions
-}: BiddingPanelProps) {
-    const [preferredContract, setContract] = useState("Clubs");
-
-    const yourTurn = bidding.currentPlayerSeat === yourSeat;
-
+export default function BiddingPanel({ bidding, legalActions, yourSeat, busy, onBid }: Props) {
     const actions = legalActions?.availableBidActions ?? [];
-    const availableContracts =
-        legalActions?.availableContracts ?? [];
-    const contract = availableContracts.includes(preferredContract)
-        ? preferredContract
-        : availableContracts[0] ?? preferredContract;
-
-    const canBid =
-        yourTurn &&
-        !busy &&
-        actions.includes("Bid") &&
-        availableContracts.includes(contract);
-
-    const canPerform = (action: string) =>
-        yourTurn && !busy && actions.includes(action);
-
+    const contracts = legalActions?.availableContracts ?? [];
+    const canAct = bidding.currentPlayerSeat === yourSeat && !busy;
     return (
-        <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5 shadow-xl shadow-black/10">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 className="text-lg font-bold">
-                        Bidding
-                    </h2>
-
-                    <p className="mt-1 text-sm text-muted">
-                        {yourTurn
-                            ? "It's your turn to bid."
-                            : `Waiting for ${bidding.currentPlayerSeat}...`}
-                    </p>
-                </div>
-
-                {yourTurn && (
-                    <span className="rounded-full bg-gold-500/15 px-3 py-1 text-xs font-bold text-gold-400">
-                        YOUR TURN
-                    </span>
-                )}
+        <section aria-label="Choose your bid" className="w-56 rounded-lg border-2 border-[#e5be78]/70 bg-[#17313d]/95 p-1.5 shadow-2xl sm:w-64">
+            <div className="grid grid-cols-2 gap-1">
+                {bids.map(bid => {
+                    const action = bid.value === "Contra" || bid.value === "Recontra" ? bid.value : "Bid";
+                    const allowed = canAct && actions.includes(action) && (action !== "Bid" || contracts.includes(bid.value));
+                    return <button key={bid.value} type="button" aria-label={bid.label} disabled={!allowed}
+                        onClick={() => void onBid(action, action === "Bid" ? bid.value : undefined)}
+                        className="flex h-12 cursor-pointer flex-col items-center justify-center rounded-sm bg-[#e6f0ea] text-[#17241d] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-300 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/25 sm:h-14">
+                        <span aria-hidden="true" className={`flex h-7 items-center justify-center text-3xl font-black leading-none ${allowed && bid.red ? "text-[#bd3545]" : ""}`}>
+                            {["Clubs", "Diamonds", "Hearts", "Spades"].includes(bid.value)
+                                ? <SuitIcon suit={bid.value} className="h-7 w-7" /> : bid.symbol}
+                        </span>
+                        <span className="text-[10px] font-semibold uppercase leading-3">{bid.label}</span>
+                    </button>;
+                })}
             </div>
-
-            <div className="mb-5 grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-lg bg-felt-900 p-3">
-                    <p className="mb-1 text-xs text-muted">
-                        Highest bid
-                    </p>
-                    <strong>
-                        {bidding.highestBid ?? "None"}
-                    </strong>
-                </div>
-
-                <div className="rounded-lg bg-felt-900 p-3">
-                    <p className="mb-1 text-xs text-muted">
-                        Multiplier
-                    </p>
-                    <strong>×{bidding.contractMultiplier}</strong>
-                </div>
-            </div>
-
-            <label
-                htmlFor="contract-select"
-                className="mb-2 block text-sm font-medium"
-            >
-                Choose contract
-            </label>
-
-            <select
-                id="contract-select"
-                value={contract}
-                onChange={event => setContract(event.target.value)}
-                disabled={!yourTurn || busy || !actions.includes("Bid")}
-                className="mb-4 w-full rounded-lg border border-[#365447] bg-[#0c1b17] px-4 py-3 text-white disabled:opacity-40"
-            >
-                {contracts.map(item => (
-                    <option
-                        key={item.value}
-                        value={item.value}
-                        disabled={!availableContracts.includes(item.value)}
-                    >
-                        {item.label}
-                    </option>
-                ))}
-            </select>
-
-            <button
-                type="button"
-                disabled={!canBid}
-                onClick={() => void onBid("Bid", contract)}
-                className="mb-3 w-full rounded-xl bg-[#e5be78] px-5 py-3 font-bold text-[#17241d] hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-35"
-            >
-                Bid {contract}
-            </button>
-
-            <div className="grid grid-cols-3 gap-2">
-                {(["Pass", "Contra", "Recontra"] as const).map(action => (
-                    <button
-                        key={action}
-                        type="button"
-                        disabled={!canPerform(action)}
-                        onClick={() => void onBid(action)}
-                        className="rounded-lg border border-[#365447] bg-[#21372c] px-2 py-3 text-sm font-semibold text-white hover:bg-[#304d3c] disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                        {action}
-                    </button>
-                ))}
-            </div>
-
-            <p className="mt-3 text-xs leading-5 text-muted">
-                The server validates whether each bid,
-                contra or recontra is allowed.
-            </p>
+            <button type="button" disabled={!canAct || !actions.includes("Pass")} onClick={() => void onBid("Pass")}
+                className="mt-1.5 w-full cursor-pointer rounded-sm bg-[#e5be78] py-2 text-base font-bold uppercase text-[#17241d] hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-40">Pass</button>
         </section>
     );
 }
