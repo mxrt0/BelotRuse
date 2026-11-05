@@ -16,6 +16,10 @@ public sealed record DealScore(
     int WestEastKertikPenalty,
     int HangingPointsAdded)
 {
+    public TeamScoreBreakdown? NorthSouthBreakdown { get; init; }
+    public TeamScoreBreakdown? WestEastBreakdown { get; init; }
+    public int HangingPointsAwarded { get; init; }
+
     public bool ContractMade => Outcome == ContractOutcome.Made;
 
     // Penalties are positive magnitudes; the score deltas include

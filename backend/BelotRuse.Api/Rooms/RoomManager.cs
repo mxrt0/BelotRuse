@@ -487,6 +487,9 @@ public sealed class RoomManager
             {
                 dealScore = _scoringService.Score(state);
 
+                if (dealScore.Outcome != ContractOutcome.Hanging)
+                    dealScore = dealScore with { HangingPointsAwarded = scoreboard.PendingHangingPoints };
+
                 scoreboard.Apply(dealScore);
 
                 _lastDealScores[code] = dealScore;

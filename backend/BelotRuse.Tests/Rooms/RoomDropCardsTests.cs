@@ -77,6 +77,7 @@ public sealed class RoomDropCardsTests
                 .Select(play => play.Card).Distinct().Count(), Is.EqualTo(32));
             Assert.That(_state.Players.All(player => player.Hand.Count == 0), Is.True);
             Assert.That(after.LastDealScore, Is.EqualTo(expected));
+            Assert.That(after.LastDealScore!.WestEastBreakdown!.BelotePoints, Is.EqualTo(20));
             Assert.That(after.Version, Is.EqualTo(before.Version + 28));
             Assert.That(after.LegalActions!.CanDropRemaining, Is.False);
         });
@@ -106,6 +107,82 @@ public sealed class RoomDropCardsTests
         Assert.Throws<InvalidOperationException>(() => _manager.DropRemaining("North"));
         Assert.That(_manager.SyncRoom("North").Version, Is.EqualTo(before.Version));
         Assert.That(_state.CompletedTricks, Has.Count.EqualTo(1));
+    }
+
+    [TestCase(ContractType.Hearts, 152, 10, 90)]
+    [TestCase(ContractType.NoTrump, 240, 20, 180)]
+    [TestCase(ContractType.AllTrump, 248, 10, 90)]
+    public void ResultsBreakdownReconcilesWithRawScore(
+        ContractType contract, int cards, int lastTrick, int capot)
+    {
+        var state = _simulation.Clone(_state);
+        state.Contract = contract;
+        while (state.Phase == GamePhase.Playing)
+        {
+            var seat = state.CurrentPlayerSeat;
+            _simulation.PlayCard(state, seat, _simulation.GetLegalCards(state, seat)[0]);
+        }
+        var score = new ScoringService(new RuseScoringRules()).Score(state);
+        var breakdown = score.WestEastBreakdown!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(breakdown.CardPoints, Is.EqualTo(cards));
+            Assert.That(breakdown.LastTrickPoints, Is.EqualTo(lastTrick));
+            Assert.That(breakdown.CapotPoints, Is.EqualTo(capot));
+            Assert.That(breakdown.BelotePoints, Is.Zero);
+            Assert.That(breakdown.FourAcesPoints, Is.Zero);
+            Assert.That(score.WestEastRawPoints, Is.EqualTo(cards + lastTrick + capot));
+            Assert.That(score.NorthSouthRawPoints, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void ResultsIncludePreviouslyHangingPointsAwardedToWinner()
+    {
+        var scoreboards = (Dictionary<string, MatchScoreboard>)typeof(RoomManager)
+            .GetField("_scoreboards", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(_manager)!;
+        var board = scoreboards.Values.Single();
+        board.Apply(new RuseScoringRules().AllocatePoints(
+            ContractType.Hearts, PlayerSeat.North, 1, 81, 81, null));
+        var hanging = board.PendingHangingPoints;
+        var before = board.WestEastScore;
+        Assert.That(hanging, Is.GreaterThan(0));
+        PlayFirstTrick();
+        _manager.DropRemaining("West");
+        var result = _manager.SyncRoom("West").LastDealScore!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.HangingPointsAwarded, Is.EqualTo(hanging));
+            Assert.That(board.PendingHangingPoints, Is.Zero);
+            Assert.That(board.WestEastScore - before, Is.EqualTo(result.WestEastDelta + hanging));
+        });
+    }
+
+    [Test]
+    public void FourAcesAppearSeparatelyInNoTrumpResults()
+    {
+        var state = _simulation.Clone(_state);
+        state.Contract = ContractType.NoTrump;
+        Rank[][] ranks = [[Rank.Seven, Rank.Eight], [Rank.King, Rank.Ace],
+            [Rank.Nine, Rank.Ten], [Rank.Jack, Rank.Queen]];
+        foreach (var player in state.Players)
+        {
+            player.ClearHand();
+            foreach (var suit in Enum.GetValues<Suit>())
+                foreach (var rank in ranks[(int)player.Seat])
+                    player.AddCard(new Card(suit, rank));
+        }
+        while (state.Phase == GamePhase.Playing)
+        {
+            var seat = state.CurrentPlayerSeat;
+            _simulation.PlayCard(state, seat, _simulation.GetLegalCards(state, seat)[0]);
+        }
+        var score = new ScoringService(new RuseScoringRules()).Score(state);
+        var breakdown = score.WestEastBreakdown!;
+        Assert.That(breakdown.FourAcesPoints, Is.EqualTo(400));
+        Assert.That(score.WestEastRawPoints, Is.EqualTo(breakdown.CardPoints +
+            breakdown.LastTrickPoints + breakdown.CapotPoints + breakdown.FourAcesPoints));
     }
 
     private void PlayFirstTrick()
