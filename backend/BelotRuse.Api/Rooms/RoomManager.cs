@@ -35,6 +35,9 @@ public sealed class RoomManager
     private readonly Dictionary<string, DealScore> _lastDealScores = [];
 
     private readonly Dictionary<string, List<PlayerSeat>> _trickWinners = [];
+    private readonly Dictionary<string, DateTimeOffset> _deadlines = [];
+    private readonly TimeProvider _time;
+    private readonly ActionTimingOptions _timing;
 
     public RoomManager(
         DealService dealService,
@@ -43,7 +46,9 @@ public sealed class RoomManager
         ScoringService scoringService,
         AnnouncementService announcementService,
         DropCardsService dropCardsService,
-        RuseScoringOptions scoringOptions)
+        RuseScoringOptions scoringOptions,
+        TimeProvider? timeProvider = null,
+        ActionTimingOptions? timingOptions = null)
     {
         _dealService = dealService;
         _biddingService = biddingService;
@@ -52,6 +57,10 @@ public sealed class RoomManager
         _announcementService = announcementService;
         _scoringOptions = scoringOptions;
         _dropCardsService = dropCardsService;
+        _time = timeProvider ?? TimeProvider.System;
+        _timing = timingOptions ?? new ActionTimingOptions();
+        if (_timing.CutSeconds <= 0 || _timing.TurnSeconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(timingOptions));
     }
 
     public RoomSnapshot CreateRoom(
@@ -194,9 +203,10 @@ public sealed class RoomManager
 
             var state = _dealService.CreateInitialDeal(
                 gamePlayers,
-                dealerSeat);
+                dealerSeat, requireCut: true);
 
             _games.Add(code, state);
+            SetActionDeadline(code, state);
             _scoreboards.Add(
                 code,
                 new MatchScoreboard(_scoringOptions));
@@ -208,6 +218,72 @@ public sealed class RoomManager
         }
     }
 
+
+    private void SetActionDeadline(string code, GameState state)
+    {
+        if (state.Phase is GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing)
+            _deadlines[code] = _time.GetUtcNow().AddSeconds(
+                state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds);
+        else _deadlines.Remove(code);
+    }
+
+    private void EnsureActionOnTime(string code)
+    {
+        if (_deadlines.TryGetValue(code, out var deadline) && _time.GetUtcNow() >= deadline)
+            throw new InvalidOperationException("Your action time has expired.");
+    }
+
+    public IReadOnlyDictionary<string, GameSnapshot> CutDeck(string connectionId, int position)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code) || !_games.TryGetValue(code, out var state))
+                throw new InvalidOperationException("There is no active game for this connection.");
+            EnsureActionOnTime(code);
+            var player = _rooms[code].Single(p => p.ConnectionId == connectionId);
+            return CutDeckLocked(code, state, player.Seat, position);
+        }
+    }
+
+    private IReadOnlyDictionary<string, GameSnapshot> CutDeckLocked(string code, GameState state, PlayerSeat seat, int position)
+    {
+        _dealService.CutAndDeal(state, seat, position);
+        SetActionDeadline(code, state);
+        IncrementVersion(code);
+        return CreatePrivateSnapshots(code, state);
+    }
+
+    public IReadOnlyList<TimedRoomUpdate> ProcessExpiredActions()
+    {
+        lock (_lock)
+        {
+            var updates = new List<TimedRoomUpdate>();
+            foreach (var (code, deadline) in _deadlines.ToArray())
+            {
+                if (_time.GetUtcNow() < deadline || !_games.TryGetValue(code, out var state)) continue;
+                var player = _rooms[code].Single(p => p.Seat == state.CurrentPlayerSeat);
+                PlayerCallout? callout = null;
+                switch (state.Phase)
+                {
+                    case GamePhase.Cutting:
+                        CutDeckLocked(code, state, player.Seat, RandomNumberGenerator.GetInt32(1, 32));
+                        break;
+                    case GamePhase.Bidding:
+                        callout = SubmitBidLocked(code, state, player, new BidRequest("Pass")).Callout;
+                        break;
+                    case GamePhase.Playing:
+                        var card = _trickService.GetLegalCards(state, player.Seat)[0];
+                        SubmitCardLocked(code, state, player, new CardPlayRequest(card.Suit.ToString(), card.Rank.ToString()));
+                        break;
+                    default:
+                        _deadlines.Remove(code);
+                        continue;
+                }
+                updates.Add(new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), callout));
+            }
+            return updates;
+        }
+    }
 
     public void DropRemaining(string connectionId)
     {
@@ -313,9 +389,10 @@ public sealed class RoomManager
 
             var newState = _dealService.CreateInitialDeal(
                 oldState.Players.ToArray(),
-                nextDealer);
+                nextDealer, requireCut: true);
 
             _games[code] = newState;
+            SetActionDeadline(code, newState);
             _lastDealScores.Remove(code);
             _trickWinners[code].Clear();
 
@@ -327,7 +404,7 @@ public sealed class RoomManager
         }
     }
 
-    private static GameSnapshot CreateGameSnapshot(
+    private GameSnapshot CreateGameSnapshot(
     string code,
     GameState state,
     PlayerSeat viewingSeat)
@@ -355,7 +432,12 @@ public sealed class RoomManager
             DealerSeat: state.DealerSeat.ToString(),
             CurrentPlayerSeat: state.CurrentPlayerSeat.ToString(),
             Players: publicPlayers,
-            YourHand: privateHand);
+            YourHand: privateHand)
+        {
+            ActionDeadlineUtc = _deadlines.TryGetValue(code, out var deadline) ? deadline : null,
+            ServerTimeUtc = _time.GetUtcNow(),
+            ActionDurationSeconds = state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds
+        };
     }
 
     private static TrickSnapshot CreateTrickSnapshot(
@@ -438,91 +520,96 @@ public sealed class RoomManager
                     "No game is running in this room.");
             }
 
-            if (state.Phase != GamePhase.Playing)
+            var roomPlayer = _rooms[code].Single(player => player.ConnectionId == connectionId);
+            EnsureActionOnTime(code);
+            return SubmitCardLocked(code, state, roomPlayer, request);
+        }
+    }
+
+    private CardPlaySubmissionResult SubmitCardLocked(string code, GameState state, RoomPlayer roomPlayer, CardPlayRequest request)
+    {
+        if (state.Phase != GamePhase.Playing)
+        {
+            throw new InvalidOperationException(
+                "Cards can only be played during the Playing phase.");
+        }
+
+        var card = ParseCard(request);
+
+        var result = _trickService.PlayCard(
+            state,
+            roomPlayer.Seat,
+            card,
+            request.AnnounceBelote);
+
+        TrickSnapshot? currentTrick = null;
+        TrickSnapshot? completedTrick = null;
+
+        if (state.CurrentTrick is { } activeTrick)
+        {
+            currentTrick = CreateTrickSnapshot(activeTrick.Plays);
+        }
+
+        if (result.TrickCompleted)
+        {
+            if (result.TrickWinner is not PlayerSeat winner)
             {
                 throw new InvalidOperationException(
-                    "Cards can only be played during the Playing phase.");
+                    "Completed trick has no winner.");
             }
 
-            var roomPlayer = _rooms[code].Single(
-                player => player.ConnectionId == connectionId);
+            _trickWinners[code].Add(winner);
 
-            var card = ParseCard(request);
+            var finishedTrick = state.CompletedTricks[^1];
 
-            var result = _trickService.PlayCard(
-                state,
-                roomPlayer.Seat,
-                card,
-                request.AnnounceBelote);
-
-            TrickSnapshot? currentTrick = null;
-            TrickSnapshot? completedTrick = null;
-
-            if (state.CurrentTrick is { } activeTrick)
-            {
-                currentTrick = CreateTrickSnapshot(activeTrick.Plays);
-            }
-
-            if (result.TrickCompleted)
-            {
-                if (result.TrickWinner is not PlayerSeat winner)
-                {
-                    throw new InvalidOperationException(
-                        "Completed trick has no winner.");
-                }
-
-                _trickWinners[code].Add(winner);
-
-                var finishedTrick = state.CompletedTricks[^1];
-
-                completedTrick = CreateTrickSnapshot(
-                    finishedTrick.Plays,
-                    winner);
-            }
-
-            var scoreboard = _scoreboards[code];
-            DealScore? dealScore = null;
-
-            if (result.DealCompleted)
-            {
-                dealScore = _scoringService.Score(state);
-
-                if (dealScore.Outcome != ContractOutcome.Hanging)
-                    dealScore = dealScore with { HangingPointsAwarded = scoreboard.PendingHangingPoints };
-
-                scoreboard.Apply(dealScore);
-
-                _lastDealScores[code] = dealScore;
-            }
-
-            var publicUpdate = new TrickUpdate(
-                RoomCode: code,
-                Phase: state.Phase.ToString(),
-                CurrentPlayerSeat: state.CurrentPlayerSeat.ToString(),
-                LastPlay: new PlayedCardInfo(
-                    roomPlayer.Seat.ToString(),
-                    new CardDto(
-                        card.Suit.ToString(),
-                        card.Rank.ToString())),
-                CurrentTrick: currentTrick,
-                CompletedTrick: completedTrick,
-                CompletedTrickCount: state.CompletedTricks.Count,
-                DealCompleted: result.DealCompleted,
-                DealScore: dealScore,
-                MatchScore: CreateMatchScoreSnapshot(scoreboard),
-                BeloteAnnounced: request.AnnounceBelote);
-
-            var privateSnapshot = CreateGameSnapshot(
-                code,
-                state,
-                roomPlayer.Seat);
-
-            IncrementVersion(code);
-
-            return new CardPlaySubmissionResult(
-                publicUpdate,
-                privateSnapshot);
+            completedTrick = CreateTrickSnapshot(
+                finishedTrick.Plays,
+                winner);
         }
+
+        var scoreboard = _scoreboards[code];
+        DealScore? dealScore = null;
+
+        if (result.DealCompleted)
+        {
+            dealScore = _scoringService.Score(state);
+
+            if (dealScore.Outcome != ContractOutcome.Hanging)
+                dealScore = dealScore with { HangingPointsAwarded = scoreboard.PendingHangingPoints };
+
+            scoreboard.Apply(dealScore);
+
+            _lastDealScores[code] = dealScore;
+        }
+
+        var publicUpdate = new TrickUpdate(
+            RoomCode: code,
+            Phase: state.Phase.ToString(),
+            CurrentPlayerSeat: state.CurrentPlayerSeat.ToString(),
+            LastPlay: new PlayedCardInfo(
+                roomPlayer.Seat.ToString(),
+                new CardDto(
+                    card.Suit.ToString(),
+                    card.Rank.ToString())),
+            CurrentTrick: currentTrick,
+            CompletedTrick: completedTrick,
+            CompletedTrickCount: state.CompletedTricks.Count,
+            DealCompleted: result.DealCompleted,
+            DealScore: dealScore,
+            MatchScore: CreateMatchScoreSnapshot(scoreboard),
+            BeloteAnnounced: request.AnnounceBelote);
+
+        SetActionDeadline(code, state);
+        var privateSnapshot = CreateGameSnapshot(
+            code,
+            state,
+            roomPlayer.Seat);
+
+        IncrementVersion(code);
+
+        return new CardPlaySubmissionResult(
+            publicUpdate,
+            privateSnapshot);
     }
 
     public BidSubmissionResult SubmitBid(
@@ -548,70 +635,81 @@ public sealed class RoomManager
             var roomPlayer = _rooms[code].Single(
                 player => player.ConnectionId == connectionId);
 
-            if (state.Phase != GamePhase.Bidding)
-            {
+            EnsureActionOnTime(code);
+            return SubmitBidLocked(code, state, roomPlayer, request);
+        }
+    }
+
+    private BidSubmissionResult SubmitBidLocked(string code, GameState state, RoomPlayer roomPlayer, BidRequest request)
+    {
+        if (state.Phase != GamePhase.Bidding)
+        {
+            throw new InvalidOperationException(
+                "The game is not in the bidding phase.");
+        }
+
+        var action = ParseBidAction(request);
+
+        var result = _biddingService.SubmitAction(
+            state,
+            roomPlayer.Seat,
+            action);
+
+        GameState updatedState = state;
+
+        switch (result.Outcome)
+        {
+            case BiddingOutcome.InProgress:
+                break;
+
+            case BiddingOutcome.ContractAccepted:
+                break;
+
+            case BiddingOutcome.RedealRequired:
+                {
+                    var nextDealer = result.NextDealerSeat
+                        ?? throw new InvalidOperationException(
+                            "The bidding service did not provide a new dealer.");
+
+                    updatedState = _dealService.CreateInitialDeal(
+                        state.Players.ToArray(),
+                        nextDealer, requireCut: true);
+
+                    _games[code] = updatedState;
+                    _trickWinners[code].Clear();
+                    break;
+                }
+
+            default:
                 throw new InvalidOperationException(
-                    "The game is not in the bidding phase.");
-            }
+                    "Unknown bidding outcome.");
+        }
 
-            var action = ParseBidAction(request);
+        var publicSnapshot = CreateBiddingSnapshot(
+            code,
+            updatedState);
 
-            var result = _biddingService.SubmitAction(
-                state,
-                roomPlayer.Seat,
-                action);
+        SetActionDeadline(code, updatedState);
+        IReadOnlyDictionary<string, GameSnapshot>? privateSnapshots = null;
 
-            GameState updatedState = state;
-
-            switch (result.Outcome)
-            {
-                case BiddingOutcome.InProgress:
-                    break;
-
-                case BiddingOutcome.ContractAccepted:
-                    break;
-
-                case BiddingOutcome.RedealRequired:
-                    {
-                        var nextDealer = result.NextDealerSeat
-                            ?? throw new InvalidOperationException(
-                                "The bidding service did not provide a new dealer.");
-
-                        updatedState = _dealService.CreateInitialDeal(
-                            state.Players.ToArray(),
-                            nextDealer);
-
-                        _games[code] = updatedState;
-                        _trickWinners[code].Clear();
-                        break;
-                    }
-
-                default:
-                    throw new InvalidOperationException(
-                        "Unknown bidding outcome.");
-            }
-
-            var publicSnapshot = CreateBiddingSnapshot(
+        if (result.Outcome is
+            BiddingOutcome.ContractAccepted or
+            BiddingOutcome.RedealRequired)
+        {
+            privateSnapshots = CreatePrivateSnapshots(
                 code,
                 updatedState);
-
-            IReadOnlyDictionary<string, GameSnapshot>? privateSnapshots = null;
-
-            if (result.Outcome is
-                BiddingOutcome.ContractAccepted or
-                BiddingOutcome.RedealRequired)
-            {
-                privateSnapshots = CreatePrivateSnapshots(
-                    code,
-                    updatedState);
-            }
-
-            IncrementVersion(code);
-
-            return new BidSubmissionResult(
-                publicSnapshot,
-                privateSnapshots);
         }
+
+        IncrementVersion(code);
+
+        return new BidSubmissionResult(
+            publicSnapshot,
+            privateSnapshots)
+        {
+            Callout = new PlayerCallout(code, roomPlayer.Seat.ToString(),
+                action.Type.ToString(), action.Contract?.ToString())
+        };
     }
 
     public AnnouncementUpdate SubmitAnnouncement(
@@ -649,6 +747,7 @@ public sealed class RoomManager
                     "Announcement kind is required.");
             }
 
+            EnsureActionOnTime(code);
             switch (request.Kind.Trim().ToLowerInvariant())
             {
                 case "sequence":
@@ -715,7 +814,11 @@ public sealed class RoomManager
             ContractMultiplier: state.ContractMultiplier,
             ConsecutivePasses: state.ConsecutivePasses,
             Contract: state.Contract?.ToString(),
-            ContractOwnerSeat: state.ContractOwnerSeat?.ToString());
+            ContractOwnerSeat: state.ContractOwnerSeat?.ToString())
+        {
+            ContraSeat = state.ContraSeat?.ToString(),
+            RecontraSeat = state.RecontraSeat?.ToString()
+        };
     }
 
     public RoomSnapshot GetSnapshot(string code)
@@ -744,6 +847,7 @@ public sealed class RoomManager
             {
                 _scoreboards.Remove(code);
                 _lastDealScores.Remove(code);
+                _deadlines.Remove(code);
                 // Temporary policy: closing any seat closes an active game.
                 foreach (var player in players)
                 {

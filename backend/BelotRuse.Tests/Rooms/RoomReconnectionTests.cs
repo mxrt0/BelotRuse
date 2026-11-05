@@ -49,7 +49,7 @@ public sealed class RoomReconnectionTests
         _manager.JoinRoom(South, _roomCode, "South");
         _manager.JoinRoom(East, _roomCode, "East");
 
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
     }
 
     [Test]

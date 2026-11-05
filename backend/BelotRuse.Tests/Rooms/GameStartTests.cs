@@ -52,7 +52,7 @@ public sealed class GameStartTests
     [Test]
     public void HostCanStartFullRoom()
     {
-        var snapshots = _manager.StartGame("conn-1");
+        var snapshots = _manager.StartGameAfterCut("conn-1");
 
         Assert.That(snapshots, Has.Count.EqualTo(4));
 
@@ -71,7 +71,7 @@ public sealed class GameStartTests
     [Test]
     public void EachPlayerReceivesDifferentHand()
     {
-        var snapshots = _manager.StartGame("conn-1");
+        var snapshots = _manager.StartGameAfterCut("conn-1");
 
         var hands = snapshots.Values
             .SelectMany(snapshot => snapshot.YourHand)
@@ -87,7 +87,7 @@ public sealed class GameStartTests
     [Test]
     public void PrivateSnapshotContainsOnlyViewerHand()
     {
-        _manager.StartGame("conn-1");
+        _manager.StartGameAfterCut("conn-1");
 
         var snapshot = _manager.GetMyGame("conn-2");
 
@@ -104,22 +104,22 @@ public sealed class GameStartTests
     public void NonHostCannotStartGame()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            _manager.StartGame("conn-2"));
+            _manager.StartGameAfterCut("conn-2"));
     }
 
     [Test]
     public void GameCannotBeStartedTwice()
     {
-        _manager.StartGame("conn-1");
+        _manager.StartGameAfterCut("conn-1");
 
         Assert.Throws<InvalidOperationException>(() =>
-            _manager.StartGame("conn-1"));
+            _manager.StartGameAfterCut("conn-1"));
     }
 
     [Test]
     public void FifthPlayerCannotJoinStartedGame()
     {
-        _manager.StartGame("conn-1");
+        _manager.StartGameAfterCut("conn-1");
 
         Assert.Throws<InvalidOperationException>(() =>
             _manager.JoinRoom(
@@ -131,7 +131,7 @@ public sealed class GameStartTests
     [Test]
     public void ActiveGameIsClosedWhenPlayerLeaves()
     {
-        _manager.StartGame("conn-1");
+        _manager.StartGameAfterCut("conn-1");
 
         var result = _manager.LeaveRoom("conn-2");
 

@@ -58,7 +58,7 @@ public sealed class FullMatchFlowTests
         _manager.JoinRoom(South, room.Code, "South");
         _manager.JoinRoom(East, room.Code, "East");
 
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
     }
 
     [Test]
@@ -218,7 +218,7 @@ public sealed class FullMatchFlowTests
         var beforeScore = _manager.GetMatchScore(North);
         var beforeVersion = _manager.SyncRoom(North).Version;
 
-        var next = _manager.StartNextDeal(North);
+        var next = _manager.StartNextDealAfterCut(North);
 
         var after = _manager.SyncRoom(North);
         var afterScore = _manager.GetMatchScore(North);
@@ -235,7 +235,7 @@ public sealed class FullMatchFlowTests
                 Is.EqualTo("South"));
 
             Assert.That(after.Version,
-                Is.EqualTo(beforeVersion + 1));
+                Is.EqualTo(beforeVersion + 2));
 
             Assert.That(after.CompletedTricks, Is.Empty);
             Assert.That(after.CurrentTrick, Is.Null);
@@ -263,7 +263,7 @@ public sealed class FullMatchFlowTests
         AcceptContract();
         FinishDeal();
 
-        _manager.StartNextDeal(North);
+        _manager.StartNextDealAfterCut(North);
 
         // The helper reads the current turn, so it also works
         // after the dealer changes.

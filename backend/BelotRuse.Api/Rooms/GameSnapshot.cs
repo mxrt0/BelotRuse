@@ -16,4 +16,9 @@ public sealed record GameSnapshot(
     string DealerSeat,
     string CurrentPlayerSeat,
     IReadOnlyList<GamePlayerInfo> Players,
-    IReadOnlyList<CardDto> YourHand);
+    IReadOnlyList<CardDto> YourHand)
+{
+    public DateTimeOffset? ActionDeadlineUtc { get; init; }
+    public DateTimeOffset ServerTimeUtc { get; init; }
+    public int ActionDurationSeconds { get; init; }
+}

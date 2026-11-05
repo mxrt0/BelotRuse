@@ -1,0 +1,156 @@
+using System.Reflection;
+using BelotRuse.Api.Rooms;
+using BelotRuse.Game.Announcements;
+using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring;
+using BelotRuse.Game.Services;
+
+namespace BelotRuse.Tests.Rooms;
+
+[TestFixture]
+public sealed class CuttingAndTimerTests
+{
+    private FakeClock _clock = null!;
+    private RoomManager _rooms = null!;
+    private string _code = null!;
+    private GameState State => ((Dictionary<string, GameState>)typeof(RoomManager)
+        .GetField("_games", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(_rooms)!)[_code];
+
+    [SetUp]
+    public void SetUp()
+    {
+        _clock = new FakeClock();
+        var deals = new DealService();
+        var announcements = new AnnouncementService();
+        _rooms = new RoomManager(deals, new BiddingService(deals),
+            new TrickService(new PlayRules(), announcements),
+            new ScoringService(new RuseScoringRules(), announcements),
+            announcements, new DropCardsService(), new RuseScoringOptions(), _clock);
+        _code = _rooms.CreateRoom("North", "North").Code;
+        foreach (var seat in new[] { "West", "South", "East" }) _rooms.JoinRoom(seat, _code, seat);
+        _rooms.StartGame("North");
+    }
+
+    [Test]
+    public void CuttingHidesEveryHandAndAppliesTheChosenDeckRotation()
+    {
+        var before = State.CloneForSimulation();
+        var original = Enumerable.Range(0, 32).Select(_ => before.DrawNextCard()).ToArray();
+        var snapshot = _rooms.SyncRoom("East");
+        Assert.That(snapshot.Game!.Phase, Is.EqualTo("Cutting"));
+        Assert.That(snapshot.Game.CurrentPlayerSeat, Is.EqualTo("East"));
+        Assert.That(snapshot.Game.Players.All(p => p.CardCount == 0), Is.True);
+        Assert.That(snapshot.Game.YourHand, Is.Empty);
+        Assert.That(snapshot.Game.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(15)));
+        Assert.Throws<InvalidOperationException>(() => _rooms.CutDeck("West", 13));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _rooms.CutDeck("East", 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _rooms.CutDeck("East", 32));
+        Assert.That(_rooms.SyncRoom("East").Version, Is.EqualTo(snapshot.Version));
+        _rooms.CutDeck("East", 13);
+        var rotated = original.Skip(13).Concat(original.Take(13)).ToArray();
+        Assert.That(State.GetPlayer(PlayerSeat.West).Hand,
+            Is.EqualTo(rotated.Take(3).Concat(rotated.Skip(12).Take(2))));
+        Assert.That(State.UndealtCardCount, Is.EqualTo(12));
+        Assert.That(_rooms.SyncRoom("West").Game!.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(30)));
+        Assert.Throws<InvalidOperationException>(() => _rooms.CutDeck("East", 16));
+    }
+
+    [Test]
+    public void ExpiredCutAndBidAreAppliedOnceAndLateRequestsAreRejected()
+    {
+        _clock.Advance(15);
+        Assert.Throws<InvalidOperationException>(() => _rooms.CutDeck("East", 8));
+        Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
+        Assert.That(State.Phase, Is.EqualTo(GamePhase.Bidding));
+        Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
+        _clock.Advance(29);
+        Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
+        _clock.Advance(1);
+        Assert.Throws<InvalidOperationException>(() => _rooms.SubmitBid("West", new BidRequest("Bid", "Clubs")));
+        var expired = _rooms.ProcessExpiredActions().Single();
+        Assert.That(expired.Callout, Is.EqualTo(new PlayerCallout(_code, "West", "Pass")));
+        Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.South));
+        Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
+    }
+
+    [Test]
+    public void DisconnectAndReconnectDoNotRestartTheActionClock()
+    {
+        _rooms.CutDeck("East", 10);
+        var deadline = _rooms.SyncRoom("West").Game!.ActionDeadlineUtc;
+        var token = _rooms.GetReconnectToken("West");
+        _clock.Advance(10);
+        _rooms.Disconnect("West");
+        _rooms.Reconnect("new-west", _code, token);
+        Assert.That(_rooms.SyncRoom("new-west").Game!.ActionDeadlineUtc, Is.EqualTo(deadline));
+        _rooms.Disconnect("new-west");
+        _clock.Advance(20);
+        Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
+        Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.South));
+    }
+
+    [Test]
+    public void AllPassTimeoutsStartAnotherCutWithoutDealingCards()
+    {
+        _rooms.CutDeck("East", 16);
+        for (var i = 0; i < 4; i++) { _clock.Advance(30); _rooms.ProcessExpiredActions(); }
+        Assert.That(State.Phase, Is.EqualTo(GamePhase.Cutting));
+        Assert.That(State.DealerSeat, Is.EqualTo(PlayerSeat.West));
+        Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.North));
+        Assert.That(State.Players.All(p => p.Hand.Count == 0), Is.True);
+    }
+
+    [Test]
+    public void AnnouncementsDoNotExtendTheClockAndTimeoutPlaysALegalCard()
+    {
+        BeginPlaying();
+        var deadline = _rooms.SyncRoom("West").Game!.ActionDeadlineUtc;
+        _clock.Advance(10);
+        _rooms.SubmitAnnouncement("West", new AnnouncementRequest("Sequence", "Hearts", "Seven", null));
+        Assert.That(_rooms.SyncRoom("West").Game!.ActionDeadlineUtc, Is.EqualTo(deadline));
+        _clock.Advance(20);
+        Assert.Throws<InvalidOperationException>(() => _rooms.SubmitCard("West", new CardPlayRequest("Hearts", "Seven")));
+        Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
+        Assert.That(State.GetPlayer(PlayerSeat.West).Hand, Has.Count.EqualTo(7));
+        Assert.That(State.AnnouncementClaims, Has.Count.EqualTo(1));
+        Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.South));
+    }
+
+    [Test]
+    public void TimeoutSkipsOptionalClaimsAndCanFinishAndScoreAnEntireDeal()
+    {
+        BeginPlaying();
+        for (var i = 0; i < 32; i++) { _clock.Advance(30); Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1)); }
+        var result = _rooms.SyncRoom("North");
+        Assert.That(result.Game!.Phase, Is.EqualTo("Scoring"));
+        Assert.That(result.Game.ActionDeadlineUtc, Is.Null);
+        Assert.That(result.CompletedTricks, Has.Count.EqualTo(8));
+        Assert.That(result.LastDealScore, Is.Not.Null);
+        Assert.That(result.Announcements, Is.Empty);
+        _clock.Advance(60);
+        Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
+        Assert.That(_rooms.SyncRoom("North").Version, Is.EqualTo(result.Version));
+    }
+
+    private void BeginPlaying()
+    {
+        _rooms.CutDeck("East", 16);
+        _rooms.SubmitBid("West", new BidRequest("Bid", "Hearts"));
+        foreach (var seat in new[] { "South", "East", "North" }) _rooms.SubmitBid(seat, new BidRequest("Pass"));
+        Suit[] suits = [Suit.Spades, Suit.Hearts, Suit.Clubs, Suit.Diamonds];
+        foreach (var player in State.Players)
+        {
+            player.ClearHand();
+            foreach (var rank in Enum.GetValues<Rank>()) player.AddCard(new Card(suits[(int)player.Seat], rank));
+        }
+    }
+
+    private sealed class FakeClock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(int seconds) => _now = _now.AddSeconds(seconds);
+    }
+}

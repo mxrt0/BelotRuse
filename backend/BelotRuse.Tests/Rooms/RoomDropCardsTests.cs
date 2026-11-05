@@ -29,7 +29,7 @@ public sealed class RoomDropCardsTests
         var room = _manager.CreateRoom("North", "North");
         foreach (var seat in new[] { "West", "South", "East" })
             _manager.JoinRoom(seat, room.Code, seat);
-        _manager.StartGame("North");
+        _manager.StartGameAfterCut("North");
         _manager.SubmitBid("West", new BidRequest("Bid", "Hearts"));
         foreach (var seat in new[] { "South", "East", "North" })
             _manager.SubmitBid(seat, new BidRequest("Pass", null));

@@ -10,4 +10,8 @@ public sealed record BiddingSnapshot(
     int ContractMultiplier,
     int ConsecutivePasses,
     string? Contract,
-    string? ContractOwnerSeat);
+    string? ContractOwnerSeat)
+{
+    public string? ContraSeat { get; init; }
+    public string? RecontraSeat { get; init; }
+}

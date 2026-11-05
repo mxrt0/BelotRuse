@@ -91,7 +91,7 @@ public sealed class RoomVersionTests
     [Test]
     public void SuccessfulBidIncrementsVersion()
     {
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
 
         var before = GetVersion();
 
@@ -105,7 +105,7 @@ public sealed class RoomVersionTests
     [Test]
     public void InvalidBidDoesNotIncrementVersion()
     {
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
 
         var before = GetVersion();
 
@@ -155,7 +155,7 @@ public sealed class RoomVersionTests
     [Test]
     public void SyncSnapshotVersionMatchesLatestRoomVersion()
     {
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
 
         _manager.SubmitBid(
             West,
@@ -256,7 +256,7 @@ public sealed class RoomVersionTests
 
     private void StartHeartsDeal()
     {
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
 
         _manager.SubmitBid(
             West,

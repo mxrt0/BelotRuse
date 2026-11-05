@@ -39,7 +39,7 @@ public sealed class RoomNextDealAndAnnouncementTests
         _manager.JoinRoom(South, _roomCode, "South");
         _manager.JoinRoom(East, _roomCode, "East");
 
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
     }
 
     // ----------------------------------------
@@ -50,7 +50,7 @@ public sealed class RoomNextDealAndAnnouncementTests
     public void CannotStartNextDealBeforeScoring()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            _manager.StartNextDeal(North));
+            _manager.StartNextDealAfterCut(North));
     }
 
     [Test]
@@ -60,7 +60,7 @@ public sealed class RoomNextDealAndAnnouncementTests
         FinishCurrentDeal();
 
         Assert.Throws<InvalidOperationException>(() =>
-            _manager.StartNextDeal(West));
+            _manager.StartNextDealAfterCut(West));
     }
 
     [Test]
@@ -69,7 +69,7 @@ public sealed class RoomNextDealAndAnnouncementTests
         AcceptHeartsContract();
         FinishCurrentDeal();
 
-        var nextDeal = _manager.StartNextDeal(North);
+        var nextDeal = _manager.StartNextDealAfterCut(North);
 
         Assert.Multiple(() =>
         {
@@ -95,7 +95,7 @@ public sealed class RoomNextDealAndAnnouncementTests
         AcceptHeartsContract();
         FinishCurrentDeal();
 
-        var result = _manager.StartNextDeal(North);
+        var result = _manager.StartNextDealAfterCut(North);
 
         Assert.That(
             result.PrivateSnapshots,
@@ -130,7 +130,7 @@ public sealed class RoomNextDealAndAnnouncementTests
 
         var before = _manager.GetMatchScore(North);
 
-        _manager.StartNextDeal(North);
+        _manager.StartNextDealAfterCut(North);
 
         var after = _manager.GetMatchScore(North);
 
@@ -160,10 +160,10 @@ public sealed class RoomNextDealAndAnnouncementTests
         AcceptHeartsContract();
         FinishCurrentDeal();
 
-        _manager.StartNextDeal(North);
+        _manager.StartNextDealAfterCut(North);
 
         Assert.Throws<InvalidOperationException>(() =>
-            _manager.StartNextDeal(North));
+            _manager.StartNextDealAfterCut(North));
     }
 
     [Test]
@@ -172,7 +172,7 @@ public sealed class RoomNextDealAndAnnouncementTests
         AcceptHeartsContract();
         FinishCurrentDeal();
 
-        var result = _manager.StartNextDeal(North);
+        var result = _manager.StartNextDealAfterCut(North);
         var bidding = result.PublicState;
 
         Assert.Multiple(() =>
@@ -192,7 +192,7 @@ public sealed class RoomNextDealAndAnnouncementTests
         AcceptHeartsContract();
         FinishCurrentDeal();
 
-        _manager.StartNextDeal(North);
+        _manager.StartNextDealAfterCut(North);
 
         // West is now the dealer. South acts first.
         var result = _manager.SubmitBid(

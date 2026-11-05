@@ -46,7 +46,7 @@ public sealed class RoomBiddingTests
         _manager.JoinRoom("conn-3", _roomCode, "South");
         _manager.JoinRoom("conn-4", _roomCode, "East");
 
-        _manager.StartGame("conn-1");
+        _manager.StartGameAfterCut("conn-1");
     }
 
     [Test]
@@ -57,6 +57,30 @@ public sealed class RoomBiddingTests
             _manager.SubmitBid(
                 "conn-1",
                 new BidRequest("Pass")));
+    }
+
+    [Test]
+    public void FinalContractCallersRemainInPrivateSnapshotsAfterReconnection()
+    {
+        var token = _manager.GetReconnectToken("conn-3");
+        var bid = _manager.SubmitBid("conn-2", new BidRequest("Bid", "Hearts"));
+        Assert.That(bid.Callout, Is.EqualTo(new PlayerCallout(_roomCode, "West", "Bid", "Hearts")));
+        var contra = _manager.SubmitBid("conn-3", new BidRequest("Contra"));
+        var recontra = _manager.SubmitBid("conn-4", new BidRequest("Recontra"));
+        Assert.That(contra.Callout, Is.EqualTo(new PlayerCallout(_roomCode, "South", "Contra")));
+        Assert.That(recontra.Callout, Is.EqualTo(new PlayerCallout(_roomCode, "East", "Recontra")));
+        foreach (var id in new[] { "conn-1", "conn-2", "conn-3" })
+            _manager.SubmitBid(id, new BidRequest("Pass"));
+        _manager.Disconnect("conn-3");
+        _manager.Reconnect("new-south", _roomCode, token);
+        var bidding = _manager.SyncRoom("new-south").Bidding!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(bidding.ContractOwnerSeat, Is.EqualTo("West"));
+            Assert.That(bidding.ContraSeat, Is.EqualTo("South"));
+            Assert.That(bidding.RecontraSeat, Is.EqualTo("East"));
+            Assert.That(bidding.ContractMultiplier, Is.EqualTo(4));
+        });
     }
 
     [Test]
@@ -74,6 +98,7 @@ public sealed class RoomBiddingTests
             Assert.That(result.PublicState.ConsecutivePasses,
                 Is.EqualTo(1));
             Assert.That(result.PrivateSnapshots, Is.Null);
+            Assert.That(result.Callout, Is.EqualTo(new PlayerCallout(_roomCode, "West", "Pass")));
         });
     }
 
@@ -139,15 +164,15 @@ public sealed class RoomBiddingTests
         Assert.Multiple(() =>
         {
             Assert.That(result.PublicState.Phase,
-                Is.EqualTo("Bidding"));
+                Is.EqualTo("Cutting"));
 
             // The old dealer was North.
             Assert.That(result.PublicState.DealerSeat,
                 Is.EqualTo("West"));
 
-            // The new dealer's next player acts first.
+            // The player before the new dealer cuts first.
             Assert.That(result.PublicState.CurrentPlayerSeat,
-                Is.EqualTo("South"));
+                Is.EqualTo("North"));
 
             Assert.That(result.PublicState.HighestBid, Is.Null);
             Assert.That(result.PublicState.ConsecutivePasses, Is.Zero);
@@ -159,7 +184,7 @@ public sealed class RoomBiddingTests
 
         Assert.That(
             privateSnapshots!.Values.All(
-                snapshot => snapshot.YourHand.Count == 5),
+                snapshot => snapshot.YourHand.Count == 0),
             Is.True);
     }
 

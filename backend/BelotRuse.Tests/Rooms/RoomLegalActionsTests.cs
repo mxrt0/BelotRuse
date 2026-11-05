@@ -43,7 +43,7 @@ public sealed class RoomLegalActionsTests
         _manager.JoinRoom(South, room.Code, "South");
         _manager.JoinRoom(East, room.Code, "East");
 
-        _manager.StartGame(North);
+        _manager.StartGameAfterCut(North);
     }
 
     private void AcceptContract()

@@ -44,6 +44,9 @@ builder.Services.AddSingleton<DropProofSolver>();
 builder.Services.AddSingleton<DropAnnouncementGuard>();
 
 builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").Get<ActionTimingOptions>() ?? new ActionTimingOptions());
+builder.Services.AddHostedService<ActionTimerService>();
 
 var app = builder.Build();
 

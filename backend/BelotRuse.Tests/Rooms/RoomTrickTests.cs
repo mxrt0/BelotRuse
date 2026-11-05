@@ -49,7 +49,7 @@ public sealed class RoomTrickTests
         _manager.JoinRoom("conn-3", room.Code, "South");
         _manager.JoinRoom("conn-4", room.Code, "East");
 
-        _manager.StartGame("conn-1");
+        _manager.StartGameAfterCut("conn-1");
 
         // West bids Hearts. Three subsequent passes accept it.
         _manager.SubmitBid(
