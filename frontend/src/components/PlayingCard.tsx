@@ -1,5 +1,6 @@
 
 import type { CardDto } from "../types/game";
+import SuitIcon from "./SuitIcon";
 
 interface PlayingCardProps {
     card: CardDto;
@@ -9,13 +10,6 @@ interface PlayingCardProps {
     small?: boolean;
     disabled?: boolean;
 }
-
-const suits: Record<string, string> = {
-    Clubs: "♣",
-    Diamonds: "♦",
-    Hearts: "♥",
-    Spades: "♠"
-};
 
 const ranks: Record<string, string> = {
     Seven: "7",
@@ -42,8 +36,8 @@ export default function PlayingCard({
     const canClick = !!onClick && playable && !disabled;
 
     const classes = [
-        "relative flex shrink-0 flex-col justify-between",
-        "rounded-xl border-2 bg-[#fff9eb] p-2",
+        "relative block shrink-0 overflow-hidden",
+        "rounded-xl border-2 bg-[#fff9eb] p-0",
         "font-bold shadow-lg shadow-black/30",
         "transition-all duration-150 select-none",
         small
@@ -64,31 +58,22 @@ export default function PlayingCard({
         disabled && playable ? "opacity-70" : ""
     ].join(" ");
 
-    const content = (
-        <>
-            <div className="flex flex-col items-start leading-none">
-                <span className={small ? "text-lg" : "text-2xl"}>
-                    {ranks[card.rank] ?? card.rank}
-                </span>
-                <span className={small ? "text-base" : "text-xl"}>
-                    {suits[card.suit] ?? card.suit}
-                </span>
-            </div>
-
-            <span
-                className={
-                    "self-end leading-none " +
-                    (small ? "text-2xl" : "text-4xl")
-                }
-            >
-                {suits[card.suit] ?? card.suit}
-            </span>
-        </>
-    );
+    const index = <>
+        <span className={`flex w-full items-center justify-center font-sans font-bold leading-none tabular-nums ${small ? "h-3.5 text-sm" : "h-5 text-xl sm:h-6 sm:text-2xl"}`}>{ranks[card.rank] ?? card.rank}</span>
+        <SuitIcon suit={card.suit} className={small ? "h-2.5 w-2.5" : "h-3 w-3 sm:h-3.5 sm:w-3.5"} />
+    </>;
+    const corner = `absolute flex flex-col items-center gap-0.5 ${small ? "w-4" : "w-6 sm:w-7"}`;
+    const content = <span aria-hidden="true" className="absolute inset-0 block">
+        <span className={`${corner} ${small ? "left-1 top-1" : "left-1.5 top-1.5 sm:left-2 sm:top-2"}`}>{index}</span>
+        <span className="absolute inset-0 flex items-center justify-center">
+            <SuitIcon suit={card.suit} className={small ? "h-5 w-5" : "h-8 w-8 sm:h-10 sm:w-10"} />
+        </span>
+        <span className={`${corner} rotate-180 ${small ? "bottom-1 right-1" : "bottom-1.5 right-1.5 sm:bottom-2 sm:right-2"}`}>{index}</span>
+    </span>;
 
     if (!onClick) {
         return (
-            <div className={classes}>
+            <div role="img" aria-label={`${card.rank} of ${card.suit}`} className={classes}>
                 {content}
             </div>
         );
