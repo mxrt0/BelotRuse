@@ -60,16 +60,20 @@ public sealed class BiddingService
                 state.HighestBid = action.Contract!.Value;
                 state.HighestBidderSeat = actingSeat;
                 state.ContractMultiplier = 1;
+                state.ContraSeat = null;
+                state.RecontraSeat = null;
                 state.ConsecutivePasses = 0;
                 break;
 
             case BidActionType.Contra:
                 state.ContractMultiplier = 2;
+                state.ContraSeat = actingSeat;
                 state.ConsecutivePasses = 0;
                 break;
 
             case BidActionType.Recontra:
                 state.ContractMultiplier = 4;
+                state.RecontraSeat = actingSeat;
                 state.ConsecutivePasses = 0;
                 break;
 

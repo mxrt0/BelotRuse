@@ -6,5 +6,6 @@ public enum GamePhase
     Bidding,
     Playing,
     Scoring,
-    Completed
+    Completed,
+    Cutting
 }

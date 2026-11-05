@@ -43,6 +43,8 @@ public sealed class GameState
     public IReadOnlyList<Trick> CompletedTricks => _completedTricksView;
 
     public int ContractMultiplier { get; internal set; } = 1;
+    public PlayerSeat? ContraSeat { get; internal set; }
+    public PlayerSeat? RecontraSeat { get; internal set; }
 
     public int ConsecutivePasses { get; internal set; }
 
@@ -89,6 +91,8 @@ public sealed class GameState
             Contract = Contract,
             ContractOwnerSeat = ContractOwnerSeat,
             ContractMultiplier = ContractMultiplier,
+            ContraSeat = ContraSeat,
+            RecontraSeat = RecontraSeat,
             ConsecutivePasses = ConsecutivePasses
         };
 
@@ -115,6 +119,13 @@ public sealed class GameState
         }
 
         return _undealtCards.Dequeue();
+    }
+
+    internal void CutUndealtDeck(int position)
+    {
+        if (position < 1 || position >= _undealtCards.Count)
+            throw new ArgumentOutOfRangeException(nameof(position), "Choose a cut inside the deck.");
+        for (var i = 0; i < position; i++) _undealtCards.Enqueue(_undealtCards.Dequeue());
     }
 
     internal void DiscardDeal()
