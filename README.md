@@ -37,6 +37,21 @@ Open that address in four separate tabs, create a room, and join with its code.
 Each tab keeps its own player session. The host starts the match once all four
 players are connected.
 
+## Cutting and turn timers
+
+Every deal starts with a face-down deck. The player immediately before the
+dealer in turn order clicks a card to cut it; no hands are revealed until the
+cut is accepted. An all-pass redeal also starts with a fresh cut.
+
+The server allows 15 seconds for a cut and 30 seconds for each bidding or playing
+turn. On timeout it cuts at a random valid position, passes, or plays the first
+legal card without claiming optional announcements. Declaring a combination does
+not extend the turn. The clock continues through disconnection and resumes from
+the same deadline after reconnection. Deal results wait for the host as before.
+
+Durations can be configured with `ActionTiming:CutSeconds` and
+`ActionTiming:TurnSeconds` in the backend configuration.
+
 ## Automatic finish
 
 The drop-cards action is available at the start of a trick after the first trick
