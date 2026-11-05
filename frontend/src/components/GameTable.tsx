@@ -12,6 +12,7 @@ import BiddingPanel from "./BiddingPanel";
 
 import type { AvailableAnnouncement } from "../types/game";
 import AnnouncementPanel from "./AnnouncementPanel";
+import DealResultsPanel from "./DealResultsPanel";
 
 type BidAction = "Pass" | "Bid" | "Contra" | "Recontra";
 
@@ -223,9 +224,6 @@ export default function GameTable({
             ? lastTrick
             : null;
 
-    const isHost = state.room.players.some(
-        p => p.seat === state.yourSeat && p.isHost
-    );
 
     const yourTeam =
         state.yourSeat === "North" ||
@@ -275,6 +273,7 @@ export default function GameTable({
                     </div>
                 </div>
 
+                {!scoring && <>
                 {/* Table */}
                 <section className="relative isolate flex min-h-[410px] flex-col justify-between overflow-hidden rounded-[36px] border-[9px] border-[#513b2b] bg-[#13563f] p-3 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:min-h-[520px] sm:p-7">
 
@@ -339,6 +338,9 @@ export default function GameTable({
                     </div>
                 )}
                 
+                </>}
+                {scoring && <DealResultsPanel state={state} busy={busy} onNextDeal={onNextDeal} />}
+                {!scoring && <>
                 {/* Hand */}
                 <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-4 sm:p-6">
                     {state.legalActions?.canDropRemaining && (
@@ -440,6 +442,7 @@ export default function GameTable({
                         </div>
                     )}
                 </section>
+                </>}
             </div>
 
             {/* Side panels */}
@@ -528,31 +531,6 @@ export default function GameTable({
     </>
 )}
 
-                {/* Next deal */}
-                {scoring && (
-                    <section className="rounded-2xl border border-[#29463b] bg-[#15251f] p-5">
-                        <h2 className="text-lg font-bold text-white">
-                            Deal complete
-                        </h2>
-
-                        <p className="my-3 text-sm text-[#9dbbac]">
-                            Scores have been updated.
-                        </p>
-
-                        {!score?.matchWinner && (
-                            <button
-                                type="button"
-                                disabled={!isHost || busy}
-                                onClick={() => void onNextDeal()}
-                                className="w-full rounded-lg bg-[#e5be78] py-3 font-bold text-[#17241d] disabled:opacity-40"
-                            >
-                                {isHost
-                                    ? "Start next deal"
-                                    : "Waiting for host"}
-                            </button>
-                        )}
-                    </section>
-                )}
             </aside>
         </div>
     );

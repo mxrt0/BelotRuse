@@ -75,6 +75,33 @@ export interface MatchScoreSnapshot {
     matchWinner: string | null;
 }
 
+export interface TeamScoreBreakdown {
+    cardPoints: number;
+    lastTrickPoints: number;
+    belotePoints: number;
+    announcementPoints: number;
+    capotPoints: number;
+    fourAcesPoints: number;
+}
+
+export interface DealScore {
+    outcome: 0 | 1 | 2;
+    contractTeam: 0 | 1;
+    winningTeam: 0 | 1 | null;
+    isCapot: boolean;
+    contractMultiplier: number;
+    northSouthRawPoints: number;
+    westEastRawPoints: number;
+    northSouthDelta: number;
+    westEastDelta: number;
+    northSouthKertikPenalty: number;
+    westEastKertikPenalty: number;
+    hangingPointsAdded: number;
+    hangingPointsAwarded: number;
+    northSouthBreakdown: TeamScoreBreakdown | null;
+    westEastBreakdown: TeamScoreBreakdown | null;
+}
+
 export interface RoomSyncSnapshot {
     version: number;
     yourSeat: string;
@@ -85,7 +112,7 @@ export interface RoomSyncSnapshot {
     completedTricks: TrickSnapshot[];
     announcements: AnnouncementUpdate[];
     matchScore: MatchScoreSnapshot | null;
-    lastDealScore: unknown | null;
+    lastDealScore: DealScore | null;
     legalActions: LegalActionsSnapshot | null;
 }
 
