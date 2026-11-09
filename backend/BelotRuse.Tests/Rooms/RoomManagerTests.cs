@@ -36,7 +36,7 @@ public sealed class RoomManagerTests
             scoringService,
             announcementService,
             new DropCardsService(),
-            options);
+            options, lifecycleOptions: new RoomLifecycleOptions { MaxRooms = 2 });
     }
 
     [Test]
@@ -124,6 +124,17 @@ public sealed class RoomManagerTests
         Assert.That(updatedRoom.Players, Has.Count.EqualTo(1));
         Assert.That(updatedRoom.Players[0].IsHost, Is.True);
         Assert.That(updatedRoom.Players[0].DisplayName, Is.EqualTo("Friend"));
+    }
+
+    [Test]
+    public void CapacityRejectsNewRoomsButAllowsJoiningAndReusesFreedCapacity()
+    {
+        var first = _manager.CreateRoom("first-host", "Host");
+        _manager.CreateRoom("second-host", "Host");
+        Assert.Throws<InvalidOperationException>(() => _manager.CreateRoom("third-host", "Host"));
+        Assert.That(_manager.JoinRoom("guest", first.Code, "Guest").Players, Has.Count.EqualTo(2));
+        _manager.LeaveRoom("second-host");
+        Assert.That(_manager.CreateRoom("third-host", "Host").Players, Has.Count.EqualTo(1));
     }
 
     [Test]
