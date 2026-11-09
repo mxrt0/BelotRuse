@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { AvailableAnnouncement } from "../types/game";
 import SuitIcon from "./SuitIcon";
+import { gameNames } from "../services/localization";
 
 const ranks: Record<string, string> = { Seven: "7", Eight: "8", Nine: "9", Ten: "10", Jack: "J", Queen: "Q", King: "K", Ace: "A" };
 const keyOf = (a: AvailableAnnouncement) => a.cards.map(c => `${c.suit}:${c.rank}`).sort().join("|");
@@ -42,15 +43,15 @@ export default function AnnouncementPanel({ announcements, busy, onContinue }: {
     return (
         <form aria-labelledby="announcement-title" onSubmit={e => { e.preventDefault(); void submit(); }}
             className="overflow-hidden rounded-lg border-2 border-[#e5be78] bg-[#091613]/90 p-3 text-[#fff9eb] shadow-2xl backdrop-blur-sm sm:p-5">
-            <h2 id="announcement-title" className="mb-3 text-center text-lg font-medium uppercase tracking-wide sm:mb-5 sm:text-2xl">Choose declaration</h2>
+            <h2 id="announcement-title" className="mb-3 text-center text-lg font-medium uppercase tracking-wide sm:mb-5 sm:text-2xl">Избери декларация</h2>
             <div className="max-h-[35vh] overflow-y-auto">
                 {announcements.map(a => {
                     const key = keyOf(a);
-                    const name = a.kind === "FourOfAKind" ? "Four of a kind" : a.cards.length === 3 ? "Tierce" : a.cards.length === 4 ? "Quarte" : "Quint";
+                    const name = a.kind === "FourOfAKind" ? "Каре" : a.cards.length === 3 ? "Терца" : a.cards.length === 4 ? "Кварта" : "Квинта";
                     return <label key={key} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-4 last:border-b-0">
                         <span className="flex items-center gap-2">
                             <input type="checkbox" checked={selected.has(key)} disabled={disabled}
-                                aria-label={`${name} ${a.suit ?? a.rank}, ${a.points} points`}
+                                aria-label={`${name} ${gameNames[a.suit ?? a.rank ?? ""] ?? ""}, ${a.points} точки`}
                                 onChange={e => setSelected(previous => {
                                     const next = new Set(previous);
                                     if (e.target.checked) {
@@ -69,8 +70,8 @@ export default function AnnouncementPanel({ announcements, busy, onContinue }: {
                     </label>;
                 })}
             </div>
-            {failed && <p role="alert" className="mt-2 text-xs text-rose-200">Couldn't finish declaring. Please try again.</p>}
-            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-[#e5be78] py-3 text-xl font-semibold uppercase text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Please wait…" : "Continue"}</button>
+            {failed && <p role="alert" className="mt-2 text-xs text-rose-200">Декларацията не беше приета. Опитайте отново.</p>}
+            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-[#e5be78] py-3 text-xl font-semibold uppercase text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Изчакайте…" : "Продължи"}</button>
         </form>
     );
 }

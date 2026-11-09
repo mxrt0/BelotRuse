@@ -1,0 +1,25 @@
+export const gameNames: Record<string, string> = {
+    Clubs: "Спатия", Diamonds: "Каро", Hearts: "Купа", Spades: "Пика",
+    NoTrump: "Без коз", AllTrump: "Всичко коз",
+    Seven: "Седмица", Eight: "Осмица", Nine: "Деветка", Ten: "Десетка",
+    Jack: "Вале", Queen: "Дама", King: "Поп", Ace: "Асо",
+    North: "Север", West: "Запад", South: "Юг", East: "Изток"
+};
+
+const errors: Record<string, string> = {
+    "Room not found.": "Стаята не е намерена.",
+    "The room is full.": "Стаята е пълна.",
+    "Room is full.": "Стаята е пълна.",
+    "It is not this player's turn.": "Не сте на ход.",
+    "It is not your turn to cut the deck.": "Не е ваш ред да цепите.",
+    "Your action time has expired.": "Времето за хода изтече.",
+    "The game has already started.": "Играта вече е започнала.",
+    "Only the host can start the game.": "Само домакинът може да започне играта."
+};
+
+export function localizedError(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/[А-Яа-я]/.test(message)) return message;
+    const match = Object.keys(errors).find(key => message.includes(key));
+    return match ? errors[match] : "Възникна грешка. Опитайте отново.";
+}
