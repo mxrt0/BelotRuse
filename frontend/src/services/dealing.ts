@@ -1,7 +1,9 @@
 import type { GamePlayerInfo } from "../types/game";
 
 export interface DealFlight { seat: string; handIndex: number; delay: number }
-export interface DealBatch { id: number; flights: DealFlight[] }
+export interface CutOrigin { x: number; y: number; width: number; height: number; cardWidth: number; position: number; angle: number }
+export interface DealBatch { id: number; flights: DealFlight[]; cutFrom?: CutOrigin }
+export const CUT_DURATION = 1100;
 export const FLIGHT_DURATION = 420;
 export const DEAL_REVEAL_LEAD = 60;
 

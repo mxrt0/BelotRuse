@@ -1,11 +1,35 @@
+import { useLayoutEffect, useRef } from "react";
+import type { CutOrigin } from "../services/dealing";
 import SuitIcon from "./SuitIcon";
 
-export default function CutDeckPanel({ yourTurn, playerName, busy, onCut }: {
+export default function CutDeckPanel({ yourTurn, playerName, busy, onCut, onLayout }: {
     yourTurn: boolean;
     playerName: string;
     busy: boolean;
     onCut: (position: number) => Promise<boolean>;
+    onLayout: (layout: Omit<CutOrigin, "angle" | "position">) => void;
 }) {
+    const deck = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const cards = deck.current;
+        const table = cards?.closest<HTMLElement>('section[aria-label="Маса за белот"]');
+        if (!cards || !table) return;
+        const measure = () => {
+            const bounds = table.getBoundingClientRect();
+            const rect = cards.getBoundingClientRect();
+            const card = cards.querySelector("button > span")?.getBoundingClientRect();
+            const scale = bounds.width / table.offsetWidth;
+            if (!card || !Number.isFinite(scale) || scale <= 0) return;
+            onLayout({ x: (rect.left - bounds.left) / scale - table.clientLeft,
+                y: (rect.top - bounds.top) / scale - table.clientTop,
+                width: rect.width / scale, height: rect.height / scale, cardWidth: card.width / scale });
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(cards);
+        observer.observe(table);
+        return () => observer.disconnect();
+    }, [onLayout]);
     return (
         <section aria-label="Цепене на картите" className="w-full max-w-lg min-w-0 px-2 text-center sm:px-4">
             {yourTurn && <h2 className="mb-2 text-2xl font-black uppercase tracking-wide text-[#f5b62d] drop-shadow-md sm:text-4xl">ТИ ЦЕПИШ</h2>}
@@ -13,7 +37,7 @@ export default function CutDeckPanel({ yourTurn, playerName, busy, onCut }: {
                 <span className="min-w-0 truncate">{playerName}</span>
                 <span className="shrink-0">цепи картите</span>
             </p>
-            <div className="relative mx-auto mt-4 flex h-32 w-full max-w-sm pr-16 sm:h-40 sm:pr-20">
+            <div ref={deck} data-cut-origin className="relative mx-auto mt-4 flex h-32 w-full max-w-sm pr-16 sm:h-40 sm:pr-20">
                 {Array.from({ length: 31 }, (_, i) => (
                     <button key={i} type="button" aria-label={`Цепене на карта ${i + 1}`}
                         disabled={!yourTurn || busy} onClick={() => void onCut(i + 1)}
