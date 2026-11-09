@@ -89,6 +89,8 @@ function Player({
         : seat === positions.left ? 90
         : seat === positions.right ? -90 : 0;
 
+    const deckDistance = seat === positions.bottom ? 170 : seat === positions.top ? 140 : 126;
+
     const active =
         state.game?.currentPlayerSeat === seat &&
         (state.game.phase === "Playing" ||
@@ -110,8 +112,8 @@ function Player({
                 {dealer && <span aria-label="Раздаващ" title="Раздаващ"
                     className="pointer-events-none absolute -bottom-1 -right-2 z-10 grid size-5 place-items-center rounded-full border border-[#fff0bc] bg-[#edae2d] text-xs font-bold leading-none text-[#17241d] shadow-sm sm:size-6 sm:text-sm">D</span>}
                 {dealer && showDeck &&
-                    <div className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0 [--deck-distance:-112px] sm:[--deck-distance:-204px]"
-                        style={{ transform: `rotate(${deckAngle}deg) translateY(var(--deck-distance))` }}>
+                    <div className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0 [transform:var(--mobile-deck-transform)] sm:[transform:var(--desktop-deck-transform)]"
+                        style={{ "--mobile-deck-transform": `rotate(${deckAngle}deg) translateY(-${deckDistance}px)`, "--desktop-deck-transform": `rotate(${deckAngle}deg) translateY(-230px)` } as CSSProperties}>
                     <div data-deal-origin role="img" aria-label="Тесте пред раздаващия"
                         className="absolute h-[78px] w-[52px] -translate-x-1/2 -translate-y-1/2 sm:h-[122px] sm:w-[83px]">
                         {[-6, -3, 0].map((angle, i) => <span key={angle} className="absolute inset-0"
@@ -122,7 +124,7 @@ function Player({
                     </div>}
                 {callout && <PlayerSpeechBubble text={callout} position={bubblePosition} name={person?.displayName ?? seat} />}
             </div>
-            <span className="relative max-w-full truncate rounded bg-[#154536]/85 px-1.5 text-xs font-semibold text-white sm:text-sm">
+            <span className="relative max-w-full truncate rounded bg-[#154536]/85 px-1 text-[11px] font-semibold text-white sm:px-1.5 sm:text-sm">
                 {person?.displayName ?? seat}
             </span>
             <div className="relative h-3 w-full [&>div]:absolute [&>div]:bottom-0 [&>div]:left-0 [&>div]:mt-0">
@@ -303,13 +305,13 @@ export default function GameTable({
                         seats={[positions.top, positions.left, positions.right, positions.bottom]} />
                 </div>
             ) : (
-                <>
+                <div className="relative flex flex-1 flex-col sm:contents">
                     <div className="flex justify-center pb-5 pt-6 sm:pb-2">
                         <Player seat={positions.top} state={state} callout={speech(positions.top)} bubblePosition="right" showDeck={bidding || !!dealBatch}
                             hand={<OpponentHand seat={positions.top} count={counts[positions.top] ?? 0} position="top" batch={dealBatch} />} />
                     </div>
                     <div className={`flex flex-1 flex-col items-center justify-center px-2 ${cutting ? "min-h-[354px] sm:min-h-[420px]" : "min-h-[264px] sm:min-h-[288px]"}`}>
-                        <div className="pointer-events-none absolute inset-x-1 top-[42%] flex -translate-y-1/2 items-start justify-between sm:inset-x-6 sm:top-1/2">
+                        <div className="pointer-events-none absolute inset-x-1 top-[calc(50%+8px)] flex -translate-y-1/2 items-start justify-between sm:inset-x-6 sm:top-1/2">
                             <Player seat={positions.left} state={state} callout={speech(positions.left)} bubblePosition="right" showDeck={bidding || !!dealBatch}
                                 hand={<OpponentHand seat={positions.left} count={counts[positions.left] ?? 0} position="left" batch={dealBatch} />} />
                             <Player seat={positions.right} state={state} callout={speech(positions.right)} bubblePosition="left" showDeck={bidding || !!dealBatch}
@@ -371,7 +373,7 @@ export default function GameTable({
                             })}
                         </div>
                     </div>}
-                    <div className="relative z-10 flex justify-center pb-1">
+                    <div className="relative z-10 flex justify-center pb-2 sm:pb-1">
                         <div className="relative">
                             <Player seat={positions.bottom} state={state} callout={speech(positions.bottom)} bubblePosition="above" showDeck={bidding || !!dealBatch} />
                             {!cutting && <button type="button" disabled={!!dealBatch} onClick={() => setAscending(value => !value)}
@@ -386,7 +388,7 @@ export default function GameTable({
                             </div>}
                         </div>
                     </div>
-                </>
+                </div>
             )}
         </section>
     );
