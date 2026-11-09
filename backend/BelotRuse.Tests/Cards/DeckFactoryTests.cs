@@ -1,6 +1,6 @@
-﻿using BelotRoom.Game.Cards;
+using BelotRuse.Game.Cards;
 
-namespace BelotRoom.Game.Tests.Cards;
+namespace BelotRuse.Tests.Cards;
 
 public class DeckFactoryTests
 {

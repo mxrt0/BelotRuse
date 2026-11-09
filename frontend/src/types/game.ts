@@ -1,0 +1,163 @@
+export interface CardDto {
+    suit: string;
+    rank: string;
+}
+
+export interface RoomPlayerInfo {
+    displayName: string;
+    seat: string;
+    isHost: boolean;
+    isConnected: boolean;
+}
+
+export interface RoomSnapshot {
+    code: string;
+    players: RoomPlayerInfo[];
+    canStart: boolean;
+}
+
+export interface RoomSession {
+    room: RoomSnapshot;
+    reconnectToken: string;
+}
+
+export interface GamePlayerInfo {
+    displayName: string;
+    seat: string;
+    cardCount: number;
+}
+
+export interface GameSnapshot {
+    actionStartsUtc?: string | null;
+    actionDeadlineUtc: string | null;
+    serverTimeUtc: string;
+    actionDurationSeconds: number;
+    roomCode: string;
+    yourSeat: string;
+    phase: string;
+    dealerSeat: string;
+    currentPlayerSeat: string;
+    players: GamePlayerInfo[];
+    yourHand: CardDto[];
+}
+
+export interface BiddingSnapshot {
+    lastActions?: Record<string, { kind: string; contract: string | null }>;
+    roomCode: string;
+    phase: string;
+    dealerSeat: string;
+    currentPlayerSeat: string;
+    highestBid: string | null;
+    highestBidderSeat: string | null;
+    contractMultiplier: number;
+    consecutivePasses: number;
+    contract: string | null;
+    contractOwnerSeat: string | null;
+    contraSeat: string | null;
+    recontraSeat: string | null;
+}
+
+export interface PlayedCardInfo {
+    seat: string;
+    card: CardDto;
+}
+
+export interface TrickSnapshot {
+    plays: PlayedCardInfo[];
+    winnerSeat: string | null;
+}
+
+export interface AnnouncementUpdate {
+    roomCode: string;
+    seat: string;
+    kind: string;
+    cards: CardDto[];
+    points: number;
+}
+
+export interface MatchScoreSnapshot {
+    northSouthScore: number;
+    westEastScore: number;
+    pendingHangingPoints: number;
+    matchWinner: string | null;
+}
+
+export interface TeamScoreBreakdown {
+    cardPoints: number;
+    lastTrickPoints: number;
+    belotePoints: number;
+    announcementPoints: number;
+    capotPoints: number;
+    fourAcesPoints: number;
+}
+
+export interface DealScore {
+    outcome: 0 | 1 | 2;
+    contractTeam: 0 | 1;
+    winningTeam: 0 | 1 | null;
+    isCapot: boolean;
+    contractMultiplier: number;
+    northSouthRawPoints: number;
+    westEastRawPoints: number;
+    northSouthDelta: number;
+    westEastDelta: number;
+    northSouthKertikPenalty: number;
+    westEastKertikPenalty: number;
+    hangingPointsAdded: number;
+    hangingPointsAwarded: number;
+    northSouthBreakdown: TeamScoreBreakdown | null;
+    westEastBreakdown: TeamScoreBreakdown | null;
+}
+
+export interface RoomSyncSnapshot {
+    dropReveal?: { seat: string; hands: { seat: string; cards: CardDto[] }[]; endsAtUtc: string } | null;
+    version: number;
+    yourSeat: string;
+    room: RoomSnapshot;
+    game: GameSnapshot | null;
+    bidding: BiddingSnapshot | null;
+    currentTrick: TrickSnapshot | null;
+    completedTricks: TrickSnapshot[];
+    announcements: AnnouncementUpdate[];
+    matchScore: MatchScoreSnapshot | null;
+    lastDealScore: DealScore | null;
+    legalActions: LegalActionsSnapshot | null;
+}
+
+export interface RoomChanged {
+    roomCode: string;
+    version: number;
+}
+
+export interface PlayerCallout {
+    roomCode: string;
+    seat: string;
+    kind: string;
+    contract?: string | null;
+    cardCount?: number | null;
+}
+
+export interface VisibleCallout {
+    id: string;
+    roomCode: string;
+    seat: string;
+    text: string;
+    kind: string;
+}
+
+export interface AvailableAnnouncement {
+    kind: "Sequence" | "FourOfAKind";
+    suit: string | null;
+    startingRank: string | null;
+    rank: string | null;
+    points: number;
+    cards: CardDto[];
+}
+
+export interface LegalActionsSnapshot {
+    playableCards: CardDto[];
+    availableBidActions: string[];
+    availableContracts: string[];
+    availableAnnouncements: AvailableAnnouncement[];
+    canDropRemaining: boolean;
+}

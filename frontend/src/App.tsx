@@ -1,4 +1,844 @@
-function App() {
-    return <></>
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+    HubConnection,
+    HubConnectionBuilder,
+    HubConnectionState,
+    LogLevel
+} from "@microsoft/signalr";
+
+import type {
+    AvailableAnnouncement,
+    PlayerCallout,
+    VisibleCallout,
+    RoomChanged,
+    RoomSession,
+    RoomSyncSnapshot
+} from "./types/game";
+
+import {
+    clearSession,
+    loadSession,
+    saveSession
+} from "./services/session";
+
+import GameTable from "./components/GameTable";
+import MatchViewport from "./components/MatchViewport";
+import { calloutText } from "./services/callouts";
+import { localizedError } from "./services/localization";
+import { isSessionRejected, retryDelay } from "./services/connection";
+import type { CardDto } from "./types/game";
+
+const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+
+type ConnectionStatus =
+    | "connecting"
+    | "connected"
+    | "reconnecting"
+    | "disconnected";
+
+const seats = ["North", "West", "South", "East"] as const;
+
+function getErrorMessage(error: unknown): string {
+    return localizedError(error);
 }
-export default App
+
+function App() {
+    const connectionRef = useRef<HubConnection | null>(null);
+    const roomCodeRef = useRef<string | null>(null);
+    const versionRef = useRef(-1);
+    const syncRunningRef = useRef(false);
+    const syncPendingRef = useRef(false);
+    const shownSnapshotRef = useRef<RoomSyncSnapshot | null>(null);
+    const redealTimerRef = useRef<number | null>(null);
+    const pendingRedealRef = useRef<{ snapshot: RoomSyncSnapshot; receivedAt: number } | null>(null);
+
+    useEffect(() => () => {
+        if (redealTimerRef.current !== null) window.clearTimeout(redealTimerRef.current);
+    }, []);
+
+    const [status, setStatus] =
+        useState<ConnectionStatus>("connecting");
+
+    const [roomState, setRoomState] =
+        useState<RoomSyncSnapshot | null>(null);
+
+    const [displayName, setDisplayName] = useState("");
+    const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
+    const [roomCodeInput, setRoomCodeInput] = useState("");
+
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [copyFeedback, setCopyFeedback] = useState({ code: "", count: 0 });
+
+    useEffect(() => {
+        if (!copyFeedback.code) return;
+        const timer = window.setTimeout(() => setCopyFeedback(value => ({ ...value, code: "" })), 1600);
+        return () => window.clearTimeout(timer);
+    }, [copyFeedback]);
+
+    async function copyRoomCode(code: string) {
+        try {
+            await navigator.clipboard.writeText(code);
+            setCopyFeedback(value => ({ code, count: value.count + 1 }));
+        } catch {
+            setError("Кодът не беше копиран. Копирайте го ръчно.");
+        }
+    }
+
+    const applySnapshot = useCallback(
+    (snapshot: RoomSyncSnapshot) => {
+        // Ignore snapshots from an old room.
+        if (snapshot.room.code !== roomCodeRef.current) {
+            return;
+        }
+
+        // Ignore responses older than the latest accepted state.
+        if (snapshot.version < versionRef.current) {
+            return;
+        }
+
+        versionRef.current = snapshot.version;
+
+        const shown = shownSnapshotRef.current;
+        const allPassed = shown?.room.code === snapshot.room.code &&
+            shown.game?.phase === "Bidding" && snapshot.game?.phase === "Cutting";
+        if (allPassed) {
+            pendingRedealRef.current = { snapshot, receivedAt: performance.now() };
+            if (redealTimerRef.current === null) {
+                const pause = Date.parse(snapshot.game!.actionStartsUtc ?? "") - Date.parse(snapshot.game!.serverTimeUtc);
+                const held = { ...shown, legalActions: null,
+                    game: { ...shown.game!, actionDeadlineUtc: null },
+                    bidding: shown.bidding ? { ...shown.bidding, lastActions: {
+                        ...shown.bidding.lastActions,
+                        [shown.game!.currentPlayerSeat]: { kind: "Pass", contract: null }
+                    } } : null };
+                setRoomState(held);
+                redealTimerRef.current = window.setTimeout(() => {
+                    redealTimerRef.current = null;
+                    const pending = pendingRedealRef.current;
+                    pendingRedealRef.current = null;
+                    if (!pending || pending.snapshot.room.code !== roomCodeRef.current) return;
+                    const next = { ...pending.snapshot, game: pending.snapshot.game ? {
+                        ...pending.snapshot.game,
+                        serverTimeUtc: new Date(Date.parse(pending.snapshot.game.serverTimeUtc) +
+                            performance.now() - pending.receivedAt).toISOString()
+                    } : null };
+                    shownSnapshotRef.current = next;
+                    setRoomState(next);
+                }, Number.isFinite(pause) ? Math.max(0, pause) : 4000);
+            }
+            return;
+        }
+        if (redealTimerRef.current !== null) {
+            window.clearTimeout(redealTimerRef.current);
+            redealTimerRef.current = null;
+            pendingRedealRef.current = null;
+        }
+        shownSnapshotRef.current = snapshot;
+        setRoomState(snapshot);
+    },
+    []
+);
+
+    const syncRoom = useCallback(async () => {
+        const connection = connectionRef.current;
+
+        if (
+            !connection ||
+            !roomCodeRef.current ||
+            connection.state !== HubConnectionState.Connected
+        ) {
+            return;
+        }
+
+        syncPendingRef.current = true;
+
+        if (syncRunningRef.current) {
+            return;
+        }
+
+        syncRunningRef.current = true;
+
+        try {
+            while (syncPendingRef.current) {
+                syncPendingRef.current = false;
+
+                const snapshot =
+                    await connection.invoke<RoomSyncSnapshot>("SyncRoom");
+
+                // Only accept a response from the active connection.
+                if (connectionRef.current !== connection) {
+                    return;
+                }
+
+                applySnapshot(snapshot);
+                setError(null);
+            }
+        } catch (err) {
+            setError(getErrorMessage(err));
+        } finally {
+            syncRunningRef.current = false;
+        }
+    }, [applySnapshot]);
+
+    useEffect(() => {
+        let disposed = false;
+
+        let retryTimer: number | undefined;
+        let startAttempts = 0;
+        const connection = new HubConnectionBuilder()
+            .withUrl(`${API_URL}/hubs/belot`)
+            .withAutomaticReconnect({
+                nextRetryDelayInMilliseconds: context =>
+                    retryDelay(context.previousRetryCount)
+            })
+            .configureLogging(LogLevel.Warning)
+            .build();
+
+        connectionRef.current = connection;
+        const calloutTimers = new Set<number>();
+
+        connection.on("PlayerCalled", (call: PlayerCallout) => {
+            if (disposed || call.roomCode !== roomCodeRef.current) return;
+            const text = calloutText(call);
+            if (!text) return;
+            const id = crypto.randomUUID();
+            const announcementKinds = ["Sequence", "FourOfAKind", "Belote"];
+            setCallouts(previous => [
+                ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
+                    (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
+                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, text }
+            ].slice(-12));
+            const timer = window.setTimeout(() => {
+                calloutTimers.delete(timer);
+                setCallouts(previous => previous.filter(item => item.id !== id));
+            }, 4000);
+            calloutTimers.add(timer);
+        });
+
+        const restoreSession = async () => {
+            const saved = loadSession();
+
+            if (!saved) {
+                return true;
+            }
+
+            roomCodeRef.current = saved.roomCode;
+            versionRef.current = -1;
+
+            try {
+                const snapshot =
+                    await connection.invoke<RoomSyncSnapshot>(
+                        "RejoinRoom",
+                        saved.roomCode,
+                        saved.reconnectToken
+                    );
+
+                if (!disposed) {
+                    applySnapshot(snapshot);
+                }
+                return true;
+            } catch (err) {
+                if (!disposed) {
+                    if (!isSessionRejected(err)) {
+                        throw err;
+                    }
+                    setError(
+                        `Сесията не беше възстановена. ${getErrorMessage(err)}`
+                    );
+                    clearSession();
+                    roomCodeRef.current = null;
+                    versionRef.current = -1;
+                    setRoomState(null);
+                }
+                return false;
+            }
+        };
+
+        connection.on("RoomChanged", (update: RoomChanged) => {
+            if (
+                update.roomCode === roomCodeRef.current &&
+                update.version > versionRef.current
+            ) {
+                void syncRoom();
+            }
+        });
+
+        connection.on("RoomClosed", () => {
+            setCallouts([]);
+            clearSession();
+            roomCodeRef.current = null;
+            versionRef.current = -1;
+            setRoomState(null);
+            setError("Стаята е затворена.");
+        });
+
+        connection.onreconnecting(() => {
+            setCallouts([]);
+            if (!disposed) {
+                setStatus("reconnecting");
+            }
+        });
+
+        connection.onreconnected(async () => {
+            if (disposed) {
+                return;
+            }
+
+            try {
+                const restored = await restoreSession();
+                await syncRoom();
+                if (!disposed) {
+                    setStatus("connected");
+                    if (restored) setError(null);
+                }
+            } catch {
+                await connection.stop();
+            }
+        });
+
+        connection.onclose(() => {
+            if (!disposed) {
+                setStatus("disconnected");
+                setError(
+                    "Връзката прекъсна. Свързване…"
+                );
+                retryTimer = window.setTimeout(() => void start(), 3000);
+            }
+        });
+
+        const start = async () => {
+            try {
+                await connection.start();
+
+                if (disposed) {
+                    await connection.stop();
+                    return;
+                }
+
+                const restored = await restoreSession();
+                startAttempts = 0;
+                if (!disposed) {
+                    setStatus("connected");
+                    if (restored) setError(null);
+                }
+            } catch (err) {
+                if (!disposed) {
+                    setStatus("disconnected");
+                    setError(getErrorMessage(err));
+                    if (connection.state === HubConnectionState.Connected) {
+                        await connection.stop();
+                    } else {
+                        const delay = retryDelay(startAttempts++);
+                        retryTimer = window.setTimeout(() => void start(), delay);
+                    }
+                }
+            }
+        };
+
+        void start();
+
+        return () => {
+            disposed = true;
+            window.clearTimeout(retryTimer);
+            for (const timer of calloutTimers) window.clearTimeout(timer);
+
+            if (connectionRef.current === connection) {
+                connectionRef.current = null;
+            }
+
+            void connection.stop();
+        };
+    }, [applySnapshot, syncRoom]);
+
+    const invoke = async <T,>(
+        method: string,
+        ...args: unknown[]
+    ): Promise<T> => {
+        const connection = connectionRef.current;
+
+        if (
+            !connection ||
+            connection.state !== HubConnectionState.Connected
+        ) {
+            throw new Error("Няма връзка със сървъра.");
+        }
+
+        return connection.invoke<T>(method, ...args);
+    };
+
+    const createRoom = async () => {
+        if (!displayName.trim()) {
+            setError("Въведете име.");
+            return;
+        }
+
+        setBusy(true);
+        setError(null);
+
+        try {
+            const session = await invoke<RoomSession>(
+                "CreateRoom",
+                displayName.trim()
+            );
+
+            saveSession({
+                roomCode: session.room.code,
+                reconnectToken: session.reconnectToken
+            });
+
+            roomCodeRef.current = session.room.code;
+            versionRef.current = -1;
+
+            await syncRoom();
+        } catch (err) {
+            setError(getErrorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const joinRoom = async () => {
+        if (!displayName.trim() || !roomCodeInput.trim()) {
+            setError("Въведете име и код на стаята.");
+            return;
+        }
+
+        setBusy(true);
+        setError(null);
+
+        try {
+            const session = await invoke<RoomSession>(
+                "JoinRoom",
+                roomCodeInput.trim().toUpperCase(),
+                displayName.trim()
+            );
+
+            saveSession({
+                roomCode: session.room.code,
+                reconnectToken: session.reconnectToken
+            });
+
+            roomCodeRef.current = session.room.code;
+            versionRef.current = -1;
+
+            await syncRoom();
+        } catch (err) {
+            setError(getErrorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const startGame = async () => {
+        setBusy(true);
+        setError(null);
+
+        try {
+            await invoke("StartGame");
+
+            // Read the authoritative private game state.
+            await syncRoom();
+        } catch (err) {
+            setError(getErrorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const leaveRoom = async () => {
+        setBusy(true);
+        setError(null);
+
+        try {
+            await invoke("LeaveRoom");
+
+            clearSession();
+            roomCodeRef.current = null;
+            versionRef.current = -1;
+            setRoomState(null);
+        } catch (err) {
+            setError(getErrorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const submitBid = async (
+    action: "Pass" | "Bid" | "Contra" | "Recontra",
+    contract?: string
+): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("SubmitBid", {
+            action,
+            contract: contract ?? null
+        });
+
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
+const playCard = async (
+    card: CardDto,
+    announceBelote: boolean
+): Promise<boolean> => {
+    if (busy) return false;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("PlayCard", {
+            suit: card.suit,
+            rank: card.rank,
+            announceBelote
+        });
+
+        await syncRoom();
+        return true;
+    } catch (err) {
+        setError(getErrorMessage(err));
+
+        await syncRoom();
+
+        return false;
+    } finally {
+        setBusy(false);
+    }
+};
+
+const declareAnnouncement = async (
+    announcements: AvailableAnnouncement[]
+): Promise<boolean> => {
+    if (busy) return false;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        for (const announcement of announcements) {
+            await invoke("DeclareAnnouncement", {
+                kind: announcement.kind,
+                suit: announcement.suit,
+                startingRank: announcement.startingRank,
+                rank: announcement.rank
+            });
+        }
+
+        await syncRoom();
+        return true;
+    } catch (err) {
+        setError(getErrorMessage(err));
+        await syncRoom();
+        return false;
+    } finally {
+        setBusy(false);
+    }
+};
+
+const cutDeck = async (position: number): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    setError(null);
+    try {
+        await invoke("CutDeck", position);
+        await syncRoom();
+        return true;
+    } catch (err) {
+        setError(getErrorMessage(err));
+        await syncRoom();
+        return false;
+    } finally { setBusy(false); }
+};
+
+const nextDeal = async (): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("NextDeal");
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
+const dropRemaining = async (): Promise<void> => {
+    if (busy) return;
+
+    setBusy(true);
+    setError(null);
+
+    try {
+        await invoke("DropRemaining");
+        await syncRoom();
+    } catch (err) {
+        setError(getErrorMessage(err));
+    } finally {
+        setBusy(false);
+    }
+};
+
+    const room = roomState?.room;
+    const game = roomState?.game;
+    // Identify the host by the seat in the server snapshot.
+    const isLobbyHost =
+    room?.players.some(
+        player =>
+            player.isHost &&
+            player.seat === roomState?.yourSeat
+    ) ?? false;
+
+    const canStart =
+        room !== undefined &&
+        !game &&
+        room.canStart &&
+        isLobbyHost &&
+        status === "connected" &&
+        !busy;
+
+return (
+    <main className={`${game ? "fixed inset-0 overflow-clip" : "min-h-screen"} bg-[#0b1413] text-[#f6f4eb] selection:bg-amber-400/30`}>
+        <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
+
+        <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7"}`}>
+            {/* Header */}
+            {!game && <header className="flex h-20 shrink-0 items-center justify-center border-b border-[#29463b]">
+                <div className="flex items-center gap-3">
+                    <span className="text-4xl text-gold-500">♠</span>
+                    <span className="text-2xl font-bold tracking-tight">
+                        Belot<span className="text-gold-500">Ruse</span>
+                    </span>
+                </div>
+
+            </header>}
+
+            {/* Error */}
+            {error && (
+                <div
+                    role="alert"
+                    className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-red-900/60 bg-red-950/60 px-5 py-4 text-sm text-red-200"
+                >
+                    <span>{error}</span>
+                    <button
+                        type="button"
+                        onClick={() => setError(null)}
+                        className="cursor-pointer text-xl text-red-300 transition hover:text-white"
+                        aria-label="Затвори"
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
+
+            {!room ? (
+                /* Welcome screen */
+                <section className="mx-auto flex max-w-lg flex-col items-center py-16 text-center sm:py-24">
+                    <div className="mb-7 flex h-20 w-20 items-center justify-center rounded-2xl border border-gold-500/20 bg-gold-500/10 text-5xl text-gold-500">
+                        ♠
+                    </div>
+
+                    <div className="mt-10 w-full rounded-2xl border border-felt-700 bg-felt-800 p-6 text-left shadow-2xl shadow-black/20 sm:p-8">
+                        <label
+                            htmlFor="display-name"
+                            className="mb-2 block text-sm font-medium text-slate-200"
+                        >
+                            Име
+                        </label>
+
+                        <input
+                            id="display-name"
+                            maxLength={24}
+                            value={displayName}
+                            onChange={(e) =>
+                                setDisplayName(e.target.value)
+                            }
+                            placeholder="Въведете име"
+                            className="mb-5 w-full rounded-lg border border-felt-700 bg-felt-900 px-4 py-3 text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-gold-500"
+                        />
+
+                        <button
+                            type="button"
+                            disabled={busy || status !== "connected"}
+                            onClick={createRoom}
+                            className="w-full cursor-pointer rounded-lg bg-gold-500 px-5 py-3.5 font-bold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {busy ? "Изчакайте…" : "Създай стая"}
+                        </button>
+
+                        <div className="my-7 flex items-center gap-4">
+                            <div className="h-px flex-1 bg-felt-700" />
+                            <span className="text-xs text-muted">
+                                ИЛИ ВЛЕЗ В СТАЯ
+                            </span>
+                            <div className="h-px flex-1 bg-felt-700" />
+                        </div>
+
+                        <label
+                            htmlFor="room-code"
+                            className="mb-2 block text-sm font-medium text-slate-200"
+                        >
+                            Код на стаята
+                        </label>
+
+                        <input
+                            id="room-code"
+                            maxLength={6}
+                            value={roomCodeInput}
+                            onChange={(e) =>
+                                setRoomCodeInput(
+                                    e.target.value.toUpperCase()
+                                )
+                            }
+                            placeholder="ABC123"
+                            className="mb-5 w-full rounded-lg border border-felt-700 bg-felt-900 px-4 py-3 font-mono tracking-[0.2em] text-slate-100 uppercase outline-none transition placeholder:text-slate-500 focus:border-gold-500"
+                        />
+
+                        <button
+                            type="button"
+                            disabled={busy || status !== "connected"}
+                            onClick={joinRoom}
+                            className="w-full cursor-pointer rounded-lg border border-felt-700 bg-[#2a3d32] px-5 py-3.5 font-semibold text-slate-100 transition hover:bg-[#3b5444] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            Влез в стаята
+                        </button>
+                    </div>
+                </section>
+            ) : (
+                /* Room screen */
+                <section className={game ? "flex min-h-0 flex-1 flex-col py-2" : "py-10 sm:py-14"}>
+                    <div className={game ? "flex h-8 shrink-0 items-center justify-between gap-3 sm:mb-1 sm:h-9" : "mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-center"}>
+                        <div>
+
+                            {game ? <div className="flex items-center gap-2">
+                                <button type="button" onClick={() => void copyRoomCode(room.code)}
+                                    aria-label={`Копирай кода на стаята ${room.code}`} title="Копирай кода на стаята"
+                                    className="cursor-pointer rounded px-1 py-2 font-mono text-xs tracking-widest text-muted hover:bg-white/5 hover:text-white">
+                                    {room.code}
+                                </button>
+                                {copyFeedback.code === room.code && <span key={copyFeedback.count} role="status" className="copy-feedback text-xs text-[#f5d99c]">Копирано ✓</span>}
+                            </div> : <h1 className="font-mono text-4xl font-extrabold tracking-[0.15em] sm:text-5xl">{room.code}</h1>}
+                        </div>
+
+                        <div className="flex gap-3">
+                            {!game && <button
+                                type="button"
+                                onClick={() => void copyRoomCode(room.code)}
+                                className="flex-1 cursor-pointer rounded-lg border border-felt-700 bg-felt-800 px-5 py-3 text-sm font-semibold transition hover:bg-[#263d30] sm:flex-none"
+                            >
+                                {copyFeedback.code === room.code ? <span key={copyFeedback.count} role="status" className="copy-feedback">Копирано ✓</span> : "Копирай кода"}
+                            </button>}
+
+                            <button
+                                type="button"
+                                onClick={leaveRoom}
+                                disabled={
+                                    busy || status !== "connected"
+                                }
+                                aria-label="Напусни стаята"
+                                title="Напусни стаята"
+                                className={`cursor-pointer rounded-lg text-red-300 transition hover:bg-red-950/80 disabled:cursor-not-allowed disabled:opacity-50 ${game ? "flex size-9 items-center justify-center" : "flex-1 border border-red-900/50 bg-red-950/40 px-5 py-3 text-sm font-semibold sm:flex-none"}`}
+                            >
+                                {game ? <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg> : "Напусни стаята"}
+                            </button>
+
+
+                        </div>
+                    </div>
+
+                    {game ? (
+    <MatchViewport results={game.phase === "Scoring"}>
+    <GameTable
+        state={roomState!}
+        callouts={callouts}
+        busy={busy || status !== "connected"}
+        onBid={submitBid}
+        onPlayCard={playCard}
+        onAnnounce={declareAnnouncement}
+        onNextDeal={nextDeal}
+        onDropRemaining={dropRemaining}
+        onCutDeck={cutDeck}
+    />
+    </MatchViewport>
+) : (
+    <section className="mx-auto max-w-2xl rounded-2xl border border-felt-700 bg-felt-800 p-6 sm:p-8">
+        <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-xl font-bold">
+                Стая
+            </h2>
+
+            <span className="rounded-full bg-felt-700 px-3 py-1 text-xs text-muted">
+                {room.players.length}/4 играчи
+            </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+            {seats.map((seat) => {
+                const player = room.players.find(
+                    (p) => p.seat === seat
+                );
+
+                const isYou =
+                    roomState?.yourSeat === seat;
+
+                return (
+                    <div
+                        key={seat}
+                        className={`min-h-32 rounded-xl border p-4 ${
+                            isYou
+                                ? "border-gold-500/60 bg-gold-500/5"
+                                : "border-felt-700 bg-felt-900"
+                        }`}
+                    >
+
+                        {player ? (
+                            <>
+                                <p className="font-semibold">
+                                    {player.displayName}
+                                </p>
+
+                                {!player.isConnected && <p className="mt-2 text-xs text-muted">Без връзка</p>}
+                            </>
+                        ) : (
+                            <p className="text-sm text-muted">
+                                —
+                            </p>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+
+        <button
+            type="button"
+            disabled={!canStart}
+            onClick={startGame}
+            className="mt-7 w-full cursor-pointer rounded-xl bg-gold-500 px-6 py-3.5 font-bold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+            Започни игра
+        </button>
+    </section>
+)}
+                </section>
+            )}
+        </div>
+    </main>
+);
+
+}
+
+export default App;

@@ -14,9 +14,4 @@
     <ProjectReference Include="..\BelotRuse.Game\BelotRuse.Game.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Hubs\" />
-    <Folder Include="Rooms\" />
-  </ItemGroup>
-
 </Project>

@@ -1,1 +1,81 @@
-@import 'tailwindcss'
+@import 'tailwindcss';
+
+@theme {
+    --color-felt-950: #0b1413;
+    --color-felt-900: #101e19;
+    --color-felt-800: #15251f;
+    --color-felt-700: #29463b;
+
+    --color-gold-400: #f5d99c;
+    --color-gold-500: #e5be78;
+
+    --color-muted: #9dbbac;
+}
+
+html {
+    background: #0b1413;
+    color-scheme: dark;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid #e5be78;
+    outline-offset: 3px;
+}
+
+@keyframes reveal-dealt-card {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes copied-code {
+    from { opacity: .3; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.copy-feedback { display: inline-block; animation: copied-code 160ms ease-out; }
+
+@keyframes tap-cut-deck {
+    0%, 100% { transform: translate(-50%, 8px) rotate(-12deg); }
+    45%, 60% { transform: translate(-50%, 0) rotate(-12deg) scale(.92); }
+}
+
+.cut-hand { animation: tap-cut-deck 1.3s ease-in-out infinite; }
+
+.dealt-card-reveal {
+    animation: reveal-dealt-card 100ms ease-out both;
+}
+
+@keyframes play-card {
+    from { opacity: 0; transform: translate(var(--play-x), var(--play-y)) rotate(-6deg) scale(.9); }
+    to { opacity: 1; transform: translate(0, 0) rotate(0) scale(1); }
+}
+
+.trick-card-enter { animation: play-card 290ms cubic-bezier(.22,.75,.24,1) both; }
+
+@keyframes show-drop-reveal {
+    0%, 100% { opacity: 0; transform: translateY(6px); }
+    6%, 94% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes show-drop-results {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.drop-reveal { animation: show-drop-reveal 4s ease both; }
+.drop-results-enter { animation: show-drop-results 240ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+    .cut-hand { animation: none; transform: translateX(-50%); }
+    .copy-feedback { animation: none; }
+    .dealt-card-reveal { animation: none; }
+    .trick-card-enter { animation: none; }
+    .drop-reveal, .drop-results-enter { animation: none; }
+}

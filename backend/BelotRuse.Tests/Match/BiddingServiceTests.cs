@@ -1,7 +1,7 @@
-﻿using BelotRoom.Game.Match;
-using BelotRoom.Game.Services;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Services;
 
-namespace BelotRoom.Game.Tests.Match;
+namespace BelotRuse.Tests.Match;
 
 public class BiddingServiceTests
 {
@@ -31,6 +31,8 @@ public class BiddingServiceTests
 
         Assert.That(state.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.North));
         Assert.That(state.HighestBid, Is.EqualTo(ContractType.Hearts));
+        Assert.That(state.LastBidActions[PlayerSeat.East], Is.EqualTo(BidAction.Bid(ContractType.Hearts)));
+        Assert.That(state.LastBidActions.ContainsKey(PlayerSeat.North), Is.False);
     }
 
     [Test]
@@ -132,6 +134,7 @@ public class BiddingServiceTests
             BidAction.Contra());
 
         Assert.That(state.ContractMultiplier, Is.EqualTo(2));
+        Assert.That(state.ContraSeat, Is.EqualTo(PlayerSeat.North));
 
         _biddingService.SubmitAction(
             state,
@@ -139,6 +142,9 @@ public class BiddingServiceTests
             BidAction.Recontra());
 
         Assert.That(state.ContractMultiplier, Is.EqualTo(4));
+        Assert.That(state.RecontraSeat, Is.EqualTo(PlayerSeat.West));
+        Assert.That(state.CloneForSimulation().ContraSeat, Is.EqualTo(PlayerSeat.North));
+        Assert.That(state.CloneForSimulation().RecontraSeat, Is.EqualTo(PlayerSeat.West));
         Assert.That(state.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.South));
     }
 
@@ -165,6 +171,8 @@ public class BiddingServiceTests
         Assert.That(state.HighestBid, Is.EqualTo(ContractType.Spades));
         Assert.That(state.HighestBidderSeat, Is.EqualTo(PlayerSeat.West));
         Assert.That(state.ContractMultiplier, Is.EqualTo(1));
+        Assert.That(state.ContraSeat, Is.Null);
+        Assert.That(state.RecontraSeat, Is.Null);
     }
 
     [Test]

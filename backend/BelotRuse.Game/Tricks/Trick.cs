@@ -1,8 +1,7 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Game.Tricks;
+namespace BelotRuse.Game.Tricks;
 
 public sealed class Trick
 {

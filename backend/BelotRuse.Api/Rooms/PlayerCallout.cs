@@ -1,0 +1,8 @@
+namespace BelotRuse.Api.Rooms;
+
+public sealed record PlayerCallout(
+    string RoomCode,
+    string Seat,
+    string Kind,
+    string? Contract = null,
+    int? CardCount = null);

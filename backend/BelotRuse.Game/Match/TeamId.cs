@@ -1,4 +1,4 @@
-﻿namespace BelotRoom.Game.Match;
+namespace BelotRuse.Game.Match;
 
 public enum TeamId
 {

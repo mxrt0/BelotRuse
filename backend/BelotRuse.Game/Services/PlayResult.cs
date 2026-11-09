@@ -1,6 +1,6 @@
-﻿using BelotRoom.Game.Match;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Game.Services;
+namespace BelotRuse.Game.Services;
 
 public sealed record PlayResult(
     bool TrickCompleted,

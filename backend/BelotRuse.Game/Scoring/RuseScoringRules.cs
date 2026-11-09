@@ -1,11 +1,10 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Rules;
-using BelotRoom.Game.Scoring.Interfaces;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring.Interfaces;
+using BelotRuse.Game.Tricks;
 
-namespace BelotRoom.Game.Scoring;
+namespace BelotRuse.Game.Scoring;
 
 public sealed class RuseScoringRules : IScoringRules
 {
@@ -132,10 +131,13 @@ public sealed class RuseScoringRules : IScoringRules
                 AddTeamPoints(
                     ref northSouthRaw,
                     ref westEastRaw,
-                    play.Seat.GetTeam(),
+                    winner.GetTeam(),
                     points);
             }
         }
+
+        var northSouthCardPoints = northSouthRaw;
+        var westEastCardPoints = westEastRaw;
 
         // 2. Last trick: +10.
         AddTeamPoints(
@@ -205,13 +207,37 @@ public sealed class RuseScoringRules : IScoringRules
         }
 
         // 7. Allocate the deal's points.
-        return AllocatePoints(
+        var score = AllocatePoints(
             contract,
             contractOwner,
             multiplier,
             northSouthRaw,
             westEastRaw,
             capotLoser);
+
+        TeamScoreBreakdown Breakdown(TeamId team, int cards)
+        {
+            var factor = contract == ContractType.NoTrump ? 2 : 1;
+            var lastTrick = trickWinners[^1].GetTeam() == team
+                ? _options.LastTrickBonus * factor : 0;
+            var belotes = bonuses.Where(b => b.AwardedToSeat.GetTeam() == team &&
+                b.Code.StartsWith("belote:", StringComparison.Ordinal)).Sum(b => b.Points);
+            var announcements = bonuses.Where(b => b.AwardedToSeat.GetTeam() == team &&
+                !b.Code.StartsWith("belote:", StringComparison.Ordinal)).Sum(b => b.Points);
+            var capot = isCapot && capotLoser != team
+                ? (contract == ContractType.NoTrump ? _options.NoTrumpCapotBonus : _options.CapotBonus)
+                : 0;
+            var fourAces = contract == ContractType.NoTrump &&
+                FindFourAcesHolder(plays)?.GetTeam() == team ? _options.FourAcesNoTrumpBonus : 0;
+            return new TeamScoreBreakdown(cards * factor, lastTrick, belotes, announcements,
+                capot, fourAces);
+        }
+
+        return score with
+        {
+            NorthSouthBreakdown = Breakdown(TeamId.NorthSouth, northSouthCardPoints),
+            WestEastBreakdown = Breakdown(TeamId.WestEast, westEastCardPoints)
+        };
     }
 
     internal DealScore AllocatePoints(

@@ -1,0 +1,22 @@
+using BelotRuse.Game.Scoring;
+
+namespace BelotRuse.Api.Rooms;
+
+public sealed record RoomSyncSnapshot(
+    long Version,
+    string YourSeat,
+    RoomSnapshot Room,
+    GameSnapshot? Game,
+    BiddingSnapshot? Bidding,
+    TrickSnapshot? CurrentTrick,
+    IReadOnlyList<TrickSnapshot> CompletedTricks,
+    IReadOnlyList<AnnouncementUpdate> Announcements,
+    MatchScoreSnapshot? MatchScore,
+    DealScore? LastDealScore,
+    LegalActionsSnapshot? LegalActions)
+{
+    public DropReveal? DropReveal { get; init; }
+}
+
+public sealed record DropReveal(string Seat, IReadOnlyList<RevealedHand> Hands, DateTimeOffset EndsAtUtc);
+public sealed record RevealedHand(string Seat, IReadOnlyList<CardDto> Cards);

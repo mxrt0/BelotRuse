@@ -1,4 +1,4 @@
-﻿namespace BelotRoom.Game.Match;
+namespace BelotRuse.Game.Match;
 
 public enum GamePhase
 {
@@ -6,5 +6,6 @@ public enum GamePhase
     Bidding,
     Playing,
     Scoring,
-    Completed
+    Completed,
+    Cutting
 }

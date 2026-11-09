@@ -1,4 +1,4 @@
-﻿namespace BelotRoom.Game.Announcements;
+namespace BelotRuse.Game.Announcements;
 
 public enum AnnouncementKind
 {

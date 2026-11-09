@@ -1,10 +1,10 @@
-﻿using BelotRuse.Game.Cards;
+using BelotRuse.Game.Cards;
 using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace BelotRoom.Game.Cards;
+namespace BelotRuse.Game.Cards;
 
 public static class DeckFactory
 {

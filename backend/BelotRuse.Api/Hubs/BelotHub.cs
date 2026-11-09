@@ -1,0 +1,397 @@
+using BelotRuse.Api.Rooms;
+using Microsoft.AspNetCore.SignalR;
+
+namespace BelotRuse.Api.Hubs;
+
+public sealed class BelotHub : Hub
+{
+    private readonly RoomManager _rooms;
+
+    public BelotHub(RoomManager rooms)
+    {
+        _rooms = rooms;
+    }
+
+    public async Task<RoomSession> CreateRoom(string displayName)
+    {
+        RoomSnapshot snapshot;
+
+        try
+        {
+            snapshot = _rooms.CreateRoom(
+                Context.ConnectionId,
+                displayName);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Groups.AddToGroupAsync(
+            Context.ConnectionId,
+            snapshot.Code);
+
+        await Clients.Group(snapshot.Code)
+            .SendAsync("RoomUpdated", snapshot);
+
+        await PublishRoomChanged(snapshot.Code);
+
+        return new RoomSession(
+             snapshot,
+             _rooms.GetReconnectToken(Context.ConnectionId));
+    }
+
+    public async Task<RoomSession> JoinRoom(
+        string code,
+        string displayName)
+    {
+        RoomSnapshot snapshot;
+
+        try
+        {
+            snapshot = _rooms.JoinRoom(
+                Context.ConnectionId,
+                code,
+                displayName);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Groups.AddToGroupAsync(
+            Context.ConnectionId,
+            snapshot.Code);
+
+        await Clients.Group(snapshot.Code)
+            .SendAsync("RoomUpdated", snapshot);
+
+        await PublishRoomChanged(snapshot.Code);
+
+        return new RoomSession(
+            snapshot,
+            _rooms.GetReconnectToken(Context.ConnectionId));
+    }
+
+    public RoomSyncSnapshot SyncRoom()
+    {
+        try
+        {
+            return _rooms.SyncRoom(Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
+    public async Task<RoomSyncSnapshot> RejoinRoom(
+    string roomCode,
+    string reconnectToken)
+    {
+        RoomSnapshot room;
+        string? previousConnectionId;
+
+        try
+        {
+            (room, previousConnectionId) = _rooms.Reconnect(
+                Context.ConnectionId,
+                roomCode,
+                reconnectToken);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        // Remove an older still-active connection from the group.
+        if (previousConnectionId is not null &&
+            previousConnectionId != Context.ConnectionId)
+        {
+            await Groups.RemoveFromGroupAsync(
+                previousConnectionId,
+                room.Code);
+        }
+
+        await Groups.AddToGroupAsync(
+            Context.ConnectionId,
+            room.Code);
+
+        await Clients.Group(room.Code)
+            .SendAsync("RoomUpdated", _rooms.GetSnapshot(room.Code));
+
+        await PublishRoomChanged(room.Code);
+
+        return _rooms.SyncRoom(Context.ConnectionId);
+    }
+
+    public async Task LeaveRoom()
+    {
+        var result = _rooms.LeaveRoom(Context.ConnectionId);
+
+        if (result is null)
+        {
+            return;
+        }
+
+        var (code, snapshot) = result.Value;
+
+        await Groups.RemoveFromGroupAsync(
+            Context.ConnectionId,
+            code);
+
+        if (snapshot is not null)
+        {
+            await Clients.Group(code)
+                .SendAsync("RoomUpdated", snapshot);
+
+            await PublishRoomChanged(snapshot.Code);
+        }
+        else
+        {
+            await Clients.Group(code)
+                .SendAsync("RoomClosed");
+        }
+    }
+
+    public override async Task OnDisconnectedAsync(
+    Exception? exception)
+    {
+        var room = _rooms.Disconnect(Context.ConnectionId);
+
+        if (room is not null)
+        {
+            await Clients.Group(room.Code)
+                .SendAsync("RoomUpdated", room);
+            await PublishRoomChanged(room.Code);
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    public async Task<GameSnapshot> StartGame()
+    {
+        IReadOnlyDictionary<string, GameSnapshot> snapshots;
+
+        try
+        {
+            snapshots = _rooms.StartGame(Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        foreach (var (connectionId, snapshot) in snapshots)
+        {
+            if (connectionId == Context.ConnectionId)
+            {
+                continue;
+            }
+
+            await Clients.Client(connectionId)
+                .SendAsync("GameStarted", snapshot);
+        }
+
+        await PublishRoomChanged(
+            snapshots.Values.First().RoomCode);
+
+        return snapshots[Context.ConnectionId];
+    }
+    public async Task<BiddingSnapshot> SubmitBid(BidRequest request)
+    {
+        BidSubmissionResult result;
+
+        try
+        {
+            result = _rooms.SubmitBid(
+                Context.ConnectionId,
+                request);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        if (result.PrivateSnapshots is not null)
+        {
+            foreach (var (connectionId, snapshot)
+                     in result.PrivateSnapshots)
+            {
+                await Clients.Client(connectionId)
+                    .SendAsync("GameStateUpdated", snapshot);
+            }
+        }
+
+        await Clients.Group(result.PublicState.RoomCode)
+            .SendAsync("BiddingUpdated", result.PublicState);
+
+        if (result.Callout is { } callout)
+            await Clients.Group(callout.RoomCode).SendAsync("PlayerCalled", callout);
+
+        await PublishRoomChanged(result.PublicState.RoomCode);
+
+        return result.PublicState;
+    }
+
+    public async Task<TrickUpdate> PlayCard(CardPlayRequest request)
+    {
+        CardPlaySubmissionResult result;
+
+        try
+        {
+            result = _rooms.SubmitCard(
+                Context.ConnectionId,
+                request);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Clients.Caller.SendAsync(
+            "GameStateUpdated",
+            result.PrivateSnapshot);
+
+        await Clients.Group(result.PublicState.RoomCode)
+            .SendAsync("TrickUpdated", result.PublicState);
+
+        if (result.PublicState.BeloteAnnounced)
+            await Clients.Group(result.PublicState.RoomCode).SendAsync("PlayerCalled",
+                new PlayerCallout(result.PublicState.RoomCode, result.PublicState.LastPlay.Seat, "Belote"));
+
+        await PublishRoomChanged(result.PublicState.RoomCode);
+
+        return result.PublicState;
+    }
+
+    public async Task<BiddingSnapshot> NextDeal()
+    {
+        NextDealResult result;
+
+        try
+        {
+            result = _rooms.StartNextDeal(
+                Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        foreach (var (connectionId, snapshot)
+                 in result.PrivateSnapshots)
+        {
+            await Clients.Client(connectionId)
+                .SendAsync("GameStateUpdated", snapshot);
+        }
+
+        await Clients.Group(result.PublicState.RoomCode)
+            .SendAsync("BiddingUpdated", result.PublicState);
+
+        await PublishRoomChanged(result.PublicState.RoomCode);
+
+        return result.PublicState;
+    }
+
+    public async Task<AnnouncementUpdate> DeclareAnnouncement(
+    AnnouncementRequest request)
+    {
+        AnnouncementUpdate update;
+
+        try
+        {
+            update = _rooms.SubmitAnnouncement(
+                Context.ConnectionId,
+                request);
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Clients.Group(update.RoomCode)
+            .SendAsync("AnnouncementDeclared", update);
+
+        await Clients.Group(update.RoomCode).SendAsync("PlayerCalled",
+            new PlayerCallout(update.RoomCode, update.Seat, update.Kind,
+                update.Kind == "Sequence" ? update.Cards[0].Suit : null, update.Cards.Count));
+
+        await PublishRoomChanged(update.RoomCode);
+
+        return update;
+    }
+
+    public async Task CutDeck(int position)
+    {
+        string code;
+        try
+        {
+            var snapshots = _rooms.CutDeck(Context.ConnectionId, position);
+            code = snapshots.Values.First().RoomCode;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+        await PublishRoomChanged(code);
+    }
+
+    public async Task DropRemaining()
+    {
+        var connectionId = Context.ConnectionId;
+        string roomCode;
+        try
+        {
+            roomCode = _rooms.SyncRoom(connectionId).Room.Code;
+            _rooms.DropRemaining(connectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await PublishRoomChanged(roomCode);
+    }
+
+    public GameSnapshot GetMyGame()
+    {
+        try
+        {
+            return _rooms.GetMyGame(Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
+    private async Task PublishRoomChanged(string roomCode)
+    {
+        RoomChanged update;
+
+        try
+        {
+            update = _rooms.GetRoomChange(roomCode);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        await Clients.Group(roomCode)
+            .SendAsync("RoomChanged", update);
+    }
+}

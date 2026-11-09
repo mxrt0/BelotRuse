@@ -1,0 +1,34 @@
+import type { CSSProperties } from "react";
+import type { DealBatch } from "../services/dealing";
+import { DEAL_REVEAL_LEAD, FLIGHT_DURATION } from "../services/dealing";
+import CardBack from "./CardBack";
+import { gameNames } from "../services/localization";
+
+export default function OpponentHand({ seat, count, position, batch }: {
+    seat: string; count: number; position: "top" | "left" | "right"; batch: DealBatch | null;
+}) {
+    if (!count) return null;
+    const inward = position === "left" ? 1 : position === "right" ? -1 : 0;
+    const middle = (count - 1) / 2;
+    return (
+        <div role="img" aria-label={`Скрити карти — ${gameNames[seat]}`} data-hand-target={seat}
+            className="pointer-events-none absolute inset-x-0 top-1/2">
+            {Array.from({ length: count }, (_, i) => {
+                const flight = batch?.flights.find(f => f.seat === seat && f.handIndex === i);
+                const spread = i - middle;
+                const angle = 180 + (inward ? inward * (90 - spread * 6) : spread * 6);
+                const style: CSSProperties = {
+                    left: `calc(50% + ${inward ? inward * (39 - Math.abs(spread) * 2) : -spread * 7}px)`,
+                    top: inward ? -spread * 7 : 41 - Math.abs(spread) * 2,
+                    transform: `translate(-50%, -50%) rotate(${angle}deg)`
+                };
+                return <span key={i} data-deal-slot={i} data-deal-angle={angle} className="absolute h-[100px] w-[67px] sm:h-[122px] sm:w-[83px]" style={style}>
+                    <span key={flight ? batch?.id : "rest"} className={`block h-full w-full ${flight ? "dealt-card-reveal" : ""}`}
+                        style={flight ? { animationDelay: `${flight.delay + FLIGHT_DURATION - DEAL_REVEAL_LEAD}ms` } : undefined}>
+                        <CardBack />
+                    </span>
+                </span>;
+            })}
+        </div>
+    );
+}

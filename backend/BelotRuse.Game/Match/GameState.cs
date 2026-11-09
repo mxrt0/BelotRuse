@@ -1,9 +1,8 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
-using BelotRoom.Game.Announcements;
+using BelotRuse.Game.Tricks;
+using BelotRuse.Game.Announcements;
 
-namespace BelotRoom.Game.Match;
+namespace BelotRuse.Game.Match;
 
 public sealed class GameState
 {
@@ -14,8 +13,15 @@ public sealed class GameState
     private readonly IReadOnlyList<Trick> _completedTricksView;
     private readonly List<AnnouncementClaim> _announcementClaims = [];
     private readonly List<BeloteDeclaration> _beloteDeclarations = [];
+    private readonly Dictionary<PlayerSeat, BidAction> _lastBidActions = [];
 
-    internal IReadOnlyList<AnnouncementClaim> AnnouncementClaims =>
+    public IReadOnlyDictionary<PlayerSeat, BidAction> LastBidActions =>
+        new System.Collections.ObjectModel.ReadOnlyDictionary<PlayerSeat, BidAction>(_lastBidActions);
+
+    internal void RecordBidAction(PlayerSeat seat, BidAction action) =>
+        _lastBidActions[seat] = action;
+
+    public IReadOnlyList<AnnouncementClaim> AnnouncementClaims =>
         _announcementClaims.AsReadOnly();
 
     internal IReadOnlyList<BeloteDeclaration> BeloteDeclarations =>
@@ -44,6 +50,8 @@ public sealed class GameState
     public IReadOnlyList<Trick> CompletedTricks => _completedTricksView;
 
     public int ContractMultiplier { get; internal set; } = 1;
+    public PlayerSeat? ContraSeat { get; internal set; }
+    public PlayerSeat? RecontraSeat { get; internal set; }
 
     public int ConsecutivePasses { get; internal set; }
 
@@ -72,6 +80,45 @@ public sealed class GameState
         return _players.Single(player => player.Seat == seat);
     }
 
+    internal GameState CloneForSimulation()
+    {
+        var players = _players.Select(player =>
+        {
+            var copy = new GamePlayer(player.Id, player.DisplayName, player.Seat);
+            foreach (var card in player.Hand) copy.AddCard(card);
+            return copy;
+        }).ToArray();
+
+        var clone = new GameState(players, DealerSeat, _undealtCards)
+        {
+            CurrentPlayerSeat = CurrentPlayerSeat,
+            Phase = Phase,
+            HighestBid = HighestBid,
+            HighestBidderSeat = HighestBidderSeat,
+            Contract = Contract,
+            ContractOwnerSeat = ContractOwnerSeat,
+            ContractMultiplier = ContractMultiplier,
+            ContraSeat = ContraSeat,
+            RecontraSeat = RecontraSeat,
+            ConsecutivePasses = ConsecutivePasses
+        };
+
+        // Archived tricks and announcement records are never mutated by play.
+        clone._completedTricks.AddRange(_completedTricks);
+        clone._announcementClaims.AddRange(_announcementClaims);
+        clone._beloteDeclarations.AddRange(_beloteDeclarations);
+        foreach (var (seat, action) in _lastBidActions)
+            clone._lastBidActions.Add(seat, action);
+
+        if (CurrentTrick is { } trick)
+        {
+            clone.CurrentTrick = new Trick(trick.LeaderSeat);
+            foreach (var play in trick.Plays) clone.CurrentTrick.AddPlay(play);
+        }
+
+        return clone;
+    }
+
     internal Card DrawNextCard()
     {
         if (_undealtCards.Count == 0)
@@ -81,6 +128,13 @@ public sealed class GameState
         }
 
         return _undealtCards.Dequeue();
+    }
+
+    internal void CutUndealtDeck(int position)
+    {
+        if (position < 1 || position >= _undealtCards.Count)
+            throw new ArgumentOutOfRangeException(nameof(position), "Choose a cut inside the deck.");
+        for (var i = 0; i < position; i++) _undealtCards.Enqueue(_undealtCards.Dequeue());
     }
 
     internal void DiscardDeal()

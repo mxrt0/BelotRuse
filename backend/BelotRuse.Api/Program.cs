@@ -1,7 +1,12 @@
-using BelotRoom.Game.Announcements;
-using BelotRoom.Game.Scoring;
-using BelotRoom.Game.Scoring.Interfaces;
-using BelotRoom.Game.Services;
+using BelotRuse.Api.Hubs;
+using BelotRuse.Api.Rooms;
+using BelotRuse.Game.Announcements;
+using BelotRuse.Game.Rules;
+using BelotRuse.Game.Scoring;
+using BelotRuse.Game.Scoring.Interfaces;
+using BelotRuse.Game.Services;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,21 +14,48 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
+builder.Services.AddHealthChecks();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+});
 
 // Real-time communication for multiplayer rooms
 builder.Services.AddSignalR();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("ReactClient", policy =>
+    {
+        var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        if (origins.Length > 0)
+            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+    });
+});
 
 // Game engine services
 builder.Services.AddSingleton<DealService>();
 builder.Services.AddSingleton<BiddingService>();
 
 builder.Services.AddSingleton<AnnouncementService>();
+builder.Services.AddSingleton<PlayRules>();
 builder.Services.AddSingleton<TrickService>();
 
 // Scoring configuration and rules
 builder.Services.AddSingleton<RuseScoringOptions>();
 builder.Services.AddSingleton<IScoringRules, RuseScoringRules>();
 builder.Services.AddSingleton<ScoringService>();
+builder.Services.AddSingleton<DropCardsService>();
+builder.Services.AddSingleton<IDropSimulation, DropSimulation>();
+builder.Services.AddSingleton<DropProofSolver>();
+builder.Services.AddSingleton<DropAnnouncementGuard>();
+
+builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").Get<ActionTimingOptions>() ?? new ActionTimingOptions());
+builder.Services.AddSingleton(builder.Configuration.GetSection("RoomLifecycle").Get<RoomLifecycleOptions>() ?? new RoomLifecycleOptions());
+builder.Services.AddHostedService<ActionTimerService>();
 
 var app = builder.Build();
 
@@ -32,10 +64,21 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.UseRouting();
+app.UseCors("ReactClient");
+
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapHub<BelotHub>("/hubs/belot");
+app.MapHealthChecks("/health");
+app.MapFallbackToFile("index.html");
 
 app.Run();
 

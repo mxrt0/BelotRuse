@@ -1,9 +1,8 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
-using BelotRoom.Game.Tricks;
 using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
+using BelotRuse.Game.Tricks;
 
-namespace BelotRoom.Game.Rules;
+namespace BelotRuse.Game.Rules;
 
 public sealed class PlayRules
 {
@@ -54,7 +53,6 @@ public sealed class PlayRules
         {
             return GetLegalFollowingCards(
                 cardsOfLedSuit,
-                actingSeat,
                 trick,
                 leadSuit,
                 contract);
@@ -70,25 +68,13 @@ public sealed class PlayRules
 
     private static IReadOnlyList<Card> GetLegalFollowingCards(
         Card[] cardsOfLedSuit,
-        PlayerSeat actingSeat,
         Trick trick,
         Suit leadSuit,
         ContractType contract)
     {
-        var mustOvertakeInSuit =
-            contract == ContractType.AllTrump;
-
         var trumpSuit = CardRules.GetTrumpSuit(contract);
-
-        if (contract != ContractType.AllTrump &&
-            trumpSuit == leadSuit)
-        {
-            var currentWinner =
-                CardRules.GetWinningPlay(trick, contract);
-
-            mustOvertakeInSuit =
-                !AreTeammates(actingSeat, currentWinner.Seat);
-        }
+        var mustOvertakeInSuit =
+            leadSuit == trumpSuit || contract == ContractType.AllTrump;
 
         if (!mustOvertakeInSuit)
         {

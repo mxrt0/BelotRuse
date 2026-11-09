@@ -1,4 +1,4 @@
-﻿namespace BelotRoom.Game.Scoring;
+namespace BelotRuse.Game.Scoring;
 
 public sealed record RuseScoringOptions
 {

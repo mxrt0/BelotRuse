@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
+
+const base = (process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+const connections = [];
+function client() {
+    const connection = new HubConnectionBuilder().withUrl(`${base}/hubs/belot`)
+        .configureLogging(LogLevel.Error).build();
+    connections.push(connection);
+    return connection;
+}
+
+try {
+    const health = await fetch(`${base}/health`, { signal: AbortSignal.timeout(10000) });
+    assert.equal(health.status, 200);
+    const page = await fetch(base, { signal: AbortSignal.timeout(10000) });
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /BelotRuse/);
+
+    const players = new Map();
+    const tokens = new Map();
+    const host = client();
+    await host.start();
+    const session = await host.invoke("CreateRoom", "Smoke North");
+    players.set("North", host);
+    for (const seat of ["West", "South", "East"]) {
+        const connection = client();
+        await connection.start();
+        const joined = await connection.invoke("JoinRoom", session.room.code, `Smoke ${seat}`);
+        tokens.set(seat, joined.reconnectToken);
+        players.set(seat, connection);
+    }
+    await host.invoke("StartGame");
+    const cutting = await host.invoke("SyncRoom");
+    assert.equal(cutting.game.phase, "Cutting");
+    await players.get(cutting.game.currentPlayerSeat).invoke("CutDeck", 16);
+    const bidding = await host.invoke("SyncRoom");
+    const firstBidder = bidding.game.currentPlayerSeat;
+    await players.get(firstBidder).invoke("SubmitBid", { action: "Bid", contract: "Clubs" });
+    for (let i = 0; i < 3; i++) {
+        const state = await host.invoke("SyncRoom");
+        await players.get(state.game.currentPlayerSeat).invoke("SubmitBid", { action: "Pass" });
+    }
+    const before = await players.get("West").invoke("SyncRoom");
+    assert.equal(before.game.phase, "Playing");
+    assert.equal(before.game.currentPlayerSeat, firstBidder);
+    assert.equal(before.game.yourHand.length, 8);
+    const west = players.get("West");
+    // Each seat receives its own credentials from its join response.
+    const restored = client();
+    await restored.start();
+    const after = await restored.invoke("RejoinRoom", session.room.code, tokens.get("West"));
+    assert.deepEqual(after.game.yourHand, before.game.yourHand);
+    assert.equal(after.game.actionDeadlineUtc, before.game.actionDeadlineUtc);
+    assert.deepEqual(after.bidding.lastActions, before.bidding.lastActions);
+    await assert.rejects(() => west.invoke("SyncRoom"));
+    await west.stop();
+    players.set("West", restored);
+
+    for (let i = 0; i < 32; i++) {
+        const state = await host.invoke("SyncRoom");
+        const player = players.get(state.game.currentPlayerSeat);
+        const own = await player.invoke("SyncRoom");
+        assert.ok(own.legalActions.playableCards.length > 0);
+        await player.invoke("PlayCard", { ...own.legalActions.playableCards[0], announceBelote: false });
+    }
+    const result = await host.invoke("SyncRoom");
+    assert.equal(result.game.phase, "Scoring");
+    assert.equal(result.completedTricks.length, 8);
+    assert.ok(result.lastDealScore);
+    await host.invoke("NextDeal");
+    assert.equal((await host.invoke("SyncRoom")).game.phase, "Cutting");
+    await host.invoke("LeaveRoom");
+    console.log("Passed health, static page, four-player deal, session takeover, private hand, bidding history, scoring, and next-deal smoke checks.");
+} finally {
+    await Promise.allSettled(connections.map(connection => connection.stop()));
+}

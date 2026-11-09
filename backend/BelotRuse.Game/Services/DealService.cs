@@ -1,13 +1,14 @@
-﻿using BelotRoom.Game.Cards;
-using BelotRoom.Game.Match;
+using BelotRuse.Game.Cards;
+using BelotRuse.Game.Match;
 
-namespace BelotRoom.Game.Services;
+namespace BelotRuse.Game.Services;
 
 public sealed class DealService
 {
     public GameState CreateInitialDeal(
         IEnumerable<GamePlayer> players,
-        PlayerSeat dealerSeat)
+        PlayerSeat dealerSeat,
+        bool requireCut = false)
     {
         ArgumentNullException.ThrowIfNull(players);
 
@@ -51,12 +52,31 @@ public sealed class DealService
             dealerSeat,
             DeckFactory.CreateShuffledDeck());
 
+        if (requireCut)
+        {
+            state.Phase = GamePhase.Cutting;
+            state.CurrentPlayerSeat = (PlayerSeat)(((int)dealerSeat + 3) % 4);
+            return state;
+        }
+
         DealCardsToPlayers(state, dealerSeat, 3);
         DealCardsToPlayers(state, dealerSeat, 2);
 
         state.Phase = GamePhase.Bidding;
 
         return state;
+    }
+
+    public void CutAndDeal(GameState state, PlayerSeat seat, int position)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.Phase != GamePhase.Cutting || state.CurrentPlayerSeat != seat)
+            throw new InvalidOperationException("It is not your turn to cut the deck.");
+        state.CutUndealtDeck(position);
+        DealCardsToPlayers(state, state.DealerSeat, 3);
+        DealCardsToPlayers(state, state.DealerSeat, 2);
+        state.CurrentPlayerSeat = state.DealerSeat.NextCounterClockwise();
+        state.Phase = GamePhase.Bidding;
     }
 
     public void CompleteBiddingAndDealRemaining(
