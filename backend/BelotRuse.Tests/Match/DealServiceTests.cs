@@ -7,6 +7,27 @@ public class DealServiceTests
 {
     private readonly DealService _dealService = new();
 
+    [TestCase(PlayerSeat.North, PlayerSeat.East, PlayerSeat.West)]
+    [TestCase(PlayerSeat.West, PlayerSeat.North, PlayerSeat.South)]
+    [TestCase(PlayerSeat.South, PlayerSeat.West, PlayerSeat.East)]
+    [TestCase(PlayerSeat.East, PlayerSeat.South, PlayerSeat.North)]
+    public void FirstBidderOpensTheFirstTrickEvenWhenAnotherPlayerWinsTheBid(
+        PlayerSeat dealer, PlayerSeat cutter, PlayerSeat opener)
+    {
+        var state = _dealService.CreateInitialDeal(CreatePlayers(), dealer, requireCut: true);
+        Assert.That(state.CurrentPlayerSeat, Is.EqualTo(cutter));
+        _dealService.CutAndDeal(state, cutter, 16);
+        Assert.That(state.CurrentPlayerSeat, Is.EqualTo(opener));
+        var bids = new BiddingService(_dealService);
+        bids.SubmitAction(state, opener, BidAction.Pass());
+        var bidder = state.CurrentPlayerSeat;
+        bids.SubmitAction(state, bidder, BidAction.Bid(ContractType.Hearts));
+        for (var i = 0; i < 3; i++) bids.SubmitAction(state, state.CurrentPlayerSeat, BidAction.Pass());
+        Assert.That(state.ContractOwnerSeat, Is.EqualTo(bidder));
+        Assert.That(state.Phase, Is.EqualTo(GamePhase.Playing));
+        Assert.That(state.CurrentPlayerSeat, Is.EqualTo(opener));
+    }
+
     [Test]
     public void CreateInitialDeal_GivesFiveCardsToEachPlayer()
     {
