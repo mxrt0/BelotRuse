@@ -25,8 +25,8 @@ import OpponentHand from "./OpponentHand";
 import DealAnimation from "./DealAnimation";
 import TrickCollection from "./TrickCollection";
 import { handLayout } from "../services/handLayout";
-import { DEAL_REVEAL_LEAD, FLIGHT_DURATION, planDeal } from "../services/dealing";
-import type { DealBatch } from "../services/dealing";
+import { CUT_DURATION, DEAL_REVEAL_LEAD, FLIGHT_DURATION, planDeal } from "../services/dealing";
+import type { CutOrigin, DealBatch } from "../services/dealing";
 
 type BidAction = "Pass" | "Bid" | "Contra" | "Recontra";
 
@@ -71,6 +71,7 @@ function Player({
     callout,
     hand,
     showDeck = false,
+    deckRevealDelay = 0,
     bubblePosition = "above"
 }: {
     seat: string;
@@ -78,16 +79,18 @@ function Player({
     callout?: string;
     hand?: ReactNode;
     showDeck?: boolean;
+    deckRevealDelay?: number;
     bubblePosition?: "above" | "below" | "left" | "right";
 }) {
     const person = state.room.players.find(p => p.seat === seat);
-    const lastAction = state.bidding?.lastActions?.[seat];
+    const lastAction = state.game?.phase === "Bidding" ? state.bidding?.lastActions?.[seat] : undefined;
     const lastBid = lastAction && calloutText({ roomCode: state.room.code, seat, ...lastAction });
-    const positions = positionsFor(state.yourSeat);
     const dealer = state.game?.dealerSeat === seat;
+    const positions = positionsFor(state.yourSeat);
     const deckAngle = seat === positions.top ? 180
         : seat === positions.left ? 90
         : seat === positions.right ? -90 : 0;
+    const deckDistance = seat === positions.bottom ? 170 : seat === positions.top ? 140 : 126;
 
     const active =
         state.game?.currentPlayerSeat === seat &&
@@ -99,7 +102,7 @@ function Player({
             "relative isolate flex w-[60px] flex-col items-center px-1 py-1 text-center sm:w-24 sm:px-2 sm:py-2",
             callout ? "z-50" : ""
         ].join(" ")}>
-            <div data-player-seat={seat} className="relative mb-1 size-11 sm:size-[72px]">
+            <div data-player-seat={seat} data-deal-origin={dealer && !showDeck ? "" : undefined} className="relative mb-1 size-11 sm:size-[72px]">
                 {hand}
                 {lastBid && <span className="pointer-events-none absolute -top-2 left-1/2 z-10 max-w-[76px] -translate-x-1/2 -translate-y-full truncate rounded bg-[#e5be78] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-[#17241d] shadow-sm sm:max-w-32 sm:text-xs sm:leading-4"
                     title={lastBid.toLocaleUpperCase("bg-BG")}>{lastBid}</span>}
@@ -109,20 +112,24 @@ function Player({
                 </svg>
                 {dealer && <span aria-label="Раздаващ" title="Раздаващ"
                     className="pointer-events-none absolute -bottom-1 -right-2 z-10 grid size-5 place-items-center rounded-full border border-[#fff0bc] bg-[#edae2d] text-xs font-bold leading-none text-[#17241d] shadow-sm sm:size-6 sm:text-sm">D</span>}
-                {dealer && showDeck &&
-                    <div className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0 [--deck-distance:-112px] sm:[--deck-distance:-204px]"
-                        style={{ transform: `rotate(${deckAngle}deg) translateY(var(--deck-distance))` }}>
+                {dealer && showDeck && <div
+                    className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0 [transform:var(--mobile-deck-transform)] sm:[transform:var(--desktop-deck-transform)]"
+                    style={{
+                        "--mobile-deck-transform": `rotate(${deckAngle}deg) translateY(-${deckDistance}px)`,
+                        "--desktop-deck-transform": `rotate(${deckAngle}deg) translateY(-230px)`
+                    } as CSSProperties}>
                     <div data-deal-origin role="img" aria-label="Тесте пред раздаващия"
-                        className="absolute h-[78px] w-[52px] -translate-x-1/2 -translate-y-1/2 sm:h-[122px] sm:w-[83px]">
+                        className={`absolute h-[78px] w-[52px] -translate-x-1/2 -translate-y-1/2 sm:h-[122px] sm:w-[83px] ${deckRevealDelay ? "dealt-card-reveal" : ""}`}
+                        style={deckRevealDelay ? { animationDelay: `${deckRevealDelay}ms` } : undefined}>
                         {[-6, -3, 0].map((angle, i) => <span key={angle} className="absolute inset-0"
                             style={{ transform: `translate(${i * 2}px, ${-i * 2}px) rotate(${angle}deg)` }}>
                             <CardBack />
                         </span>)}
                     </div>
-                    </div>}
+                </div>}
                 {callout && <PlayerSpeechBubble text={callout} position={bubblePosition} name={person?.displayName ?? seat} />}
             </div>
-            <span className="relative max-w-full truncate rounded bg-[#154536]/85 px-1.5 text-xs font-semibold text-white sm:text-sm">
+            <span className="relative max-w-full truncate rounded bg-[#154536]/85 px-1 text-[11px] font-semibold text-white sm:px-1.5 sm:text-sm">
                 {person?.displayName ?? seat}
             </span>
             <div className="relative h-3 w-full [&>div]:absolute [&>div]:bottom-0 [&>div]:left-0 [&>div]:mt-0">
@@ -181,6 +188,11 @@ export default function GameTable({
     const bid = state.bidding;
     const legal = state.legalActions;
     const tableRef = useRef<HTMLElement>(null);
+    const [selectedCut, setSelectedCut] = useState(16);
+    const [cutLayout, setCutLayout] = useState<Omit<CutOrigin, "angle" | "position"> | null>(null);
+    const recordCutLayout = useCallback((layout: Omit<CutOrigin, "angle" | "position">) => {
+        setCutLayout(previous => previous && Object.keys(layout).every(key => previous[key as keyof typeof layout] === layout[key as keyof typeof layout]) ? previous : layout);
+    }, []);
     const [initialVersion] = useState(state.version);
     const counts = Object.fromEntries(game.players.map(player => [player.seat, player.cardCount]));
     const countSignature = seats.map(seat => counts[seat] ?? 0).join(",");
@@ -194,7 +206,16 @@ export default function GameTable({
     if (previousDeal.signature !== countSignature || previousDeal.phase !== game.phase) {
         const isDeal = (previousDeal.phase === "Cutting" && (game.phase === "Bidding" || game.phase === "Playing")) ||
             (previousDeal.phase === "Bidding" && game.phase === "Playing");
-        const flights = isDeal ? planDeal(previousDeal.counts, game.players, game.dealerSeat) : [];
+        let flights = isDeal ? planDeal(previousDeal.counts, game.players, game.dealerSeat) : [];
+        const positions = positionsFor(state.yourSeat);
+        const cutFrom = previousDeal.phase === "Cutting" && isDeal && cutLayout &&
+            !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? {
+                ...cutLayout,
+                position: selectedCut,
+                angle: game.dealerSeat === positions.top ? 180 : game.dealerSeat === positions.left ? 90 : game.dealerSeat === positions.right ? -90 : 0
+            } : undefined;
+        if (cutFrom) flights = flights.map(flight => ({ ...flight, delay: flight.delay + CUT_DURATION }));
+        if (game.phase === "Cutting") { setSelectedCut(16); setCutLayout(null); }
         if (previousDeal.phase !== game.phase) {
             const allPassed = previousDeal.phase === "Bidding" && game.phase === "Cutting";
             const openingBids = previousDeal.phase === "Cutting" && game.phase === "Bidding";
@@ -206,7 +227,7 @@ export default function GameTable({
             setPanelPause(duration > 0 ? { id: previousDeal.id + 1, duration } : null);
         }
         setPreviousDeal({ phase: game.phase, counts, signature: countSignature, id: previousDeal.id + 1 });
-        setDealBatch(flights.length ? { id: previousDeal.id + 1, flights } : null);
+        setDealBatch(flights.length ? { id: previousDeal.id + 1, flights, cutFrom } : null);
     }
 
     useEffect(() => {
@@ -303,19 +324,19 @@ export default function GameTable({
                         seats={[positions.top, positions.left, positions.right, positions.bottom]} />
                 </div>
             ) : (
-                <>
+                <div className="relative flex flex-1 flex-col sm:contents">
                     <div className="flex justify-center pb-5 pt-6 sm:pb-2">
-                        <Player seat={positions.top} state={state} callout={speech(positions.top)} bubblePosition="right" showDeck={bidding || !!dealBatch}
+                        <Player seat={positions.top} state={state} callout={speech(positions.top)} bubblePosition="right" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                             hand={<OpponentHand seat={positions.top} count={counts[positions.top] ?? 0} position="top" batch={dealBatch} />} />
                     </div>
                     <div className={`flex flex-1 flex-col items-center justify-center px-2 ${cutting ? "min-h-[354px] sm:min-h-[420px]" : "min-h-[264px] sm:min-h-[288px]"}`}>
-                        <div className="pointer-events-none absolute inset-x-1 top-[42%] flex -translate-y-1/2 items-start justify-between sm:inset-x-6 sm:top-1/2">
-                            <Player seat={positions.left} state={state} callout={speech(positions.left)} bubblePosition="right" showDeck={bidding || !!dealBatch}
+                        <div className="pointer-events-none absolute inset-x-1 top-[calc(50%+8px)] flex -translate-y-1/2 items-start justify-between sm:inset-x-6 sm:top-1/2">
+                            <Player seat={positions.left} state={state} callout={speech(positions.left)} bubblePosition="right" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                                 hand={<OpponentHand seat={positions.left} count={counts[positions.left] ?? 0} position="left" batch={dealBatch} />} />
-                            <Player seat={positions.right} state={state} callout={speech(positions.right)} bubblePosition="left" showDeck={bidding || !!dealBatch}
+                            <Player seat={positions.right} state={state} callout={speech(positions.right)} bubblePosition="left" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                                 hand={<OpponentHand seat={positions.right} count={counts[positions.right] ?? 0} position="right" batch={dealBatch} />} />
                         </div>
-                        {cutting && !panelPause && !callouts.some(call => call.roomCode === state.room.code && call.kind === "Pass") && <CutDeckPanel yourTurn={yourTurn} playerName={state.room.players.find(p => p.seat === game.currentPlayerSeat)?.displayName ?? "—"} busy={busy} onCut={onCutDeck} />}
+                        {cutting && !panelPause && !callouts.some(call => call.roomCode === state.room.code && call.kind === "Pass") && <CutDeckPanel yourTurn={yourTurn} playerName={state.room.players.find(p => p.seat === game.currentPlayerSeat)?.displayName ?? "—"} busy={busy} onLayout={recordCutLayout} onCut={async position => { setSelectedCut(position); return onCutDeck(position); }} />}
                         {bidding && bid && legal && yourTurn && !panelPause && !dealBatch && (
                             <BiddingPanel bidding={bid} legalActions={legal} yourSeat={state.yourSeat} busy={busy || !!dealBatch} onBid={onBid} />
                         )}
@@ -371,9 +392,9 @@ export default function GameTable({
                             })}
                         </div>
                     </div>}
-                    <div className="relative z-10 flex justify-center pb-1">
+                    <div className="relative z-10 flex justify-center pb-2 sm:pb-1">
                         <div className="relative">
-                            <Player seat={positions.bottom} state={state} callout={speech(positions.bottom)} bubblePosition="above" showDeck={bidding || !!dealBatch} />
+                            <Player seat={positions.bottom} state={state} callout={speech(positions.bottom)} bubblePosition="above" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0} />
                             {!cutting && <button type="button" disabled={!!dealBatch} onClick={() => setAscending(value => !value)}
                                 aria-label={ascending ? "Първо силните карти" : "Първо слабите карти"}
                                 className="absolute left-full top-1/2 ml-2 mt-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border border-[#f5d99c] bg-[#e5be78] text-[#17241d] shadow-md hover:bg-[#f5d99c] active:bg-[#d6ad62] disabled:cursor-default disabled:opacity-60">
@@ -386,7 +407,7 @@ export default function GameTable({
                             </div>}
                         </div>
                     </div>
-                </>
+                </div>
             )}
         </section>
     );
