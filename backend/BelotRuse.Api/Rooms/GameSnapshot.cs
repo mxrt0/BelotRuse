@@ -19,6 +19,7 @@ public sealed record GameSnapshot(
     IReadOnlyList<CardDto> YourHand)
 {
     public DateTimeOffset? ActionDeadlineUtc { get; init; }
+    public DateTimeOffset? ActionStartsUtc { get; init; }
     public DateTimeOffset ServerTimeUtc { get; init; }
     public int ActionDurationSeconds { get; init; }
 }

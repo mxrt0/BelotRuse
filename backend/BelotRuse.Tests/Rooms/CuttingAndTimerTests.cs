@@ -53,7 +53,9 @@ public sealed class CuttingAndTimerTests
         Assert.That(State.GetPlayer(PlayerSeat.West).Hand,
             Is.EqualTo(rotated.Take(3).Concat(rotated.Skip(12).Take(2))));
         Assert.That(State.UndealtCardCount, Is.EqualTo(12));
-        Assert.That(_rooms.SyncRoom("West").Game!.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(30)));
+        var bidding = _rooms.SyncRoom("West").Game!;
+        Assert.That(bidding.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(3)));
+        Assert.That(bidding.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(33)));
         Assert.Throws<InvalidOperationException>(() => _rooms.CutDeck("East", 16));
     }
 
@@ -65,7 +67,7 @@ public sealed class CuttingAndTimerTests
         Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
         Assert.That(State.Phase, Is.EqualTo(GamePhase.Bidding));
         Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
-        _clock.Advance(29);
+        _clock.Advance(32);
         Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
         _clock.Advance(1);
         Assert.Throws<InvalidOperationException>(() => _rooms.SubmitBid("West", new BidRequest("Bid", "Clubs")));
@@ -86,7 +88,7 @@ public sealed class CuttingAndTimerTests
         _rooms.Reconnect("new-west", _code, token);
         Assert.That(_rooms.SyncRoom("new-west").Game!.ActionDeadlineUtc, Is.EqualTo(deadline));
         _rooms.Disconnect("new-west");
-        _clock.Advance(20);
+        _clock.Advance(23);
         Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
         Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.South));
     }
@@ -95,10 +97,11 @@ public sealed class CuttingAndTimerTests
     public void AllPassTimeoutsStartAnotherCutWithoutDealingCards()
     {
         _rooms.CutDeck("East", 16);
-        for (var i = 0; i < 4; i++) { _clock.Advance(30); _rooms.ProcessExpiredActions(); }
+        for (var i = 0; i < 4; i++) { AdvanceToDeadline(); _rooms.ProcessExpiredActions(); }
         Assert.That(State.Phase, Is.EqualTo(GamePhase.Cutting));
         Assert.That(State.DealerSeat, Is.EqualTo(PlayerSeat.West));
         Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.North));
+        Assert.That(_rooms.SyncRoom("North").Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(4)));
         Assert.That(State.Players.All(p => p.Hand.Count == 0), Is.True);
     }
 
@@ -110,7 +113,7 @@ public sealed class CuttingAndTimerTests
         _clock.Advance(10);
         _rooms.SubmitAnnouncement("West", new AnnouncementRequest("Sequence", "Hearts", "Seven", null));
         Assert.That(_rooms.SyncRoom("West").Game!.ActionDeadlineUtc, Is.EqualTo(deadline));
-        _clock.Advance(20);
+        _clock.Advance(23);
         Assert.Throws<InvalidOperationException>(() => _rooms.SubmitCard("West", new CardPlayRequest("Hearts", "Seven")));
         Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
         Assert.That(State.GetPlayer(PlayerSeat.West).Hand, Has.Count.EqualTo(7));
@@ -122,7 +125,7 @@ public sealed class CuttingAndTimerTests
     public void TimeoutSkipsOptionalClaimsAndCanFinishAndScoreAnEntireDeal()
     {
         BeginPlaying();
-        for (var i = 0; i < 32; i++) { _clock.Advance(30); Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1)); }
+        for (var i = 0; i < 32; i++) { AdvanceToDeadline(); Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1)); }
         var result = _rooms.SyncRoom("North");
         Assert.That(result.Game!.Phase, Is.EqualTo("Scoring"));
         Assert.That(result.Game.ActionDeadlineUtc, Is.Null);
@@ -132,6 +135,12 @@ public sealed class CuttingAndTimerTests
         _clock.Advance(60);
         Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
         Assert.That(_rooms.SyncRoom("North").Version, Is.EqualTo(result.Version));
+    }
+
+    private void AdvanceToDeadline()
+    {
+        var deadline = _rooms.SyncRoom("North").Game!.ActionDeadlineUtc!.Value;
+        _clock.Advance((int)(deadline - _clock.GetUtcNow()).TotalSeconds);
     }
 
     private void BeginPlaying()

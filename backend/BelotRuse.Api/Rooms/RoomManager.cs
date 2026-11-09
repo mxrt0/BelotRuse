@@ -220,11 +220,11 @@ public sealed class RoomManager
     }
 
 
-    private void SetActionDeadline(string code, GameState state)
+    private void SetActionDeadline(string code, GameState state, int pauseSeconds = 0)
     {
         if (state.Phase is GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing)
-            _deadlines[code] = _time.GetUtcNow().AddSeconds(
-                state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds);
+            _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds +
+                (state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds));
         else _deadlines.Remove(code);
     }
 
@@ -249,7 +249,7 @@ public sealed class RoomManager
     private IReadOnlyDictionary<string, GameSnapshot> CutDeckLocked(string code, GameState state, PlayerSeat seat, int position)
     {
         _dealService.CutAndDeal(state, seat, position);
-        SetActionDeadline(code, state);
+        SetActionDeadline(code, state, pauseSeconds: 3);
         IncrementVersion(code);
         return CreatePrivateSnapshots(code, state);
     }
@@ -448,6 +448,8 @@ public sealed class RoomManager
             YourHand: privateHand)
         {
             ActionDeadlineUtc = _deadlines.TryGetValue(code, out var deadline) ? deadline : null,
+            ActionStartsUtc = _deadlines.TryGetValue(code, out var end)
+                ? end.AddSeconds(-(state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds)) : null,
             ServerTimeUtc = _time.GetUtcNow(),
             ActionDurationSeconds = state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds
         };
@@ -702,7 +704,12 @@ public sealed class RoomManager
             code,
             updatedState);
 
-        SetActionDeadline(code, updatedState);
+        SetActionDeadline(code, updatedState, pauseSeconds: result.Outcome switch
+        {
+            BiddingOutcome.RedealRequired => 4,
+            BiddingOutcome.ContractAccepted => 3,
+            _ => 0
+        });
         IReadOnlyDictionary<string, GameSnapshot>? privateSnapshots = null;
 
         if (result.Outcome is
