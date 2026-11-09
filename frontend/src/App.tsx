@@ -62,6 +62,7 @@ function App() {
 
     const [roomState, setRoomState] =
         useState<RoomSyncSnapshot | null>(null);
+    const [resultsVisible, setResultsVisible] = useState(false);
 
     const [displayName, setDisplayName] = useState("");
     const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
@@ -612,7 +613,7 @@ const dropRemaining = async (): Promise<void> => {
         !busy;
 
 return (
-    <main className={`${game ? "fixed inset-0 overflow-clip" : "min-h-screen"} bg-[#0b1413] text-[#f6f4eb] selection:bg-amber-400/30`}>
+    <main className={`${game ? "fixed inset-x-0 top-0 h-dvh overflow-clip" : "min-h-screen"} bg-[#0b1413] text-[#f6f4eb] selection:bg-amber-400/30`}>
         <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
 
         <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7"}`}>
@@ -761,7 +762,7 @@ return (
                     </div>
 
                     {game ? (
-    <MatchViewport results={game.phase === "Scoring"}>
+    <MatchViewport results={game.phase === "Scoring" && resultsVisible}>
     <GameTable
         state={roomState!}
         callouts={callouts}
@@ -772,6 +773,7 @@ return (
         onNextDeal={nextDeal}
         onDropRemaining={dropRemaining}
         onCutDeck={cutDeck}
+        onResultsVisible={setResultsVisible}
     />
     </MatchViewport>
 ) : (

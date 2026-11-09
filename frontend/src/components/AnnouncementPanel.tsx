@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { AvailableAnnouncement } from "../types/game";
+import type { AvailableAnnouncement, CardDto } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { gameNames } from "../services/localization";
 
@@ -7,10 +7,11 @@ const ranks: Record<string, string> = { Seven: "7", Eight: "8", Nine: "9", Ten: 
 const keyOf = (a: AvailableAnnouncement) => a.cards.map(c => `${c.suit}:${c.rank}`).sort().join("|");
 const overlaps = (a: AvailableAnnouncement, b: AvailableAnnouncement) => a.cards.some(c => b.cards.some(other => c.suit === other.suit && c.rank === other.rank));
 
-export default function AnnouncementPanel({ announcements, busy, onContinue }: {
+export default function AnnouncementPanel({ announcements, beloteCard, busy, onContinue }: {
     announcements: AvailableAnnouncement[];
+    beloteCard?: CardDto;
     busy: boolean;
-    onContinue: (announcements: AvailableAnnouncement[]) => Promise<boolean>;
+    onContinue: (announcements: AvailableAnnouncement[], belote: boolean) => Promise<boolean>;
 }) {
     const [selected, setSelected] = useState<Set<string>>(() => {
         const choices: AvailableAnnouncement[] = [];
@@ -20,6 +21,7 @@ export default function AnnouncementPanel({ announcements, busy, onContinue }: {
         return new Set(choices.map(keyOf));
     });
     const [submitting, setSubmitting] = useState(false);
+    const [belote, setBelote] = useState(true);
     const [failed, setFailed] = useState(false);
     const pending = useRef(false);
     const disabled = busy || submitting;
@@ -30,7 +32,7 @@ export default function AnnouncementPanel({ announcements, busy, onContinue }: {
         setSubmitting(true);
         setFailed(false);
         try {
-            const success = await onContinue(announcements.filter(a => selected.has(keyOf(a))));
+            const success = await onContinue(announcements.filter(a => selected.has(keyOf(a))), !!beloteCard && belote);
             setFailed(!success);
         } catch {
             setFailed(true);
@@ -45,6 +47,15 @@ export default function AnnouncementPanel({ announcements, busy, onContinue }: {
             className="overflow-hidden rounded-lg border-2 border-[#e5be78] bg-[#091613]/90 p-3 text-[#fff9eb] shadow-2xl backdrop-blur-sm sm:p-5">
             <h2 id="announcement-title" className="mb-3 text-center text-lg font-medium uppercase tracking-wide sm:mb-5 sm:text-2xl">Избери декларация</h2>
             <div className="max-h-[35vh] overflow-y-auto">
+                {beloteCard && <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-4">
+                    <span className="flex items-center gap-2">
+                        <input type="checkbox" checked={belote} disabled={disabled} onChange={e => setBelote(e.target.checked)}
+                            aria-label={`Белот ${gameNames[beloteCard.suit]}`} className="size-5 accent-sky-400" />
+                        <span className="text-base uppercase sm:text-xl">Белот</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xl"><SuitIcon suit={beloteCard.suit}
+                        className={`size-7 ${["Hearts", "Diamonds"].includes(beloteCard.suit) ? "text-rose-400" : ""}`} />K Q</span>
+                </label>}
                 {announcements.map(a => {
                     const key = keyOf(a);
                     const name = a.kind === "FourOfAKind" ? "Каре" : a.cards.length === 3 ? "Терца" : a.cards.length === 4 ? "Кварта" : "Квинта";

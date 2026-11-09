@@ -12,17 +12,18 @@ export default function OpponentHand({ seat, count, position, batch }: {
     const middle = (count - 1) / 2;
     return (
         <div role="img" aria-label={`Скрити карти — ${gameNames[seat]}`} data-hand-target={seat}
-            className="pointer-events-none absolute inset-x-0 top-1/2">
+            className="pointer-events-none absolute inset-x-0 top-1/2 [--fan-inset:20px] [--fan-depth:28px] [--fan-spread:5px] sm:[--fan-inset:39px] sm:[--fan-depth:41px] sm:[--fan-spread:7px]">
             {Array.from({ length: count }, (_, i) => {
                 const flight = batch?.flights.find(f => f.seat === seat && f.handIndex === i);
                 const spread = i - middle;
                 const angle = 180 + (inward ? inward * (90 - spread * 6) : spread * 6);
                 const style: CSSProperties = {
-                    left: `calc(50% + ${inward ? inward * (39 - Math.abs(spread) * 2) : -spread * 7}px)`,
-                    top: inward ? -spread * 7 : 41 - Math.abs(spread) * 2,
+                    left: inward ? `calc(50% + ${inward} * (var(--fan-inset) - ${Math.abs(spread) * 2}px))`
+                        : `calc(50% - ${spread} * var(--fan-spread))`,
+                    top: inward ? `calc(${-spread} * var(--fan-spread))` : `calc(var(--fan-depth) - ${Math.abs(spread) * 2}px)`,
                     transform: `translate(-50%, -50%) rotate(${angle}deg)`
                 };
-                return <span key={i} data-deal-slot={i} data-deal-angle={angle} className="absolute h-[100px] w-[67px] sm:h-[122px] sm:w-[83px]" style={style}>
+                return <span key={i} data-deal-slot={i} data-deal-angle={angle} className="absolute h-[78px] w-[52px] sm:h-[122px] sm:w-[83px]" style={style}>
                     <span key={flight ? batch?.id : "rest"} className={`block h-full w-full ${flight ? "dealt-card-reveal" : ""}`}
                         style={flight ? { animationDelay: `${flight.delay + FLIGHT_DURATION - DEAL_REVEAL_LEAD}ms` } : undefined}>
                         <CardBack />

@@ -640,7 +640,7 @@ public sealed class RoomManager
             MatchScore: CreateMatchScoreSnapshot(scoreboard),
             BeloteAnnounced: request.AnnounceBelote);
 
-        SetActionDeadline(code, state);
+        SetActionDeadline(code, state, pauseSeconds: result.TrickCompleted && !result.DealCompleted ? 2 : 0);
         var privateSnapshot = CreateGameSnapshot(
             code,
             state,
@@ -969,8 +969,8 @@ public sealed class RoomManager
 
             var seat = player.Seat;
 
-            var playableCards = _trickService
-                .GetLegalCards(state, seat)
+            var legalCards = _trickService.GetLegalCards(state, seat);
+            var playableCards = legalCards
                 .Select(card => new CardDto(
                     card.Suit.ToString(),
                     card.Rank.ToString()))
@@ -1000,7 +1000,11 @@ public sealed class RoomManager
                 AvailableContracts: availableBids.Contracts,
                 AvailableAnnouncements: availableAnnouncements,
                 CanDropRemaining: _rooms[code].All(p => p.IsConnected) &&
-                    _dropCardsService.CanDrop(state, player.Seat));
+                    _dropCardsService.CanDrop(state, player.Seat))
+            {
+                BeloteCards = legalCards.Where(card => _announcementService.CanDeclareBelote(state, seat, card))
+                    .Select(card => new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray()
+            };
 
             var privateGame = CreateGameSnapshot(
                 code,

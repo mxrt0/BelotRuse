@@ -124,6 +124,19 @@ public sealed class AnnouncementService
         return claim;
     }
 
+    public bool CanDeclareBelote(GameState state, PlayerSeat seat, Card card)
+    {
+        try
+        {
+            ValidateBeloteDeclaration(state, seat, card);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     // Called by TrickService when the player submits a card with
     // announceBelote: true. It validates but doesn't record yet.
     public BeloteDeclaration ValidateBeloteDeclaration(

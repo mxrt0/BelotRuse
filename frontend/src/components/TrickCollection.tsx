@@ -1,0 +1,36 @@
+import { useLayoutEffect, useRef } from "react";
+import type { ReactNode, RefObject } from "react";
+
+export default function TrickCollection({ winner, table, final, onFinished, children }: {
+    winner: string;
+    table: RefObject<HTMLElement | null>;
+    final: boolean;
+    onFinished: () => void;
+    children: ReactNode;
+}) {
+    const pile = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const surface = table.current;
+        const cards = pile.current;
+        const avatar = surface?.querySelector(`[data-player-seat="${winner}"]`);
+        let animation: Animation | undefined;
+        if (surface && cards && avatar && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            const start = cards.getBoundingClientRect();
+            const end = avatar.getBoundingClientRect();
+            const scale = surface.getBoundingClientRect().width / surface.offsetWidth;
+            const x = (end.left + end.width / 2 - start.left - start.width / 2) / scale;
+            const y = (end.top + end.height / 2 - start.top - start.height / 2) / scale;
+            animation = cards.animate([
+                { transform: "translate(0, 0) scale(1)", opacity: 1 },
+                { transform: `translate(${x}px, ${y}px) scale(.22)`, opacity: 0 }
+            ], { delay: 850, duration: 650, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+        }
+        const timer = window.setTimeout(onFinished, final ? 2300 : 1500);
+        return () => {
+            animation?.cancel();
+            window.clearTimeout(timer);
+        };
+    }, [winner, table, final, onFinished]);
+
+    return <div ref={pile} aria-label="Прибиране на ръката">{children}</div>;
+}

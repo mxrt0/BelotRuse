@@ -18,9 +18,9 @@ export default function MatchScorePanel({ state }: { state: RoomSyncSnapshot }) 
 
     return (
         <section aria-label="Резултат и договор" className="overflow-hidden rounded-md border border-[#a2b8b0]/70 bg-[#17313d]/95 text-[#f0f4ee] shadow-lg backdrop-blur-sm">
-            <dl className="grid grid-cols-2 py-2 text-center text-sm font-semibold">
-                <div><dt className="uppercase text-[#c4d3d8]">Ние</dt><dd className="text-2xl tabular-nums">{(us ? score?.northSouthScore : score?.westEastScore) ?? 0}</dd></div>
-                <div><dt className="uppercase text-[#c4d3d8]">Вие</dt><dd className="text-2xl tabular-nums">{(us ? score?.westEastScore : score?.northSouthScore) ?? 0}</dd></div>
+            <dl className="grid grid-cols-2 py-1.5 text-center text-xs font-semibold sm:py-2 sm:text-sm">
+                <div><dt className="uppercase text-[#c4d3d8]">Ние</dt><dd className="text-xl tabular-nums sm:text-2xl">{(us ? score?.northSouthScore : score?.westEastScore) ?? 0}</dd></div>
+                <div><dt className="uppercase text-[#c4d3d8]">Вие</dt><dd className="text-xl tabular-nums sm:text-2xl">{(us ? score?.westEastScore : score?.northSouthScore) ?? 0}</dd></div>
             </dl>
             {contract ? <>
                 <div className="flex items-center justify-between gap-2 bg-[#e5be78] px-2 py-1 text-[#17241d]" title={`${multiplier > 1 ? `${multiplier}× ` : ""}${gameNames[contract]} · ${name(owner)}`}>
