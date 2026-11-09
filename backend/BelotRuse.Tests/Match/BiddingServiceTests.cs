@@ -31,6 +31,8 @@ public class BiddingServiceTests
 
         Assert.That(state.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.North));
         Assert.That(state.HighestBid, Is.EqualTo(ContractType.Hearts));
+        Assert.That(state.LastBidActions[PlayerSeat.East], Is.EqualTo(BidAction.Bid(ContractType.Hearts)));
+        Assert.That(state.LastBidActions.ContainsKey(PlayerSeat.North), Is.False);
     }
 
     [Test]

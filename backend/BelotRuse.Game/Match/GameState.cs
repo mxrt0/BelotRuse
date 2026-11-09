@@ -13,6 +13,13 @@ public sealed class GameState
     private readonly IReadOnlyList<Trick> _completedTricksView;
     private readonly List<AnnouncementClaim> _announcementClaims = [];
     private readonly List<BeloteDeclaration> _beloteDeclarations = [];
+    private readonly Dictionary<PlayerSeat, BidAction> _lastBidActions = [];
+
+    public IReadOnlyDictionary<PlayerSeat, BidAction> LastBidActions =>
+        new System.Collections.ObjectModel.ReadOnlyDictionary<PlayerSeat, BidAction>(_lastBidActions);
+
+    internal void RecordBidAction(PlayerSeat seat, BidAction action) =>
+        _lastBidActions[seat] = action;
 
     public IReadOnlyList<AnnouncementClaim> AnnouncementClaims =>
         _announcementClaims.AsReadOnly();
@@ -100,6 +107,8 @@ public sealed class GameState
         clone._completedTricks.AddRange(_completedTricks);
         clone._announcementClaims.AddRange(_announcementClaims);
         clone._beloteDeclarations.AddRange(_beloteDeclarations);
+        foreach (var (seat, action) in _lastBidActions)
+            clone._lastBidActions.Add(seat, action);
 
         if (CurrentTrick is { } trick)
         {

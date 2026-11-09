@@ -830,7 +830,10 @@ public sealed class RoomManager
             ContractOwnerSeat: state.ContractOwnerSeat?.ToString())
         {
             ContraSeat = state.ContraSeat?.ToString(),
-            RecontraSeat = state.RecontraSeat?.ToString()
+            RecontraSeat = state.RecontraSeat?.ToString(),
+            LastActions = state.LastBidActions.ToDictionary(
+                entry => entry.Key.ToString(),
+                entry => new LastBidActionSnapshot(entry.Value.Type.ToString(), entry.Value.Contract?.ToString()))
         };
     }
 

@@ -36,6 +36,7 @@ public sealed class BiddingService
                         state,
                         state.HighestBid.Value);
 
+                    state.RecordBidAction(actingSeat, action);
                     return new BiddingResult(
                         BiddingOutcome.ContractAccepted);
                 }
@@ -49,6 +50,7 @@ public sealed class BiddingService
                     state.DiscardDeal();
                     state.Phase = GamePhase.Completed;
 
+                    state.RecordBidAction(actingSeat, action);
                     return new BiddingResult(
                         BiddingOutcome.RedealRequired,
                         nextDealerSeat);
@@ -82,6 +84,7 @@ public sealed class BiddingService
                     nameof(action.Type));
         }
 
+        state.RecordBidAction(actingSeat, action);
         state.CurrentPlayerSeat =
             state.CurrentPlayerSeat.NextCounterClockwise();
 
