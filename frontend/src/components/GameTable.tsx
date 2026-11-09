@@ -83,7 +83,7 @@ function Player({
     bubblePosition?: "above" | "below" | "left" | "right";
 }) {
     const person = state.room.players.find(p => p.seat === seat);
-    const lastAction = state.bidding?.lastActions?.[seat];
+    const lastAction = state.game?.phase === "Bidding" ? state.bidding?.lastActions?.[seat] : undefined;
     const lastBid = lastAction && calloutText({ roomCode: state.room.code, seat, ...lastAction });
     const dealer = state.game?.dealerSeat === seat;
     const positions = positionsFor(state.yourSeat);

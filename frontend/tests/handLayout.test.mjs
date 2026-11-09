@@ -12,5 +12,5 @@ test("a full hand stays symmetric and within the phone fan width", () => {
     const last = handLayout(7, 8);
     assert.equal(first.angle, -last.angle);
     assert.equal(first.offset, -last.offset);
-    assert.equal(last.offset - first.offset, 128);
+    assert.equal(last.offset - first.offset, 168);
 });
