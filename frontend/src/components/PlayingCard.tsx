@@ -42,7 +42,7 @@ export default function PlayingCard({
         "transition-[translate,background-color,color,box-shadow] duration-150 motion-reduce:transition-none",
         small
             ? "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]"
-            : "h-[112px] w-[75px] sm:h-[135px] sm:w-[92px]",
+            : "h-[102px] w-[68px] sm:h-[135px] sm:w-[92px]",
         unavailable ? "bg-[#c1c1be] text-[#53565a]" : red ? "text-[#be2940]" : "text-[#192333]",
         playable
             ? "bg-[#fffdf5] shadow-[0_3px_10px_#0006,0_0_13px_#fff8]"

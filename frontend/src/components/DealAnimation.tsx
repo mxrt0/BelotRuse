@@ -38,7 +38,7 @@ export default function DealAnimation({ batch, table }: { batch: DealBatch; tabl
 
     return (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-40 overflow-hidden rounded-[inherit]">
-            {batch.flights.map((flight, i) => <span key={`${flight.seat}-${flight.handIndex}`} data-deal-flight={i} className="absolute left-0 top-0 h-[100px] w-[67px] opacity-0 sm:h-[122px] sm:w-[83px]"><CardBack /></span>)}
+            {batch.flights.map((flight, i) => <span key={`${flight.seat}-${flight.handIndex}`} data-deal-flight={i} className="absolute left-0 top-0 h-[78px] w-[52px] opacity-0 sm:h-[122px] sm:w-[83px]"><CardBack /></span>)}
         </div>
     );
 }

@@ -155,6 +155,7 @@ export interface AvailableAnnouncement {
 }
 
 export interface LegalActionsSnapshot {
+    beloteCards?: CardDto[];
     playableCards: CardDto[];
     availableBidActions: string[];
     availableContracts: string[];
