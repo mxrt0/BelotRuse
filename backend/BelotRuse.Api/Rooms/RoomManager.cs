@@ -41,6 +41,7 @@ public sealed class RoomManager
     private readonly ActionTimingOptions _timing;
     private readonly Dictionary<string, DateTimeOffset> _abandonedSince = [];
     private readonly TimeSpan _abandonedRetention;
+    private readonly int _maxRooms;
 
     public RoomManager(
         DealService dealService,
@@ -65,9 +66,11 @@ public sealed class RoomManager
         _timing = timingOptions ?? new ActionTimingOptions();
         if (_timing.CutSeconds <= 0 || _timing.TurnSeconds <= 0)
             throw new ArgumentOutOfRangeException(nameof(timingOptions));
-        var abandonedMinutes = (lifecycleOptions ?? new RoomLifecycleOptions()).AbandonedMinutes;
-        if (abandonedMinutes <= 0) throw new ArgumentOutOfRangeException(nameof(lifecycleOptions));
-        _abandonedRetention = TimeSpan.FromMinutes(abandonedMinutes);
+        var lifecycle = lifecycleOptions ?? new RoomLifecycleOptions();
+        if (lifecycle.AbandonedMinutes <= 0 || lifecycle.MaxRooms <= 0)
+            throw new ArgumentOutOfRangeException(nameof(lifecycleOptions));
+        _abandonedRetention = TimeSpan.FromMinutes(lifecycle.AbandonedMinutes);
+        _maxRooms = lifecycle.MaxRooms;
     }
 
     public RoomSnapshot CreateRoom(
@@ -79,6 +82,9 @@ public sealed class RoomManager
         lock (_lock)
         {
             EnsureNotInRoom(connectionId);
+
+            if (_rooms.Count >= _maxRooms)
+                throw new InvalidOperationException("The server has reached its room limit. Try again later.");
 
             string code;
 

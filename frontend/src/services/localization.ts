@@ -7,6 +7,8 @@ export const gameNames: Record<string, string> = {
 };
 
 const errors: Record<string, string> = {
+    "The server has reached its room limit. Try again later.": "Сървърът е пълен. Опитайте отново по-късно.",
+    "Too many requests. Please wait before trying again.": "Твърде много заявки. Изчакайте малко.",
     "Room not found.": "Стаята не е намерена.",
     "The room is full.": "Стаята е пълна.",
     "Room is full.": "Стаята е пълна.",

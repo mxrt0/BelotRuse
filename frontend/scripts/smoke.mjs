@@ -15,6 +15,8 @@ try {
     assert.equal(health.status, 200);
     const page = await fetch(base, { signal: AbortSignal.timeout(10000) });
     assert.equal(page.status, 200);
+    assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+    assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
     assert.match(await page.text(), /BelotRuse/);
 
     const players = new Map();
@@ -70,8 +72,15 @@ try {
     assert.ok(result.lastDealScore);
     await host.invoke("NextDeal");
     assert.equal((await host.invoke("SyncRoom")).game.phase, "Cutting");
+    const noisy = client();
+    await noisy.start();
+    await noisy.invoke("CreateRoom", "Rate limit check");
+    for (let i = 0; i < 239; i++) await noisy.invoke("SyncRoom");
+    await assert.rejects(() => noisy.invoke("SyncRoom"), /Too many requests/);
+    await noisy.invoke("LeaveRoom");
+    assert.equal((await host.invoke("SyncRoom")).room.code, session.room.code);
     await host.invoke("LeaveRoom");
-    console.log("Passed health, static page, four-player deal, session takeover, private hand, bidding history, scoring, and next-deal smoke checks.");
+    console.log("Passed health, security headers, four-player deal, session takeover, private hand, bidding history, scoring, next-deal, and request-budget smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

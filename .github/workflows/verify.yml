@@ -3,7 +3,7 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [main, multiplayer]
+    branches: [main, 'codex/production-*']
 
 permissions:
   contents: read

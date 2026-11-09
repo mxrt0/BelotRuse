@@ -7,6 +7,7 @@ using BelotRuse.Game.Scoring.Interfaces;
 using BelotRuse.Game.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
+using Microsoft.AspNetCore.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,7 +24,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 // Real-time communication for multiplayer rooms
-builder.Services.AddSignalR();
+builder.Services.AddSingleton<HubTrafficFilter>();
+builder.Services.AddSignalR(options => options.AddFilter<HubTrafficFilter>());
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactClient", policy =>
@@ -65,7 +67,22 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
-app.UseHttpsRedirection();
+if (app.Configuration.GetValue("Hosting:HttpsRedirect", true))
+    app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.Use(async (context, next) =>
+    {
+        var host = context.Request.Host.ToUriComponent();
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.ContentSecurityPolicy =
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+            $"img-src 'self' data:; connect-src 'self' ws://{host} wss://{host}; " +
+            "base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
+        context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        await next();
+    });
+}
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
