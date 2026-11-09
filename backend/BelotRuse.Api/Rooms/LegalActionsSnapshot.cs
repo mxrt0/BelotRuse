@@ -5,4 +5,7 @@ public sealed record LegalActionsSnapshot(
     IReadOnlyList<string> AvailableBidActions,
     IReadOnlyList<string> AvailableContracts,
     IReadOnlyList<AvailableAnnouncementDto> AvailableAnnouncements,
-    bool CanDropRemaining);
+    bool CanDropRemaining)
+{
+    public IReadOnlyList<CardDto> BeloteCards { get; init; } = [];
+}

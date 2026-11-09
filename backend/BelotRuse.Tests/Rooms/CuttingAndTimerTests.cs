@@ -137,6 +137,33 @@ public sealed class CuttingAndTimerTests
         Assert.That(_rooms.SyncRoom("North").Version, Is.EqualTo(result.Version));
     }
 
+    [Test]
+    public void BelotePanelReceivesOnlyLegalPairsAndOtherPlayersCannotSeeThem()
+    {
+        BeginPlaying();
+        var west = _rooms.SyncRoom("West");
+        Assert.That(west.LegalActions!.BeloteCards,
+            Is.EquivalentTo(new[] { new CardDto("Hearts", "King"), new CardDto("Hearts", "Queen") }));
+        Assert.That(_rooms.SyncRoom("North").LegalActions!.BeloteCards, Is.Empty);
+        _rooms.SubmitCard("West", new CardPlayRequest("Hearts", "King", true));
+        Assert.That(_rooms.SyncRoom("West").LegalActions!.BeloteCards, Is.Empty);
+    }
+
+    [Test]
+    public void CollectedTrickPreservesFullNextTurnTimeAfterAnimationPause()
+    {
+        BeginPlaying();
+        for (var i = 0; i < 4; i++)
+        {
+            var seat = State.CurrentPlayerSeat.ToString();
+            var card = _rooms.SyncRoom(seat).LegalActions!.PlayableCards[0];
+            _rooms.SubmitCard(seat, new CardPlayRequest(card.Suit, card.Rank));
+        }
+        var next = _rooms.SyncRoom("North").Game!;
+        Assert.That(next.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(2)));
+        Assert.That(next.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(32)));
+    }
+
     private void AdvanceToDeadline()
     {
         var deadline = _rooms.SyncRoom("North").Game!.ActionDeadlineUtc!.Value;
