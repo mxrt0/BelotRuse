@@ -13,6 +13,7 @@ public sealed class RoomReconnectionTests
 {
     private RoomManager _manager = null!;
     private string _roomCode = null!;
+    private ReconnectionClock _clock = null!;
 
     private const string North = "conn-1";
     private const string West = "conn-2";
@@ -26,6 +27,7 @@ public sealed class RoomReconnectionTests
         var bidding = new BiddingService(deals);
         var announcements = new AnnouncementService();
         var options = new RuseScoringOptions();
+        _clock = new ReconnectionClock();
 
         var tricks = new TrickService(new PlayRules(), announcements);
 
@@ -40,7 +42,7 @@ public sealed class RoomReconnectionTests
             scoring,
             announcements,
             new DropCardsService(),
-            options);
+            options, _clock);
 
         var room = _manager.CreateRoom(North, "North");
         _roomCode = room.Code;
@@ -312,6 +314,66 @@ public sealed class RoomReconnectionTests
         Assert.That(
             sync.Game!.CurrentPlayerSeat,
             Is.EqualTo("South"));
+    }
+
+    [Test]
+    public void ReconnectRestoresLastBidsAndDoesNotResetTheDeadline()
+    {
+        AcceptHeartsContract();
+        var before = _manager.SyncRoom(West);
+        var token = _manager.GetReconnectToken(West);
+        _manager.Disconnect(West);
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        _manager.Reconnect("west-restored", _roomCode, token);
+        var after = _manager.SyncRoom("west-restored");
+        Assert.That(after.Bidding!.LastActions["West"].Contract, Is.EqualTo("Hearts"));
+        Assert.That(after.Bidding.LastActions["North"].Kind, Is.EqualTo("Pass"));
+        Assert.That(after.Game!.ActionDeadlineUtc, Is.EqualTo(before.Game!.ActionDeadlineUtc));
+        Assert.That(after.YourSeat, Is.EqualTo(before.YourSeat));
+        Assert.That(after.Game.YourHand, Is.EquivalentTo(before.Game.YourHand));
+    }
+
+    [Test]
+    public void FullyDisconnectedRoomsExpireAfterTheReconnectWindow()
+    {
+        foreach (var connection in new[] { North, West, South, East }) _manager.Disconnect(connection);
+        _clock.Advance(TimeSpan.FromMinutes(29));
+        _manager.ProcessExpiredActions();
+        Assert.That(_manager.GetSnapshot(_roomCode).Players, Has.Count.EqualTo(4));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        _manager.ProcessExpiredActions();
+        Assert.Throws<InvalidOperationException>(() => _manager.GetSnapshot(_roomCode));
+    }
+
+    [Test]
+    public void ReconnectingCancelsAbandonedRoomExpiry()
+    {
+        var token = _manager.GetReconnectToken(West);
+        foreach (var connection in new[] { North, West, South, East }) _manager.Disconnect(connection);
+        _clock.Advance(TimeSpan.FromMinutes(29));
+        _manager.Reconnect("west-restored", _roomCode, token);
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        _manager.ProcessExpiredActions();
+        Assert.That(_manager.SyncRoom("west-restored").YourSeat, Is.EqualTo("West"));
+    }
+
+    [Test]
+    public void JoiningAnAbandonedLobbyCancelsItsExpiry()
+    {
+        var lobby = _manager.CreateRoom("lobby-host", "Host");
+        _manager.Disconnect("lobby-host");
+        _clock.Advance(TimeSpan.FromMinutes(29));
+        _manager.JoinRoom("new-guest", lobby.Code, "Guest");
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        _manager.ProcessExpiredActions();
+        Assert.That(_manager.SyncRoom("new-guest").Room.Players, Has.Count.EqualTo(2));
+    }
+
+    private sealed class ReconnectionClock : TimeProvider
+    {
+        private DateTimeOffset _now = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(TimeSpan elapsed) => _now += elapsed;
     }
 
     private void AcceptHeartsContract()

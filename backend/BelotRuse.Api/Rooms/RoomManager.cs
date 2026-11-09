@@ -39,6 +39,8 @@ public sealed class RoomManager
     private readonly Dictionary<string, DateTimeOffset> _deadlines = [];
     private readonly TimeProvider _time;
     private readonly ActionTimingOptions _timing;
+    private readonly Dictionary<string, DateTimeOffset> _abandonedSince = [];
+    private readonly TimeSpan _abandonedRetention;
 
     public RoomManager(
         DealService dealService,
@@ -49,7 +51,8 @@ public sealed class RoomManager
         DropCardsService dropCardsService,
         RuseScoringOptions scoringOptions,
         TimeProvider? timeProvider = null,
-        ActionTimingOptions? timingOptions = null)
+        ActionTimingOptions? timingOptions = null,
+        RoomLifecycleOptions? lifecycleOptions = null)
     {
         _dealService = dealService;
         _biddingService = biddingService;
@@ -62,6 +65,9 @@ public sealed class RoomManager
         _timing = timingOptions ?? new ActionTimingOptions();
         if (_timing.CutSeconds <= 0 || _timing.TurnSeconds <= 0)
             throw new ArgumentOutOfRangeException(nameof(timingOptions));
+        var abandonedMinutes = (lifecycleOptions ?? new RoomLifecycleOptions()).AbandonedMinutes;
+        if (abandonedMinutes <= 0) throw new ArgumentOutOfRangeException(nameof(lifecycleOptions));
+        _abandonedRetention = TimeSpan.FromMinutes(abandonedMinutes);
     }
 
     public RoomSnapshot CreateRoom(
@@ -148,6 +154,7 @@ public sealed class RoomManager
 
             _connectionRooms.Add(connectionId, code);
 
+            _abandonedSince.Remove(code);
             IncrementVersion(code);
 
             return GetSnapshotInternal(code);
@@ -259,6 +266,19 @@ public sealed class RoomManager
         lock (_lock)
         {
             var updates = new List<TimedRoomUpdate>();
+            foreach (var (code, since) in _abandonedSince.ToArray())
+            {
+                if (_time.GetUtcNow() - since < _abandonedRetention) continue;
+                _rooms.Remove(code);
+                _games.Remove(code);
+                _scoreboards.Remove(code);
+                _lastDealScores.Remove(code);
+                _dropReveals.Remove(code);
+                _trickWinners.Remove(code);
+                _deadlines.Remove(code);
+                _roomVersions.Remove(code);
+                _abandonedSince.Remove(code);
+            }
             foreach (var (code, deadline) in _deadlines.ToArray())
             {
                 if (_time.GetUtcNow() < deadline || !_games.TryGetValue(code, out var state)) continue;
@@ -879,17 +899,22 @@ public sealed class RoomManager
                 }
 
                 _rooms.Remove(code);
+                _roomVersions.Remove(code);
+                _abandonedSince.Remove(code);
                 _trickWinners.Remove(code);
                 return (code, null);
             }
 
             players.RemoveAll(player =>
                 player.ConnectionId == connectionId);
+            if (players.Count > 0 && players.All(player => !player.IsConnected))
+                _abandonedSince.TryAdd(code, _time.GetUtcNow());
 
             if (players.Count == 0)
             {
                 _rooms.Remove(code);
                 _roomVersions.Remove(code);
+                _abandonedSince.Remove(code);
                 return (code, null);
             }
 
@@ -1094,6 +1119,7 @@ public sealed class RoomManager
 
             _connectionRooms.Add(connectionId, code);
 
+            _abandonedSince.Remove(code);
             IncrementVersion(code);
 
             return (
@@ -1125,6 +1151,8 @@ public sealed class RoomManager
             {
                 IsConnected = false
             };
+            if (players.All(player => !player.IsConnected))
+                _abandonedSince.TryAdd(code, _time.GetUtcNow());
 
             IncrementVersion(code);
 

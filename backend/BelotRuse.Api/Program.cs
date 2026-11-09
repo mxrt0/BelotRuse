@@ -5,6 +5,8 @@ using BelotRuse.Game.Rules;
 using BelotRuse.Game.Scoring;
 using BelotRuse.Game.Scoring.Interfaces;
 using BelotRuse.Game.Services;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
+builder.Services.AddHealthChecks();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+});
 
 // Real-time communication for multiplayer rooms
 builder.Services.AddSignalR();
@@ -19,10 +28,9 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactClient", policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
+        var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        if (origins.Length > 0)
+            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
     });
 });
 
@@ -46,6 +54,7 @@ builder.Services.AddSingleton<DropAnnouncementGuard>();
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").Get<ActionTimingOptions>() ?? new ActionTimingOptions());
+builder.Services.AddSingleton(builder.Configuration.GetSection("RoomLifecycle").Get<RoomLifecycleOptions>() ?? new RoomLifecycleOptions());
 builder.Services.AddHostedService<ActionTimerService>();
 
 var app = builder.Build();
@@ -55,7 +64,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseRouting();
 app.UseCors("ReactClient");
@@ -65,6 +77,8 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.MapHub<BelotHub>("/hubs/belot");
+app.MapHealthChecks("/health");
+app.MapFallbackToFile("index.html");
 
 app.Run();
 
