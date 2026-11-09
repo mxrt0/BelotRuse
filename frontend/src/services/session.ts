@@ -6,21 +6,28 @@ export interface SavedSession {
 const STORAGE_KEY = "belotruse_session";
 // Read existing sessions once so the rename preserves reconnection.
 const LEGACY_STORAGE_KEY = "belotroom_session";
+let memorySession: SavedSession | null = null;
 
 export function saveSession(session: SavedSession): void {
-    sessionStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(session)
-    );
-    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+    memorySession = session;
+    try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+        // Keep reconnecting within this tab when browser storage is blocked.
+    }
 }
 
 export function loadSession(): SavedSession | null {
-    const value = sessionStorage.getItem(STORAGE_KEY) ??
-        sessionStorage.getItem(LEGACY_STORAGE_KEY);
+    let value: string | null;
+    try {
+        value = sessionStorage.getItem(STORAGE_KEY) ?? sessionStorage.getItem(LEGACY_STORAGE_KEY);
+    } catch {
+        return memorySession;
+    }
 
     if (!value) {
-        return null;
+        return memorySession;
     }
 
     try {
@@ -32,7 +39,9 @@ export function loadSession(): SavedSession | null {
             !("roomCode" in parsed) ||
             !("reconnectToken" in parsed) ||
             typeof parsed.roomCode !== "string" ||
-            typeof parsed.reconnectToken !== "string"
+            typeof parsed.reconnectToken !== "string" ||
+            !parsed.roomCode.trim() ||
+            !parsed.reconnectToken.trim()
         ) {
             return null;
         }
@@ -49,6 +58,11 @@ export function loadSession(): SavedSession | null {
 }
 
 export function clearSession(): void {
-    sessionStorage.removeItem(STORAGE_KEY);
-    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+    memorySession = null;
+    try {
+        sessionStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+        // The in-memory credentials have still been cleared.
+    }
 }

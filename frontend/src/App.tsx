@@ -26,9 +26,10 @@ import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
 import { calloutText } from "./services/callouts";
 import { localizedError } from "./services/localization";
+import { isSessionRejected, retryDelay } from "./services/connection";
 import type { CardDto } from "./types/game";
 
-const API_URL = import.meta.env.VITE_API_URL as string;
+const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
 type ConnectionStatus =
     | "connecting"
@@ -184,9 +185,14 @@ function App() {
     useEffect(() => {
         let disposed = false;
 
+        let retryTimer: number | undefined;
+        let startAttempts = 0;
         const connection = new HubConnectionBuilder()
             .withUrl(`${API_URL}/hubs/belot`)
-            .withAutomaticReconnect()
+            .withAutomaticReconnect({
+                nextRetryDelayInMilliseconds: context =>
+                    retryDelay(context.previousRetryCount)
+            })
             .configureLogging(LogLevel.Warning)
             .build();
 
@@ -215,7 +221,7 @@ function App() {
             const saved = loadSession();
 
             if (!saved) {
-                return;
+                return true;
             }
 
             roomCodeRef.current = saved.roomCode;
@@ -232,8 +238,12 @@ function App() {
                 if (!disposed) {
                     applySnapshot(snapshot);
                 }
+                return true;
             } catch (err) {
                 if (!disposed) {
+                    if (!isSessionRejected(err)) {
+                        throw err;
+                    }
                     setError(
                         `Сесията не беше възстановена. ${getErrorMessage(err)}`
                     );
@@ -242,6 +252,7 @@ function App() {
                     versionRef.current = -1;
                     setRoomState(null);
                 }
+                return false;
             }
         };
 
@@ -275,18 +286,25 @@ function App() {
                 return;
             }
 
-            setStatus("connected");
-
-            await restoreSession();
-            await syncRoom();
+            try {
+                const restored = await restoreSession();
+                await syncRoom();
+                if (!disposed) {
+                    setStatus("connected");
+                    if (restored) setError(null);
+                }
+            } catch {
+                await connection.stop();
+            }
         });
 
         connection.onclose(() => {
             if (!disposed) {
                 setStatus("disconnected");
                 setError(
-                    "Връзката прекъсна. Презаредете страницата."
+                    "Връзката прекъсна. Свързване…"
                 );
+                retryTimer = window.setTimeout(() => void start(), 3000);
             }
         });
 
@@ -299,12 +317,22 @@ function App() {
                     return;
                 }
 
-                setStatus("connected");
-                await restoreSession();
+                const restored = await restoreSession();
+                startAttempts = 0;
+                if (!disposed) {
+                    setStatus("connected");
+                    if (restored) setError(null);
+                }
             } catch (err) {
                 if (!disposed) {
                     setStatus("disconnected");
                     setError(getErrorMessage(err));
+                    if (connection.state === HubConnectionState.Connected) {
+                        await connection.stop();
+                    } else {
+                        const delay = retryDelay(startAttempts++);
+                        retryTimer = window.setTimeout(() => void start(), delay);
+                    }
                 }
             }
         };
@@ -313,6 +341,7 @@ function App() {
 
         return () => {
             disposed = true;
+            window.clearTimeout(retryTimer);
             for (const timer of calloutTimers) window.clearTimeout(timer);
 
             if (connectionRef.current === connection) {
