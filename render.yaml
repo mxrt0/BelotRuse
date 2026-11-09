@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: belotruse
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "8080"
+      - key: Hosting__HttpsRedirect
+        value: "false"
+      - key: RoomLifecycle__MaxRooms
+        value: "200"

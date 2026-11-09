@@ -76,6 +76,10 @@ The next deal cannot skip this reveal.
 
 ## Production package
 
+The first free-hosting target is described in
+[the Render deployment guide](docs/deployment.md). The root Blueprint provides
+a single Free service with manual deployments and a free HTTPS address.
+
 The Dockerfile builds the frontend and API into one image. The API serves the
 frontend and SignalR from the same origin, so a production API URL or CORS
 exception is unnecessary for this setup.
@@ -95,6 +99,8 @@ the frontend on a separate origin.
 Set `ReverseProxy__KnownProxies__0` to the ingress proxy's IP when it is not
 loopback, so forwarded HTTPS and client IP headers are accepted only from that
 proxy. The ingress must set `X-Forwarded-Proto` and forward WebSocket upgrades.
+Hosts that enforce HTTPS at their edge can explicitly set
+`Hosting__HttpsRedirect=false`. Keep the internal application port private.
 
 Use one application instance. Room state is in memory, so deployments, crashes,
 or restarts end active matches. Multiple replicas require shared room state and

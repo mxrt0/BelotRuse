@@ -1,0 +1,80 @@
+# First public beta on Render
+
+The repository includes a combined frontend/API Docker image and a
+`render.yaml` Blueprint for one Free web service in Frankfurt. The service uses
+Render's HTTPS address, so buying a domain is optional. The app and SignalR
+share the same origin.
+
+## Connect and deploy
+
+1. Sign in to Render and connect the GitHub account that owns BelotRuse.
+   Grant Render access to this repository.
+2. After the production branch is reviewed and merged, create a Blueprint
+   from `mxrt0/BelotRuse`, using `main` and the root `render.yaml`.
+3. Review the resources before confirming. The Blueprint requests only one
+   Free web service. It creates no database or paid disk.
+4. Use the generated HTTPS address after the deployment becomes healthy.
+   The application listens on port 8080 and Render checks `/health`.
+5. Open four browser tabs and complete a deal. Refresh one tab mid-deal and
+   verify that its seat and hand return.
+
+The Blueprint leaves automatic deployments off. Deploy manually after CI passes
+and current players finish their matches. A new deployment replaces the process
+and clears its in-memory rooms.
+
+Render redirects public HTTP requests to HTTPS at its edge. The Blueprint
+therefore disables application-level HTTPS redirection with
+`Hosting__HttpsRedirect=false`. Other deployments retain the default redirect
+and can configure trusted proxy IPs through `ReverseProxy__KnownProxies__0`.
+The blueprint does not enable blanket trust of forwarded headers.
+
+## Free-plan behavior
+
+Render Free services sleep after 15 minutes without incoming traffic and take
+about a minute to wake. Incoming WebSocket messages also count as traffic.
+The workspace receives 750 free service hours per month. Render can restart
+free instances. A sleeping or restarted process loses this application's active
+rooms, and a reconnect token cannot recover a deleted room.
+
+These limits make the free service suitable for an initial hobby beta with a
+small group. Review the provider's bandwidth and build allowances in the
+dashboard. Render describes the free plan's limitations in its
+[free service documentation](https://render.com/docs/free).
+TLS behavior is described in its
+[certificate documentation](https://render.com/docs/tls).
+
+## Launch safeguards
+
+- One application instance owns all rooms.
+- `RoomLifecycle__MaxRooms` caps retained rooms at 200 by default. Existing
+  rooms remain joinable when the capacity limit blocks new room creation.
+- Fully disconnected rooms expire after 30 minutes. Returning cancels expiry.
+- Each connection can make up to 240 hub calls per minute. Leaving remains
+  available after the request budget is exhausted.
+- The production UI sets content-security, framing, referrer, and MIME headers.
+- Each push on a production branch and each pull request runs tests, builds
+  the container, and completes a disposable four-player deal against it.
+
+## Verification and rollback
+
+From `frontend/`, run the live smoke script against the staging URL:
+
+```sh
+SMOKE_BASE_URL=https://your-service.onrender.com node scripts/smoke.mjs
+```
+
+On PowerShell:
+
+```powershell
+$env:SMOKE_BASE_URL = "https://your-service.onrender.com"
+node scripts/smoke.mjs
+```
+
+This check also verifies session restoration, private hands, bid history,
+scoring, security headers, and request limits. It creates disposable rooms
+and closes them when the checks succeed.
+
+If a release fails its health or smoke check, select the previous successful
+deployment in Render's dashboard. Rollback starts a fresh process and clears
+rooms as well. Keep automatic deployment off until restarts and persistence
+have the behavior needed for a wider launch.
