@@ -14,6 +14,7 @@ public sealed class RoomDropCardsTests
 {
     private RoomManager _manager = null!;
     private GameState _state = null!;
+    private RevealClock _clock = null!;
     private readonly DropSimulation _simulation = new();
 
     [SetUp]
@@ -22,10 +23,11 @@ public sealed class RoomDropCardsTests
         var deals = new DealService();
         var announcements = new AnnouncementService();
         var options = new RuseScoringOptions();
+        _clock = new RevealClock();
         _manager = new RoomManager(deals, new BiddingService(deals),
             new TrickService(new PlayRules(), announcements),
             new ScoringService(new RuseScoringRules(options), announcements),
-            announcements, new DropCardsService(), options);
+            announcements, new DropCardsService(), options, _clock);
         var room = _manager.CreateRoom("North", "North");
         foreach (var seat in new[] { "West", "South", "East" })
             _manager.JoinRoom(seat, room.Code, seat);
@@ -94,9 +96,36 @@ public sealed class RoomDropCardsTests
         Assert.That(before.LegalActions!.CanDropRemaining, Is.False);
         Assert.Throws<InvalidOperationException>(() => _manager.DropRemaining("West"));
         var after = _manager.SyncRoom("West");
+        Assert.That(after.DropReveal, Is.Null);
         Assert.That(after.Version, Is.EqualTo(before.Version));
         Assert.That(after.CompletedTricks, Has.Count.EqualTo(1));
         Assert.That(after.Game!.YourHand, Has.Count.EqualTo(7));
+    }
+
+    [Test]
+    public void SuccessfulDropRevealsOnlyRemainingCardsToEveryoneForFourSeconds()
+    {
+        PlayFirstTrick();
+        Assert.That(_manager.SyncRoom("North").DropReveal, Is.Null);
+        var hands = _state.Players.ToDictionary(p => p.Seat.ToString(), p =>
+            p.Hand.Select(c => new CardDto(c.Suit.ToString(), c.Rank.ToString())).ToArray());
+        _manager.DropRemaining("West");
+        var reveal = _manager.SyncRoom("North").DropReveal!;
+        Assert.That(reveal.Seat, Is.EqualTo("West"));
+        Assert.That(reveal.Hands, Has.Count.EqualTo(4));
+        foreach (var hand in reveal.Hands) Assert.That(hand.Cards, Is.EqualTo(hands[hand.Seat]));
+        Assert.That(_manager.SyncRoom("East").DropReveal, Is.EqualTo(reveal));
+        Assert.Throws<InvalidOperationException>(() => _manager.StartNextDeal("North"));
+        _clock.Advance(4);
+        Assert.That(_manager.SyncRoom("North").DropReveal, Is.Null);
+        Assert.That(_manager.StartNextDeal("North").PublicState.Phase, Is.EqualTo("Cutting"));
+    }
+
+    private sealed class RevealClock : TimeProvider
+    {
+        private DateTimeOffset _now = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(int seconds) => _now = _now.AddSeconds(seconds);
     }
 
     [Test]

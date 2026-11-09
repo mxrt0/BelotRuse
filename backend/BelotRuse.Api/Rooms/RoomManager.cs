@@ -33,6 +33,7 @@ public sealed class RoomManager
     private readonly Dictionary<string, GameState> _games = [];
 
     private readonly Dictionary<string, DealScore> _lastDealScores = [];
+    private readonly Dictionary<string, DropReveal> _dropReveals = [];
 
     private readonly Dictionary<string, List<PlayerSeat>> _trickWinners = [];
     private readonly Dictionary<string, DateTimeOffset> _deadlines = [];
@@ -319,6 +320,11 @@ public sealed class RoomManager
                     "Your remaining cards are not guaranteed to win.");
             }
 
+            EnsureActionOnTime(code);
+            var hands = state.Players.Select(player => new RevealedHand(
+                player.Seat.ToString(), player.Hand.Select(card =>
+                    new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray())).ToArray();
+
             while (state.Phase == GamePhase.Playing)
             {
                 var currentSeat = state.CurrentPlayerSeat;
@@ -336,12 +342,15 @@ public sealed class RoomManager
 
                 var card = legalCards[0];
 
-                SubmitCard(
-                    currentPlayer.ConnectionId,
+                SubmitCardLocked(
+                    code, state, currentPlayer,
                     new CardPlayRequest(
                         card.Suit.ToString(),
                         card.Rank.ToString()));
             }
+
+            // Publish the hands only once the accepted drop has finished scoring.
+            _dropReveals[code] = new DropReveal(actor.Seat.ToString(), hands, _time.GetUtcNow().AddSeconds(4));
         }
     }
 
@@ -376,6 +385,9 @@ public sealed class RoomManager
                     "The current deal has not finished.");
             }
 
+            if (_dropReveals.TryGetValue(code, out var reveal) && _time.GetUtcNow() < reveal.EndsAtUtc)
+                throw new InvalidOperationException("Wait for the revealed hands before starting the next deal.");
+
             var scoreboard = _scoreboards[code];
 
             if (scoreboard.Winner is not null)
@@ -394,6 +406,7 @@ public sealed class RoomManager
             _games[code] = newState;
             SetActionDeadline(code, newState);
             _lastDealScores.Remove(code);
+            _dropReveals.Remove(code);
             _trickWinners[code].Clear();
 
             IncrementVersion(code);
@@ -847,6 +860,7 @@ public sealed class RoomManager
             {
                 _scoreboards.Remove(code);
                 _lastDealScores.Remove(code);
+                _dropReveals.Remove(code);
                 _deadlines.Remove(code);
                 // Temporary policy: closing any seat closes an active game.
                 foreach (var player in players)
@@ -1009,7 +1023,12 @@ public sealed class RoomManager
                 Announcements: announcements,
                 MatchScore: matchScore,
                 LastDealScore: lastDealScore,
-                LegalActions: legalActions);
+                LegalActions: legalActions)
+            {
+                DropReveal = state.Phase == GamePhase.Scoring &&
+                    _dropReveals.TryGetValue(code, out var reveal) && privateGame.ServerTimeUtc < reveal.EndsAtUtc
+                    ? reveal : null
+            };
         }
     }
 

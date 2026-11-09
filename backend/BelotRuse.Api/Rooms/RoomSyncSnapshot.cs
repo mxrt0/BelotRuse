@@ -13,4 +13,10 @@ public sealed record RoomSyncSnapshot(
     IReadOnlyList<AnnouncementUpdate> Announcements,
     MatchScoreSnapshot? MatchScore,
     DealScore? LastDealScore,
-    LegalActionsSnapshot? LegalActions);
+    LegalActionsSnapshot? LegalActions)
+{
+    public DropReveal? DropReveal { get; init; }
+}
+
+public sealed record DropReveal(string Seat, IReadOnlyList<RevealedHand> Hands, DateTimeOffset EndsAtUtc);
+public sealed record RevealedHand(string Seat, IReadOnlyList<CardDto> Cards);
