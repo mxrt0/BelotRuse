@@ -1,12 +1,12 @@
 
 import type { CardDto } from "../types/game";
 import SuitIcon from "./SuitIcon";
+import { gameNames } from "../services/localization";
 
 interface PlayingCardProps {
     card: CardDto;
     onClick?: () => void;
     playable?: boolean;
-    selected?: boolean;
     small?: boolean;
     disabled?: boolean;
 }
@@ -26,7 +26,6 @@ export default function PlayingCard({
     card,
     onClick,
     playable = false,
-    selected = false,
     small = false,
     disabled = false
 }: PlayingCardProps) {
@@ -34,28 +33,25 @@ export default function PlayingCard({
                 card.suit === "Diamonds";
 
     const canClick = !!onClick && playable && !disabled;
+    const unavailable = !!onClick && !playable;
 
     const classes = [
         "relative block shrink-0 overflow-hidden",
-        "rounded-xl border-2 bg-[#fff9eb] p-0",
-        "font-bold shadow-lg shadow-black/30",
-        "transition-all duration-150 select-none",
+        "rounded-xl border-2 border-stone-300 p-0",
+        "font-bold select-none",
+        "transition-[translate,background-color,color,box-shadow] duration-150 motion-reduce:transition-none",
         small
             ? "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]"
             : "h-[112px] w-[75px] sm:h-[135px] sm:w-[92px]",
-        red ? "text-[#be2940]" : "text-[#192333]",
-        selected
-            ? "-translate-y-4 border-amber-400 ring-4 ring-amber-400/30"
-            : playable
-              ? "border-emerald-400 shadow-emerald-400/20"
-              : "border-stone-300",
+        unavailable ? "bg-[#c1c1be] text-[#53565a]" : red ? "text-[#be2940]" : "text-[#192333]",
+        playable
+            ? "bg-[#fffdf5] shadow-[0_3px_10px_#0006,0_0_13px_#fff8]"
+            : "shadow-lg shadow-black/30",
+        !unavailable && !playable ? "bg-[#fff9eb]" : "",
         canClick
-            ? "cursor-pointer hover:-translate-y-3 hover:shadow-xl hover:shadow-emerald-400/20"
+            ? "cursor-pointer focus-visible:outline-white hover:-translate-y-3 hover:shadow-[0_5px_14px_#0006,0_0_18px_#fffa]"
             : "",
-        onClick && !playable
-            ? "cursor-not-allowed opacity-45 grayscale-[40%]"
-            : "",
-        disabled && playable ? "opacity-70" : ""
+        unavailable ? "cursor-not-allowed" : ""
     ].join(" ");
 
     const index = <>
@@ -73,7 +69,7 @@ export default function PlayingCard({
 
     if (!onClick) {
         return (
-            <div role="img" aria-label={`${card.rank} of ${card.suit}`} className={classes}>
+            <div role="img" aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`} className={classes}>
                 {content}
             </div>
         );
@@ -84,8 +80,7 @@ export default function PlayingCard({
             type="button"
             disabled={!canClick}
             onClick={onClick}
-            aria-label={`${card.rank} of ${card.suit}`}
-            aria-pressed={selected}
+            aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`}
             className={classes}
         >
             {content}

@@ -28,6 +28,7 @@ export interface GamePlayerInfo {
 }
 
 export interface GameSnapshot {
+    actionStartsUtc?: string | null;
     actionDeadlineUtc: string | null;
     serverTimeUtc: string;
     actionDurationSeconds: number;
@@ -41,6 +42,7 @@ export interface GameSnapshot {
 }
 
 export interface BiddingSnapshot {
+    lastActions?: Record<string, { kind: string; contract: string | null }>;
     roomCode: string;
     phase: string;
     dealerSeat: string;
@@ -108,6 +110,7 @@ export interface DealScore {
 }
 
 export interface RoomSyncSnapshot {
+    dropReveal?: { seat: string; hands: { seat: string; cards: CardDto[] }[]; endsAtUtc: string } | null;
     version: number;
     yourSeat: string;
     room: RoomSnapshot;
