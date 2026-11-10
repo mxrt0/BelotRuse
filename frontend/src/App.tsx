@@ -24,6 +24,7 @@ import {
 
 import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
+import LobbyTeams from "./components/LobbyTeams";
 import { calloutText } from "./services/callouts";
 import { localizedError } from "./services/localization";
 import { isSessionRejected, retryDelay } from "./services/connection";
@@ -37,7 +38,7 @@ type ConnectionStatus =
     | "reconnecting"
     | "disconnected";
 
-const seats = ["North", "West", "South", "East"] as const;
+
 
 function getErrorMessage(error: unknown): string {
     return localizedError(error);
@@ -432,6 +433,21 @@ function App() {
         }
     };
 
+    const chooseSeat = async (seat: string) => {
+        if (busy || status !== "connected") return;
+        setBusy(true);
+        setError(null);
+        try {
+            await invoke("ChooseSeat", seat);
+            await syncRoom();
+        } catch (err) {
+            setError(getErrorMessage(err));
+            await syncRoom();
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const startGame = async () => {
         setBusy(true);
         setError(null);
@@ -788,42 +804,8 @@ return (
             </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-            {seats.map((seat) => {
-                const player = room.players.find(
-                    (p) => p.seat === seat
-                );
-
-                const isYou =
-                    roomState?.yourSeat === seat;
-
-                return (
-                    <div
-                        key={seat}
-                        className={`min-h-32 rounded-xl border p-4 ${
-                            isYou
-                                ? "border-gold-500/60 bg-gold-500/5"
-                                : "border-felt-700 bg-felt-900"
-                        }`}
-                    >
-
-                        {player ? (
-                            <>
-                                <p className="font-semibold">
-                                    {player.displayName}
-                                </p>
-
-                                {!player.isConnected && <p className="mt-2 text-xs text-muted">Без връзка</p>}
-                            </>
-                        ) : (
-                            <p className="text-sm text-muted">
-                                —
-                            </p>
-                        )}
-                    </div>
-                );
-            })}
-        </div>
+        <LobbyTeams room={room} yourSeat={roomState!.yourSeat}
+            busy={busy || status !== "connected"} onChooseSeat={chooseSeat} />
 
         <button
             type="button"

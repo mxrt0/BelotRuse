@@ -166,6 +166,32 @@ public sealed class RoomManager
             return GetSnapshotInternal(code);
         }
     }
+    public RoomSnapshot ChooseSeat(string connectionId, string seat)
+    {
+        if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
+            throw new ArgumentException("Invalid lobby seat.", nameof(seat));
+
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            if (_games.ContainsKey(code))
+                throw new InvalidOperationException("Teams cannot be changed after the game starts.");
+
+            var players = _rooms[code];
+            var index = players.FindIndex(p => p.ConnectionId == connectionId);
+            var player = players[index];
+            if (player.Seat == target) return GetSnapshotInternal(code);
+
+            // Exchange seats, preserving each player's identity, host role and reconnect token.
+            var occupied = players.FindIndex(p => p.Seat == target);
+            if (occupied >= 0) players[occupied] = players[occupied] with { Seat = player.Seat };
+            players[index] = player with { Seat = target };
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
     public IReadOnlyDictionary<string, GameSnapshot> StartGame(
     string connectionId)
     {

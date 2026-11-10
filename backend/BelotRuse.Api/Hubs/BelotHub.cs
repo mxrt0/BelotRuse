@@ -81,6 +81,21 @@ public sealed class BelotHub : Hub
             _rooms.GetReconnectToken(Context.ConnectionId));
     }
 
+    public async Task ChooseSeat(string seat)
+    {
+        RoomSnapshot room;
+        try
+        {
+            room = _rooms.ChooseSeat(Context.ConnectionId, seat);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await PublishRoomChanged(room.Code);
+    }
+
     public RoomSyncSnapshot SyncRoom()
     {
         try
