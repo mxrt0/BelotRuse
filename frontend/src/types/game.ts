@@ -28,6 +28,7 @@ export interface GamePlayerInfo {
 }
 
 export interface GameSnapshot {
+    nextDealAtUtc?: string | null;
     actionStartsUtc?: string | null;
     actionDeadlineUtc: string | null;
     serverTimeUtc: string;

@@ -3,10 +3,11 @@ import type { RoomSyncSnapshot } from "../types/game";
 import DealResultsPanel from "./DealResultsPanel";
 import PlayingCard from "./PlayingCard";
 
-export default function DealConclusion({ state, busy, onNextDeal, seats }: {
+export default function DealConclusion({ state, busy, onReturnToLobby, nextDealSeconds, seats }: {
     state: RoomSyncSnapshot;
     busy: boolean;
-    onNextDeal: () => Promise<void>;
+    onReturnToLobby: () => Promise<void>;
+    nextDealSeconds: number | null;
     seats: string[];
 }) {
     const reveal = state.dropReveal;
@@ -41,6 +42,6 @@ export default function DealConclusion({ state, busy, onNextDeal, seats }: {
     }
 
     return <div className={reveal ? "drop-results-enter" : undefined}>
-        <DealResultsPanel state={state} busy={busy} onNextDeal={onNextDeal} />
+        <DealResultsPanel state={state} busy={busy} onReturnToLobby={onReturnToLobby} nextDealSeconds={nextDealSeconds} />
     </div>;
 }

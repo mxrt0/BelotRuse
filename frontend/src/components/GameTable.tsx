@@ -39,7 +39,7 @@ interface GameTableProps {
     onAnnounce: (
         announcements: AvailableAnnouncement[]
     ) => Promise<boolean>;
-    onNextDeal: () => Promise<void>;
+    onReturnToLobby: () => Promise<void>;
     onDropRemaining: () => Promise<void>;
     onCutDeck: (position: number) => Promise<boolean>;
     onResultsVisible: (visible: boolean) => void;
@@ -96,6 +96,8 @@ function Player({
         state.game?.currentPlayerSeat === seat &&
         (state.game.phase === "Playing" ||
          state.game.phase === "Bidding" || state.game.phase === "Cutting");
+    const autoPlayingLastCard = state.game?.phase === "Playing" &&
+        state.game.players.some(player => player.seat === seat && player.cardCount === 1);
 
     return (
         <div className={[
@@ -133,7 +135,7 @@ function Player({
                 {person?.displayName ?? seat}
             </span>
             <div className="relative h-3 w-full [&>div]:absolute [&>div]:bottom-0 [&>div]:left-0 [&>div]:mt-0">
-                {active && state.game && <ActionTimer key={state.game.actionDeadlineUtc} game={state.game} />}
+                {active && !autoPlayingLastCard && state.game && <ActionTimer key={state.game.actionDeadlineUtc} game={state.game} />}
             </div>
         </div>
     );
@@ -179,7 +181,7 @@ export default function GameTable({
     onBid,
     onPlayCard,
     onAnnounce,
-    onNextDeal,
+    onReturnToLobby,
     onDropRemaining,
     onCutDeck,
     onResultsVisible
@@ -259,6 +261,7 @@ export default function GameTable({
     const cutting = game.phase === "Cutting";
 
     const yourTurn = game.currentPlayerSeat === state.yourSeat;
+    const canChooseCard = playing && yourTurn && game.yourHand.length > 1;
     const [announcementsDismissed, setAnnouncementsDismissed] = useState(false);
     const showAnnouncements = playing && yourTurn && !dealBatch && !panelPause && !collectingTrick && !announcementsDismissed &&
         (legal?.availableAnnouncements.length ?? 0) > 0;
@@ -273,7 +276,7 @@ export default function GameTable({
     const sortedHand = game.yourHand.map((card, handIndex) => ({ card, handIndex }))
         .sort((a, b) => suitOrder.indexOf(a.card.suit) - suitOrder.indexOf(b.card.suit) ||
             (ascending ? 1 : -1) * (strength(a.card) - strength(b.card)));
-    const canAct = playing && yourTurn && !busy && !dealBatch && !panelPause && !collectingTrick && !showAnnouncements;
+    const canAct = canChooseCard && !busy && !dealBatch && !panelPause && !collectingTrick && !showAnnouncements;
     const canDeclareBelote = (card: CardDto) => (legal?.beloteCards ?? []).some(candidate => keyOf(candidate) === keyOf(card));
     if (beloteCard && (!playing || !yourTurn || !playableKeys.has(keyOf(beloteCard)))) setBeloteCard(null);
 
@@ -299,6 +302,25 @@ export default function GameTable({
             ? { id: completedCount, trick, final: scoring } : null);
     }
 
+    const [nextDealSeconds, setNextDealSeconds] = useState(5);
+    const nextDealAt = game.nextDealAtUtc;
+    const serverTime = game.serverTimeUtc;
+
+    useEffect(() => {
+        if (!nextDealAt) return;
+
+        // Start the countdown at the scoring snapshot, including time spent
+        // collecting the final trick or showing revealed hands.
+        const duration = Date.parse(nextDealAt) - Date.parse(serverTime);
+        const started = performance.now();
+        const timer = window.setInterval(() => {
+            const remaining = Math.max(0, duration - (performance.now() - started));
+            setNextDealSeconds(Math.ceil(remaining / 1000));
+            if (remaining === 0) window.clearInterval(timer);
+        }, 100);
+        return () => window.clearInterval(timer);
+    }, [nextDealAt, serverTime]);
+
     const showResults = scoring && !collectingTrick;
     useEffect(() => onResultsVisible(showResults), [showResults, onResultsVisible]);
 
@@ -320,7 +342,8 @@ export default function GameTable({
 
             {showResults ? (
                 <div className="mx-auto max-w-3xl px-3 pb-5 pt-40 sm:px-6">
-                    <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onNextDeal={onNextDeal}
+                    <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onReturnToLobby={onReturnToLobby}
+                        nextDealSeconds={nextDealAt ? nextDealSeconds : null}
                         seats={[positions.top, positions.left, positions.right, positions.bottom]} />
                 </div>
             ) : (
@@ -386,7 +409,7 @@ export default function GameTable({
                                     <PlayingCard card={card}
                                         playable={playable}
                                         disabled={busy || showAnnouncements || !!beloteCard || !!collectingTrick || !!dealBatch || !!panelPause}
-                                        onClick={playing && yourTurn ? () => void play(card) : undefined} />
+                                        onClick={canChooseCard ? () => void play(card) : undefined} />
                                     </div>
                                 </div>;
                             })}
@@ -402,7 +425,7 @@ export default function GameTable({
                                     <path d="M4 5h8M4 10h6M4 15h4M17 5v14m-3-3 3 3 3-3" />
                                 </svg>
                             </button>}
-                            {playing && yourTurn && <div className="absolute right-full top-1/2 mr-2 flex w-max -translate-y-1/2 flex-col gap-2">
+                            {canChooseCard && <div className="absolute right-full top-1/2 mr-2 flex w-max -translate-y-1/2 flex-col gap-2">
                                 {legal?.canDropRemaining && <button type="button" disabled={!canAct || !!beloteCard} onClick={() => void onDropRemaining()} className="cursor-pointer rounded-lg border border-[#e5be78]/60 bg-black/20 px-2 py-2 text-xs font-semibold text-[#f5d99c] disabled:opacity-40">Свали картите</button>}
                             </div>}
                         </div>

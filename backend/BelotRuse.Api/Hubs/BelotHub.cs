@@ -291,33 +291,19 @@ public sealed class BelotHub : Hub
         return result.PublicState;
     }
 
-    public async Task<BiddingSnapshot> NextDeal()
+    public async Task ReturnToLobby()
     {
-        NextDealResult result;
-
+        RoomSnapshot room;
         try
         {
-            result = _rooms.StartNextDeal(
-                Context.ConnectionId);
+            room = _rooms.ReturnToLobby(Context.ConnectionId);
         }
         catch (InvalidOperationException ex)
         {
             throw new HubException(ex.Message);
         }
 
-        foreach (var (connectionId, snapshot)
-                 in result.PrivateSnapshots)
-        {
-            await Clients.Client(connectionId)
-                .SendAsync("GameStateUpdated", snapshot);
-        }
-
-        await Clients.Group(result.PublicState.RoomCode)
-            .SendAsync("BiddingUpdated", result.PublicState);
-
-        await PublishRoomChanged(result.PublicState.RoomCode);
-
-        return result.PublicState;
+        await PublishRoomChanged(room.Code);
     }
 
     public async Task<AnnouncementUpdate> DeclareAnnouncement(

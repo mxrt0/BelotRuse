@@ -7,6 +7,9 @@ export const gameNames: Record<string, string> = {
 };
 
 const errors: Record<string, string> = {
+    "Only the host can return everyone to the lobby.": "Само домакинът може да върне всички в стаята.",
+    "The match has not finished.": "Играта още не е приключила.",
+    "Wait for the revealed hands before returning to the lobby.": "Изчакайте показването на картите.",
     "Invalid lobby seat.": "Невалидно място.",
     "Teams cannot be changed after the game starts.": "Отборите не могат да се сменят след началото на играта.",
     "The server has reached its room limit. Try again later.": "Сървърът е пълен. Опитайте отново по-късно.",
