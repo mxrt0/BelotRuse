@@ -31,10 +31,11 @@ function Row({ label, values, note, emphasis = false }: {
     );
 }
 
-export default function DealResultsPanel({ state, busy, onNextDeal }: {
+export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDealSeconds }: {
     state: RoomSyncSnapshot;
     busy: boolean;
-    onNextDeal: () => Promise<void>;
+    onReturnToLobby: () => Promise<void>;
+    nextDealSeconds: number | null;
 }) {
     const deal = state.lastDealScore;
     if (!deal) return null;
@@ -102,9 +103,18 @@ export default function DealResultsPanel({ state, busy, onNextDeal }: {
 
             <footer className="space-y-4 border-t border-[#e5be78]/15 px-5 py-5 text-center sm:px-6">
                 {deal.hangingPointsAdded > 0 && <p className="text-sm text-amber-200">{deal.hangingPointsAdded} висящи точки се прехвърлят към следващото решено раздаване.</p>}
-                {winner ? <p role="status" className="text-lg font-semibold text-[#e5be78]">{wonMatch ? "Вашият отбор печели!" : "Противниците печелят."}</p> : <>
-                    <button type="button" disabled={!host || busy} onClick={() => void onNextDeal()} className="w-full cursor-pointer rounded-xl bg-[#e5be78] px-6 py-3.5 font-bold text-[#17241d] transition hover:bg-[#f5d99c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5be78] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:min-w-56">{busy ? "Изчакайте…" : host ? "Следващо раздаване" : "Изчакване"}</button>
-                </>}
+                {winner ? <>
+                    <p role="status" className="text-lg font-semibold text-[#e5be78]">{wonMatch ? "Вашият отбор печели!" : "Противниците печелят."}</p>
+                    <button type="button" disabled={!host || busy}
+                        onClick={() => void onReturnToLobby()}
+                        className="w-full cursor-pointer rounded-xl bg-[#e5be78] px-6 py-3.5 font-bold text-[#17241d] transition hover:bg-[#f5d99c] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5be78] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:min-w-56">
+                        {busy ? "Изчакайте…" : host ? "Играй отново" : "Изчакване"}
+                    </button>
+                </> : nextDealSeconds !== null && (
+                    <p className="text-sm text-[#f5d99c]">
+                        {nextDealSeconds > 0 ? `Следващо раздаване след ${nextDealSeconds} сек.` : "Следващо раздаване…"}
+                    </p>
+                )}
             </footer>
         </section>
     );

@@ -12,6 +12,7 @@ namespace BelotRuse.Api.Rooms;
 public sealed class RoomManager
 {
     private const int MaxPlayers = 4;
+    private const int DealResultsSeconds = 5;
     private const string CodeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private readonly Lock _lock = new();
@@ -259,11 +260,17 @@ public sealed class RoomManager
     }
 
 
+    private int GetActionDurationSeconds(GameState state) => state.Phase switch
+    {
+        GamePhase.Cutting => _timing.CutSeconds,
+        GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 1,
+        _ => _timing.TurnSeconds
+    };
+
     private void SetActionDeadline(string code, GameState state, int pauseSeconds = 0)
     {
         if (state.Phase is GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing)
-            _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds +
-                (state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds));
+            _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds + GetActionDurationSeconds(state));
         else _deadlines.Remove(code);
     }
 
@@ -327,6 +334,9 @@ public sealed class RoomManager
                     case GamePhase.Playing:
                         var card = _trickService.GetLegalCards(state, player.Seat)[0];
                         SubmitCardLocked(code, state, player, new CardPlayRequest(card.Suit.ToString(), card.Rank.ToString()));
+                        break;
+                    case GamePhase.Scoring:
+                        StartNextDealLocked(code, state);
                         break;
                     default:
                         _deadlines.Remove(code);
@@ -402,7 +412,40 @@ public sealed class RoomManager
             }
 
             // Publish the hands only once the accepted drop has finished scoring.
-            _dropReveals[code] = new DropReveal(actor.Seat.ToString(), hands, _time.GetUtcNow().AddSeconds(4));
+            var revealEnds = _time.GetUtcNow().AddSeconds(4);
+            _dropReveals[code] = new DropReveal(actor.Seat.ToString(), hands, revealEnds);
+            if (_scoreboards[code].Winner is null)
+                _deadlines[code] = revealEnds.AddSeconds(DealResultsSeconds);
+        }
+    }
+
+    public RoomSnapshot ReturnToLobby(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+
+            var player = _rooms[code].Single(p => p.ConnectionId == connectionId);
+            if (!player.IsHost)
+                throw new InvalidOperationException("Only the host can return everyone to the lobby.");
+
+            if (!_games.TryGetValue(code, out var game) ||
+                game.Phase != GamePhase.Scoring || _scoreboards[code].Winner is null)
+                throw new InvalidOperationException("The match has not finished.");
+
+            if (_dropReveals.TryGetValue(code, out var reveal) && _time.GetUtcNow() < reveal.EndsAtUtc)
+                throw new InvalidOperationException("Wait for the revealed hands before returning to the lobby.");
+
+            _games.Remove(code);
+            _scoreboards.Remove(code);
+            _lastDealScores.Remove(code);
+            _dropReveals.Remove(code);
+            _trickWinners.Remove(code);
+            _deadlines.Remove(code);
+
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
         }
     }
 
@@ -448,25 +491,26 @@ public sealed class RoomManager
                     "The match has already finished.");
             }
 
-            var nextDealer = oldState.DealerSeat
-                .NextCounterClockwise();
-
-            var newState = _dealService.CreateInitialDeal(
-                oldState.Players.ToArray(),
-                nextDealer, requireCut: true);
-
-            _games[code] = newState;
-            SetActionDeadline(code, newState);
-            _lastDealScores.Remove(code);
-            _dropReveals.Remove(code);
-            _trickWinners[code].Clear();
-
-            IncrementVersion(code);
-
+            var newState = StartNextDealLocked(code, oldState);
             return new NextDealResult(
                 CreateBiddingSnapshot(code, newState),
                 CreatePrivateSnapshots(code, newState));
         }
+    }
+
+    private GameState StartNextDealLocked(string code, GameState oldState)
+    {
+        var nextDealer = oldState.DealerSeat.NextCounterClockwise();
+        var newState = _dealService.CreateInitialDeal(
+            oldState.Players.ToArray(), nextDealer, requireCut: true);
+
+        _games[code] = newState;
+        SetActionDeadline(code, newState);
+        _lastDealScores.Remove(code);
+        _dropReveals.Remove(code);
+        _trickWinners[code].Clear();
+        IncrementVersion(code);
+        return newState;
     }
 
     private GameSnapshot CreateGameSnapshot(
@@ -490,6 +534,9 @@ public sealed class RoomManager
                 card.Rank.ToString()))
             .ToArray();
 
+        var actionDuration = GetActionDurationSeconds(state);
+        var scheduledAt = _deadlines.TryGetValue(code, out var deadline) ? (DateTimeOffset?)deadline : null;
+        var actionDeadline = state.Phase == GamePhase.Scoring ? null : scheduledAt;
         return new GameSnapshot(
             RoomCode: code,
             YourSeat: viewingSeat.ToString(),
@@ -499,11 +546,11 @@ public sealed class RoomManager
             Players: publicPlayers,
             YourHand: privateHand)
         {
-            ActionDeadlineUtc = _deadlines.TryGetValue(code, out var deadline) ? deadline : null,
-            ActionStartsUtc = _deadlines.TryGetValue(code, out var end)
-                ? end.AddSeconds(-(state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds)) : null,
+            ActionDeadlineUtc = actionDeadline,
+            ActionStartsUtc = actionDeadline?.AddSeconds(-actionDuration),
+            NextDealAtUtc = state.Phase == GamePhase.Scoring ? scheduledAt : null,
             ServerTimeUtc = _time.GetUtcNow(),
-            ActionDurationSeconds = state.Phase == GamePhase.Cutting ? _timing.CutSeconds : _timing.TurnSeconds
+            ActionDurationSeconds = actionDuration
         };
     }
 
@@ -667,6 +714,9 @@ public sealed class RoomManager
             BeloteAnnounced: request.AnnounceBelote);
 
         SetActionDeadline(code, state, pauseSeconds: result.TrickCompleted && !result.DealCompleted ? 2 : 0);
+        // Allow the final trick to be collected before the results countdown.
+        if (result.DealCompleted && scoreboard.Winner is null)
+            _deadlines[code] = _time.GetUtcNow().AddSeconds(3 + DealResultsSeconds);
         var privateSnapshot = CreateGameSnapshot(
             code,
             state,

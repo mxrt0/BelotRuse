@@ -137,6 +137,10 @@ function App() {
             redealTimerRef.current = null;
             pendingRedealRef.current = null;
         }
+        if (shown?.game && (!snapshot.game || (shown.matchScore?.matchWinner && !snapshot.matchScore?.matchWinner))) {
+            setCallouts([]);
+            setResultsVisible(false);
+        }
         shownSnapshotRef.current = snapshot;
         setRoomState(snapshot);
     },
@@ -578,14 +582,13 @@ const cutDeck = async (position: number): Promise<boolean> => {
     } finally { setBusy(false); }
 };
 
-const nextDeal = async (): Promise<void> => {
+const returnToLobby = async (): Promise<void> => {
     if (busy) return;
 
     setBusy(true);
     setError(null);
-
     try {
-        await invoke("NextDeal");
+        await invoke("ReturnToLobby");
         await syncRoom();
     } catch (err) {
         setError(getErrorMessage(err));
@@ -786,7 +789,7 @@ return (
         onBid={submitBid}
         onPlayCard={playCard}
         onAnnounce={declareAnnouncement}
-        onNextDeal={nextDeal}
+        onReturnToLobby={returnToLobby}
         onDropRemaining={dropRemaining}
         onCutDeck={cutDeck}
         onResultsVisible={setResultsVisible}

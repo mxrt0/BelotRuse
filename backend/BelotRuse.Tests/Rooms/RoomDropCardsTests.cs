@@ -18,11 +18,12 @@ public sealed class RoomDropCardsTests
     private readonly DropSimulation _simulation = new();
 
     [SetUp]
-    public void SetUp()
+    public void SetUp() => CreateDeal(new RuseScoringOptions());
+
+    private void CreateDeal(RuseScoringOptions options)
     {
         var deals = new DealService();
         var announcements = new AnnouncementService();
-        var options = new RuseScoringOptions();
         _clock = new RevealClock();
         _manager = new RoomManager(deals, new BiddingService(deals),
             new TrickService(new PlayRules(), announcements),
@@ -118,7 +119,84 @@ public sealed class RoomDropCardsTests
         Assert.Throws<InvalidOperationException>(() => _manager.StartNextDeal("North"));
         _clock.Advance(4);
         Assert.That(_manager.SyncRoom("North").DropReveal, Is.Null);
-        Assert.That(_manager.StartNextDeal("North").PublicState.Phase, Is.EqualTo("Cutting"));
+        Assert.That(_manager.SyncRoom("North").Game!.NextDealAtUtc,
+            Is.EqualTo(reveal.EndsAtUtc.AddSeconds(5)));
+        _clock.Advance(4);
+        Assert.That(_manager.ProcessExpiredActions(), Is.Empty);
+        _clock.Advance(1);
+        Assert.That(_manager.ProcessExpiredActions(), Has.Count.EqualTo(1));
+        Assert.That(_manager.SyncRoom("North").Game!.Phase, Is.EqualTo("Cutting"));
+    }
+
+    [Test]
+    public void ReturnToLobbyRequiresACompletedMatch()
+    {
+        Assert.Throws<InvalidOperationException>(() => _manager.ReturnToLobby("North"));
+        PlayFirstTrick();
+        _manager.DropRemaining("West");
+        _clock.Advance(4);
+
+        var before = _manager.SyncRoom("North");
+        Assert.That(before.MatchScore!.MatchWinner, Is.Null);
+        Assert.Throws<InvalidOperationException>(() => _manager.ReturnToLobby("North"));
+        Assert.That(_manager.SyncRoom("North").Version, Is.EqualTo(before.Version));
+    }
+
+    [Test]
+    public void HostReturnsEveryoneToTheSameLobbyAndStartsASecondMatch()
+    {
+        CreateDeal(new RuseScoringOptions { WinningScore = 1, NoExitOnCapot = false });
+        PlayFirstTrick();
+        _manager.DropRemaining("West");
+
+        var finished = _manager.SyncRoom("North");
+        var eastToken = _manager.GetReconnectToken("East");
+        Assert.That(finished.MatchScore!.MatchWinner, Is.EqualTo("WestEast"));
+        Assert.That(finished.Game!.NextDealAtUtc, Is.Null);
+        Assert.Throws<InvalidOperationException>(() => _manager.ReturnToLobby("North"));
+        _clock.Advance(4);
+        Assert.Throws<InvalidOperationException>(() => _manager.ReturnToLobby("West"));
+        Assert.That(_manager.SyncRoom("North").Version, Is.EqualTo(finished.Version));
+
+        _manager.Disconnect("East");
+        var before = _manager.SyncRoom("North");
+        var lobby = _manager.ReturnToLobby("North");
+        Assert.That(lobby.Code, Is.EqualTo(finished.Room.Code));
+        Assert.That(lobby.Players, Is.EqualTo(before.Room.Players));
+        Assert.That(lobby.CanStart, Is.False);
+
+        foreach (var seat in new[] { "North", "West", "South" })
+        {
+            var returned = _manager.SyncRoom(seat);
+            Assert.Multiple(() =>
+            {
+                Assert.That(returned.Version, Is.EqualTo(before.Version + 1));
+                Assert.That(returned.YourSeat, Is.EqualTo(seat));
+                Assert.That(returned.Game, Is.Null);
+                Assert.That(returned.MatchScore, Is.Null);
+                Assert.That(returned.LastDealScore, Is.Null);
+                Assert.That(returned.DropReveal, Is.Null);
+                Assert.That(returned.CompletedTricks, Is.Empty);
+            });
+        }
+
+        _manager.Reconnect("East-reconnected", lobby.Code, eastToken);
+        Assert.That(_manager.SyncRoom("East-reconnected").YourSeat, Is.EqualTo("East"));
+        _manager.ChooseSeat("West", "South");
+        _manager.StartGame("North");
+
+        var fresh = _manager.SyncRoom("West");
+        Assert.Multiple(() =>
+        {
+            Assert.That(fresh.Room.Code, Is.EqualTo(lobby.Code));
+            Assert.That(fresh.Game!.Phase, Is.EqualTo("Cutting"));
+            Assert.That(fresh.YourSeat, Is.EqualTo("South"));
+            Assert.That(fresh.MatchScore!.NorthSouthScore, Is.Zero);
+            Assert.That(fresh.MatchScore.WestEastScore, Is.Zero);
+            Assert.That(fresh.MatchScore.PendingHangingPoints, Is.Zero);
+            Assert.That(fresh.MatchScore.MatchWinner, Is.Null);
+            Assert.That(fresh.CompletedTricks, Is.Empty);
+        });
     }
 
     private sealed class RevealClock : TimeProvider

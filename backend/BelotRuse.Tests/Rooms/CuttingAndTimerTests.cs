@@ -132,9 +132,56 @@ public sealed class CuttingAndTimerTests
         Assert.That(result.CompletedTricks, Has.Count.EqualTo(8));
         Assert.That(result.LastDealScore, Is.Not.Null);
         Assert.That(result.Announcements, Is.Empty);
-        _clock.Advance(60);
+        Assert.That(result.Game.NextDealAtUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(8)));
+        _clock.Advance(7);
         Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
         Assert.That(_rooms.SyncRoom("North").Version, Is.EqualTo(result.Version));
+
+        _rooms.Disconnect("North");
+        _clock.Advance(1);
+        Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
+        Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
+        var next = _rooms.SyncRoom("West");
+        Assert.That(next.Game!.Phase, Is.EqualTo("Cutting"));
+        Assert.That(next.Game.DealerSeat, Is.EqualTo("West"));
+        Assert.That(next.CompletedTricks, Is.Empty);
+        Assert.That(next.MatchScore, Is.EqualTo(result.MatchScore));
+    }
+
+    [Test]
+    public void LastTrickPlaysAutomaticallyAfterTheCollectionPause()
+    {
+        BeginPlaying();
+        for (var i = 0; i < 28; i++)
+        {
+            var seat = State.CurrentPlayerSeat.ToString();
+            var card = _rooms.SyncRoom(seat).LegalActions!.PlayableCards[0];
+            _rooms.SubmitCard(seat, new CardPlayRequest(card.Suit, card.Rank));
+        }
+
+        var before = _rooms.SyncRoom("North");
+        Assert.That(before.Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(2)));
+        Assert.That(before.Game.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(3)));
+
+        _clock.Advance(2);
+        Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
+
+        for (var i = 0; i < 4; i++)
+        {
+            _clock.Advance(1);
+            Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
+            Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
+        }
+
+        var finished = _rooms.SyncRoom("North");
+        Assert.Multiple(() =>
+        {
+            Assert.That(finished.Version, Is.EqualTo(before.Version + 4));
+            Assert.That(finished.Game!.Phase, Is.EqualTo("Scoring"));
+            Assert.That(finished.Game.Players.All(player => player.CardCount == 0), Is.True);
+            Assert.That(finished.CompletedTricks, Has.Count.EqualTo(8));
+            Assert.That(finished.LastDealScore, Is.Not.Null);
+        });
     }
 
     [Test]
