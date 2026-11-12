@@ -76,7 +76,7 @@ function Player({
 }: {
     seat: string;
     state: RoomSyncSnapshot;
-    callout?: string;
+    callout: VisibleCallout[];
     hand?: ReactNode;
     showDeck?: boolean;
     deckRevealDelay?: number;
@@ -102,7 +102,7 @@ function Player({
     return (
         <div className={[
             "relative isolate flex w-[60px] flex-col items-center px-1 py-1 text-center sm:w-24 sm:px-2 sm:py-2",
-            callout ? "z-50" : ""
+            callout.length ? "z-50" : ""
         ].join(" ")}>
             <div data-player-seat={seat} data-deal-origin={dealer && !showDeck ? "" : undefined} className="relative mb-1 size-11 sm:size-[72px]">
                 {hand}
@@ -129,7 +129,7 @@ function Player({
                         </span>)}
                     </div>
                 </div>}
-                {callout && <PlayerSpeechBubble text={callout} position={bubblePosition} name={person?.displayName ?? seat} />}
+                {callout.length > 0 && <PlayerSpeechBubble callouts={callout} position={bubblePosition} name={person?.displayName ?? seat} />}
             </div>
             <span className="relative max-w-full truncate rounded bg-[#154536]/85 px-1 text-[11px] font-semibold text-white sm:px-1.5 sm:text-sm">
                 {person?.displayName ?? seat}
@@ -247,8 +247,7 @@ export default function GameTable({
     }, [dealBatch]);
 
     const positions = positionsFor(state.yourSeat);
-    const speech = (seat: string) => callouts.filter(call => call.roomCode === state.room.code && call.seat === seat)
-        .map(call => call.text).join(" · ");
+    const speech = (seat: string) => callouts.filter(call => call.roomCode === state.room.code && call.seat === seat);
 
     const [ascending, setAscending] = useState(false);
     const [beloteCard, setBeloteCard] = useState<CardDto | null>(null);

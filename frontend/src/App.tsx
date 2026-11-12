@@ -214,7 +214,7 @@ function App() {
             setCallouts(previous => [
                 ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
                     (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
-                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, text }
+                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, text }
             ].slice(-12));
             const timer = window.setTimeout(() => {
                 calloutTimers.delete(timer);
