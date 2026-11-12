@@ -1,9 +1,10 @@
 import type { RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
+import { isSuitContract } from "../services/callouts";
 import { gameNames } from "../services/localization";
 
 const symbols: Record<string, string> = {
-    Clubs: "♣", Diamonds: "♦", Hearts: "♥", Spades: "♠", NoTrump: "БК", AllTrump: "ВК"
+    NoTrump: "БК", AllTrump: "ВК"
 };
 
 export default function MatchScorePanel({ state }: { state: RoomSyncSnapshot }) {
@@ -24,7 +25,7 @@ export default function MatchScorePanel({ state }: { state: RoomSyncSnapshot }) 
             </dl>
             {contract ? <>
                 <div className="flex items-center justify-between gap-2 bg-[#e5be78] px-2 py-1 text-[#17241d]" title={`${multiplier > 1 ? `${multiplier}× ` : ""}${gameNames[contract]} · ${name(owner)}`}>
-                    <span aria-label={`${multiplier > 1 ? `${multiplier} пъти ` : ""}${gameNames[contract]}`} className="flex shrink-0 items-center gap-1 text-lg font-black leading-none">{multiplier > 1 && <span className="text-sm">{multiplier}×</span>}{["Clubs", "Diamonds", "Hearts", "Spades"].includes(contract) ? <SuitIcon suit={contract} className="h-4 w-4" /> : symbols[contract]}</span>
+                    <span aria-label={`${multiplier > 1 ? `${multiplier} пъти ` : ""}${gameNames[contract]}`} className="flex shrink-0 items-center gap-1 text-lg font-black leading-none">{multiplier > 1 && <span className="text-sm">{multiplier}×</span>}{isSuitContract(contract) ? <SuitIcon suit={contract} colored className="size-4" /> : symbols[contract]}</span>
                     <span className="truncate text-xs font-semibold">{name(owner)}</span>
                 </div>
             </> : null}

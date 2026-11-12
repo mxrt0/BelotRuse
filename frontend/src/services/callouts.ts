@@ -5,6 +5,10 @@ const contracts: Record<string, string> = {
     NoTrump: "Без коз", AllTrump: "Всичко коз"
 };
 
+export function isSuitContract(contract: string | null | undefined): contract is "Clubs" | "Diamonds" | "Hearts" | "Spades" {
+    return contract === "Clubs" || contract === "Diamonds" || contract === "Hearts" || contract === "Spades";
+}
+
 export function calloutText(call: PlayerCallout): string | null {
     switch (call.kind) {
         case "Bid": return call.contract ? contracts[call.contract] ?? null : null;

@@ -1,3 +1,9 @@
+import { Fragment } from "react";
+import type { VisibleCallout } from "../types/game";
+import { gameNames } from "../services/localization";
+import { isSuitContract } from "../services/callouts";
+import SuitIcon from "./SuitIcon";
+
 const placements = {
     above: "bottom-full left-1/2 mb-2 -translate-x-1/2 after:top-full after:left-1/2 after:-translate-x-1/2 after:border-t-[#dff9fa] after:border-b-0",
     below: "top-full left-1/2 mt-2 -translate-x-1/2 after:bottom-full after:left-1/2 after:-translate-x-1/2 after:border-b-[#dff9fa] after:border-t-0",
@@ -5,14 +11,25 @@ const placements = {
     right: "left-full top-1/2 ml-2 -translate-y-1/2 after:right-full after:top-1/2 after:-translate-y-1/2 after:border-r-[#dff9fa] after:border-l-0"
 };
 
-export default function PlayerSpeechBubble({ text, name, position = "above" }: {
-    text: string;
+export default function PlayerSpeechBubble({ callouts, name, position = "above" }: {
+    callouts: VisibleCallout[];
     name: string;
     position?: keyof typeof placements;
 }) {
+    const text = callouts.map(call => call.text).join(" · ");
     return (
         <div role="status" aria-label={`${name}: ${text}`} className={`pointer-events-none absolute z-40 w-max max-w-[112px] break-words rounded-xl bg-[#dff9fa] px-3 py-2 text-center text-sm font-semibold leading-snug text-[#233844] shadow-lg after:absolute after:border-[8px] after:border-transparent sm:max-w-[200px] sm:px-4 sm:py-3 sm:text-base ${placements[position]}`}>
-            {text.toLocaleUpperCase("bg-BG")}
+            {callouts.map((call, index) => (
+                <Fragment key={call.id}>
+                    {index > 0 && " · "}
+                    {call.kind === "Bid" && isSuitContract(call.contract) ? (
+                        <span className="inline-flex items-center gap-1 align-middle">
+                            <SuitIcon suit={call.contract} colored className="size-4" />
+                            {gameNames[call.contract].toLocaleUpperCase("bg-BG")}
+                        </span>
+                    ) : call.text.toLocaleUpperCase("bg-BG")}
+                </Fragment>
+            ))}
         </div>
     );
 }

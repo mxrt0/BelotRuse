@@ -144,6 +144,7 @@ export interface VisibleCallout {
     seat: string;
     text: string;
     kind: string;
+    contract?: string | null;
 }
 
 export interface AvailableAnnouncement {
