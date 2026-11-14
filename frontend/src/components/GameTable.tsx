@@ -314,6 +314,17 @@ export default function GameTable({
     }, [nextDealAt, serverTime]);
 
     const showResults = scoring && !collectingTrick;
+    const revealEndsAt = state.dropReveal?.endsAtUtc;
+    const revealRemaining = revealEndsAt ? Math.max(0, Date.parse(revealEndsAt) - Date.parse(serverTime)) : 0;
+    const [finishedReveal, setFinishedReveal] = useState<string | null>(null);
+    const showReveal = !!revealEndsAt && revealRemaining > 0 && finishedReveal !== revealEndsAt;
+
+    useEffect(() => {
+        if (!showReveal || !revealEndsAt) return;
+        const timer = window.setTimeout(() => setFinishedReveal(revealEndsAt), revealRemaining);
+        return () => window.clearTimeout(timer);
+    }, [showReveal, revealEndsAt, revealRemaining]);
+
     useEffect(() => onResultsVisible(showResults), [showResults, onResultsVisible]);
 
     async function play(card: CardDto, byTouch: boolean) {
@@ -341,16 +352,14 @@ export default function GameTable({
             <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,#237a56_0%,#14583f_55%,#0a342a_100%)]" />
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">
-                    <MatchScorePanel state={state} />
+                    <MatchScorePanel state={state} beforeDealResult={scoring && (!showResults || showReveal)} />
                 </div>
             </div>
 
             {showResults ? (
-                <div className="mx-auto max-w-3xl px-3 pb-5 pt-40 sm:px-6">
-                    <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onReturnToLobby={onReturnToLobby}
-                        nextDealSeconds={nextDealAt ? nextDealSeconds : null}
-                        seats={[positions.top, positions.left, positions.right, positions.bottom]} />
-                </div>
+                <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onReturnToLobby={onReturnToLobby}
+                    nextDealSeconds={nextDealAt ? nextDealSeconds : null} positions={positions}
+                    revealDuration={showReveal ? revealRemaining : 0} />
             ) : (
                 <div className="relative flex flex-1 flex-col sm:contents">
                     <div className="flex justify-center pb-5 pt-6 sm:pb-2">
