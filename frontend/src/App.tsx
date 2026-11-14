@@ -128,7 +128,7 @@ function App() {
                     } : null };
                     shownSnapshotRef.current = next;
                     setRoomState(next);
-                }, Number.isFinite(pause) ? Math.max(0, pause) : 4000);
+                }, Number.isFinite(pause) ? Math.max(0, pause) : 1500);
             }
             return;
         }
@@ -219,7 +219,7 @@ function App() {
             const timer = window.setTimeout(() => {
                 calloutTimers.delete(timer);
                 setCallouts(previous => previous.filter(item => item.id !== id));
-            }, 4000);
+            }, announcementKinds.includes(call.kind) ? 1600 : 850);
             calloutTimers.add(timer);
         });
 

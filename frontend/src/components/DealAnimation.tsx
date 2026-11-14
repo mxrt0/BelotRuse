@@ -31,7 +31,7 @@ export default function DealAnimation({ batch, table }: { batch: DealBatch; tabl
                 const transform = (x: number, y: number, angle = 0, sx = 1, sy = sx) =>
                     `translate(${x - from.cardWidth / 2}px, ${y - from.height / 2}px) rotate(${angle}deg) scale(${sx}, ${sy})`;
                 animations.push(card.animate([
-                    { transform: transform(from.x + from.cardWidth / 2 + i * (from.width - from.cardWidth) / 30, centerY), opacity: 1, zIndex: i },
+                    { transform: transform(from.x + from.cardWidth / 2 + i * (from.width - from.cardWidth) / 31, centerY), opacity: 1, zIndex: i },
                     { offset: .23, transform: transform(centerX + packet * 48 + layer, centerY + packet * 20), opacity: 1, zIndex: i },
                     { offset: .48, transform: transform(centerX - packet * 48 + layer, centerY + packet * 26), opacity: 1, zIndex: upper ? 32 + i : i },
                     { offset: .65, transform: transform(centerX + layer, centerY - layer), opacity: 1, zIndex: upper ? 32 + i : i },

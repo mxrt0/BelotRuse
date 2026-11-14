@@ -260,14 +260,14 @@ public sealed class RoomManager
     }
 
 
-    private int GetActionDurationSeconds(GameState state) => state.Phase switch
+    private double GetActionDurationSeconds(GameState state) => state.Phase switch
     {
         GamePhase.Cutting => _timing.CutSeconds,
-        GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 1,
+        GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 0.35,
         _ => _timing.TurnSeconds
     };
 
-    private void SetActionDeadline(string code, GameState state, int pauseSeconds = 0)
+    private void SetActionDeadline(string code, GameState state, double pauseSeconds = 0)
     {
         if (state.Phase is GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing)
             _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds + GetActionDurationSeconds(state));
@@ -550,7 +550,7 @@ public sealed class RoomManager
             ActionStartsUtc = actionDeadline?.AddSeconds(-actionDuration),
             NextDealAtUtc = state.Phase == GamePhase.Scoring ? scheduledAt : null,
             ServerTimeUtc = _time.GetUtcNow(),
-            ActionDurationSeconds = actionDuration
+            ActionDurationSeconds = (int)Math.Ceiling(actionDuration)
         };
     }
 
@@ -818,9 +818,9 @@ public sealed class RoomManager
 
         SetActionDeadline(code, updatedState, pauseSeconds: result.Outcome switch
         {
-            BiddingOutcome.RedealRequired => 4,
+            BiddingOutcome.RedealRequired => 1.5,
             BiddingOutcome.ContractAccepted => 3,
-            _ => 0
+            _ => 1
         });
         IReadOnlyDictionary<string, GameSnapshot>? privateSnapshots = null;
 

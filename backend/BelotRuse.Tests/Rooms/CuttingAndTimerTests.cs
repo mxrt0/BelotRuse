@@ -101,7 +101,7 @@ public sealed class CuttingAndTimerTests
         Assert.That(State.Phase, Is.EqualTo(GamePhase.Cutting));
         Assert.That(State.DealerSeat, Is.EqualTo(PlayerSeat.West));
         Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.North));
-        Assert.That(_rooms.SyncRoom("North").Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(4)));
+        Assert.That(_rooms.SyncRoom("North").Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(1.5)));
         Assert.That(State.Players.All(p => p.Hand.Count == 0), Is.True);
     }
 
@@ -161,14 +161,14 @@ public sealed class CuttingAndTimerTests
 
         var before = _rooms.SyncRoom("North");
         Assert.That(before.Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(2)));
-        Assert.That(before.Game.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(3)));
+        Assert.That(before.Game.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(2.35)));
 
         _clock.Advance(2);
         Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
 
         for (var i = 0; i < 4; i++)
         {
-            _clock.Advance(1);
+            _clock.Advance(0.35);
             Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
             Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
         }
@@ -214,7 +214,7 @@ public sealed class CuttingAndTimerTests
     private void AdvanceToDeadline()
     {
         var deadline = _rooms.SyncRoom("North").Game!.ActionDeadlineUtc!.Value;
-        _clock.Advance((int)(deadline - _clock.GetUtcNow()).TotalSeconds);
+        _clock.Advance((deadline - _clock.GetUtcNow()).TotalSeconds);
     }
 
     private void BeginPlaying()
@@ -234,6 +234,6 @@ public sealed class CuttingAndTimerTests
     {
         private DateTimeOffset _now = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(int seconds) => _now = _now.AddSeconds(seconds);
+        public void Advance(double seconds) => _now = _now.AddSeconds(seconds);
     }
 }

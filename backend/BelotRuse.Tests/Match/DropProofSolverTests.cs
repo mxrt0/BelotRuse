@@ -147,13 +147,13 @@ public sealed class DropProofSolverTests
     }
 
     [Test]
-    public void LoneTrumpKingDoesNotBlockAutomaticFinish()
+    public void DropRequiresMoreThanOneCardEvenWithAnUnbeatableTrump()
     {
         var state = CreateState(ContractType.Hearts,
             [new(Suit.Hearts, Rank.King)], [new(Suit.Clubs, Rank.Seven)],
             [new(Suit.Clubs, Rank.Eight)], [new(Suit.Clubs, Rank.Nine)]);
 
-        Assert.That(new DropCardsService().CanDrop(state, PlayerSeat.North), Is.True);
+        Assert.That(new DropCardsService().CanDrop(state, PlayerSeat.North), Is.False);
     }
 
     [Test]

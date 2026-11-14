@@ -198,14 +198,15 @@ export default function GameTable({
     const [initialVersion] = useState(state.version);
     const counts = Object.fromEntries(game.players.map(player => [player.seat, player.cardCount]));
     const countSignature = seats.map(seat => counts[seat] ?? 0).join(",");
-    const [previousDeal, setPreviousDeal] = useState(() => ({ phase: game.phase, counts, signature: countSignature, id: 0 }));
+    const [previousDeal, setPreviousDeal] = useState(() => ({ phase: game.phase, counts, signature: countSignature, actionStarts: game.actionStartsUtc, id: 0 }));
     const [dealBatch, setDealBatch] = useState<DealBatch | null>(null);
     const [panelPause, setPanelPause] = useState<{ id: number; duration: number } | null>(() => {
         const duration = Date.parse(game.actionStartsUtc ?? "") - Date.parse(game.serverTimeUtc);
         return duration > 0 ? { id: 0, duration } : null;
     });
 
-    if (previousDeal.signature !== countSignature || previousDeal.phase !== game.phase) {
+    const newBidTurn = game.phase === "Bidding" && previousDeal.actionStarts !== game.actionStartsUtc;
+    if (previousDeal.signature !== countSignature || previousDeal.phase !== game.phase || newBidTurn) {
         const isDeal = (previousDeal.phase === "Cutting" && (game.phase === "Bidding" || game.phase === "Playing")) ||
             (previousDeal.phase === "Bidding" && game.phase === "Playing");
         let flights = isDeal ? planDeal(previousDeal.counts, game.players, game.dealerSeat) : [];
@@ -218,17 +219,17 @@ export default function GameTable({
             } : undefined;
         if (cutFrom) flights = flights.map(flight => ({ ...flight, delay: flight.delay + CUT_DURATION }));
         if (game.phase === "Cutting") { setSelectedCut(16); setCutLayout(null); }
-        if (previousDeal.phase !== game.phase) {
+        if (previousDeal.phase !== game.phase || newBidTurn) {
             const allPassed = previousDeal.phase === "Bidding" && game.phase === "Cutting";
             const openingBids = previousDeal.phase === "Cutting" && game.phase === "Bidding";
             const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             const dealDuration = reducedMotion || !flights.length ? 0 : flights.at(-1)!.delay + FLIGHT_DURATION + 60;
             const serverPause = Math.max(0, Date.parse(game.actionStartsUtc ?? "") - Date.parse(game.serverTimeUtc));
             const duration = Number.isFinite(serverPause) ? serverPause
-                : allPassed ? 4000 : openingBids ? dealDuration + 1200 : 0;
+                : allPassed ? 1500 : openingBids ? dealDuration + 1200 : 0;
             setPanelPause(duration > 0 ? { id: previousDeal.id + 1, duration } : null);
         }
-        setPreviousDeal({ phase: game.phase, counts, signature: countSignature, id: previousDeal.id + 1 });
+        setPreviousDeal({ phase: game.phase, counts, signature: countSignature, actionStarts: game.actionStartsUtc, id: previousDeal.id + 1 });
         setDealBatch(flights.length ? { id: previousDeal.id + 1, flights, cutFrom } : null);
     }
 
@@ -358,7 +359,7 @@ export default function GameTable({
                             <Player seat={positions.right} state={state} callout={speech(positions.right)} bubblePosition="left" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                                 hand={<OpponentHand seat={positions.right} count={counts[positions.right] ?? 0} position="right" batch={dealBatch} />} />
                         </div>
-                        {cutting && !panelPause && !callouts.some(call => call.roomCode === state.room.code && call.kind === "Pass") && <CutDeckPanel yourTurn={yourTurn} playerName={state.room.players.find(p => p.seat === game.currentPlayerSeat)?.displayName ?? "—"} busy={busy} onLayout={recordCutLayout} onCut={async position => { setSelectedCut(position); return onCutDeck(position); }} />}
+                        {cutting && !panelPause && <CutDeckPanel yourTurn={yourTurn} playerName={state.room.players.find(p => p.seat === game.currentPlayerSeat)?.displayName ?? "—"} busy={busy} onLayout={recordCutLayout} onCut={async position => { setSelectedCut(position); return onCutDeck(position); }} />}
                         {bidding && bid && legal && yourTurn && !panelPause && !dealBatch && (
                             <BiddingPanel bidding={bid} legalActions={legal} yourSeat={state.yourSeat} busy={busy || !!dealBatch} onBid={onBid} />
                         )}
