@@ -48,6 +48,29 @@ public sealed class RuseScoringRulesTests
             Is.EqualTo(160));
     }
 
+    [TestCase(0)]
+    [TestCase(50)]
+    [TestCase(100)]
+    public void CappedDefendersGetOnlyTheKertik(int defendingRawPoints)
+    {
+        var result = _rules.AllocatePoints(ContractType.AllTrump, PlayerSeat.North, 1,
+            348, defendingRawPoints, TeamId.WestEast);
+        Assert.That(result.NorthSouthDelta, Is.EqualTo(35));
+        Assert.That(result.WestEastDelta, Is.EqualTo(-10));
+        Assert.That(result.WestEastKertikPenalty, Is.EqualTo(10));
+    }
+
+    [Test]
+    public void DefendersCanReach151WhenTheContractFails()
+    {
+        var board = new MatchScoreboard();
+        board.Apply(_rules.AllocatePoints(ContractType.Clubs, PlayerSeat.West, 1, 60, 1350, null));
+        Assert.That(board.Winner, Is.Null);
+        board.Apply(_rules.AllocatePoints(ContractType.Clubs, PlayerSeat.North, 1, 70, 92, null));
+        Assert.That(board.WestEastScore, Is.EqualTo(151));
+        Assert.That(board.Winner, Is.EqualTo(TeamId.WestEast));
+    }
+
     [Test]
     public void SuccessfulOrdinaryContractRecordsEachTeamsPoints()
     {
