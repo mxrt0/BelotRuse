@@ -33,7 +33,7 @@ public sealed class RoomManager
 
     private readonly Dictionary<string, GameState> _games = [];
 
-    private readonly Dictionary<string, DealScore> _lastDealScores = [];
+    private readonly Dictionary<string, (DealScore Score, IReadOnlyList<DealAnnouncement> Announcements)> _lastDealScores = [];
     private readonly Dictionary<string, DropReveal> _dropReveals = [];
 
     private readonly Dictionary<string, List<PlayerSeat>> _trickWinners = [];
@@ -686,14 +686,24 @@ public sealed class RoomManager
 
         if (result.DealCompleted)
         {
-            dealScore = _scoringService.Score(state);
+            var bonuses = _announcementService.GetScoringBonuses(state);
+            dealScore = _scoringService.Score(state, bonuses);
 
             if (dealScore.Outcome != ContractOutcome.Hanging)
                 dealScore = dealScore with { HangingPointsAwarded = scoreboard.PendingHangingPoints };
 
             scoreboard.Apply(dealScore);
 
-            _lastDealScores[code] = dealScore;
+            var declarations = state.AnnouncementClaims
+                .OrderBy(claim => claim.Kind)
+                .Select(claim => CreateDealAnnouncement(
+                    claim.Seat, claim.Points, claim.Cards, isBelote: false,
+                    isCanceled: !bonuses.Any(bonus => !bonus.IsBelote &&
+                        bonus.AwardedToSeat == claim.Seat && bonus.Cards.SequenceEqual(claim.Cards))));
+            var belotes = bonuses.Where(bonus => bonus.IsBelote)
+                .Select(bonus => CreateDealAnnouncement(
+                    bonus.AwardedToSeat, bonus.Points, bonus.Cards, isBelote: true, isCanceled: false));
+            _lastDealScores[code] = (dealScore, declarations.Concat(belotes).ToArray());
         }
 
         var publicUpdate = new TrickUpdate(
@@ -1125,7 +1135,7 @@ public sealed class RoomManager
 
             _lastDealScores.TryGetValue(
                 code,
-                out var lastDealScore);
+                out var lastDeal);
 
             if (state.CompletedTricks.Count != winners.Count)
             {
@@ -1143,14 +1153,26 @@ public sealed class RoomManager
                 CompletedTricks: completedTricks,
                 Announcements: announcements,
                 MatchScore: matchScore,
-                LastDealScore: lastDealScore,
+                LastDealScore: lastDeal.Score,
                 LegalActions: legalActions)
             {
+                DealAnnouncements = lastDeal.Announcements ?? [],
                 DropReveal = state.Phase == GamePhase.Scoring &&
                     _dropReveals.TryGetValue(code, out var reveal) && privateGame.ServerTimeUtc < reveal.EndsAtUtc
                     ? reveal : null
             };
         }
+    }
+
+    private static DealAnnouncement CreateDealAnnouncement(
+        PlayerSeat seat, int points, IReadOnlyList<Card> cards, bool isBelote, bool isCanceled)
+    {
+        return new DealAnnouncement(
+            (int)seat.GetTeam(),
+            isBelote,
+            points,
+            cards.Select(card => new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray(),
+            isCanceled);
     }
 
     public (RoomSnapshot Snapshot, string? PreviousConnectionId) Reconnect(

@@ -1,3 +1,7 @@
+export const cardRankLabels: Record<string, string> = {
+    Seven: "7", Eight: "8", Nine: "9", Ten: "10", Jack: "J", Queen: "Q", King: "K", Ace: "A"
+};
+
 export const gameNames: Record<string, string> = {
     Clubs: "Спатия", Diamonds: "Каро", Hearts: "Купа", Spades: "Пика",
     NoTrump: "Без коз", AllTrump: "Всичко коз",

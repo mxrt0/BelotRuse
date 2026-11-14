@@ -221,9 +221,9 @@ public sealed class RuseScoringRules : IScoringRules
             var lastTrick = trickWinners[^1].GetTeam() == team
                 ? _options.LastTrickBonus * factor : 0;
             var belotes = bonuses.Where(b => b.AwardedToSeat.GetTeam() == team &&
-                b.Code.StartsWith("belote:", StringComparison.Ordinal)).Sum(b => b.Points);
+                b.IsBelote).Sum(b => b.Points);
             var announcements = bonuses.Where(b => b.AwardedToSeat.GetTeam() == team &&
-                !b.Code.StartsWith("belote:", StringComparison.Ordinal)).Sum(b => b.Points);
+                !b.IsBelote).Sum(b => b.Points);
             var capot = isCapot && capotLoser != team
                 ? (contract == ContractType.NoTrump ? _options.NoTrumpCapotBonus : _options.CapotBonus)
                 : 0;
