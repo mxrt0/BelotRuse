@@ -46,8 +46,8 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
         <form aria-labelledby="announcement-title" onSubmit={e => { e.preventDefault(); void submit(); }}
             className="overflow-hidden rounded-lg border-2 border-[#e5be78] bg-[#091613]/90 p-3 text-[#fff9eb] shadow-2xl backdrop-blur-sm sm:p-5">
             <h2 id="announcement-title" className="mb-3 text-center text-lg font-medium uppercase tracking-wide sm:mb-5 sm:text-2xl">Избери декларация</h2>
-            <div className="max-h-[35vh] overflow-y-auto">
-                {beloteCard && <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-4">
+            <div className="max-h-[min(24dvh,156px)] overflow-y-auto sm:max-h-[35vh]">
+                {beloteCard && <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-2 sm:py-4">
                     <span className="flex items-center gap-2">
                         <input type="checkbox" checked={belote} disabled={disabled} onChange={e => setBelote(e.target.checked)}
                             aria-label={`Белот ${gameNames[beloteCard.suit]}`} className="size-5 accent-sky-400" />
@@ -59,7 +59,7 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
                 {announcements.map(a => {
                     const key = keyOf(a);
                     const name = a.kind === "FourOfAKind" ? "Каре" : a.cards.length === 3 ? "Терца" : a.cards.length === 4 ? "Кварта" : "Квинта";
-                    return <label key={key} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-4 last:border-b-0">
+                    return <label key={key} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-2 sm:py-4 last:border-b-0">
                         <span className="flex items-center gap-2">
                             <input type="checkbox" checked={selected.has(key)} disabled={disabled}
                                 aria-label={`${name} ${gameNames[a.suit ?? a.rank ?? ""] ?? ""}, ${a.points} точки`}
@@ -82,7 +82,7 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
                 })}
             </div>
             {failed && <p role="alert" className="mt-2 text-xs text-rose-200">Декларацията не беше приета. Опитайте отново.</p>}
-            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-[#e5be78] py-3 text-xl font-semibold uppercase text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Изчакайте…" : "Продължи"}</button>
+            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-[#e5be78] py-2 text-base font-semibold sm:py-3 sm:text-xl uppercase text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Изчакайте…" : "Продължи"}</button>
         </form>
     );
 }

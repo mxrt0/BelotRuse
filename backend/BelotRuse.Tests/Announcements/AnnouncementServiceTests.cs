@@ -39,6 +39,8 @@ public sealed class AnnouncementServiceTests
             Array.Empty<BeloteDeclaration>());
 
         Assert.That(bonuses.Sum(bonus => bonus.Points), Is.EqualTo(70));
+        Assert.That(bonuses.SelectMany(bonus => bonus.Cards),
+            Is.EqualTo(northTierce.Cards.Concat(northQuarte.Cards)));
         Assert.That(
             bonuses.All(bonus =>
                 bonus.AwardedToSeat.GetTeam() == TeamId.NorthSouth),
@@ -100,6 +102,8 @@ public sealed class AnnouncementServiceTests
 
         Assert.That(bonuses.Sum(bonus => bonus.Points), Is.EqualTo(20));
         Assert.That(bonuses.Single().Code, Does.StartWith("belote:"));
+        Assert.That(bonuses.Single().Cards,
+            Is.EqualTo(new[] { new Card(Suit.Hearts, Rank.Queen), new Card(Suit.Hearts, Rank.King) }));
     }
 
     [Test]
@@ -128,6 +132,7 @@ public sealed class AnnouncementServiceTests
         // North/South wins the sequence competition (20).
         // West/East wins the carré competition (100).
         Assert.That(bonuses.Sum(bonus => bonus.Points), Is.EqualTo(120));
+        Assert.That(bonuses.Single(bonus => bonus.Points == 100).Cards, Is.EqualTo(westAces.Cards));
 
         Assert.That(
             bonuses.Any(bonus =>

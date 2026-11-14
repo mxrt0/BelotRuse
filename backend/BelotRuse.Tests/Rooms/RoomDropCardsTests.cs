@@ -81,11 +81,39 @@ public sealed class RoomDropCardsTests
             Assert.That(_state.Players.All(player => player.Hand.Count == 0), Is.True);
             Assert.That(after.LastDealScore, Is.EqualTo(expected));
             Assert.That(after.LastDealScore!.WestEastBreakdown!.BelotePoints, Is.EqualTo(20));
+            Assert.That(after.DealAnnouncements.Single(bonus => bonus.IsBelote).Cards.Select(card => card.Suit),
+                Is.EqualTo(new[] { "Hearts", "Hearts" }));
             Assert.That(after.Version, Is.EqualTo(before.Version + 28));
             Assert.That(after.LegalActions!.CanDropRemaining, Is.False);
         });
         Assert.Throws<InvalidOperationException>(() => _manager.DropRemaining("West"));
         Assert.That(_manager.SyncRoom("West").Version, Is.EqualTo(after.Version));
+    }
+
+    [Test]
+    public void TiedDeclarationsAppearInResultsWithoutAwardingPoints()
+    {
+        _manager.SubmitAnnouncement("West", new AnnouncementRequest("Sequence", "Hearts", "Seven"));
+        _manager.SubmitCard("West", new CardPlayRequest("Hearts", "Queen", true));
+        _manager.SubmitAnnouncement("South", new AnnouncementRequest("Sequence", "Clubs", "Seven"));
+        foreach (var seat in new[] { "South", "East", "North" })
+        {
+            var card = _manager.SyncRoom(seat).LegalActions!.PlayableCards[0];
+            _manager.SubmitCard(seat, new CardPlayRequest(card.Suit, card.Rank));
+        }
+
+        _manager.DropRemaining("West");
+        var result = _manager.SyncRoom("North");
+        var sequences = result.DealAnnouncements.Where(announcement => !announcement.IsBelote).ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sequences.Select(sequence => (sequence.Team, sequence.IsCanceled)),
+                Is.EqualTo(new[] { (1, true), (0, true) }));
+            Assert.That(result.LastDealScore!.NorthSouthBreakdown!.AnnouncementPoints, Is.Zero);
+            Assert.That(result.LastDealScore.WestEastBreakdown!.AnnouncementPoints, Is.Zero);
+            Assert.That(result.DealAnnouncements.Single(announcement => announcement.IsBelote).IsCanceled, Is.False);
+        });
     }
 
     [Test]

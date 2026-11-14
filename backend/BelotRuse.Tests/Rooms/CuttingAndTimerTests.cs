@@ -34,6 +34,27 @@ public sealed class CuttingAndTimerTests
     }
 
     [Test]
+    public void ReactionsUseTheSendersSeatAndDoNotChangeTheGame()
+    {
+        var before = _rooms.SyncRoom("West");
+        Assert.Throws<ArgumentException>(() => _rooms.SendReaction("West", "arbitrary text"));
+        Assert.Throws<InvalidOperationException>(() => _rooms.SendReaction("outsider", "Smile"));
+
+        var reaction = _rooms.SendReaction("West", "OhMy");
+        Assert.That(reaction, Is.EqualTo(new PlayerCallout(_code, "West", "Reaction", Reaction: "OhMy")));
+        Assert.That(_rooms.SendReaction("East", "Laugh").Seat, Is.EqualTo("East"));
+        Assert.That(_rooms.SyncRoom("West").Version, Is.EqualTo(before.Version));
+        Assert.That(_rooms.SyncRoom("West").Game!.ActionDeadlineUtc, Is.EqualTo(before.Game!.ActionDeadlineUtc));
+
+        var token = _rooms.GetReconnectToken("West");
+        _rooms.Disconnect("West");
+        _rooms.Reconnect("West-returned", _code, token);
+        Assert.Throws<InvalidOperationException>(() => _rooms.SendReaction("West-returned", "Bravo"));
+        _clock.Advance(2);
+        Assert.That(_rooms.SendReaction("West-returned", "Bravo").Reaction, Is.EqualTo("Bravo"));
+    }
+
+    [Test]
     public void CuttingHidesEveryHandAndAppliesTheChosenDeckRotation()
     {
         var before = State.CloneForSimulation();
@@ -101,7 +122,7 @@ public sealed class CuttingAndTimerTests
         Assert.That(State.Phase, Is.EqualTo(GamePhase.Cutting));
         Assert.That(State.DealerSeat, Is.EqualTo(PlayerSeat.West));
         Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.North));
-        Assert.That(_rooms.SyncRoom("North").Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(4)));
+        Assert.That(_rooms.SyncRoom("North").Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(1.5)));
         Assert.That(State.Players.All(p => p.Hand.Count == 0), Is.True);
     }
 
@@ -161,14 +182,14 @@ public sealed class CuttingAndTimerTests
 
         var before = _rooms.SyncRoom("North");
         Assert.That(before.Game!.ActionStartsUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(2)));
-        Assert.That(before.Game.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(3)));
+        Assert.That(before.Game.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(2.35)));
 
         _clock.Advance(2);
         Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
 
         for (var i = 0; i < 4; i++)
         {
-            _clock.Advance(1);
+            _clock.Advance(0.35);
             Assert.That(_rooms.ProcessExpiredActions(), Has.Count.EqualTo(1));
             Assert.That(_rooms.ProcessExpiredActions(), Is.Empty);
         }
@@ -182,6 +203,24 @@ public sealed class CuttingAndTimerTests
             Assert.That(finished.CompletedTricks, Has.Count.EqualTo(8));
             Assert.That(finished.LastDealScore, Is.Not.Null);
         });
+    }
+
+    [Test]
+    public void FirstCardSubmitsDeclarationsAtomically()
+    {
+        BeginPlaying();
+        var before = _rooms.SyncRoom("West");
+        AnnouncementRequest[] declarations = [new("Sequence", "Hearts", "Seven")];
+        Assert.Throws<InvalidOperationException>(() => _rooms.SubmitCard("West",
+            new CardPlayRequest("Clubs", "Seven", Announcements: declarations)));
+        Assert.That(State.AnnouncementClaims, Is.Empty);
+        Assert.That(_rooms.SyncRoom("West").Version, Is.EqualTo(before.Version));
+
+        var play = _rooms.SubmitCard("West", new CardPlayRequest("Hearts", "Seven", Announcements: declarations));
+        Assert.That(play.Announcements.Single().Cards, Has.Exactly(8).Items);
+        Assert.That(State.AnnouncementClaims.Single().Cards, Does.Contain(new Card(Suit.Hearts, Rank.Seven)));
+        Assert.That(_rooms.SyncRoom("South").CurrentTrick!.Plays, Has.Count.EqualTo(1));
+        Assert.That(_rooms.SyncRoom("West").Version, Is.EqualTo(before.Version + 1));
     }
 
     [Test]
@@ -214,7 +253,7 @@ public sealed class CuttingAndTimerTests
     private void AdvanceToDeadline()
     {
         var deadline = _rooms.SyncRoom("North").Game!.ActionDeadlineUtc!.Value;
-        _clock.Advance((int)(deadline - _clock.GetUtcNow()).TotalSeconds);
+        _clock.Advance((deadline - _clock.GetUtcNow()).TotalSeconds);
     }
 
     private void BeginPlaying()
@@ -234,6 +273,6 @@ public sealed class CuttingAndTimerTests
     {
         private DateTimeOffset _now = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => _now;
-        public void Advance(int seconds) => _now = _now.AddSeconds(seconds);
+        public void Advance(double seconds) => _now = _now.AddSeconds(seconds);
     }
 }

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 
-export default function TrickCollection({ winner, table, final, onFinished, children }: {
-    winner: string;
+export default function TrickCollection({ winner, trickNumber, table, final, onFinished, children }: {
+    winner?: string;
+    trickNumber?: number;
     table: RefObject<HTMLElement | null>;
     final: boolean;
     onFinished: () => void;
@@ -10,6 +11,7 @@ export default function TrickCollection({ winner, table, final, onFinished, chil
 }) {
     const pile = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
+        if (!winner) return;
         const surface = table.current;
         const cards = pile.current;
         const avatar = surface?.querySelector(`[data-player-seat="${winner}"]`);
@@ -30,7 +32,7 @@ export default function TrickCollection({ winner, table, final, onFinished, chil
             animation?.cancel();
             window.clearTimeout(timer);
         };
-    }, [winner, table, final, onFinished]);
+    }, [winner, trickNumber, table, final, onFinished]);
 
-    return <div ref={pile} aria-label="Прибиране на ръката">{children}</div>;
+    return <div ref={pile} aria-label={winner ? "Прибиране на ръката" : undefined}>{children}</div>;
 }

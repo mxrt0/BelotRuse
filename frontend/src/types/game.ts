@@ -110,8 +110,17 @@ export interface DealScore {
     westEastBreakdown: TeamScoreBreakdown | null;
 }
 
+export interface DealAnnouncement {
+    team: 0 | 1;
+    isBelote: boolean;
+    points: number;
+    cards: CardDto[];
+    isCanceled: boolean;
+}
+
 export interface RoomSyncSnapshot {
     dropReveal?: { seat: string; hands: { seat: string; cards: CardDto[] }[]; endsAtUtc: string } | null;
+    dealAnnouncements?: DealAnnouncement[];
     version: number;
     yourSeat: string;
     room: RoomSnapshot;
@@ -136,6 +145,8 @@ export interface PlayerCallout {
     kind: string;
     contract?: string | null;
     cardCount?: number | null;
+    reaction?: string | null;
+    version?: number | null;
 }
 
 export interface VisibleCallout {
@@ -145,6 +156,7 @@ export interface VisibleCallout {
     text: string;
     kind: string;
     contract?: string | null;
+    version?: number | null;
 }
 
 export interface AvailableAnnouncement {

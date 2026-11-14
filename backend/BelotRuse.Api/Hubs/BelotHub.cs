@@ -81,6 +81,21 @@ public sealed class BelotHub : Hub
             _rooms.GetReconnectToken(Context.ConnectionId));
     }
 
+    public async Task SendReaction(string reaction)
+    {
+        PlayerCallout callout;
+        try
+        {
+            callout = _rooms.SendReaction(Context.ConnectionId, reaction);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Clients.Group(callout.RoomCode).SendAsync("PlayerCalled", callout);
+    }
+
     public async Task ChooseSeat(string seat)
     {
         RoomSnapshot room;
@@ -275,18 +290,23 @@ public sealed class BelotHub : Hub
             throw new HubException(ex.Message);
         }
 
-        await Clients.Caller.SendAsync(
-            "GameStateUpdated",
-            result.PrivateSnapshot);
+        await PublishRoomChanged(result.PublicState.RoomCode);
 
-        await Clients.Group(result.PublicState.RoomCode)
-            .SendAsync("TrickUpdated", result.PublicState);
+        await Clients.Caller.SendAsync("GameStateUpdated", result.PrivateSnapshot);
+        await Clients.Group(result.PublicState.RoomCode).SendAsync("TrickUpdated", result.PublicState);
+
+        foreach (var announcement in result.Announcements)
+        {
+            await Clients.Group(announcement.RoomCode).SendAsync("AnnouncementDeclared", announcement);
+            await Clients.Group(announcement.RoomCode).SendAsync("PlayerCalled",
+                new PlayerCallout(announcement.RoomCode, announcement.Seat, announcement.Kind,
+                    CardCount: announcement.Cards.Count, Version: result.Version));
+        }
 
         if (result.PublicState.BeloteAnnounced)
             await Clients.Group(result.PublicState.RoomCode).SendAsync("PlayerCalled",
-                new PlayerCallout(result.PublicState.RoomCode, result.PublicState.LastPlay.Seat, "Belote"));
-
-        await PublishRoomChanged(result.PublicState.RoomCode);
+                new PlayerCallout(result.PublicState.RoomCode, result.PublicState.LastPlay.Seat, "Belote",
+                    Version: result.Version));
 
         return result.PublicState;
     }

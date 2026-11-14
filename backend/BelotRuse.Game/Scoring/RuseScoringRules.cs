@@ -221,9 +221,9 @@ public sealed class RuseScoringRules : IScoringRules
             var lastTrick = trickWinners[^1].GetTeam() == team
                 ? _options.LastTrickBonus * factor : 0;
             var belotes = bonuses.Where(b => b.AwardedToSeat.GetTeam() == team &&
-                b.Code.StartsWith("belote:", StringComparison.Ordinal)).Sum(b => b.Points);
+                b.IsBelote).Sum(b => b.Points);
             var announcements = bonuses.Where(b => b.AwardedToSeat.GetTeam() == team &&
-                !b.Code.StartsWith("belote:", StringComparison.Ordinal)).Sum(b => b.Points);
+                !b.IsBelote).Sum(b => b.Points);
             var capot = isCapot && capotLoser != team
                 ? (contract == ContractType.NoTrump ? _options.NoTrumpCapotBonus : _options.CapotBonus)
                 : 0;
@@ -271,11 +271,16 @@ public sealed class RuseScoringRules : IScoringRules
             northSouthRawPoints,
             westEastRawPoints);
 
-        var outcome = contractPoints.CompareTo(opposingPoints) switch
+        var outcome = capotLoserTeam switch
         {
-            > 0 => ContractOutcome.Made,
-            < 0 => ContractOutcome.Failed,
-            _ => ContractOutcome.Hanging
+            null => contractPoints.CompareTo(opposingPoints) switch
+            {
+                > 0 => ContractOutcome.Made,
+                < 0 => ContractOutcome.Failed,
+                _ => ContractOutcome.Hanging
+            },
+            var loser when loser == contractTeam => ContractOutcome.Failed,
+            _ => ContractOutcome.Made
         };
 
         TeamId? winningTeam = outcome switch
@@ -323,6 +328,11 @@ public sealed class RuseScoringRules : IScoringRules
                 hangingPoints = ToMatchPoints(
                     checked(totalRawPoints * contractMultiplier));
             }
+        }
+        else if (contractMultiplier == 1 && outcome == ContractOutcome.Made && capotLoserTeam.HasValue)
+        {
+            // A capped team scores no positive points, even if it declared a combination.
+            AddTeamPoints(ref northSouthDelta, ref westEastDelta, contractTeam, ToMatchPoints(contractPoints));
         }
         else if (contractMultiplier == 1 &&
                  outcome == ContractOutcome.Made)

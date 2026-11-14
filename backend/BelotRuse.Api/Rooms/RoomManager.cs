@@ -33,7 +33,7 @@ public sealed class RoomManager
 
     private readonly Dictionary<string, GameState> _games = [];
 
-    private readonly Dictionary<string, DealScore> _lastDealScores = [];
+    private readonly Dictionary<string, (DealScore Score, IReadOnlyList<DealAnnouncement> Announcements)> _lastDealScores = [];
     private readonly Dictionary<string, DropReveal> _dropReveals = [];
 
     private readonly Dictionary<string, List<PlayerSeat>> _trickWinners = [];
@@ -167,6 +167,33 @@ public sealed class RoomManager
             return GetSnapshotInternal(code);
         }
     }
+    public PlayerCallout SendReaction(string connectionId, string reaction)
+    {
+        if (reaction is not ("Smile" or "Laugh" or "Surprise" or "Applause" or "OhMy" or "Bravo"))
+            throw new ArgumentException("Unknown table reaction.", nameof(reaction));
+
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code) ||
+                !_games.TryGetValue(code, out var game) ||
+                game.Phase is not (GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing))
+                throw new InvalidOperationException("Reactions are only available at the table.");
+
+            var players = _rooms[code];
+            var index = players.FindIndex(player => player.ConnectionId == connectionId && player.IsConnected);
+            if (index < 0)
+                throw new InvalidOperationException("Reactions are only available at the table.");
+
+            var player = players[index];
+            var now = _time.GetUtcNow();
+            if (player.LastReactionAt is { } lastReaction && now - lastReaction < TimeSpan.FromSeconds(2))
+                throw new InvalidOperationException("Please wait before sending another reaction.");
+
+            players[index] = player with { LastReactionAt = now };
+            return new PlayerCallout(code, player.Seat.ToString(), "Reaction", Reaction: reaction);
+        }
+    }
+
     public RoomSnapshot ChooseSeat(string connectionId, string seat)
     {
         if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
@@ -260,14 +287,14 @@ public sealed class RoomManager
     }
 
 
-    private int GetActionDurationSeconds(GameState state) => state.Phase switch
+    private double GetActionDurationSeconds(GameState state) => state.Phase switch
     {
         GamePhase.Cutting => _timing.CutSeconds,
-        GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 1,
+        GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 0.35,
         _ => _timing.TurnSeconds
     };
 
-    private void SetActionDeadline(string code, GameState state, int pauseSeconds = 0)
+    private void SetActionDeadline(string code, GameState state, double pauseSeconds = 0)
     {
         if (state.Phase is GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing)
             _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds + GetActionDurationSeconds(state));
@@ -550,7 +577,7 @@ public sealed class RoomManager
             ActionStartsUtc = actionDeadline?.AddSeconds(-actionDuration),
             NextDealAtUtc = state.Phase == GamePhase.Scoring ? scheduledAt : null,
             ServerTimeUtc = _time.GetUtcNow(),
-            ActionDurationSeconds = actionDuration
+            ActionDurationSeconds = (int)Math.Ceiling(actionDuration)
         };
     }
 
@@ -649,12 +676,14 @@ public sealed class RoomManager
         }
 
         var card = ParseCard(request);
+        var announcements = ResolvePlayAnnouncements(state, roomPlayer.Seat, request.Announcements);
 
         var result = _trickService.PlayCard(
             state,
             roomPlayer.Seat,
             card,
-            request.AnnounceBelote);
+            request.AnnounceBelote,
+            announcements);
 
         TrickSnapshot? currentTrick = null;
         TrickSnapshot? completedTrick = null;
@@ -686,14 +715,24 @@ public sealed class RoomManager
 
         if (result.DealCompleted)
         {
-            dealScore = _scoringService.Score(state);
+            var bonuses = _announcementService.GetScoringBonuses(state);
+            dealScore = _scoringService.Score(state, bonuses);
 
             if (dealScore.Outcome != ContractOutcome.Hanging)
                 dealScore = dealScore with { HangingPointsAwarded = scoreboard.PendingHangingPoints };
 
             scoreboard.Apply(dealScore);
 
-            _lastDealScores[code] = dealScore;
+            var declarations = state.AnnouncementClaims
+                .OrderBy(claim => claim.Kind)
+                .Select(claim => CreateDealAnnouncement(
+                    claim.Seat, claim.Points, claim.Cards, isBelote: false,
+                    isCanceled: !bonuses.Any(bonus => !bonus.IsBelote &&
+                        bonus.AwardedToSeat == claim.Seat && bonus.Cards.SequenceEqual(claim.Cards))));
+            var belotes = bonuses.Where(bonus => bonus.IsBelote)
+                .Select(bonus => CreateDealAnnouncement(
+                    bonus.AwardedToSeat, bonus.Points, bonus.Cards, isBelote: true, isCanceled: false));
+            _lastDealScores[code] = (dealScore, declarations.Concat(belotes).ToArray());
         }
 
         var publicUpdate = new TrickUpdate(
@@ -726,7 +765,44 @@ public sealed class RoomManager
 
         return new CardPlaySubmissionResult(
             publicUpdate,
-            privateSnapshot);
+            privateSnapshot)
+        {
+            Version = _roomVersions[code],
+            Announcements = announcements.Select(item => new AnnouncementUpdate(
+                code, roomPlayer.Seat.ToString(), item.Kind.ToString(),
+                item.Cards.Select(card => new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray(),
+                item.Points)).ToArray()
+        };
+    }
+
+    private IReadOnlyList<AvailableAnnouncement> ResolvePlayAnnouncements(
+        GameState state, PlayerSeat seat, IReadOnlyList<AnnouncementRequest>? requests)
+    {
+        if (requests is null or { Count: 0 }) return [];
+
+        var available = _announcementService.GetAvailableAnnouncements(state, seat);
+        if (requests.Count > available.Count)
+            throw new InvalidOperationException("Invalid card declarations.");
+
+        var selected = new List<AvailableAnnouncement>();
+        var used = new HashSet<Card>();
+        foreach (var request in requests)
+        {
+            var match = request?.Kind switch
+            {
+                "Sequence" => available.FirstOrDefault(a => a.Kind == AnnouncementKind.Sequence &&
+                    a.Suit.ToString() == request.Suit && a.StartingRank.ToString() == request.StartingRank),
+                "FourOfAKind" => available.FirstOrDefault(a => a.Kind == AnnouncementKind.FourOfAKind &&
+                    a.Rank.ToString() == request.Rank),
+                _ => null
+            };
+            if (match is null || match.Cards.Any(card => !used.Add(card)))
+                throw new InvalidOperationException("Invalid card declarations.");
+
+            selected.Add(match);
+        }
+
+        return selected;
     }
 
     public BidSubmissionResult SubmitBid(
@@ -808,9 +884,9 @@ public sealed class RoomManager
 
         SetActionDeadline(code, updatedState, pauseSeconds: result.Outcome switch
         {
-            BiddingOutcome.RedealRequired => 4,
+            BiddingOutcome.RedealRequired => 1.5,
             BiddingOutcome.ContractAccepted => 3,
-            _ => 0
+            _ => 1
         });
         IReadOnlyDictionary<string, GameSnapshot>? privateSnapshots = null;
 
@@ -1125,7 +1201,7 @@ public sealed class RoomManager
 
             _lastDealScores.TryGetValue(
                 code,
-                out var lastDealScore);
+                out var lastDeal);
 
             if (state.CompletedTricks.Count != winners.Count)
             {
@@ -1143,14 +1219,26 @@ public sealed class RoomManager
                 CompletedTricks: completedTricks,
                 Announcements: announcements,
                 MatchScore: matchScore,
-                LastDealScore: lastDealScore,
+                LastDealScore: lastDeal.Score,
                 LegalActions: legalActions)
             {
+                DealAnnouncements = lastDeal.Announcements ?? [],
                 DropReveal = state.Phase == GamePhase.Scoring &&
                     _dropReveals.TryGetValue(code, out var reveal) && privateGame.ServerTimeUtc < reveal.EndsAtUtc
                     ? reveal : null
             };
         }
+    }
+
+    private static DealAnnouncement CreateDealAnnouncement(
+        PlayerSeat seat, int points, IReadOnlyList<Card> cards, bool isBelote, bool isCanceled)
+    {
+        return new DealAnnouncement(
+            (int)seat.GetTeam(),
+            isBelote,
+            points,
+            cards.Select(card => new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray(),
+            isCanceled);
     }
 
     public (RoomSnapshot Snapshot, string? PreviousConnectionId) Reconnect(

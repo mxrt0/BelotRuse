@@ -70,9 +70,8 @@ public sealed class MatchScoreboard
 
     private void TryDetermineWinner(DealScore deal)
     {
-        // Under the Ruse rules, you only go out on a made deal.
-        if (_options.OnlyMadeDealCanFinish &&
-            deal.Outcome != ContractOutcome.Made)
+        if (deal.Outcome == ContractOutcome.Hanging ||
+            (_options.OnlyMadeDealCanFinish && deal.Outcome != ContractOutcome.Made))
         {
             return;
         }

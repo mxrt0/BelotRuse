@@ -27,7 +27,7 @@ export default function PlayerSpeechBubble({ callouts, name, position = "above" 
                             <SuitIcon suit={call.contract} colored className="size-4" />
                             {gameNames[call.contract].toLocaleUpperCase("bg-BG")}
                         </span>
-                    ) : call.text.toLocaleUpperCase("bg-BG")}
+                    ) : call.kind === "Reaction" ? call.text : call.text.toLocaleUpperCase("bg-BG")}
                 </Fragment>
             ))}
         </div>

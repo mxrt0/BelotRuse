@@ -68,7 +68,7 @@ public sealed class DropCardsService
         var player = state.Players.SingleOrDefault(
             player => player.Seat == seat);
 
-        if (player is null || player.Hand.Count == 0)
+        if (player is null || player.Hand.Count < 2)
         {
             return false;
         }

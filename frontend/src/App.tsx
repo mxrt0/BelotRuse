@@ -26,6 +26,7 @@ import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
 import LobbyTeams from "./components/LobbyTeams";
 import { calloutText } from "./services/callouts";
+import type { TableReaction } from "./services/callouts";
 import { localizedError } from "./services/localization";
 import { isSessionRejected, retryDelay } from "./services/connection";
 import type { CardDto } from "./types/game";
@@ -128,7 +129,7 @@ function App() {
                     } : null };
                     shownSnapshotRef.current = next;
                     setRoomState(next);
-                }, Number.isFinite(pause) ? Math.max(0, pause) : 4000);
+                }, Number.isFinite(pause) ? Math.max(0, pause) : 1500);
             }
             return;
         }
@@ -213,13 +214,14 @@ function App() {
             const announcementKinds = ["Sequence", "FourOfAKind", "Belote"];
             setCallouts(previous => [
                 ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
+                    (item.kind === "Reaction") !== (call.kind === "Reaction") ||
                     (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
-                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, text }
+                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, version: call.version, text }
             ].slice(-12));
             const timer = window.setTimeout(() => {
                 calloutTimers.delete(timer);
                 setCallouts(previous => previous.filter(item => item.id !== id));
-            }, 4000);
+            }, call.kind === "Reaction" ? 1800 : announcementKinds.includes(call.kind) ? 1600 : 850);
             calloutTimers.add(timer);
         });
 
@@ -374,6 +376,10 @@ function App() {
         return connection.invoke<T>(method, ...args);
     };
 
+    const sendReaction = async (reaction: TableReaction) => {
+        await invoke("SendReaction", reaction);
+    };
+
     const createRoom = async () => {
         if (!displayName.trim()) {
             setError("Въведете име.");
@@ -511,7 +517,8 @@ function App() {
 
 const playCard = async (
     card: CardDto,
-    announceBelote: boolean
+    announceBelote: boolean,
+    announcements: AvailableAnnouncement[] = []
 ): Promise<boolean> => {
     if (busy) return false;
 
@@ -522,7 +529,8 @@ const playCard = async (
         await invoke("PlayCard", {
             suit: card.suit,
             rank: card.rank,
-            announceBelote
+            announceBelote,
+            announcements: announcements.map(({ kind, suit, startingRank, rank }) => ({ kind, suit, startingRank, rank }))
         });
 
         await syncRoom();
@@ -532,35 +540,6 @@ const playCard = async (
 
         await syncRoom();
 
-        return false;
-    } finally {
-        setBusy(false);
-    }
-};
-
-const declareAnnouncement = async (
-    announcements: AvailableAnnouncement[]
-): Promise<boolean> => {
-    if (busy) return false;
-
-    setBusy(true);
-    setError(null);
-
-    try {
-        for (const announcement of announcements) {
-            await invoke("DeclareAnnouncement", {
-                kind: announcement.kind,
-                suit: announcement.suit,
-                startingRank: announcement.startingRank,
-                rank: announcement.rank
-            });
-        }
-
-        await syncRoom();
-        return true;
-    } catch (err) {
-        setError(getErrorMessage(err));
-        await syncRoom();
         return false;
     } finally {
         setBusy(false);
@@ -788,10 +767,11 @@ return (
         busy={busy || status !== "connected"}
         onBid={submitBid}
         onPlayCard={playCard}
-        onAnnounce={declareAnnouncement}
         onReturnToLobby={returnToLobby}
         onDropRemaining={dropRemaining}
         onCutDeck={cutDeck}
+        onReaction={sendReaction}
+        reactionsDisabled={status !== "connected"}
         onResultsVisible={setResultsVisible}
     />
     </MatchViewport>

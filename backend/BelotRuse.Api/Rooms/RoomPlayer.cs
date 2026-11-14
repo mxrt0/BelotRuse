@@ -8,4 +8,7 @@ public sealed record RoomPlayer(
     PlayerSeat Seat,
     bool IsHost,
     string ReconnectToken,
-    bool IsConnected = true);
+    bool IsConnected = true)
+{
+    public DateTimeOffset? LastReactionAt { get; init; }
+}

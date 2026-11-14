@@ -24,9 +24,7 @@ public sealed record RuseScoringOptions
     public int RawPointsPerMatchPoint { get; init; } = 10;
     public int WinningScore { get; init; } = 151;
 
-    // Ruse: a team cannot finish the match on a failed or
-    // hanging deal; it needs a made deal.
-    public bool OnlyMadeDealCanFinish { get; init; } = true;
+    public bool OnlyMadeDealCanFinish { get; init; }
 
     // Standard Belot.BG rule: a capot does not end the match.
     public bool NoExitOnCapot { get; init; } = true;

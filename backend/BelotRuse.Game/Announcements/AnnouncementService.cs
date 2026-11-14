@@ -389,7 +389,7 @@ public sealed class AnnouncementService
                 bonuses.Add(new ScoreBonus(
                     Code: $"sequence:{claim.Seat}:{claim.Cards[0].Suit}:{claim.Cards[0].Rank}",
                     AwardedToSeat: claim.Seat,
-                    Points: claim.Points));
+                    Points: claim.Points) { Cards = claim.Cards });
             }
         }
 
@@ -409,7 +409,7 @@ public sealed class AnnouncementService
                 bonuses.Add(new ScoreBonus(
                     Code: $"four-kind:{claim.Seat}:{claim.Cards[0].Rank}",
                     AwardedToSeat: claim.Seat,
-                    Points: claim.Points));
+                    Points: claim.Points) { Cards = claim.Cards });
             }
         }
 
@@ -419,7 +419,7 @@ public sealed class AnnouncementService
             bonuses.Add(new ScoreBonus(
                 Code: $"belote:{belote.Seat}:{belote.Suit}",
                 AwardedToSeat: belote.Seat,
-                Points: 20));
+                Points: 20) { Cards = [new Card(belote.Suit, Rank.Queen), new Card(belote.Suit, Rank.King)] });
         }
 
         return bonuses;

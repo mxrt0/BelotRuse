@@ -1,47 +1,69 @@
-import { useEffect, useState } from "react";
 import type { RoomSyncSnapshot } from "../types/game";
 import DealResultsPanel from "./DealResultsPanel";
-import PlayingCard from "./PlayingCard";
+import SuitIcon from "./SuitIcon";
+import { cardRankLabels, gameNames } from "../services/localization";
 
-export default function DealConclusion({ state, busy, onReturnToLobby, nextDealSeconds, seats }: {
+const handPositions = {
+    top: "col-start-2 row-start-1",
+    left: "col-start-1 row-start-2",
+    right: "col-start-3 row-start-2",
+    bottom: "col-start-2 row-start-3"
+} as const;
+
+export default function DealConclusion({ state, busy, onReturnToLobby, nextDealSeconds, positions, revealDuration }: {
     state: RoomSyncSnapshot;
     busy: boolean;
     onReturnToLobby: () => Promise<void>;
     nextDealSeconds: number | null;
-    seats: string[];
+    positions: Record<keyof typeof handPositions, string>;
+    revealDuration: number;
 }) {
     const reveal = state.dropReveal;
-    const remaining = reveal && state.game
-        ? Math.max(0, Date.parse(reveal.endsAtUtc) - Date.parse(state.game.serverTimeUtc)) : 0;
-    const [finished, setFinished] = useState(false);
-    useEffect(() => {
-        if (!remaining) return;
-        const timer = window.setTimeout(() => setFinished(true), remaining);
-        return () => window.clearTimeout(timer);
-    }, [remaining]);
 
-    if (reveal && remaining > 0 && !finished) {
-        const name = (seat: string) => seat === state.yourSeat ? "Вие" : state.room.players.find(p => p.seat === seat)?.displayName ?? seat;
+    if (reveal && revealDuration > 0) {
+        const name = (seat: string) => seat === state.yourSeat
+            ? "Вие"
+            : state.room.players.find(p => p.seat === seat)?.displayName ?? gameNames[seat];
         return (
-            <section aria-labelledby="drop-reveal-title" className="drop-reveal rounded-2xl border border-[#e5be78]/60 bg-[#101e19] p-3 text-center shadow-xl sm:p-5" style={{ animationDuration: `${remaining}ms` }}>
-                <h2 id="drop-reveal-title" className="text-xl font-bold text-[#e5be78] sm:text-2xl">{reveal.seat === state.yourSeat ? "Свалихте картите" : `${name(reveal.seat)} свали картите`}</h2>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2 sm:gap-3">
-                    {seats.map(seat => {
+            <div className="grid min-h-[calc(100dvh-56px)] place-items-center px-2 pb-3 pt-24 sm:px-6 sm:pt-8">
+                <section aria-labelledby="drop-reveal-title"
+                    className="drop-reveal grid w-full max-w-[500px] grid-cols-[3rem_minmax(0,1fr)_3rem] grid-rows-[auto_minmax(10rem,auto)_auto] items-center gap-1.5 rounded-2xl border border-[#e5be78]/80 bg-[#081713]/85 p-2 text-center shadow-2xl sm:grid-cols-[4rem_minmax(0,1fr)_4rem] sm:gap-3 sm:p-4"
+                    style={{ animationDuration: `${revealDuration}ms` }}>
+                    <div className="col-start-2 row-start-2 min-w-0 py-2">
+                        <h2 id="drop-reveal-title" className="text-2xl font-black leading-tight text-[#fff9eb] sm:text-5xl">
+                            Долу картите!
+                        </h2>
+                        <p className="mt-1 truncate text-sm font-semibold text-[#f5d99c]" title={name(reveal.seat)}>
+                            {reveal.seat === state.yourSeat ? "Свалихте картите" : name(reveal.seat)}
+                        </p>
+                    </div>
+                    {(Object.keys(handPositions) as (keyof typeof handPositions)[]).map(position => {
+                        const seat = positions[position];
                         const hand = reveal.hands.find(hand => hand.seat === seat);
                         if (!hand) return null;
-                        return <div key={seat} className={`min-w-0 rounded-lg border p-2 ${seat === reveal.seat ? "border-[#e5be78]/60 bg-[#e5be78]/10" : "border-white/10 bg-white/5"}`}>
-                            <h3 className="mb-2 truncate text-sm font-semibold">{name(seat)}</h3>
-                            <div className="flex justify-center -space-x-7 sm:-space-x-8">
-                                {hand.cards.map(card => <PlayingCard key={`${card.suit}:${card.rank}`} card={card} small />)}
+
+                        const side = position === "left" || position === "right";
+                        return (
+                            <div key={seat} role="group" aria-label={name(seat)} className={`min-w-0 ${handPositions[position]}`}>
+                                <div className={`flex justify-center gap-0.5 sm:gap-1 ${side ? "flex-col" : ""}`}>
+                                    {hand.cards.map(card => (
+                                        <div key={`${card.suit}:${card.rank}`} role="img"
+                                            aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`}
+                                            className={`flex min-w-0 items-center justify-center rounded-md border-2 bg-[#fff9eb] font-black leading-none text-[#17241d] shadow-sm ${seat === reveal.seat ? "border-[#f4b34e]" : "border-[#182a22]"} ${side ? "h-7 w-full gap-0.5 text-sm sm:h-8 sm:text-lg [@media(max-height:520px)]:h-6" : "aspect-[5/7] w-10 flex-col text-[clamp(0.65rem,3.3vw,1rem)] sm:w-12 sm:text-xl [@media(max-height:520px)]:w-8 [@media(max-height:520px)]:text-base"}`}>
+                                            <span aria-hidden="true">{cardRankLabels[card.rank]}</span>
+                                            <SuitIcon suit={card.suit} colored className={side ? "size-4 sm:size-5" : "size-3/5"} />
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
-                        </div>;
+                        );
                     })}
-                </div>
-            </section>
+                </section>
+            </div>
         );
     }
 
-    return <div className={reveal ? "drop-results-enter" : undefined}>
+    return <div className={`mx-auto max-w-2xl px-3 pb-5 pt-28 sm:px-6 sm:pt-36 ${reveal ? "drop-results-enter" : ""}`}>
         <DealResultsPanel state={state} busy={busy} onReturnToLobby={onReturnToLobby} nextDealSeconds={nextDealSeconds} />
     </div>;
 }
