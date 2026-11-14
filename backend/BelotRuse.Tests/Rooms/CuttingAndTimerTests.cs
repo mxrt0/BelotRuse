@@ -34,6 +34,27 @@ public sealed class CuttingAndTimerTests
     }
 
     [Test]
+    public void ReactionsUseTheSendersSeatAndDoNotChangeTheGame()
+    {
+        var before = _rooms.SyncRoom("West");
+        Assert.Throws<ArgumentException>(() => _rooms.SendReaction("West", "arbitrary text"));
+        Assert.Throws<InvalidOperationException>(() => _rooms.SendReaction("outsider", "Smile"));
+
+        var reaction = _rooms.SendReaction("West", "OhMy");
+        Assert.That(reaction, Is.EqualTo(new PlayerCallout(_code, "West", "Reaction", Reaction: "OhMy")));
+        Assert.That(_rooms.SendReaction("East", "Laugh").Seat, Is.EqualTo("East"));
+        Assert.That(_rooms.SyncRoom("West").Version, Is.EqualTo(before.Version));
+        Assert.That(_rooms.SyncRoom("West").Game!.ActionDeadlineUtc, Is.EqualTo(before.Game!.ActionDeadlineUtc));
+
+        var token = _rooms.GetReconnectToken("West");
+        _rooms.Disconnect("West");
+        _rooms.Reconnect("West-returned", _code, token);
+        Assert.Throws<InvalidOperationException>(() => _rooms.SendReaction("West-returned", "Bravo"));
+        _clock.Advance(2);
+        Assert.That(_rooms.SendReaction("West-returned", "Bravo").Reaction, Is.EqualTo("Bravo"));
+    }
+
+    [Test]
     public void CuttingHidesEveryHandAndAppliesTheChosenDeckRotation()
     {
         var before = State.CloneForSimulation();

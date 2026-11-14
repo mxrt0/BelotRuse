@@ -167,6 +167,33 @@ public sealed class RoomManager
             return GetSnapshotInternal(code);
         }
     }
+    public PlayerCallout SendReaction(string connectionId, string reaction)
+    {
+        if (reaction is not ("Smile" or "Laugh" or "Surprise" or "Applause" or "OhMy" or "Bravo"))
+            throw new ArgumentException("Unknown table reaction.", nameof(reaction));
+
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code) ||
+                !_games.TryGetValue(code, out var game) ||
+                game.Phase is not (GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing))
+                throw new InvalidOperationException("Reactions are only available at the table.");
+
+            var players = _rooms[code];
+            var index = players.FindIndex(player => player.ConnectionId == connectionId && player.IsConnected);
+            if (index < 0)
+                throw new InvalidOperationException("Reactions are only available at the table.");
+
+            var player = players[index];
+            var now = _time.GetUtcNow();
+            if (player.LastReactionAt is { } lastReaction && now - lastReaction < TimeSpan.FromSeconds(2))
+                throw new InvalidOperationException("Please wait before sending another reaction.");
+
+            players[index] = player with { LastReactionAt = now };
+            return new PlayerCallout(code, player.Seat.ToString(), "Reaction", Reaction: reaction);
+        }
+    }
+
     public RoomSnapshot ChooseSeat(string connectionId, string seat)
     {
         if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)

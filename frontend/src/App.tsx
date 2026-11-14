@@ -26,6 +26,7 @@ import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
 import LobbyTeams from "./components/LobbyTeams";
 import { calloutText } from "./services/callouts";
+import type { TableReaction } from "./services/callouts";
 import { localizedError } from "./services/localization";
 import { isSessionRejected, retryDelay } from "./services/connection";
 import type { CardDto } from "./types/game";
@@ -213,13 +214,14 @@ function App() {
             const announcementKinds = ["Sequence", "FourOfAKind", "Belote"];
             setCallouts(previous => [
                 ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
+                    (item.kind === "Reaction") !== (call.kind === "Reaction") ||
                     (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
                 { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, version: call.version, text }
             ].slice(-12));
             const timer = window.setTimeout(() => {
                 calloutTimers.delete(timer);
                 setCallouts(previous => previous.filter(item => item.id !== id));
-            }, announcementKinds.includes(call.kind) ? 1600 : 850);
+            }, call.kind === "Reaction" ? 1800 : announcementKinds.includes(call.kind) ? 1600 : 850);
             calloutTimers.add(timer);
         });
 
@@ -372,6 +374,10 @@ function App() {
         }
 
         return connection.invoke<T>(method, ...args);
+    };
+
+    const sendReaction = async (reaction: TableReaction) => {
+        await invoke("SendReaction", reaction);
     };
 
     const createRoom = async () => {
@@ -764,6 +770,8 @@ return (
         onReturnToLobby={returnToLobby}
         onDropRemaining={dropRemaining}
         onCutDeck={cutDeck}
+        onReaction={sendReaction}
+        reactionsDisabled={status !== "connected"}
         onResultsVisible={setResultsVisible}
     />
     </MatchViewport>

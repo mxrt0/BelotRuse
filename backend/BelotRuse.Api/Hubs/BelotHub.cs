@@ -81,6 +81,21 @@ public sealed class BelotHub : Hub
             _rooms.GetReconnectToken(Context.ConnectionId));
     }
 
+    public async Task SendReaction(string reaction)
+    {
+        PlayerCallout callout;
+        try
+        {
+            callout = _rooms.SendReaction(Context.ConnectionId, reaction);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await Clients.Group(callout.RoomCode).SendAsync("PlayerCalled", callout);
+    }
+
     public async Task ChooseSeat(string seat)
     {
         RoomSnapshot room;

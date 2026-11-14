@@ -18,6 +18,8 @@ import AnnouncementPanel from "./AnnouncementPanel";
 import DealConclusion from "./DealConclusion";
 import MatchScorePanel from "./MatchScorePanel";
 import PlayerSpeechBubble from "./PlayerSpeechBubble";
+import TableReactionMenu from "./TableReactionMenu";
+import type { TableReaction } from "../services/callouts";
 import ActionTimer from "./ActionTimer";
 import { calloutText } from "../services/callouts";
 import CutDeckPanel from "./CutDeckPanel";
@@ -39,6 +41,8 @@ interface GameTableProps {
     onReturnToLobby: () => Promise<void>;
     onDropRemaining: () => Promise<void>;
     onCutDeck: (position: number) => Promise<boolean>;
+    onReaction: (reaction: TableReaction) => Promise<void>;
+    reactionsDisabled: boolean;
     onResultsVisible: (visible: boolean) => void;
 }
 
@@ -179,6 +183,8 @@ export default function GameTable({
     onReturnToLobby,
     onDropRemaining,
     onCutDeck,
+    onReaction,
+    reactionsDisabled,
     onResultsVisible
 }: GameTableProps) {
     const game = state.game!;
@@ -349,6 +355,9 @@ export default function GameTable({
     return (
         <section ref={tableRef} aria-label="Маса за белот" className={`relative isolate rounded-2xl border border-[#63796d] bg-[#13563f] shadow-2xl sm:rounded-3xl ${showResults ? "" : "flex min-h-[var(--table-min-height,0px)] flex-col"}`}>
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
+            {!scoring && !pendingCard && <TableReactionMenu key={game.phase + (bidding && yourTurn ? "-bid" : "")}
+                disabled={reactionsDisabled} cutting={cutting} choosingBid={bidding && yourTurn}
+                clearingDropButton={showDropButton} onSend={onReaction} />}
             <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,#237a56_0%,#14583f_55%,#0a342a_100%)]" />
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">

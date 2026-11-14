@@ -6,4 +6,5 @@ public sealed record PlayerCallout(
     string Kind,
     string? Contract = null,
     int? CardCount = null,
-    long? Version = null);
+    long? Version = null,
+    string? Reaction = null);

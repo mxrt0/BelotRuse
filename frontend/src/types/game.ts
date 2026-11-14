@@ -145,6 +145,7 @@ export interface PlayerCallout {
     kind: string;
     contract?: string | null;
     cardCount?: number | null;
+    reaction?: string | null;
     version?: number | null;
 }
 

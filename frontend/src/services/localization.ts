@@ -11,6 +11,9 @@ export const gameNames: Record<string, string> = {
 };
 
 const errors: Record<string, string> = {
+    "Unknown table reaction.": "Невалидна реакция.",
+    "Reactions are only available at the table.": "Реакциите са достъпни само по време на игра.",
+    "Please wait before sending another reaction.": "Изчакайте малко преди следващата реакция.",
     "Only the host can return everyone to the lobby.": "Само домакинът може да върне всички в стаята.",
     "The match has not finished.": "Играта още не е приключила.",
     "Wait for the revealed hands before returning to the lobby.": "Изчакайте показването на картите.",
