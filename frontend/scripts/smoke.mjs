@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 
 const base = (process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
@@ -70,8 +71,19 @@ try {
     assert.equal(result.game.phase, "Scoring");
     assert.equal(result.completedTricks.length, 8);
     assert.ok(result.lastDealScore);
-    await host.invoke("NextDeal");
-    assert.equal((await host.invoke("SyncRoom")).game.phase, "Cutting");
+    assert.ok(result.game.nextDealAtUtc, "The server should schedule the next deal");
+    const nextDealDelay = Date.parse(result.game.nextDealAtUtc) - Date.parse(result.game.serverTimeUtc);
+    assert.ok(nextDealDelay > 0, "The completed deal should remain visible before the next cut");
+    const deadline = performance.now() + nextDealDelay + 5000;
+    let nextDeal = result;
+    while (nextDeal.game.phase === "Scoring" && performance.now() < deadline) {
+        await delay(250);
+        nextDeal = await host.invoke("SyncRoom");
+    }
+    assert.equal(nextDeal.game.phase, "Cutting", "The server should start the next deal automatically");
+    assert.notEqual(nextDeal.game.dealerSeat, result.game.dealerSeat);
+    assert.equal(nextDeal.completedTricks.length, 0);
+    assert.deepEqual(nextDeal.matchScore, result.matchScore);
     const noisy = client();
     await noisy.start();
     await noisy.invoke("CreateRoom", "Rate limit check");
