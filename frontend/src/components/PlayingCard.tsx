@@ -1,33 +1,25 @@
+import type { MouseEventHandler } from "react";
 
 import type { CardDto } from "../types/game";
 import SuitIcon from "./SuitIcon";
-import { gameNames } from "../services/localization";
+import { cardRankLabels, gameNames } from "../services/localization";
 
 interface PlayingCardProps {
     card: CardDto;
-    onClick?: () => void;
+    onClick?: MouseEventHandler<HTMLButtonElement>;
     playable?: boolean;
     small?: boolean;
     disabled?: boolean;
+    selected?: boolean;
 }
-
-const ranks: Record<string, string> = {
-    Seven: "7",
-    Eight: "8",
-    Nine: "9",
-    Ten: "10",
-    Jack: "J",
-    Queen: "Q",
-    King: "K",
-    Ace: "A"
-};
 
 export default function PlayingCard({
     card,
     onClick,
     playable = false,
     small = false,
-    disabled = false
+    disabled = false,
+    selected = false
 }: PlayingCardProps) {
     const red = card.suit === "Hearts" ||
                 card.suit === "Diamonds";
@@ -49,13 +41,14 @@ export default function PlayingCard({
             : "shadow-lg shadow-black/30",
         !unavailable && !playable ? "bg-[#fff9eb]" : "",
         canClick
-            ? "cursor-pointer focus-visible:outline-white hover:-translate-y-3 hover:shadow-[0_5px_14px_#0006,0_0_18px_#fffa]"
+            ? "cursor-pointer touch-manipulation focus-visible:outline-white [@media(hover:hover)]:hover:-translate-y-3 [@media(hover:hover)]:hover:shadow-[0_5px_14px_#0006,0_0_18px_#fffa]"
             : "",
+        selected ? "border-amber-400 bg-amber-100!" : "",
         unavailable ? "cursor-not-allowed" : ""
     ].join(" ");
 
     const index = <>
-        <span className={`flex w-full items-center justify-center font-sans font-bold leading-none tabular-nums ${small ? "h-3.5 text-sm" : "h-5 text-xl sm:h-6 sm:text-2xl"}`}>{ranks[card.rank] ?? card.rank}</span>
+        <span className={`flex w-full items-center justify-center font-sans font-bold leading-none tabular-nums ${small ? "h-3.5 text-sm" : "h-5 text-xl sm:h-6 sm:text-2xl"}`}>{cardRankLabels[card.rank] ?? card.rank}</span>
         <SuitIcon suit={card.suit} className={small ? "h-2.5 w-2.5" : "h-3 w-3 sm:h-3.5 sm:w-3.5"} />
     </>;
     const corner = `absolute flex flex-col items-center gap-0.5 ${small ? "w-4" : "w-6 sm:w-7"}`;
@@ -80,6 +73,7 @@ export default function PlayingCard({
             type="button"
             disabled={!canClick}
             onClick={onClick}
+            aria-pressed={selected || undefined}
             aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`}
             className={classes}
         >

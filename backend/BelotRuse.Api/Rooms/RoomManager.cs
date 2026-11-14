@@ -649,12 +649,14 @@ public sealed class RoomManager
         }
 
         var card = ParseCard(request);
+        var announcements = ResolvePlayAnnouncements(state, roomPlayer.Seat, request.Announcements);
 
         var result = _trickService.PlayCard(
             state,
             roomPlayer.Seat,
             card,
-            request.AnnounceBelote);
+            request.AnnounceBelote,
+            announcements);
 
         TrickSnapshot? currentTrick = null;
         TrickSnapshot? completedTrick = null;
@@ -736,7 +738,44 @@ public sealed class RoomManager
 
         return new CardPlaySubmissionResult(
             publicUpdate,
-            privateSnapshot);
+            privateSnapshot)
+        {
+            Version = _roomVersions[code],
+            Announcements = announcements.Select(item => new AnnouncementUpdate(
+                code, roomPlayer.Seat.ToString(), item.Kind.ToString(),
+                item.Cards.Select(card => new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray(),
+                item.Points)).ToArray()
+        };
+    }
+
+    private IReadOnlyList<AvailableAnnouncement> ResolvePlayAnnouncements(
+        GameState state, PlayerSeat seat, IReadOnlyList<AnnouncementRequest>? requests)
+    {
+        if (requests is null or { Count: 0 }) return [];
+
+        var available = _announcementService.GetAvailableAnnouncements(state, seat);
+        if (requests.Count > available.Count)
+            throw new InvalidOperationException("Invalid card declarations.");
+
+        var selected = new List<AvailableAnnouncement>();
+        var used = new HashSet<Card>();
+        foreach (var request in requests)
+        {
+            var match = request?.Kind switch
+            {
+                "Sequence" => available.FirstOrDefault(a => a.Kind == AnnouncementKind.Sequence &&
+                    a.Suit.ToString() == request.Suit && a.StartingRank.ToString() == request.StartingRank),
+                "FourOfAKind" => available.FirstOrDefault(a => a.Kind == AnnouncementKind.FourOfAKind &&
+                    a.Rank.ToString() == request.Rank),
+                _ => null
+            };
+            if (match is null || match.Cards.Any(card => !used.Add(card)))
+                throw new InvalidOperationException("Invalid card declarations.");
+
+            selected.Add(match);
+        }
+
+        return selected;
     }
 
     public BidSubmissionResult SubmitBid(

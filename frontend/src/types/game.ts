@@ -145,6 +145,7 @@ export interface PlayerCallout {
     kind: string;
     contract?: string | null;
     cardCount?: number | null;
+    version?: number | null;
 }
 
 export interface VisibleCallout {
@@ -154,6 +155,7 @@ export interface VisibleCallout {
     text: string;
     kind: string;
     contract?: string | null;
+    version?: number | null;
 }
 
 export interface AvailableAnnouncement {

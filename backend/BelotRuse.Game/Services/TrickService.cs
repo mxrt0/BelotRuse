@@ -25,7 +25,8 @@ public sealed class TrickService
         GameState state,
         PlayerSeat actingSeat,
         Card card,
-        bool announceBelote = false)
+        bool announceBelote = false,
+        IReadOnlyList<AvailableAnnouncement>? announcements = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(card);
@@ -63,6 +64,12 @@ public sealed class TrickService
         }
 
         trick.AddPlay(new PlayedCard(actingSeat, card));
+
+        if (announcements is not null)
+        {
+            foreach (var claim in announcements)
+                state.RecordAnnouncement(new AnnouncementClaim(actingSeat, claim.Kind, claim.Cards, claim.Points));
+        }
 
         if (beloteDeclaration is not null)
         {

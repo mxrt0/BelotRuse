@@ -185,6 +185,24 @@ public sealed class CuttingAndTimerTests
     }
 
     [Test]
+    public void FirstCardSubmitsDeclarationsAtomically()
+    {
+        BeginPlaying();
+        var before = _rooms.SyncRoom("West");
+        AnnouncementRequest[] declarations = [new("Sequence", "Hearts", "Seven")];
+        Assert.Throws<InvalidOperationException>(() => _rooms.SubmitCard("West",
+            new CardPlayRequest("Clubs", "Seven", Announcements: declarations)));
+        Assert.That(State.AnnouncementClaims, Is.Empty);
+        Assert.That(_rooms.SyncRoom("West").Version, Is.EqualTo(before.Version));
+
+        var play = _rooms.SubmitCard("West", new CardPlayRequest("Hearts", "Seven", Announcements: declarations));
+        Assert.That(play.Announcements.Single().Cards, Has.Exactly(8).Items);
+        Assert.That(State.AnnouncementClaims.Single().Cards, Does.Contain(new Card(Suit.Hearts, Rank.Seven)));
+        Assert.That(_rooms.SyncRoom("South").CurrentTrick!.Plays, Has.Count.EqualTo(1));
+        Assert.That(_rooms.SyncRoom("West").Version, Is.EqualTo(before.Version + 1));
+    }
+
+    [Test]
     public void BelotePanelReceivesOnlyLegalPairsAndOtherPlayersCannotSeeThem()
     {
         BeginPlaying();

@@ -214,7 +214,7 @@ function App() {
             setCallouts(previous => [
                 ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
                     (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
-                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, text }
+                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, version: call.version, text }
             ].slice(-12));
             const timer = window.setTimeout(() => {
                 calloutTimers.delete(timer);
@@ -511,7 +511,8 @@ function App() {
 
 const playCard = async (
     card: CardDto,
-    announceBelote: boolean
+    announceBelote: boolean,
+    announcements: AvailableAnnouncement[] = []
 ): Promise<boolean> => {
     if (busy) return false;
 
@@ -522,7 +523,8 @@ const playCard = async (
         await invoke("PlayCard", {
             suit: card.suit,
             rank: card.rank,
-            announceBelote
+            announceBelote,
+            announcements: announcements.map(({ kind, suit, startingRank, rank }) => ({ kind, suit, startingRank, rank }))
         });
 
         await syncRoom();
@@ -532,35 +534,6 @@ const playCard = async (
 
         await syncRoom();
 
-        return false;
-    } finally {
-        setBusy(false);
-    }
-};
-
-const declareAnnouncement = async (
-    announcements: AvailableAnnouncement[]
-): Promise<boolean> => {
-    if (busy) return false;
-
-    setBusy(true);
-    setError(null);
-
-    try {
-        for (const announcement of announcements) {
-            await invoke("DeclareAnnouncement", {
-                kind: announcement.kind,
-                suit: announcement.suit,
-                startingRank: announcement.startingRank,
-                rank: announcement.rank
-            });
-        }
-
-        await syncRoom();
-        return true;
-    } catch (err) {
-        setError(getErrorMessage(err));
-        await syncRoom();
         return false;
     } finally {
         setBusy(false);
@@ -788,7 +761,6 @@ return (
         busy={busy || status !== "connected"}
         onBid={submitBid}
         onPlayCard={playCard}
-        onAnnounce={declareAnnouncement}
         onReturnToLobby={returnToLobby}
         onDropRemaining={dropRemaining}
         onCutDeck={cutDeck}
