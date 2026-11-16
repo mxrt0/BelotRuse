@@ -362,8 +362,14 @@ public sealed class RuseScoringRules : IScoringRules
                 wholeDealPoints);
         }
 
-        // Kertik for a failed contract.
-        if (outcome == ContractOutcome.Failed)
+        // Contra and recontra make both teams liable for the contract kertik.
+        TeamId? kertikTeam = outcome switch
+        {
+            ContractOutcome.Failed => contractTeam,
+            ContractOutcome.Made when contractMultiplier > 1 => opposingTeam,
+            _ => null
+        };
+        if (kertikTeam is { } penalizedTeam)
         {
             var baseKertik = contract == ContractType.NoTrump
                 ? _options.FailedNoTrumpKertik
@@ -372,7 +378,7 @@ public sealed class RuseScoringRules : IScoringRules
             var penalty = checked(baseKertik * contractMultiplier);
 
             ApplyKertik(
-                contractTeam,
+                penalizedTeam,
                 penalty,
                 ref northSouthDelta,
                 ref westEastDelta,
