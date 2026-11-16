@@ -63,7 +63,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, nextDealS
         );
     }
 
-    return <div className={`mx-auto max-w-2xl px-3 pb-5 pt-28 sm:px-6 sm:pt-36 ${reveal ? "drop-results-enter" : ""}`}>
+    return <div className={`mx-auto my-auto w-full max-w-2xl px-3 pb-5 pt-28 sm:px-6 sm:pt-24 ${reveal ? "drop-results-enter" : ""}`}>
         <DealResultsPanel state={state} busy={busy} onReturnToLobby={onReturnToLobby} nextDealSeconds={nextDealSeconds} />
     </div>;
 }

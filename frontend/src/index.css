@@ -59,6 +59,44 @@ select:focus-visible {
 
 .trick-card-enter { animation: play-card 290ms cubic-bezier(.22,.75,.24,1) both; }
 
+.declaration-enter { animation: declaration-in 130ms ease-out 170ms both; }
+.reaction-emoji { animation: reaction-bounce 850ms ease-in-out infinite; }
+.reaction-emoji[data-emoji="Rage"] { animation: reaction-shake 360ms ease-in-out infinite; }
+.reaction-emoji[data-emoji="Snore"] { animation: reaction-breathe 1150ms ease-in-out infinite; }
+.reaction-snore { animation: reaction-zzz 1150ms ease-out infinite; }
+.reaction-gold-tooth { animation: reaction-shine 850ms alternate infinite; }
+
+@keyframes declaration-in {
+    from { opacity: 0; visibility: hidden; }
+    to { opacity: 1; visibility: visible; }
+}
+
+@keyframes reaction-bounce {
+    0%, 100% { transform: translateY(0); }
+    45% { transform: translateY(-3px) rotate(-8deg) scale(1.08); }
+    70% { transform: rotate(5deg); }
+}
+
+@keyframes reaction-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-2px) rotate(-8deg); }
+    75% { transform: translateX(2px) rotate(8deg); }
+}
+
+@keyframes reaction-breathe {
+    50% { transform: scale(.9) rotate(-7deg); }
+}
+
+@keyframes reaction-zzz {
+    from { opacity: 0; transform: translateY(2px); }
+    35% { opacity: 1; }
+    to { opacity: 0; transform: translate(3px, -5px); }
+}
+
+@keyframes reaction-shine {
+    to { fill: #fff2a5; }
+}
+
 @keyframes show-drop-reveal {
     0%, 100% { opacity: 0; transform: translateY(6px); }
     6%, 94% { opacity: 1; transform: translateY(0); }
@@ -77,5 +115,6 @@ select:focus-visible {
     .copy-feedback { animation: none; }
     .dealt-card-reveal { animation: none; }
     .trick-card-enter { animation: none; }
+    .declaration-enter, .reaction-emoji[data-emoji], .reaction-snore, .reaction-gold-tooth { animation: none; }
     .drop-reveal, .drop-results-enter { animation: none; }
 }

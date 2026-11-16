@@ -1,7 +1,8 @@
 import { Fragment } from "react";
 import type { VisibleCallout } from "../types/game";
 import { gameNames } from "../services/localization";
-import { isSuitContract } from "../services/callouts";
+import { isSuitContract, tableEmojis } from "../services/callouts";
+import AnimatedEmoji from "./AnimatedEmoji";
 import SuitIcon from "./SuitIcon";
 
 const placements = {
@@ -16,18 +17,27 @@ export default function PlayerSpeechBubble({ callouts, name, position = "above" 
     name: string;
     position?: keyof typeof placements;
 }) {
-    const text = callouts.map(call => call.text).join(" · ");
+    const tierceCount = callouts.filter(call => call.kind === "Sequence" && call.text === "Терца").length;
+    const firstTierce = callouts.find(call => call.kind === "Sequence" && call.text === "Терца");
+    const shown = callouts.filter(call => call.text !== "Терца" || call === firstTierce)
+        .map(call => call === firstTierce && tierceCount > 1 ? { ...call, text: `${tierceCount} терци` } : call);
+    const text = shown.map(call => call.text).join(" · ");
+    const hasQuickChat = shown.some(call => call.kind === "Reaction" && !tableEmojis.some(emoji => emoji.id === call.reaction));
     return (
-        <div role="status" aria-label={`${name}: ${text}`} className={`pointer-events-none absolute z-40 w-max max-w-[112px] break-words rounded-xl bg-[#dff9fa] px-3 py-2 text-center text-sm font-semibold leading-snug text-[#233844] shadow-lg after:absolute after:border-[8px] after:border-transparent sm:max-w-[200px] sm:px-4 sm:py-3 sm:text-base ${placements[position]}`}>
-            {callouts.map((call, index) => (
+        <div role="status" aria-label={`${name}: ${text}`} className={`pointer-events-none absolute z-40 w-max rounded-xl bg-[#dff9fa] px-2.5 py-2 text-center text-sm font-semibold leading-snug text-[#233844] shadow-lg after:absolute after:border-[8px] after:border-transparent sm:px-4 sm:text-base ${hasQuickChat ? "" : "max-w-[112px] break-words sm:max-w-[200px]"} ${placements[position]}`}>
+            {shown.map((call, index) => (
                 <Fragment key={call.id}>
-                    {index > 0 && " · "}
+                    {index > 0 && (hasQuickChat ? <br /> : " · ")}
                     {call.kind === "Bid" && isSuitContract(call.contract) ? (
                         <span className="inline-flex items-center gap-1 align-middle">
                             <SuitIcon suit={call.contract} colored className="size-4" />
                             {gameNames[call.contract].toLocaleUpperCase("bg-BG")}
                         </span>
-                    ) : call.kind === "Reaction" ? call.text : call.text.toLocaleUpperCase("bg-BG")}
+                    ) : call.kind === "Reaction" ? (
+                        tableEmojis.some(emoji => emoji.id === call.reaction)
+                            ? <AnimatedEmoji id={call.reaction!} />
+                            : <span className="whitespace-nowrap text-[10px] sm:text-sm">{call.text}</span>
+                    ) : call.text.toLocaleUpperCase("bg-BG")}
                 </Fragment>
             ))}
         </div>

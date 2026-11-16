@@ -10,6 +10,26 @@ public sealed class RuseScoringRulesTests
     private readonly RuseScoringRules _rules = new();
 
     [Test]
+    public void MultipliedContractAppliesKertikToEitherLosingTeam(
+        [Values] ContractType contract, [Values(2, 4)] int multiplier, [Values] TeamId winner)
+    {
+        var callerWins = winner == TeamId.NorthSouth;
+        var loser = callerWins ? TeamId.WestEast : TeamId.NorthSouth;
+        var penalty = (contract == ContractType.NoTrump ? 20 : 10) * multiplier;
+        var result = _rules.AllocatePoints(contract, PlayerSeat.North, multiplier,
+            callerWins ? 100 : 60, callerWins ? 60 : 100, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Outcome, Is.EqualTo(callerWins ? ContractOutcome.Made : ContractOutcome.Failed));
+            Assert.That(result.WinningTeam, Is.EqualTo(winner));
+            Assert.That(result.GetDelta(winner), Is.EqualTo(16 * multiplier));
+            Assert.That(result.GetDelta(loser), Is.EqualTo(-penalty));
+            Assert.That(result.KertikPenaltyApplied, Is.EqualTo(penalty));
+        });
+    }
+
+    [Test]
     public void FailedNoTrumpRecontraAppliesMinus80Kertik()
     {
         var result = _rules.AllocatePoints(
@@ -141,6 +161,7 @@ public sealed class RuseScoringRulesTests
         Assert.That(result.NorthSouthDelta, Is.Zero);
         Assert.That(result.WestEastDelta, Is.Zero);
         Assert.That(result.HangingPointsAdded, Is.EqualTo(32));
+        Assert.That(result.KertikPenaltyApplied, Is.Zero);
     }
 
     [Test]

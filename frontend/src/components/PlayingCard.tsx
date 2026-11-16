@@ -10,7 +10,6 @@ interface PlayingCardProps {
     playable?: boolean;
     small?: boolean;
     disabled?: boolean;
-    selected?: boolean;
 }
 
 export default function PlayingCard({
@@ -18,8 +17,7 @@ export default function PlayingCard({
     onClick,
     playable = false,
     small = false,
-    disabled = false,
-    selected = false
+    disabled = false
 }: PlayingCardProps) {
     const red = card.suit === "Hearts" ||
                 card.suit === "Diamonds";
@@ -43,7 +41,6 @@ export default function PlayingCard({
         canClick
             ? "cursor-pointer touch-manipulation focus-visible:outline-white [@media(hover:hover)]:hover:-translate-y-3 [@media(hover:hover)]:hover:shadow-[0_5px_14px_#0006,0_0_18px_#fffa]"
             : "",
-        selected ? "border-amber-400 bg-amber-100!" : "",
         unavailable ? "cursor-not-allowed" : ""
     ].join(" ");
 
@@ -73,7 +70,6 @@ export default function PlayingCard({
             type="button"
             disabled={!canClick}
             onClick={onClick}
-            aria-pressed={selected || undefined}
             aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`}
             className={classes}
         >
