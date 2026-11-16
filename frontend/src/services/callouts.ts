@@ -1,15 +1,27 @@
 import type { PlayerCallout } from "../types/game";
 
-export const tableReactions = [
+export const tableEmojis = [
     { id: "Smile", text: "😊", label: "Усмивка" },
     { id: "Laugh", text: "😂", label: "Смях" },
     { id: "Surprise", text: "😮", label: "Изненада" },
     { id: "Applause", text: "👏", label: "Аплодисменти" },
-    { id: "OhMy", text: "Майко мила!", label: "Майко мила!" },
-    { id: "Bravo", text: "Браво, колега!", label: "Браво, колега!" }
+    { id: "Snore", text: "😴", label: "Хъркане" },
+    { id: "Rage", text: "😡", label: "Яд" },
+    { id: "GoldTooth", text: "😁", label: "Златен зъб" }
 ] as const;
 
-export type TableReaction = typeof tableReactions[number]["id"];
+export const quickChats = [
+    { id: "OhMy", text: "Майко мила!", label: "Майко мила!" },
+    { id: "Bravo", text: "Браво, колега!", label: "Браво, колега!" },
+    { id: "Almost", text: "За малко!", label: "За малко!" },
+    { id: "Brave", text: "Пашата обича смелите!", label: "Пашата обича смелите!" }
+] as const;
+
+export type TableReaction = typeof tableEmojis[number]["id"] | typeof quickChats[number]["id"];
+
+export function declarationName(isCarre: boolean, cardCount?: number | null) {
+    return isCarre ? "Каре" : cardCount === 3 ? "Терца" : cardCount === 4 ? "50" : "100";
+}
 
 const contracts: Record<string, string> = {
     Clubs: "♣ Спатия", Diamonds: "♦ Каро", Hearts: "♥ Купа", Spades: "♠ Пика",
@@ -22,17 +34,14 @@ export function isSuitContract(contract: string | null | undefined): contract is
 
 export function calloutText(call: PlayerCallout): string | null {
     switch (call.kind) {
-        case "Reaction": return tableReactions.find(reaction => reaction.id === call.reaction)?.text ?? null;
+        case "Reaction": return [...tableEmojis, ...quickChats].find(reaction => reaction.id === call.reaction)?.label ?? null;
         case "Bid": return call.contract ? contracts[call.contract] ?? null : null;
         case "Pass": return "Пас";
         case "Contra": return "Контра!";
         case "Recontra": return "Реконтра!";
         case "Belote": return "Белот";
-        case "FourOfAKind": return "Каре";
-        case "Sequence": {
-            const name = call.cardCount === 3 ? "Терца" : call.cardCount === 4 ? "Кварта" : "Квинта";
-            return name;
-        }
+        case "FourOfAKind": return declarationName(true);
+        case "Sequence": return declarationName(false, call.cardCount);
         default: return null;
     }
 }

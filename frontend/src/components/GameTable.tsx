@@ -254,8 +254,7 @@ export default function GameTable({
 
     const [ascending, setAscending] = useState(false);
     const [declarationCard, setDeclarationCard] = useState<CardDto | null>(null);
-    const [touchSelection, setTouchSelection] = useState<string | null>(null);
-    const touchInput = useRef(false);
+    const [declarationAccepted, setDeclarationAccepted] = useState(false);
     const [collectingTrick, setCollectingTrick] = useState<{ id: number; trick: TrickSnapshot; final: boolean } | null>(null);
     const finishCollection = useCallback(() => setCollectingTrick(null), []);
 
@@ -277,7 +276,6 @@ export default function GameTable({
     const canDeclareBelote = (card: CardDto) => (legal?.beloteCards ?? []).some(candidate => keyOf(candidate) === keyOf(card));
     const pendingCard = declarationCard && canChooseCard && playableKeys.has(keyOf(declarationCard)) ? declarationCard : null;
     if (declarationCard && !pendingCard) setDeclarationCard(null);
-    if (touchSelection && (!canChooseCard || !playableKeys.has(touchSelection))) setTouchSelection(null);
     const announcements = legal?.availableAnnouncements ?? [];
 
     const completedCount = state.completedTricks.length;
@@ -333,16 +331,12 @@ export default function GameTable({
 
     useEffect(() => onResultsVisible(showResults), [showResults, onResultsVisible]);
 
-    async function play(card: CardDto, byTouch: boolean) {
+    async function play(card: CardDto) {
         if (!canAct || pendingCard || !playableKeys.has(keyOf(card))) return;
-        const key = keyOf(card);
-        if (byTouch && playableKeys.size > 1 && touchSelection !== key) {
-            setTouchSelection(key);
-            return;
+        if (announcements.length > 0 || canDeclareBelote(card)) {
+            setDeclarationAccepted(false);
+            setDeclarationCard(card);
         }
-
-        setTouchSelection(null);
-        if (announcements.length > 0 || canDeclareBelote(card)) setDeclarationCard(card);
         else await onPlayCard(card, false);
     }
 
@@ -353,7 +347,7 @@ export default function GameTable({
     const showDropButton = canChooseCard && !!legal?.canDropRemaining;
 
     return (
-        <section ref={tableRef} aria-label="Маса за белот" className={`relative isolate rounded-2xl border border-[#63796d] bg-[#13563f] shadow-2xl sm:rounded-3xl ${showResults ? "" : "flex min-h-[var(--table-min-height,0px)] flex-col"}`}>
+        <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[#63796d] bg-[#13563f] shadow-2xl sm:rounded-3xl">
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
             {!scoring && !pendingCard && <TableReactionMenu key={game.phase + (bidding && yourTurn ? "-bid" : "")}
                 disabled={reactionsDisabled} cutting={cutting} choosingBid={bidding && yourTurn}
@@ -388,21 +382,19 @@ export default function GameTable({
                         )}
                         {(playing || collectingTrick) && (
                             <div className="relative z-20">
-                                <div className={pendingCard ? "-translate-y-20" : undefined}>
-                                    <TrickCollection winner={collectingTrick?.trick.winnerSeat ?? undefined}
+                                <TrickCollection winner={collectingTrick?.trick.winnerSeat ?? undefined}
                                         trickNumber={collectingTrick?.id}
                                         table={tableRef} final={collectingTrick?.final ?? false} onFinished={finishCollection}>
                                         <CenterTrick trick={collectingTrick?.trick ?? shownTrick} positions={positions}
                                             animate={state.version > initialVersion || !!pendingCard} />
-                                    </TrickCollection>
-                                </div>
-                                {pendingCard && <div className="absolute left-1/2 top-[calc(50%-10px)] z-30 w-[min(360px,calc(100vw-32px))] -translate-x-1/2">
+                                </TrickCollection>
+                                {pendingCard && !declarationAccepted && <div className="declaration-enter absolute left-1/2 top-[calc(100%+4px)] z-30 w-[min(360px,calc(100vw-32px))] -translate-x-1/2 xl:left-[calc(100%+12px)] xl:top-1/2 xl:translate-x-0 xl:-translate-y-1/2">
                                     <AnnouncementPanel key={keyOf(pendingCard)} announcements={announcements}
                                         beloteCard={canDeclareBelote(pendingCard) ? pendingCard : undefined} busy={busy}
                                         onContinue={async (selected, declareBelote) => {
                                             if (!canAct) return false;
                                             const success = await onPlayCard(pendingCard, declareBelote, selected);
-                                            if (success) setDeclarationCard(null);
+                                            if (success) setDeclarationAccepted(true);
                                             return success;
                                         }} />
                                 </div>}
@@ -421,16 +413,14 @@ export default function GameTable({
                             {sortedHand.map(({ card, handIndex }, i) => {
                                 const flight = dealBatch?.flights.find(f => f.seat === positions.bottom && f.handIndex === handIndex);
                                 const playable = playing && yourTurn && playableKeys.has(keyOf(card));
-                                const selected = touchSelection === keyOf(card);
                                 const onTable = pendingCard && keyOf(pendingCard) === keyOf(card);
                                 const { angle, position, maxSpan } = handLayout(i, game.yourHand.length);
                                 // Reserve room for the card width and the outward sweep of the rotated edges.
                                 const offset = `calc(${position} * min(${maxSpan}px, max(0px, 100cqw - var(--fan-clearance))))`;
                                 const radians = angle * Math.PI / 180;
                                 const outer = game.yourHand.length > 2 && (i === 0 || i === game.yourHand.length - 1);
-                                const top = `calc(var(--card-height) * ${1.55 * (Math.cos(radians) - 1)} + var(--card-width) * ${Math.abs(Math.sin(radians)) / 2} + ${outer ? 3 : 0}px)`;
+                                const top = `calc(var(--card-height) * ${1.55 * (Math.cos(radians) - 1)} + var(--card-width) * ${Math.abs(Math.sin(radians)) / 2} + ${outer ? 6 : 0}px)`;
                                 return <div key={keyOf(card)} data-deal-slot={handIndex} data-deal-angle={angle}
-                                    onPointerDown={event => { touchInput.current = event.pointerType === "touch"; }}
                                     style={{ rotate: `${angle}deg`, marginLeft: offset, top }}
                                     className={`absolute left-1/2 top-0 w-[68px] -translate-x-1/2 origin-[50%_155%] sm:w-[92px] ${onTable ? "invisible" : playable ? "[@media(hover:hover)]:hover:z-10" : ""}`}>
                                     <div key={flight ? dealBatch?.id : "rest"}
@@ -439,8 +429,7 @@ export default function GameTable({
                                     <PlayingCard card={card}
                                         playable={playable}
                                         disabled={busy || !!pendingCard || !!collectingTrick || !!dealBatch || !!panelPause}
-                                        onClick={canChooseCard ? event => void play(card, event.detail > 0 && touchInput.current) : undefined}
-                                        selected={selected} />
+                                        onClick={canChooseCard ? () => void play(card) : undefined} />
                                     </div>
                                 </div>;
                             })}

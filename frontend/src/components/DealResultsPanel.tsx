@@ -90,7 +90,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
         if (!claims.length) return score.announcementPoints;
         return (
             <div className="space-y-1.5">
-                {claims.map((claim, index) => <Announcement key={index} {...claim} />)}
+                {claims.map((claim, index) => <div key={index}><Announcement {...claim} /></div>)}
             </div>
         );
     }

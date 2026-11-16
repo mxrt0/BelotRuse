@@ -216,7 +216,7 @@ function App() {
                 ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
                     (item.kind === "Reaction") !== (call.kind === "Reaction") ||
                     (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
-                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, version: call.version, text }
+                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, version: call.version, reaction: call.reaction, text }
             ].slice(-12));
             const timer = window.setTimeout(() => {
                 calloutTimers.delete(timer);

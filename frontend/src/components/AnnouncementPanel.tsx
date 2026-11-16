@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { AvailableAnnouncement, CardDto } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { gameNames } from "../services/localization";
+import { declarationName } from "../services/callouts";
 
 const ranks: Record<string, string> = { Seven: "7", Eight: "8", Nine: "9", Ten: "10", Jack: "J", Queen: "Q", King: "K", Ace: "A" };
 const keyOf = (a: AvailableAnnouncement) => a.cards.map(c => `${c.suit}:${c.rank}`).sort().join("|");
@@ -58,7 +59,7 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
                 </label>}
                 {announcements.map(a => {
                     const key = keyOf(a);
-                    const name = a.kind === "FourOfAKind" ? "Каре" : a.cards.length === 3 ? "Терца" : a.cards.length === 4 ? "Кварта" : "Квинта";
+                    const name = declarationName(a.kind === "FourOfAKind", a.cards.length);
                     return <label key={key} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-2 sm:py-4 last:border-b-0">
                         <span className="flex items-center gap-2">
                             <input type="checkbox" checked={selected.has(key)} disabled={disabled}

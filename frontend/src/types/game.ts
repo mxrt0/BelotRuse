@@ -157,6 +157,7 @@ export interface VisibleCallout {
     kind: string;
     contract?: string | null;
     version?: number | null;
+    reaction?: string | null;
 }
 
 export interface AvailableAnnouncement {
