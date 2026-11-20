@@ -13,6 +13,56 @@ public sealed class PokerRoomTests
     }
 
     [Test]
+    public void BlindsIncreaseOnlyOnANewHandAndCatchUpAfterMultipleLevels()
+    {
+        var clock = new Clock();
+        var rooms = new PokerRooms(clock, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        rooms.Start("host");
+        var first = rooms.Sync("host");
+        Assert.That(first.NextBlindUtc, Is.EqualTo(clock.GetUtcNow().AddMinutes(3)));
+        clock.Advance(180);
+        Assert.That(rooms.Sync("host").SmallBlind, Is.EqualTo(25));
+        rooms.Tick(); // Timeout ends the existing hand at its original stakes.
+        clock.Advance(6);
+        rooms.Tick();
+        var second = rooms.Sync("host");
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.SmallBlind, Is.EqualTo(50));
+            Assert.That(second.BigBlind, Is.EqualTo(100));
+            Assert.That(second.BlindLevel, Is.EqualTo(2));
+            Assert.That(second.Players.Sum(player => player.Chips + player.Bet), Is.EqualTo(4000));
+        });
+        clock.Advance(540);
+        rooms.Tick();
+        clock.Advance(6);
+        rooms.Tick();
+        Assert.That(rooms.Sync("host").SmallBlind, Is.EqualTo(400));
+        Assert.That(rooms.Sync("host").BlindLevel, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void BlindScheduleCapsAtTotalChipsWithoutOverflow()
+    {
+        var clock = new Clock();
+        var rooms = new PokerRooms(clock, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        rooms.Start("host");
+        clock.Advance(86400);
+        rooms.Tick();
+        clock.Advance(6);
+        rooms.Tick();
+        var state = rooms.Sync("host");
+        Assert.That(state.SmallBlind, Is.EqualTo(2000));
+        Assert.That(state.BigBlind, Is.EqualTo(4000));
+        Assert.That(state.NextBlindUtc, Is.Null);
+        Assert.That(state.Players.Sum(player => player.Chips) + (state.Phase is "Results" or "Complete" ? 0 : state.Pot), Is.EqualTo(4000));
+    }
+
+    [Test]
     public void HostChoosesEqualStartingStacksAndCardsRemainPrivateAfterReconnect()
     {
         var rooms = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());

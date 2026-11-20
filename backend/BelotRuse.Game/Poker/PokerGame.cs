@@ -14,6 +14,8 @@ public sealed class PokerPlayer(int seat, int chips)
     public string LastAction { get; internal set; } = "";
     public int Won { get; internal set; }
     public string? HandName { get; internal set; }
+    public IReadOnlyList<PokerCard> BestHand { get; internal set; } = [];
+    public IReadOnlyList<PokerCard> CombinationCards { get; internal set; } = [];
 }
 
 public sealed record PokerPotResult(int Amount, IReadOnlyList<int> WinnerSeats);
@@ -29,7 +31,7 @@ public sealed class PokerGame
     public int DealerSeat { get; private set; } = -1;
     public int BigBlindSeat { get; private set; } = -1;
     public int? ActorSeat { get; private set; }
-    public int SmallBlind { get; }
+    public int SmallBlind { get; private set; }
     public int BigBlind => SmallBlind * 2;
     public int CurrentBet { get; private set; }
     public int MinimumRaise { get; private set; }
@@ -52,11 +54,13 @@ public sealed class PokerGame
         SmallBlind = smallBlind;
     }
 
-    public void StartHand(IReadOnlyList<PokerCard>? orderedDeck = null)
+    public void StartHand(IReadOnlyList<PokerCard>? orderedDeck = null, int? smallBlind = null)
     {
-        if (IsBetting) throw new InvalidOperationException("Раздаването още не е приключило.");
+        if (IsBetting) throw new InvalidOperationException("The hand is not over yet.");
         var funded = Players.Where(player => player.Chips > 0).ToArray();
-        if (funded.Length < 2) throw new InvalidOperationException("Играта приключи.");
+        if (funded.Length < 2) throw new InvalidOperationException("The game is over.");
+        if (smallBlind is < 1 or > int.MaxValue / 2)
+            throw new ArgumentOutOfRangeException(nameof(smallBlind));
         var cards = orderedDeck?.ToArray() ??
             Enumerable.Range(0, 4).SelectMany(suit => Enumerable.Range(2, 13).Select(rank => new PokerCard(rank, suit))).ToArray();
         if (cards.Length != 52 || cards.Distinct().Count() != 52 ||
@@ -68,6 +72,7 @@ public sealed class PokerGame
                 var other = RandomNumberGenerator.GetInt32(index + 1);
                 (cards[index], cards[other]) = (cards[other], cards[index]);
             }
+        SmallBlind = smallBlind ?? SmallBlind;
         _deck.Clear();
         foreach (var card in cards) _deck.Enqueue(card);
         Board.Clear();
@@ -85,6 +90,8 @@ public sealed class PokerGame
             player.Cards.Clear();
             player.LastAction = "";
             player.HandName = null;
+            player.BestHand = [];
+            player.CombinationCards = [];
         }
         // The next surviving player due for the big blind anchors the new hand.
         // Use the occupied seat before the small blind as the effective button.
@@ -108,9 +115,9 @@ public sealed class PokerGame
         var big = NextSeat(small, player => player.InHand);
         BigBlindSeat = big;
         Pay(Player(small), Math.Min(SmallBlind, Player(small).Chips));
-        Player(small).LastAction = "Малък блинд";
+        Player(small).LastAction = "Small blind";
         Pay(Player(big), Math.Min(BigBlind, Player(big).Chips));
-        Player(big).LastAction = "Голям блинд";
+        Player(big).LastAction = "Big blind";
         CurrentBet = MinimumRaise = BigBlind;
         Phase = "Preflop";
         foreach (var player in Players.Where(CanAct)) _pending.Add(player.Seat);
@@ -120,7 +127,7 @@ public sealed class PokerGame
     public PokerPlayer Player(int seat) => Players.Single(player => player.Seat == seat);
     public void RemoveDepartedPlayers(IEnumerable<int> seats)
     {
-        if (IsBetting) throw new InvalidOperationException("Раздаването още не е приключило.");
+        if (IsBetting) throw new InvalidOperationException("The hand is not over yet.");
         foreach (var seat in seats) Player(seat).Chips = 0;
         if (Players.Count(player => player.Chips > 0) < 2) Phase = "Complete";
     }
@@ -136,29 +143,29 @@ public sealed class PokerGame
     public void Act(int seat, string action, int amount = 0)
     {
         if (!IsBetting || ActorSeat != seat || !_pending.Contains(seat))
-            throw new InvalidOperationException("Не сте на ход.");
+            throw new InvalidOperationException("It is not your turn.");
         var player = Player(seat);
         var owed = Math.Max(0, CurrentBet - player.RoundBet);
         switch (action)
         {
             case "Fold":
                 player.Folded = true;
-                player.LastAction = "Фолд";
+                player.LastAction = "Fold";
                 break;
             case "Check":
-                if (owed != 0) throw new InvalidOperationException("Трябва да платите или да се откажете.");
-                player.LastAction = "Чек";
+                if (owed != 0) throw new InvalidOperationException("You must call or fold.");
+                player.LastAction = "Check";
                 break;
             case "Call":
-                if (owed == 0) throw new InvalidOperationException("Можете да чекнете.");
+                if (owed == 0) throw new InvalidOperationException("You can check.");
                 Pay(player, Math.Min(owed, player.Chips));
-                player.LastAction = player.Chips == 0 ? "Ол-ин" : "Кол";
+                player.LastAction = player.Chips == 0 ? "All-in" : "Call";
                 break;
             case "Raise":
                 var maximum = player.RoundBet + player.Chips;
                 if (!CanRaise(seat) || amount <= CurrentBet || amount > maximum ||
                     (amount < MinimumRaiseTo && amount != maximum))
-                    throw new InvalidOperationException("Невалидно увеличение.");
+                    throw new InvalidOperationException("Invalid raise.");
                 var increase = amount - CurrentBet;
                 Pay(player, amount - player.RoundBet);
                 if (increase >= MinimumRaise) MinimumRaise = increase;
@@ -166,10 +173,10 @@ public sealed class PokerGame
                 _pending.Clear();
                 foreach (var other in Players.Where(CanAct).Where(other => other.Seat != seat))
                     _pending.Add(other.Seat);
-                player.LastAction = player.Chips == 0 ? "Ол-ин" : "Рейз";
+                player.LastAction = player.Chips == 0 ? "All-in" : "Raise";
                 break;
             default:
-                throw new ArgumentException("Невалиден ход.", nameof(action));
+                throw new ArgumentException("Invalid action.", nameof(action));
         }
         _lastActedAt[seat] = CurrentBet;
         _pending.Remove(seat);
@@ -182,7 +189,7 @@ public sealed class PokerGame
         if (!IsBetting || !CanAct(player)) return;
         if (ActorSeat == seat) { Act(seat, "Fold"); return; }
         player.Folded = true;
-        player.LastAction = "Фолд";
+        player.LastAction = "Fold";
         _pending.Remove(seat);
         ContinueAfter(ActorSeat is { } actor ? PreviousSeat(actor) : seat);
     }
@@ -233,7 +240,12 @@ public sealed class PokerGame
         AwardedPot = Pot;
         var values = remaining.ToDictionary(player => player.Seat,
             player => Showdown ? PokerHandEvaluator.Evaluate(player.Cards.Concat(Board).ToArray()) : new PokerHandValue(0, ""));
-        foreach (var player in remaining) player.HandName = Showdown ? values[player.Seat].Name : null;
+        foreach (var player in remaining)
+        {
+            player.HandName = Showdown ? values[player.Seat].Name : null;
+            player.BestHand = Showdown ? values[player.Seat].Cards : [];
+            player.CombinationCards = Showdown ? values[player.Seat].CombinationCards : [];
+        }
         var previous = 0;
         var pots = new List<(int Amount, PokerPlayer[] Eligible)>();
         foreach (var level in Players.Select(player => player.Contribution).Where(value => value > 0).Distinct().Order())

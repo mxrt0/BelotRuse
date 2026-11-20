@@ -14,6 +14,8 @@ export interface PokerPlayer {
     lastAction: string;
     won: number;
     handName: string | null;
+    bestHand: CardDto[];
+    combinationCards: CardDto[];
 }
 
 export interface PokerSnapshot {
@@ -24,6 +26,9 @@ export interface PokerSnapshot {
     startingChips: number;
     smallBlind: number;
     bigBlind: number;
+    blindLevel: number;
+    nextBlindUtc: string | null;
+    nextSmallBlind: number;
     players: PokerPlayer[];
     board: CardDto[];
     dealerSeat: number;
