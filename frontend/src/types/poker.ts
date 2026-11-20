@@ -1,0 +1,45 @@
+import type { CardDto } from "./game";
+
+export interface PokerPlayer {
+    seat: number;
+    name: string;
+    isHost: boolean;
+    connected: boolean;
+    chips: number;
+    bet: number;
+    folded: boolean;
+    inHand: boolean;
+    cardCount: number;
+    cards: CardDto[];
+    lastAction: string;
+    won: number;
+    handName: string | null;
+}
+
+export interface PokerSnapshot {
+    version: number;
+    code: string;
+    yourSeat: number;
+    phase: "Lobby" | "Preflop" | "Flop" | "Turn" | "River" | "Results" | "Complete";
+    startingChips: number;
+    smallBlind: number;
+    bigBlind: number;
+    players: PokerPlayer[];
+    board: CardDto[];
+    dealerSeat: number;
+    actorSeat: number | null;
+    pot: number;
+    handNumber: number;
+    toCall: number;
+    canRaise: boolean;
+    minimumRaiseTo: number;
+    maximumRaiseTo: number;
+    serverTimeUtc: string;
+    deadlineUtc: string | null;
+    potResults: { amount: number; winnerSeats: number[] }[];
+}
+
+export interface PokerSession {
+    token: string;
+    snapshot: PokerSnapshot;
+}

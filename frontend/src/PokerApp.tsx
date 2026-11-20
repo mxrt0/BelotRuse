@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState } from "react";
+import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
+import type { PokerSession, PokerSnapshot } from "./types/poker";
+import { loadPokerSession, savePokerSession } from "./services/pokerSession";
+import { retryDelay } from "./services/connection";
+import PokerTable from "./components/poker/PokerTable";
+
+const api = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+const button = "min-h-11 cursor-pointer rounded-lg bg-[#e5be78] px-4 py-2.5 font-semibold text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-default disabled:opacity-40";
+const input = "mt-2 block w-full rounded-lg border border-[#466052] bg-[#0e1e17] px-3 py-2.5 text-[#f6f4eb]";
+
+function errorMessage(error: unknown) {
+    const text = error instanceof Error ? error.message : String(error);
+    return text.split("HubException:").at(-1)?.trim() ?? "Възникна грешка.";
+}
+
+export default function PokerApp({ onHome }: { onHome: () => void }) {
+    const connection = useRef<HubConnection | null>(null);
+    const credentials = useRef(loadPokerSession());
+    const version = useRef(-1);
+    const [state, setState] = useState<PokerSnapshot | null>(null);
+    const [connected, setConnected] = useState(false);
+    const [restoring, setRestoring] = useState(() => !!loadPokerSession());
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [name, setName] = useState("");
+    const [code, setCode] = useState("");
+    const [copied, setCopied] = useState(0);
+    const [settings, setSettings] = useState({ chips: "2000", blind: "25" });
+    const [settingsVersion, setSettingsVersion] = useState("");
+
+    const lobbySettings = state?.phase === "Lobby" ? `${state.startingChips}:${state.smallBlind}` : "";
+    if (lobbySettings && lobbySettings !== settingsVersion) {
+        setSettingsVersion(lobbySettings);
+        setSettings({ chips: String(state!.startingChips), blind: String(state!.smallBlind) });
+    }
+    useEffect(() => {
+        if (!copied) return;
+        const timer = window.setTimeout(() => setCopied(0), 1600);
+        return () => window.clearTimeout(timer);
+    }, [copied]);
+
+    useEffect(() => {
+        let disposed = false;
+        let retry: number | undefined;
+        let attempts = 0;
+        const hub = new HubConnectionBuilder().withUrl(`${api}/hubs/poker`).configureLogging(LogLevel.Warning).build();
+        connection.current = hub;
+        function accept(snapshot: PokerSnapshot) {
+            if (disposed || snapshot.code !== credentials.current?.code || snapshot.version < version.current) return;
+            version.current = snapshot.version;
+            setState(snapshot);
+        }
+        hub.on("PokerChanged", accept);
+        const refreshOnReturn = () => {
+            if (document.visibilityState === "visible" && hub.state === HubConnectionState.Connected && credentials.current)
+                void hub.invoke<PokerSnapshot>("SyncRoom").then(accept).catch(() => { /* Reconnection handles a closed transport. */ });
+        };
+        document.addEventListener("visibilitychange", refreshOnReturn);
+        function schedule() {
+            if (disposed) return;
+            window.clearTimeout(retry);
+            retry = window.setTimeout(() => void start(), retryDelay(attempts++));
+        }
+        async function start() {
+            try {
+                if (disposed) return;
+                if (hub.state === HubConnectionState.Disconnected) await hub.start();
+                if (disposed) { await hub.stop(); return; }
+                const saved = credentials.current;
+                if (saved) {
+                    try {
+                        const restored = await hub.invoke<PokerSession>("RejoinRoom", saved.code, saved.token);
+                        accept(restored.snapshot);
+                    } catch (failure) {
+                        if (/Покер стаята не е намерена|Невалидна покер сесия/.test(errorMessage(failure))) {
+                            credentials.current = null;
+                            savePokerSession(null);
+                            version.current = -1;
+                            setState(null);
+                            setRestoring(false);
+                            setError(errorMessage(failure));
+                        } else throw failure;
+                    }
+                }
+                attempts = 0;
+                setRestoring(false);
+                setConnected(true);
+            } catch {
+                if (disposed) return;
+                setConnected(false);
+                if (hub.state === HubConnectionState.Connected) await hub.stop();
+                schedule();
+            }
+        }
+        hub.onclose(() => { if (!disposed) { setConnected(false); schedule(); } });
+        void start();
+        return () => {
+            disposed = true;
+            document.removeEventListener("visibilitychange", refreshOnReturn);
+            window.clearTimeout(retry);
+            if (connection.current === hub) connection.current = null;
+            void hub.stop();
+        };
+    }, []);
+
+    async function run(action: () => Promise<void>) {
+        if (!connected || busy) return;
+        setBusy(true);
+        setError(null);
+        try { await action(); }
+        catch (failure) { setError(errorMessage(failure)); }
+        finally { setBusy(false); }
+    }
+    async function enter(method: "CreateRoom" | "JoinRoom") {
+        if (!name.trim()) { setError("Въведете име."); return; }
+        await run(async () => {
+            const session = method === "CreateRoom"
+                ? await connection.current!.invoke<PokerSession>(method, name.trim())
+                : await connection.current!.invoke<PokerSession>(method, code.trim().toUpperCase(), name.trim());
+            credentials.current = { code: session.snapshot.code, token: session.token };
+            savePokerSession(credentials.current);
+            version.current = session.snapshot.version;
+            setState(session.snapshot);
+            const latest = await connection.current!.invoke<PokerSnapshot>("SyncRoom");
+            if (latest.version >= version.current) {
+                version.current = latest.version;
+                setState(latest);
+            }
+        });
+    }
+    const you = state?.players.find(player => player.seat === state.yourSeat);
+    const host = you?.isHost;
+    const disabled = busy || !connected;
+    const savedPending = restoring && !state;
+    async function copyCode() {
+        try { await navigator.clipboard.writeText(state!.code); setCopied(value => value + 1); }
+        catch { setError("Кодът не беше копиран. Копирайте го ръчно."); }
+    }
+
+    return (
+        <main className="min-h-dvh bg-[#0b1413] px-3 pb-5 text-[#f6f4eb] sm:px-7">
+            <div className="mx-auto max-w-6xl">
+                <header className="relative flex h-16 items-center justify-center border-b border-[#29463b]">
+                    {!state && !savedPending && <button type="button" onClick={onHome} aria-label="Всички игри"
+                        className="absolute left-0 grid size-11 cursor-pointer place-items-center rounded-full text-2xl text-[#e5be78] hover:bg-white/5">←</button>}
+                    <span className="text-xl font-bold">Belot<span className="text-[#e5be78]">Ruse</span></span>
+                </header>
+                {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
+                    {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
+                </div>}
+                {!connected && <p role="status" className="py-2 text-center text-sm text-[#e5be78]">Свързване…</p>}
+                {!state ? savedPending ? <p className="py-10 text-center text-sm text-[#b5c2b9]">Възстановяване на стаята…</p> : (
+                    <section className="mx-auto max-w-sm py-8">
+                        <h1 className="text-3xl font-semibold">Покер</h1>
+                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em · Виртуални чипове</p>
+                        <label className="block text-sm">Име<input maxLength={24} value={name} onChange={event => setName(event.target.value)} className={input} autoComplete="nickname" /></label>
+                        <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Създай стая</button>
+                        <div className="my-6 h-px bg-[#29463b]" />
+                        <label className="block text-sm">Код на стаята<input maxLength={6} value={code} onChange={event => setCode(event.target.value.toUpperCase())} className={`${input} font-mono uppercase tracking-widest`} /></label>
+                        <button type="button" disabled={disabled || code.length !== 6} onClick={() => void enter("JoinRoom")}
+                            className={`${button} mt-4 w-full border border-[#466052] bg-[#233b2e] text-[#f6f4eb] hover:bg-[#31503d]`}>Влез в стаята</button>
+                    </section>
+                ) : <>
+                    <nav aria-label="Покер стая" className="flex h-12 items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="cursor-pointer font-mono text-sm tracking-widest text-[#b5c2b9]">{state.code}</button>
+                            {!!copied && <span key={copied} role="status" className="copy-feedback text-xs text-[#e5be78]">Копирано ✓</span>}
+                        </div>
+                        <button type="button" disabled={disabled} aria-label="Напусни стаята" title="Напусни стаята"
+                            onClick={() => void run(async () => {
+                                await connection.current!.invoke("LeaveRoom");
+                                credentials.current = null;
+                                savePokerSession(null);
+                                version.current = -1;
+                                setState(null);
+                            })} className="grid size-11 cursor-pointer place-items-center rounded-lg text-red-300 hover:bg-red-950/50 disabled:opacity-40">
+                            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>
+                        </button>
+                    </nav>
+                    {state.phase === "Lobby" ? (
+                        <section className="mx-auto max-w-lg rounded-2xl border border-[#466052] bg-[#15251f] p-5 sm:p-7">
+                            <div className="mb-5 flex items-center justify-between"><h1 className="text-2xl font-semibold">Покер</h1><span className="text-sm text-[#b5c2b9]">{state.players.length}/6</span></div>
+                            <ul className="mb-6 grid gap-2">
+                                {state.players.map(player => <li key={player.seat} className="flex items-center justify-between gap-2 rounded-lg bg-[#0b1812] px-3 py-2.5">
+                                    <span className="truncate">{player.name}</span>
+                                    <span className="flex shrink-0 items-center gap-2 text-xs text-[#b5c2b9]">
+                                        {!player.connected ? "Извън линия" : player.isHost ? "Домакин" : player.seat === state.yourSeat ? "Вие" : ""}
+                                        {host && !player.connected && <button type="button" disabled={disabled}
+                                            aria-label={`Освободи мястото на ${player.name}`}
+                                            onClick={() => void run(async () => { await connection.current!.invoke("RemovePlayer", player.seat); })}
+                                            className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-red-300 hover:bg-red-950/50 disabled:opacity-40">×</button>}
+                                    </span>
+                                </li>)}
+                            </ul>
+                            <div className="grid grid-cols-2 gap-3">
+                                <label className="text-sm text-[#b5c2b9]">Чипове за всеки
+                                    <input type="number" min={100} max={1000000} disabled={!host || disabled}
+                                        value={settings.chips} onChange={event => setSettings(value => ({ ...value, chips: event.target.value }))} className={input} />
+                                </label>
+                                <label className="text-sm text-[#b5c2b9]">Малък блинд
+                                    <input type="number" min={1} max={Math.floor(Number(settings.chips) / 4)} disabled={!host || disabled}
+                                        value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={input} />
+                                </label>
+                            </div>
+                            <p className="mt-3 text-xs text-[#b5c2b9]">Блиндове {state.smallBlind} / {state.bigBlind} · {state.startingChips.toLocaleString("bg-BG")} чипа за всеки</p>
+                            {host && <button type="button" disabled={disabled || !Number.isSafeInteger(Number(settings.chips)) || !Number.isSafeInteger(Number(settings.blind))}
+                                onClick={() => void run(async () => { await connection.current!.invoke("Configure", Number(settings.chips), Number(settings.blind)); })}
+                                className="mt-4 min-h-11 w-full cursor-pointer rounded-lg border border-[#e5be78]/50 px-4 py-2 text-sm text-[#e5be78] disabled:opacity-40">Запази настройките</button>}
+                            {host ? <button type="button" disabled={disabled || state.players.length < 2 || state.players.some(player => !player.connected) ||
+                                Number(settings.chips) !== state.startingChips || Number(settings.blind) !== state.smallBlind}
+                                onClick={() => void run(async () => { await connection.current!.invoke("StartGame"); })} className={`${button} mt-3 w-full`}>Започни игра</button>
+                                : <p className="mt-5 text-center text-sm text-[#b5c2b9]">Изчакване на домакина</p>}
+                        </section>
+                    ) : <PokerTable state={state} disabled={disabled}
+                        onAct={(action, amount = 0) => run(async () => { await connection.current!.invoke("Act", action, amount); })}
+                        onReturn={() => run(async () => { await connection.current!.invoke("ReturnToLobby"); })} />}
+                </>}
+            </div>
+        </main>
+    );
+}
