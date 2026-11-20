@@ -170,7 +170,7 @@ public sealed class RoomManager
     public PlayerCallout SendReaction(string connectionId, string reaction)
     {
         if (reaction is not ("Smile" or "Laugh" or "Surprise" or "Applause" or "Snore" or "Rage" or
-            "GoldTooth" or "OhMy" or "Bravo" or "Almost" or "Brave"))
+            "GoldTooth" or "OhMy" or "Bravo" or "Almost" or "Brave" or "RunBot"))
             throw new ArgumentException("Unknown table reaction.", nameof(reaction));
 
         lock (_lock)
@@ -291,6 +291,8 @@ public sealed class RoomManager
     private double GetActionDurationSeconds(GameState state) => state.Phase switch
     {
         GamePhase.Cutting => _timing.CutSeconds,
+        GamePhase.Bidding when state.HighestBid == ContractType.AllTrump &&
+            _biddingService.GetAvailableBids(state, state.CurrentPlayerSeat).Actions.SequenceEqual(["Pass"]) => 0.35,
         GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 0.35,
         _ => _timing.TurnSeconds
     };

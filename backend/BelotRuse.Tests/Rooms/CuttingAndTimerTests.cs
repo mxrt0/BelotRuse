@@ -34,6 +34,38 @@ public sealed class CuttingAndTimerTests
     }
 
     [Test]
+    public void AllTrumpAutomaticallyPassesTeammateAndCompletesRecontra()
+    {
+        _rooms.CutDeck("East", 16);
+        _rooms.SubmitBid("West", new BidRequest("Bid", "AllTrump"));
+        Assert.That(_rooms.SyncRoom("South").LegalActions!.AvailableBidActions, Does.Contain("Contra"));
+        _rooms.SubmitBid("South", new BidRequest("Pass"));
+
+        var partnerTurn = _rooms.SyncRoom("East");
+        Assert.That(partnerTurn.Game!.ActionDeadlineUtc, Is.EqualTo(_clock.GetUtcNow().AddSeconds(1.35)));
+        AdvanceToDeadline();
+        Assert.That(_rooms.ProcessExpiredActions().Single().Callout!.Seat, Is.EqualTo("East"));
+        Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.North));
+
+        _rooms.SubmitBid("North", new BidRequest("Contra"));
+        Assert.That(_rooms.SyncRoom("West").LegalActions!.AvailableBidActions, Does.Contain("Recontra"));
+        _rooms.SubmitBid("West", new BidRequest("Recontra"));
+
+        foreach (var seat in new[] { "South", "East", "North" })
+        {
+            Assert.That(State.CurrentPlayerSeat.ToString(), Is.EqualTo(seat));
+            Assert.That(_rooms.SyncRoom(seat).Game!.ActionDeadlineUtc,
+                Is.EqualTo(_clock.GetUtcNow().AddSeconds(1.35)));
+            AdvanceToDeadline();
+            Assert.That(_rooms.ProcessExpiredActions().Single().Callout!.Kind, Is.EqualTo("Pass"));
+        }
+        Assert.That(State.Phase, Is.EqualTo(GamePhase.Playing));
+        Assert.That(State.ContractMultiplier, Is.EqualTo(4));
+        Assert.That(State.CurrentPlayerSeat, Is.EqualTo(PlayerSeat.West));
+        Assert.That(State.Players.All(player => player.Hand.Count == 8), Is.True);
+    }
+
+    [Test]
     public void ReactionsUseTheSendersSeatAndDoNotChangeTheGame()
     {
         var before = _rooms.SyncRoom("West");
@@ -52,6 +84,8 @@ public sealed class CuttingAndTimerTests
         Assert.Throws<InvalidOperationException>(() => _rooms.SendReaction("West-returned", "Bravo"));
         _clock.Advance(2);
         Assert.That(_rooms.SendReaction("West-returned", "Bravo").Reaction, Is.EqualTo("Bravo"));
+        _clock.Advance(2);
+        Assert.That(_rooms.SendReaction("West-returned", "RunBot").Reaction, Is.EqualTo("RunBot"));
     }
 
     [Test]
