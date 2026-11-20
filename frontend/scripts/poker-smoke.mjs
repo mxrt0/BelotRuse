@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
+
+const base = (process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+const connections = [];
+function client() {
+    const hub = new HubConnectionBuilder().withUrl(`${base}/hubs/poker`).configureLogging(LogLevel.Error).build();
+    connections.push(hub);
+    return hub;
+}
+
+try {
+    let host = client();
+    await host.start();
+    const session = await host.invoke("CreateRoom", "Poker host");
+    const players = new Map([[0, host]]);
+    const sessions = new Map([[0, session]]);
+    for (let index = 1; index < 6; index++) {
+        const guest = client();
+        await guest.start();
+        const joined = await guest.invoke("JoinRoom", session.snapshot.code, `Poker ${index}`);
+        players.set(joined.snapshot.yourSeat, guest);
+        sessions.set(joined.snapshot.yourSeat, joined);
+    }
+    await assert.rejects(() => players.get(1).invoke("Configure", 500, 5), /Само домакинът/);
+    await host.invoke("Configure", 500, 5);
+    assert.equal((await players.get(1).invoke("SyncRoom")).startingChips, 500);
+    await host.invoke("StartGame");
+    const before = await players.get(1).invoke("SyncRoom");
+    assert.equal(before.players.reduce((sum, player) => sum + player.chips + player.bet, 0), 3000);
+    assert.equal(before.players.find(player => player.seat === 1).cards.length, 2);
+    assert.ok(before.players.filter(player => player.seat !== 1).every(player => player.cards.length === 0));
+    await assert.rejects(() => players.get(1).invoke("Act", "Fold", 0), /Не сте на ход/);
+    const restored = client();
+    await restored.start();
+    const rejoined = await restored.invoke("RejoinRoom", session.snapshot.code, sessions.get(1).token);
+    assert.deepEqual(rejoined.snapshot.players.find(player => player.seat === 1).cards,
+        before.players.find(player => player.seat === 1).cards);
+    await assert.rejects(() => players.get(1).invoke("SyncRoom"), /Не сте в покер стая/);
+    players.set(1, restored);
+    await host.stop();
+    host = client();
+    await host.start();
+    const returnedHost = await host.invoke("RejoinRoom", session.snapshot.code, session.token);
+    assert.equal(returnedHost.snapshot.players.find(player => player.seat === 0).isHost, true);
+    players.set(0, host);
+
+    // Walk every street once before exercising the all-in payout.
+    let state = await host.invoke("SyncRoom");
+    const visited = new Set();
+    while (!["Results", "Complete"].includes(state.phase)) {
+        visited.add(state.phase);
+        const hub = players.get(state.actorSeat);
+        const own = await hub.invoke("SyncRoom");
+        await hub.invoke("Act", own.toCall ? "Call" : "Check", 0);
+        state = await host.invoke("SyncRoom");
+    }
+    assert.deepEqual([...visited], ["Preflop", "Flop", "Turn", "River"]);
+    assert.equal(state.board.length, 5);
+    assert.equal(state.players.reduce((sum, player) => sum + player.chips, 0), 3000);
+    assert.ok(state.players.some(player => player.won > 0));
+    assert.equal(state.potResults.reduce((sum, pot) => sum + pot.amount, 0), state.pot);
+    assert.ok(state.players.every(player => player.cards.length === 2));
+
+    const deadline = performance.now() + 10000;
+    while (state.handNumber === 1 && performance.now() < deadline) {
+        await delay(250);
+        state = await host.invoke("SyncRoom");
+    }
+    assert.equal(state.handNumber, 2);
+    assert.equal(state.dealerSeat, 1);
+    while (!["Results", "Complete"].includes(state.phase)) {
+        const hub = players.get(state.actorSeat);
+        const own = await hub.invoke("SyncRoom");
+        await hub.invoke("Act", own.canRaise ? "Raise" : own.toCall ? "Call" : "Check", own.canRaise ? own.maximumRaiseTo : 0);
+        state = await host.invoke("SyncRoom");
+    }
+    assert.equal(state.players.reduce((sum, player) => sum + player.chips, 0), 3000);
+    assert.equal(state.board.length, 5);
+    assert.ok(state.players.some(player => player.won > 0));
+    if (state.phase === "Complete") {
+        await host.invoke("ReturnToLobby");
+        assert.equal((await host.invoke("SyncRoom")).phase, "Lobby");
+    }
+    const lobbyHost = client();
+    await lobbyHost.start();
+    const lobby = await lobbyHost.invoke("CreateRoom", "Lobby recovery");
+    const offline = client();
+    await offline.start();
+    const offlineSession = await offline.invoke("JoinRoom", lobby.snapshot.code, "Disconnected player");
+    await offline.stop();
+    let lobbyState = await lobbyHost.invoke("SyncRoom");
+    const disconnectDeadline = performance.now() + 3000;
+    while (lobbyState.players.find(player => player.seat === 1)?.connected && performance.now() < disconnectDeadline) {
+        await delay(100);
+        lobbyState = await lobbyHost.invoke("SyncRoom");
+    }
+    await lobbyHost.invoke("RemovePlayer", 1);
+    assert.equal((await lobbyHost.invoke("SyncRoom")).players.length, 1);
+    const removed = client();
+    await removed.start();
+    await assert.rejects(() => removed.invoke("RejoinRoom", lobby.snapshot.code, offlineSession.token), /Невалидна покер сесия/);
+    await lobbyHost.invoke("LeaveRoom");
+    console.log("Passed six-player poker rooms, chip settings, private cards, session takeover, host refresh, all betting streets, showdown, automatic next hand, all-ins, chip conservation, and disconnected lobby-seat recovery.");
+} finally {
+    await Promise.allSettled(connections.map(hub => hub.stop()));
+}
