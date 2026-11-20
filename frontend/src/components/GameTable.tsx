@@ -269,14 +269,17 @@ export default function GameTable({
         legal?.playableCards.map(keyOf) ?? []
     );
 
-    const sortedHand = game.yourHand.map((card, handIndex) => ({ card, handIndex }))
-        .sort((a, b) => suitOrder.indexOf(a.card.suit) - suitOrder.indexOf(b.card.suit) ||
-            (ascending ? 1 : -1) * (rankOrder.indexOf(a.card.rank) - rankOrder.indexOf(b.card.rank)));
     const canAct = canChooseCard && !busy && !dealBatch && !panelPause && !collectingTrick;
     const canDeclareBelote = (card: CardDto) => (legal?.beloteCards ?? []).some(candidate => keyOf(candidate) === keyOf(card));
     const pendingCard = declarationCard && canChooseCard && playableKeys.has(keyOf(declarationCard)) ? declarationCard : null;
     if (declarationCard && !pendingCard) setDeclarationCard(null);
+    const sortedHand = game.yourHand.map((card, handIndex) => ({ card, handIndex }))
+        .filter(({ card }) => !pendingCard || keyOf(card) !== keyOf(pendingCard))
+        .sort((a, b) => suitOrder.indexOf(a.card.suit) - suitOrder.indexOf(b.card.suit) ||
+            (ascending ? 1 : -1) * (rankOrder.indexOf(a.card.rank) - rankOrder.indexOf(b.card.rank)));
     const announcements = legal?.availableAnnouncements ?? [];
+    const automaticPass = bidding && bid?.highestBid === "AllTrump" &&
+        legal?.availableBidActions.length === 1 && legal.availableBidActions[0] === "Pass";
 
     const completedCount = state.completedTricks.length;
     const [previousCompletedCount, setPreviousCompletedCount] =
@@ -377,7 +380,7 @@ export default function GameTable({
                                 hand={<OpponentHand seat={positions.right} count={counts[positions.right] ?? 0} position="right" batch={dealBatch} />} />
                         </div>
                         {cutting && !panelPause && <CutDeckPanel yourTurn={yourTurn} playerName={state.room.players.find(p => p.seat === game.currentPlayerSeat)?.displayName ?? "—"} busy={busy} onLayout={recordCutLayout} onCut={async position => { setSelectedCut(position); return onCutDeck(position); }} />}
-                        {bidding && bid && legal && yourTurn && !panelPause && !dealBatch && (
+                        {bidding && bid && legal && yourTurn && !automaticPass && !panelPause && !dealBatch && (
                             <BiddingPanel bidding={bid} legalActions={legal} yourSeat={state.yourSeat} busy={busy || !!dealBatch} onBid={onBid} />
                         )}
                         {(playing || collectingTrick) && (
@@ -413,16 +416,15 @@ export default function GameTable({
                             {sortedHand.map(({ card, handIndex }, i) => {
                                 const flight = dealBatch?.flights.find(f => f.seat === positions.bottom && f.handIndex === handIndex);
                                 const playable = playing && yourTurn && playableKeys.has(keyOf(card));
-                                const onTable = pendingCard && keyOf(pendingCard) === keyOf(card);
-                                const { angle, position, maxSpan } = handLayout(i, game.yourHand.length);
+                                const { angle, position, maxSpan } = handLayout(i, sortedHand.length);
                                 // Reserve room for the card width and the outward sweep of the rotated edges.
                                 const offset = `calc(${position} * min(${maxSpan}px, max(0px, 100cqw - var(--fan-clearance))))`;
                                 const radians = angle * Math.PI / 180;
-                                const outer = game.yourHand.length > 2 && (i === 0 || i === game.yourHand.length - 1);
-                                const top = `calc(var(--card-height) * ${1.55 * (Math.cos(radians) - 1)} + var(--card-width) * ${Math.abs(Math.sin(radians)) / 2} + ${outer ? 6 : 0}px)`;
+                                const outer = sortedHand.length > 2 && (i === 0 || i === sortedHand.length - 1);
+                                const top = `calc(var(--card-height) * ${1.55 * (Math.cos(radians) - 1)} + var(--card-width) * ${Math.abs(Math.sin(radians)) / 2} + ${outer ? 4 : 0}px)`;
                                 return <div key={keyOf(card)} data-deal-slot={handIndex} data-deal-angle={angle}
                                     style={{ rotate: `${angle}deg`, marginLeft: offset, top }}
-                                    className={`absolute left-1/2 top-0 w-[68px] -translate-x-1/2 origin-[50%_155%] sm:w-[92px] ${onTable ? "invisible" : playable ? "[@media(hover:hover)]:hover:z-10" : ""}`}>
+                                    className={`absolute left-1/2 top-0 w-[68px] -translate-x-1/2 origin-[50%_155%] sm:w-[92px] ${playable ? "[@media(hover:hover)]:hover:z-10" : ""}`}>
                                     <div key={flight ? dealBatch?.id : "rest"}
                                         className={flight ? "dealt-card-reveal" : undefined}
                                         style={flight ? { animationDelay: `${flight.delay + FLIGHT_DURATION - DEAL_REVEAL_LEAD}ms` } : undefined}>

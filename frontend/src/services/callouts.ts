@@ -14,7 +14,8 @@ export const quickChats = [
     { id: "OhMy", text: "Майко мила!", label: "Майко мила!" },
     { id: "Bravo", text: "Браво, колега!", label: "Браво, колега!" },
     { id: "Almost", text: "За малко!", label: "За малко!" },
-    { id: "Brave", text: "Пашата обича смелите!", label: "Пашата обича смелите!" }
+    { id: "Brave", text: "Пашата обича смелите!", label: "Пашата обича смелите!" },
+    { id: "RunBot", text: "Пускай бота и бягай!", label: "Пускай бота и бягай!" }
 ] as const;
 
 export type TableReaction = typeof tableEmojis[number]["id"] | typeof quickChats[number]["id"];
