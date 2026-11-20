@@ -1,0 +1,125 @@
+using BelotRuse.Api.Poker;
+using BelotRuse.Api.Rooms;
+
+namespace BelotRuse.Tests.Poker;
+
+public sealed class PokerRoomTests
+{
+    private sealed class Clock : TimeProvider
+    {
+        private DateTimeOffset _now = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => _now;
+        public void Advance(int seconds) => _now = _now.AddSeconds(seconds);
+    }
+
+    [Test]
+    public void HostChoosesEqualStartingStacksAndCardsRemainPrivateAfterReconnect()
+    {
+        var rooms = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        var guest = rooms.Join("guest", host.Snapshot.Code, "Guest");
+        Assert.Throws<InvalidOperationException>(() => rooms.Configure("guest", 5000, 50));
+        rooms.Configure("host", 5000, 50);
+        Assert.That(rooms.Sync("guest").StartingChips, Is.EqualTo(5000));
+        rooms.Start("host");
+        var before = rooms.Sync("guest");
+        Assert.That(before.Players.Sum(player => player.Chips + player.Bet), Is.EqualTo(10000));
+        Assert.That(before.Players.Single(player => player.Seat == before.YourSeat).Cards, Has.Count.EqualTo(2));
+        Assert.That(before.Players.Single(player => player.Seat != before.YourSeat).Cards, Is.Empty);
+        var restored = rooms.Rejoin("new-guest", host.Snapshot.Code, guest.Token);
+        Assert.That(restored.Snapshot.Players.Single(player => player.Seat == before.YourSeat).Cards,
+            Is.EqualTo(before.Players.Single(player => player.Seat == before.YourSeat).Cards));
+        Assert.That(restored.Snapshot.DeadlineUtc, Is.EqualTo(before.DeadlineUtc));
+        Assert.Throws<InvalidOperationException>(() => rooms.Sync("guest"));
+        Assert.Throws<InvalidOperationException>(() => rooms.Configure("host", 10000, 25));
+    }
+
+    [Test]
+    public void LeavingHostTransfersControlAndDoesNotStallTheGame()
+    {
+        var clock = new Clock();
+        var rooms = new PokerRooms(clock, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        rooms.Start("host");
+        rooms.Disconnect("host", leave: true);
+        Assert.That(rooms.Sync("guest").Players.Single(player => player.Seat == 1).IsHost, Is.True);
+        clock.Advance(6);
+        rooms.Tick();
+        Assert.That(rooms.Sync("guest").Phase, Is.EqualTo("Complete"));
+        rooms.ReturnToLobby("guest");
+        Assert.That(rooms.Sync("guest").Players, Has.Count.EqualTo(1));
+        rooms.Join("third", host.Snapshot.Code, "Third");
+        rooms.Start("guest");
+        Assert.That(rooms.Sync("guest").Phase, Is.EqualTo("Preflop"));
+    }
+
+    [Test]
+    public void InvalidSettingsAndSeventhPlayerLeaveTheRoomUnchanged()
+    {
+        var rooms = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());
+        var session = rooms.Create("host", "Host");
+        Assert.Throws<ArgumentException>(() => rooms.Configure("host", 1, 25));
+        Assert.That(rooms.Sync("host").StartingChips, Is.EqualTo(2000));
+        for (var index = 1; index < 6; index++)
+            rooms.Join(index.ToString(), session.Snapshot.Code, index.ToString());
+        Assert.Throws<InvalidOperationException>(() => rooms.Join("seventh", session.Snapshot.Code, "Seventh"));
+        Assert.That(rooms.Sync("host").Players, Has.Count.EqualTo(6));
+    }
+
+    [Test]
+    public void QuickRefreshKeepsTheHostAndExtendedAbsenceTransfersControl()
+    {
+        var clock = new Clock();
+        var rooms = new PokerRooms(clock, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        rooms.Disconnect("host");
+        clock.Advance(2);
+        rooms.Tick();
+        var restored = rooms.Rejoin("host-returned", host.Snapshot.Code, host.Token);
+        Assert.That(restored.Snapshot.Players.Single(player => player.Seat == 0).IsHost, Is.True);
+        rooms.Disconnect("host-returned");
+        clock.Advance(30);
+        Assert.That(rooms.Tick(), Does.Contain(host.Snapshot.Code));
+        Assert.That(rooms.Sync("guest").Players.Single(player => player.Seat == 1).IsHost, Is.True);
+        rooms.RemoveDisconnectedPlayer("guest", 0);
+        Assert.That(rooms.Sync("guest").Players, Has.Count.EqualTo(1));
+        Assert.Throws<InvalidOperationException>(() => rooms.Rejoin("removed-host", host.Snapshot.Code, host.Token));
+        rooms.Join("new", host.Snapshot.Code, "New");
+        rooms.Start("guest");
+        Assert.That(rooms.Sync("guest").Phase, Is.EqualTo("Preflop"));
+    }
+
+    [Test]
+    public void ConnectedPlayersAndActiveGameSeatsCannotBeRemoved()
+    {
+        var rooms = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        Assert.Throws<InvalidOperationException>(() => rooms.RemoveDisconnectedPlayer("host", 1));
+        Assert.Throws<InvalidOperationException>(() => rooms.RemoveDisconnectedPlayer("guest", 0));
+        rooms.Start("host");
+        rooms.Disconnect("guest");
+        Assert.Throws<InvalidOperationException>(() => rooms.RemoveDisconnectedPlayer("host", 1));
+    }
+
+    [Test]
+    public void TimeoutFoldsAndNextHandStartsAutomatically()
+    {
+        var clock = new Clock();
+        var rooms = new PokerRooms(clock, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        rooms.Start("host");
+        clock.Advance(30);
+        Assert.That(rooms.Tick(), Has.Count.EqualTo(1));
+        var result = rooms.Sync("guest");
+        Assert.That(result.Phase, Is.EqualTo("Results"));
+        Assert.That(result.Players.Select(player => player.Cards.Count), Is.EqualTo(new[] { 0, 2 }));
+        clock.Advance(6);
+        rooms.Tick();
+        Assert.That(rooms.Sync("guest").HandNumber, Is.EqualTo(2));
+        Assert.That(rooms.Sync("guest").DealerSeat, Is.EqualTo(1));
+    }
+}

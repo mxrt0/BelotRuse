@@ -47,6 +47,8 @@ jobs:
           exit 1
       - run: node scripts/smoke.mjs
         working-directory: frontend
+      - run: node scripts/poker-smoke.mjs
+        working-directory: frontend
       - name: Show server logs
         if: failure()
         run: docker logs belotruse-smoke

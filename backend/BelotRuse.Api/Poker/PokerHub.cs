@@ -1,0 +1,79 @@
+using Microsoft.AspNetCore.SignalR;
+
+namespace BelotRuse.Api.Poker;
+
+public sealed class PokerHub(PokerRooms rooms) : Hub
+{
+    public Task<PokerSession> CreateRoom(string name) => Connect(() => rooms.Create(Context.ConnectionId, name));
+    public Task<PokerSession> JoinRoom(string code, string name) => Connect(() => rooms.Join(Context.ConnectionId, code, name));
+    public Task<PokerSession> RejoinRoom(string code, string token) => Connect(() => rooms.Rejoin(Context.ConnectionId, code, token));
+    public PokerSnapshot SyncRoom()
+    {
+        try { return rooms.Sync(Context.ConnectionId); }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
+    }
+    public Task Configure(int startingChips, int smallBlind) =>
+        Execute(() => rooms.Configure(Context.ConnectionId, startingChips, smallBlind));
+    public Task StartGame() => Execute(() => rooms.Start(Context.ConnectionId));
+    public Task RemovePlayer(int seat) => Execute(() => rooms.RemoveDisconnectedPlayer(Context.ConnectionId, seat));
+    public Task Act(string action, int amount = 0) => Execute(() => rooms.Act(Context.ConnectionId, action, amount));
+    public Task ReturnToLobby() => Execute(() => rooms.ReturnToLobby(Context.ConnectionId));
+    public async Task LeaveRoom()
+    {
+        var code = rooms.Disconnect(Context.ConnectionId, leave: true);
+        if (code is not null) await Publish(code);
+    }
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        var code = rooms.Disconnect(Context.ConnectionId);
+        if (code is not null) await Publish(code);
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    private async Task<PokerSession> Connect(Func<PokerSession> action)
+    {
+        PokerSession session;
+        try { session = action(); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await Publish(session.Snapshot.Code);
+        return session;
+    }
+    private async Task Execute(Func<string> action)
+    {
+        string code;
+        try { code = action(); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await Publish(code);
+    }
+    private async Task Publish(string code)
+    {
+        foreach (var (connection, snapshot) in rooms.Views(code))
+            await Clients.Client(connection).SendAsync("PokerChanged", snapshot);
+    }
+}
+
+public sealed class PokerTimerService(PokerRooms rooms, IHubContext<PokerHub> hub,
+    ILogger<PokerTimerService> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                try
+                {
+                    foreach (var code in rooms.Tick())
+                        foreach (var (connection, snapshot) in rooms.Views(code))
+                            await hub.Clients.Client(connection).SendAsync("PokerChanged", snapshot, stoppingToken);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                { logger.LogError(error, "Could not process poker action timers."); }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+    }
+}

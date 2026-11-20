@@ -59,6 +59,12 @@ select:focus-visible {
 
 .trick-card-enter { animation: play-card 290ms cubic-bezier(.22,.75,.24,1) both; }
 
+.poker-card-enter { animation: poker-card-in 220ms ease-out both; }
+@keyframes poker-card-in {
+    from { opacity: 0; transform: translateY(-8px) scale(.94); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .declaration-enter { animation: declaration-in 130ms ease-out 170ms both; }
 .reaction-emoji { animation: reaction-bounce 850ms ease-in-out infinite; }
 .reaction-emoji[data-emoji="Rage"] { animation: reaction-shake 360ms ease-in-out infinite; }
@@ -115,6 +121,7 @@ select:focus-visible {
     .copy-feedback { animation: none; }
     .dealt-card-reveal { animation: none; }
     .trick-card-enter { animation: none; }
+    .poker-card-enter { animation: none; }
     .declaration-enter, .reaction-emoji[data-emoji], .reaction-snore, .reaction-gold-tooth { animation: none; }
     .drop-reveal, .drop-results-enter { animation: none; }
 }

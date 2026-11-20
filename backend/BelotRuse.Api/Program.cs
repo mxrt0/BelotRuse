@@ -1,4 +1,5 @@
 using BelotRuse.Api.Hubs;
+using BelotRuse.Api.Poker;
 using BelotRuse.Api.Rooms;
 using BelotRuse.Game.Announcements;
 using BelotRuse.Game.Rules;
@@ -58,6 +59,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").Get<ActionTimingOptions>() ?? new ActionTimingOptions());
 builder.Services.AddSingleton(builder.Configuration.GetSection("RoomLifecycle").Get<RoomLifecycleOptions>() ?? new RoomLifecycleOptions());
 builder.Services.AddHostedService<ActionTimerService>();
+builder.Services.AddSingleton<PokerRooms>();
+builder.Services.AddHostedService<PokerTimerService>();
 
 var app = builder.Build();
 
@@ -94,6 +97,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.MapHub<BelotHub>("/hubs/belot");
+app.MapHub<PokerHub>("/hubs/poker");
 app.MapHealthChecks("/health");
 app.MapFallbackToFile("index.html");
 
