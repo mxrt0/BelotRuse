@@ -1,0 +1,318 @@
+using System.Security.Cryptography;
+using BelotRuse.Api.Rooms;
+using BelotRuse.Game.Poker;
+
+namespace BelotRuse.Api.Poker;
+
+public sealed record PokerCardView(string Rank, string Suit);
+public sealed record PokerPlayerView(int Seat, string Name, bool IsHost, bool Connected, int Chips,
+    int Bet, bool Folded, bool InHand, int CardCount, IReadOnlyList<PokerCardView> Cards,
+    string LastAction, int Won, string? HandName);
+public sealed record PokerSnapshot(long Version, string Code, int YourSeat, string Phase,
+    int StartingChips, int SmallBlind, int BigBlind, IReadOnlyList<PokerPlayerView> Players,
+    IReadOnlyList<PokerCardView> Board, int DealerSeat, int? ActorSeat, int Pot, int HandNumber,
+    int ToCall, bool CanRaise, int MinimumRaiseTo, int MaximumRaiseTo,
+    DateTimeOffset ServerTimeUtc, DateTimeOffset? DeadlineUtc, IReadOnlyList<PokerPotResult> PotResults);
+public sealed record PokerSession(string Token, PokerSnapshot Snapshot);
+
+internal sealed class PokerMember(int seat, string name, string connectionId)
+{
+    public int Seat { get; } = seat;
+    public string Name { get; } = name;
+    public string ConnectionId { get; set; } = connectionId;
+    public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    public bool Connected { get; set; } = true;
+    public bool Left { get; set; }
+    public DateTimeOffset? DisconnectedAt { get; set; }
+}
+
+internal sealed class PokerRoom(string code)
+{
+    public string Code { get; } = code;
+    public List<PokerMember> Members { get; } = [];
+    public int HostSeat { get; set; }
+    public int StartingChips { get; set; } = 2000;
+    public int SmallBlind { get; set; } = 25;
+    public PokerGame? Game { get; set; }
+    public long Version { get; set; }
+    public DateTimeOffset? Deadline { get; set; }
+    public DateTimeOffset LastActive { get; set; }
+}
+
+public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle)
+{
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, PokerRoom> _rooms = [];
+    private readonly Dictionary<string, PokerRoom> _connections = [];
+    private static readonly string[] Ranks = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
+    private static readonly string[] Suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
+
+    public PokerSession Create(string connection, string name)
+    {
+        lock (_lock)
+        {
+            EnsureUnseated(connection);
+            name = ValidateName(name);
+            if (_rooms.Count >= lifecycle.MaxRooms) throw new InvalidOperationException("Сървърът е пълен.");
+            string code;
+            do { code = Convert.ToHexString(RandomNumberGenerator.GetBytes(3)); } while (_rooms.ContainsKey(code));
+            var room = new PokerRoom(code) { LastActive = time.GetUtcNow() };
+            var member = new PokerMember(0, name, connection);
+            room.Members.Add(member);
+            _rooms.Add(code, room);
+            _connections.Add(connection, room);
+            return new PokerSession(member.Token, Snapshot(room, member));
+        }
+    }
+
+    public PokerSession Join(string connection, string code, string name)
+    {
+        lock (_lock)
+        {
+            EnsureUnseated(connection);
+            name = ValidateName(name);
+            if (!_rooms.TryGetValue(code?.Trim().ToUpperInvariant() ?? "", out var room))
+                throw new InvalidOperationException("Покер стаята не е намерена.");
+            if (room.Game is not null) throw new InvalidOperationException("Играта вече е започнала.");
+            if (room.Members.Count >= 6) throw new InvalidOperationException("Стаята е пълна.");
+            var seat = Enumerable.Range(0, 6).First(seat => room.Members.All(member => member.Seat != seat));
+            var player = new PokerMember(seat, name, connection);
+            room.Members.Add(player);
+            _connections.Add(connection, room);
+            Changed(room);
+            return new PokerSession(player.Token, Snapshot(room, player));
+        }
+    }
+
+    public PokerSession Rejoin(string connection, string code, string token)
+    {
+        lock (_lock)
+        {
+            EnsureUnseated(connection);
+            if (!_rooms.TryGetValue(code ?? "", out var room))
+                throw new InvalidOperationException("Покер стаята не е намерена.");
+            var member = room.Members.SingleOrDefault(member => !member.Left && member.Token == token);
+            if (member is null) throw new InvalidOperationException("Невалидна покер сесия.");
+            _connections.Remove(member.ConnectionId);
+            member.ConnectionId = connection;
+            member.Connected = true;
+            member.DisconnectedAt = null;
+            _connections.Add(connection, room);
+            Changed(room);
+            return new PokerSession(member.Token, Snapshot(room, member));
+        }
+    }
+
+    public PokerSnapshot Sync(string connection)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            return Snapshot(room, Member(room, connection));
+        }
+    }
+
+    public string Configure(string connection, int startingChips, int smallBlind)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            RequireHost(room, connection);
+            if (room.Game is not null) throw new InvalidOperationException("Настройките се избират преди играта.");
+            if (startingChips is < 100 or > 1_000_000 || smallBlind < 1 || smallBlind > startingChips / 4)
+                throw new ArgumentException("Чиповете трябва да са между 100 и 1 000 000, а малкият блинд — до една четвърт от тях.");
+            room.StartingChips = startingChips;
+            room.SmallBlind = smallBlind;
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public string Start(string connection)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            RequireHost(room, connection);
+            if (room.Game is not null) throw new InvalidOperationException("Играта вече е започнала.");
+            if (room.Members.Count < 2 || room.Members.Any(member => !member.Connected))
+                throw new InvalidOperationException("Нужни са поне двама свързани играчи.");
+            room.Game = new PokerGame(room.Members.Select(member => member.Seat), room.StartingChips, room.SmallBlind);
+            room.Game.StartHand();
+            Schedule(room);
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public string RemoveDisconnectedPlayer(string connection, int seat)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            RequireHost(room, connection);
+            if (room.Game is not null) throw new InvalidOperationException("Местата се освобождават преди играта.");
+            var member = room.Members.SingleOrDefault(member => member.Seat == seat);
+            if (member is null || member.Connected)
+                throw new InvalidOperationException("Можете да освободите само място на играч извън линия.");
+            room.Members.Remove(member);
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public string Act(string connection, string action, int amount)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            if (room.Deadline is { } deadline && deadline <= time.GetUtcNow())
+                throw new InvalidOperationException("Времето за хода изтече.");
+            var game = room.Game ?? throw new InvalidOperationException("Играта още не е започнала.");
+            game.Act(Member(room, connection).Seat, action, amount);
+            Schedule(room);
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public string ReturnToLobby(string connection)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            RequireHost(room, connection);
+            if (room.Game?.Phase != "Complete") throw new InvalidOperationException("Играта още не е приключила.");
+            room.Members.RemoveAll(member => member.Left);
+            room.Game = null;
+            room.Deadline = null;
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public string? Disconnect(string connection, bool leave = false)
+    {
+        lock (_lock)
+        {
+            if (!_connections.Remove(connection, out var room)) return null;
+            var member = Member(room, connection);
+            member.Connected = false;
+            member.DisconnectedAt = time.GetUtcNow();
+            member.Left = leave;
+            if (leave && room.Game is { } game)
+            {
+                var actor = game.ActorSeat;
+                game.FoldLeavingPlayer(member.Seat);
+                if (game.ActorSeat != actor || !game.IsBetting) Schedule(room);
+            }
+            if (leave && room.Game is null) room.Members.Remove(member);
+            if (leave && room.HostSeat == member.Seat)
+                room.HostSeat = room.Members.FirstOrDefault(other => other.Connected && !other.Left)?.Seat
+                    ?? room.Members.FirstOrDefault(other => !other.Left)?.Seat ?? -1;
+            if (room.Members.All(other => other.Left)) _rooms.Remove(room.Code);
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public IReadOnlyList<string> Tick()
+    {
+        lock (_lock)
+        {
+            var changed = new List<string>();
+            var now = time.GetUtcNow();
+            foreach (var room in _rooms.Values.ToArray())
+            {
+                if (room.Members.All(member => !member.Connected) &&
+                    now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
+                {
+                    _rooms.Remove(room.Code);
+                    continue;
+                }
+                var host = room.Members.SingleOrDefault(member => member.Seat == room.HostSeat);
+                if (host?.DisconnectedAt is { } disconnectedAt && now - disconnectedAt >= TimeSpan.FromSeconds(30))
+                {
+                    var replacement = room.Members.FirstOrDefault(member => member.Connected && !member.Left);
+                    if (replacement is not null)
+                    {
+                        room.HostSeat = replacement.Seat;
+                        room.Version++;
+                        changed.Add(room.Code);
+                    }
+                }
+                if (room.Deadline is not { } deadline || now < deadline || room.Game is not { } game) continue;
+                if (game.IsBetting && game.ActorSeat is { } seat)
+                    game.Act(seat, game.ToCall(seat) == 0 ? "Check" : "Fold");
+                else if (game.Phase == "Results")
+                {
+                    game.RemoveDepartedPlayers(room.Members.Where(member => member.Left).Select(member => member.Seat));
+                    if (game.Players.Count(player => player.Chips > 0) > 1) game.StartHand();
+                }
+                Schedule(room);
+                room.Version++;
+                if (!changed.Contains(room.Code)) changed.Add(room.Code);
+            }
+            return changed;
+        }
+    }
+
+    public IReadOnlyList<(string Connection, PokerSnapshot Snapshot)> Views(string code)
+    {
+        lock (_lock)
+            return _rooms.TryGetValue(code, out var room)
+                ? room.Members.Where(member => member.Connected).Select(member => (member.ConnectionId, Snapshot(room, member))).ToArray()
+                : [];
+    }
+
+    private void Schedule(PokerRoom room) =>
+        room.Deadline = room.Game?.Phase switch
+        {
+            "Results" => time.GetUtcNow().AddSeconds(6),
+            "Complete" => null,
+            _ => time.GetUtcNow().AddSeconds(30)
+        };
+
+    private void Changed(PokerRoom room) { room.Version++; room.LastActive = time.GetUtcNow(); }
+    private PokerRoom Room(string connection) => _connections.TryGetValue(connection, out var room) ? room
+        : throw new InvalidOperationException("Не сте в покер стая.");
+    private static PokerMember Member(PokerRoom room, string connection) => room.Members.Single(member => member.ConnectionId == connection);
+    private static void RequireHost(PokerRoom room, string connection)
+    {
+        if (Member(room, connection).Seat != room.HostSeat) throw new InvalidOperationException("Само домакинът може да направи това.");
+    }
+    private void EnsureUnseated(string connection)
+    {
+        if (_connections.ContainsKey(connection)) throw new InvalidOperationException("Вече сте в покер стая.");
+    }
+    private static string ValidateName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24)
+            throw new ArgumentException("Въведете име до 24 знака.");
+        return name.Trim();
+    }
+    private static PokerCardView Card(PokerCard card) => new(Ranks[card.Rank - 2], Suits[card.Suit]);
+    private PokerSnapshot Snapshot(PokerRoom room, PokerMember viewer)
+    {
+        var game = room.Game;
+        var actor = game?.ActorSeat == viewer.Seat;
+        var players = room.Members.Select(member =>
+        {
+            var player = game?.Player(member.Seat);
+            var cardsVisible = member.Seat == viewer.Seat ||
+                (game?.Showdown == true && player?.InHand == true && !player.Folded);
+            return new PokerPlayerView(member.Seat, member.Name, room.HostSeat == member.Seat, member.Connected,
+                player?.Chips ?? room.StartingChips, player?.RoundBet ?? 0, player?.Folded ?? false,
+                player?.InHand ?? false, player?.Cards.Count ?? 0,
+                cardsVisible ? player?.Cards.Select(Card).ToArray() ?? [] : [],
+                player?.LastAction ?? "", player?.Won ?? 0, cardsVisible ? player?.HandName : null);
+        }).ToArray();
+        return new PokerSnapshot(room.Version, room.Code, viewer.Seat, game?.Phase ?? "Lobby",
+            room.StartingChips, room.SmallBlind, room.SmallBlind * 2, players,
+            game?.Board.Select(Card).ToArray() ?? [], game?.DealerSeat ?? -1, game?.ActorSeat,
+            game is { IsBetting: false } ? game.AwardedPot : game?.Pot ?? 0, game?.HandNumber ?? 0,
+            actor ? game!.ToCall(viewer.Seat) : 0, actor && game!.CanRaise(viewer.Seat),
+            actor ? game!.MinimumRaiseTo : 0, actor ? game!.Player(viewer.Seat).Chips + game.Player(viewer.Seat).RoundBet : 0,
+            time.GetUtcNow(), room.Deadline, game?.PotResults.ToArray() ?? []);
+    }
+}
