@@ -1,4 +1,5 @@
 using BelotRuse.Game.Announcements;
+using BelotRuse.Game.Bots;
 using BelotRuse.Game.Cards;
 using BelotRuse.Game.Match;
 using BelotRuse.Game.Rules;
@@ -43,6 +44,7 @@ public sealed class RoomManager
     private readonly Dictionary<string, DateTimeOffset> _abandonedSince = [];
     private readonly TimeSpan _abandonedRetention;
     private readonly int _maxRooms;
+    private readonly BeloteBot _bot = new();
 
     public RoomManager(
         DealService dealService,
@@ -137,8 +139,9 @@ public sealed class RoomManager
 
             if (players.Count >= MaxPlayers)
             {
-                throw new InvalidOperationException(
-                    "This room is full.");
+                var bot = players.FirstOrDefault(player => player.IsBot);
+                if (bot is null) throw new InvalidOperationException("This room is full.");
+                players.Remove(bot);
             }
 
             var seats = new[]
@@ -193,6 +196,53 @@ public sealed class RoomManager
             players[index] = player with { LastReactionAt = now };
             return new PlayerCallout(code, player.Seat.ToString(), "Reaction", Reaction: reaction);
         }
+    }
+
+    public RoomSnapshot SetBot(string connectionId, string seat, bool enabled)
+    {
+        if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
+            throw new ArgumentException("Невалидно място.", nameof(seat));
+        lock (_lock)
+        {
+            var (code, players) = BotLobby(connectionId);
+            var occupant = players.SingleOrDefault(player => player.Seat == target);
+            if (occupant is { IsBot: false }) throw new InvalidOperationException("Мястото е заето от играч.");
+            if (enabled && occupant is null) players.Add(CreateBot(target));
+            if (!enabled && occupant is { IsBot: true }) players.Remove(occupant);
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
+    public RoomSnapshot FillWithBots(string connectionId)
+    {
+        lock (_lock)
+        {
+            var (code, players) = BotLobby(connectionId);
+            foreach (var seat in Enum.GetValues<PlayerSeat>())
+                if (players.All(player => player.Seat != seat)) players.Add(CreateBot(seat));
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
+    private (string Code, List<RoomPlayer> Players) BotLobby(string connectionId)
+    {
+        if (!_connectionRooms.TryGetValue(connectionId, out var code))
+            throw new InvalidOperationException("You are not in a room.");
+        var players = _rooms[code];
+        if (!players.Single(player => player.ConnectionId == connectionId).IsHost)
+            throw new InvalidOperationException("Само домакинът може да добавя и премахва ботове.");
+        if (_games.ContainsKey(code))
+            throw new InvalidOperationException("Ботовете се избират преди началото на играта.");
+        return (code, players);
+    }
+
+    private static RoomPlayer CreateBot(PlayerSeat seat)
+    {
+        string[] names = ["Бот Ася", "Бот Борис", "Бот Вики", "Бот Дани"];
+        return new RoomPlayer($"bot-{Guid.NewGuid():N}", names[(int)seat], seat, false, "")
+        { IsBot = true };
     }
 
     public RoomSnapshot ChooseSeat(string connectionId, string seat)
@@ -288,19 +338,24 @@ public sealed class RoomManager
     }
 
 
-    private double GetActionDurationSeconds(GameState state) => state.Phase switch
+    private double GetActionDurationSeconds(GameState state, bool isBot = false)
     {
+        var duration = state.Phase switch
+        {
         GamePhase.Cutting => _timing.CutSeconds,
         GamePhase.Bidding when state.HighestBid == ContractType.AllTrump &&
             _biddingService.GetAvailableBids(state, state.CurrentPlayerSeat).Actions.SequenceEqual(["Pass"]) => 0.35,
         GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 0.35,
-        _ => _timing.TurnSeconds
-    };
+            _ => _timing.TurnSeconds
+        };
+        return isBot ? Math.Min(duration, 1.1) : duration;
+    }
 
     private void SetActionDeadline(string code, GameState state, double pauseSeconds = 0)
     {
         if (state.Phase is GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing)
-            _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds + GetActionDurationSeconds(state));
+            _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds + GetActionDurationSeconds(state,
+                _rooms[code].Single(player => player.Seat == state.CurrentPlayerSeat).IsBot));
         else _deadlines.Remove(code);
     }
 
@@ -352,18 +407,26 @@ public sealed class RoomManager
             {
                 if (_time.GetUtcNow() < deadline || !_games.TryGetValue(code, out var state)) continue;
                 var player = _rooms[code].Single(p => p.Seat == state.CurrentPlayerSeat);
+                if (player.IsBot && _abandonedSince.ContainsKey(code)) continue;
                 PlayerCallout? callout = null;
+                var additionalCallouts = new List<PlayerCallout>();
                 switch (state.Phase)
                 {
                     case GamePhase.Cutting:
                         CutDeckLocked(code, state, player.Seat, RandomNumberGenerator.GetInt32(1, 32));
                         break;
                     case GamePhase.Bidding:
-                        callout = SubmitBidLocked(code, state, player, new BidRequest("Pass")).Callout;
+                        var bid = player.IsBot ? ChooseBotBid(state, player.Seat) : new BidRequest("Pass");
+                        callout = SubmitBidLocked(code, state, player, bid).Callout;
                         break;
                     case GamePhase.Playing:
-                        var card = _trickService.GetLegalCards(state, player.Seat)[0];
-                        SubmitCardLocked(code, state, player, new CardPlayRequest(card.Suit.ToString(), card.Rank.ToString()));
+                        var request = player.IsBot ? ChooseBotPlay(state, player.Seat) : DefaultTimeoutPlay(state, player.Seat);
+                        var played = SubmitCardLocked(code, state, player, request);
+                        foreach (var declaration in played.Announcements)
+                            additionalCallouts.Add(new PlayerCallout(code, declaration.Seat, declaration.Kind,
+                                CardCount: declaration.Cards.Count, Version: played.Version));
+                        if (played.PublicState.BeloteAnnounced)
+                            additionalCallouts.Add(new PlayerCallout(code, player.Seat.ToString(), "Belote", Version: played.Version));
                         break;
                     case GamePhase.Scoring:
                         StartNextDealLocked(code, state);
@@ -372,10 +435,39 @@ public sealed class RoomManager
                         _deadlines.Remove(code);
                         continue;
                 }
-                updates.Add(new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), callout));
+                updates.Add(new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), callout)
+                { AdditionalCallouts = additionalCallouts });
             }
             return updates;
         }
+    }
+
+    private BidRequest ChooseBotBid(GameState state, PlayerSeat seat)
+    {
+        var available = _biddingService.GetAvailableBids(state, seat);
+        var choice = _bot.ChooseBid(state.GetPlayer(seat).Hand, seat, state.HighestBid,
+            state.HighestBidderSeat, available.Actions, available.Contracts);
+        return new BidRequest(choice.Type.ToString(), choice.Contract?.ToString());
+    }
+
+    private CardPlayRequest DefaultTimeoutPlay(GameState state, PlayerSeat seat)
+    {
+        var card = _trickService.GetLegalCards(state, seat)[0];
+        return new CardPlayRequest(card.Suit.ToString(), card.Rank.ToString());
+    }
+
+    private CardPlayRequest ChooseBotPlay(GameState state, PlayerSeat seat)
+    {
+        var view = new BotObservation(seat, state.GetPlayer(seat).Hand.ToArray(),
+            state.Players.ToDictionary(player => player.Seat, player => player.Hand.Count),
+            state.Contract!.Value, state.ContractOwnerSeat!.Value, state.CurrentTrick,
+            state.CompletedTricks, state.AnnouncementClaims);
+        var card = _bot.ChooseCard(view, _trickService.GetLegalCards(state, seat));
+        var announcements = _bot.ChooseAnnouncements(_announcementService.GetAvailableAnnouncements(state, seat));
+        var belote = _announcementService.CanDeclareBelote(state, seat, card);
+        return new CardPlayRequest(card.Suit.ToString(), card.Rank.ToString(), belote,
+            announcements.Select(claim => new AnnouncementRequest(claim.Kind.ToString(),
+                claim.Suit?.ToString(), claim.StartingRank?.ToString(), claim.Rank?.ToString())).ToArray());
     }
 
     public void DropRemaining(string connectionId)
@@ -564,7 +656,8 @@ public sealed class RoomManager
                 card.Rank.ToString()))
             .ToArray();
 
-        var actionDuration = GetActionDurationSeconds(state);
+        var actionDuration = GetActionDurationSeconds(state,
+            _rooms[code].Single(player => player.Seat == state.CurrentPlayerSeat).IsBot);
         var scheduledAt = _deadlines.TryGetValue(code, out var deadline) ? (DateTimeOffset?)deadline : null;
         var actionDeadline = state.Phase == GamePhase.Scoring ? null : scheduledAt;
         return new GameSnapshot(
@@ -613,7 +706,7 @@ public sealed class RoomManager
     string code,
     GameState state)
     {
-        return _rooms[code].ToDictionary(
+        return _rooms[code].Where(player => !player.IsBot).ToDictionary(
             player => player.ConnectionId,
             player => CreateGameSnapshot(
                 code,
@@ -1068,7 +1161,8 @@ public sealed class RoomManager
 
             players.RemoveAll(player =>
                 player.ConnectionId == connectionId);
-            if (players.Count > 0 && players.All(player => !player.IsConnected))
+            if (players.All(player => player.IsBot)) players.Clear();
+            if (players.Count > 0 && players.Where(player => !player.IsBot).All(player => !player.IsConnected))
                 _abandonedSince.TryAdd(code, _time.GetUtcNow());
 
             if (players.Count == 0)
@@ -1083,7 +1177,8 @@ public sealed class RoomManager
 
             if (!players.Any(player => player.IsHost))
             {
-                players[0] = players[0] with { IsHost = true };
+                var hostIndex = players.FindIndex(player => !player.IsBot);
+                players[hostIndex] = players[hostIndex] with { IsHost = true };
             }
 
             return (code, GetSnapshotInternal(code));
@@ -1272,7 +1367,7 @@ public sealed class RoomManager
                     "Room not found.");
             }
 
-            var index = players.FindIndex(p =>
+            var index = players.FindIndex(p => !p.IsBot &&
                 string.Equals(
                     p.ReconnectToken,
                     reconnectToken,
@@ -1328,7 +1423,7 @@ public sealed class RoomManager
             {
                 IsConnected = false
             };
-            if (players.All(player => !player.IsConnected))
+            if (players.Where(player => !player.IsBot).All(player => !player.IsConnected))
                 _abandonedSince.TryAdd(code, _time.GetUtcNow());
 
             IncrementVersion(code);
@@ -1350,7 +1445,7 @@ public sealed class RoomManager
                 player.DisplayName,
                 player.Seat.ToString(),
                 player.IsHost,
-                player.IsConnected))
+                player.IsConnected) { IsBot = player.IsBot })
             .ToArray();
 
         return new RoomSnapshot(

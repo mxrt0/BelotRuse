@@ -5,11 +5,13 @@ const teams = [
     { label: "Отбор 2", seats: ["West", "East"] }
 ];
 
-export default function LobbyTeams({ room, yourSeat, busy, onChooseSeat }: {
+export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot }: {
     room: RoomSnapshot;
     yourSeat: string;
     busy: boolean;
+    isHost: boolean;
     onChooseSeat: (seat: string) => Promise<void>;
+    onSetBot: (seat: string, enabled: boolean) => Promise<void>;
 }) {
     return <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {teams.map(team => <section key={team.label} aria-label={team.label}
@@ -19,7 +21,7 @@ export default function LobbyTeams({ room, yourSeat, busy, onChooseSeat }: {
                 {team.seats.map(seat => {
                     const player = room.players.find(p => p.seat === seat);
                     const isYou = seat === yourSeat;
-                    return <button key={seat} type="button" disabled={busy || isYou}
+                    return <div key={seat} className={isHost ? "relative pb-9" : ""}><button type="button" disabled={busy || isYou}
                         aria-label={isYou ? `${player?.displayName}, вашето място` : player ? `Размени мястото си с ${player.displayName}` : `Заеми свободното място в ${team.label.toLocaleLowerCase("bg-BG")}`}
                         onClick={() => void onChooseSeat(seat)}
                         className={`flex min-h-32 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-2 py-3 text-center transition disabled:cursor-default ${isYou ? "border-gold-500/70 bg-gold-500/10" : "cursor-pointer border-felt-700 bg-felt-900 hover:border-gold-500/60 hover:bg-felt-800 disabled:opacity-50"}`}>
@@ -33,7 +35,14 @@ export default function LobbyTeams({ room, yourSeat, busy, onChooseSeat }: {
                             <span aria-hidden="true" className="text-3xl font-light text-muted">+</span>
                             <span className="text-xs font-semibold text-muted">Заеми място</span>
                         </>}
-                    </button>;
+                    </button>
+                    {isHost && (!player || player.isBot) && <button type="button" disabled={busy}
+                        aria-label={player ? `Премахни ${player.displayName}` : `Добави бот в ${team.label.toLocaleLowerCase("bg-BG")}`}
+                        onClick={() => void onSetBot(seat, !player)}
+                        className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+                        {player ? "Премахни бота" : "Добави бот"}
+                    </button>}
+                    </div>;
                 })}
             </div>
         </section>)}

@@ -443,12 +443,12 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         }
     };
 
-    const chooseSeat = async (seat: string) => {
+    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "FillWithBots", ...args: unknown[]) => {
         if (busy || status !== "connected") return;
         setBusy(true);
         setError(null);
         try {
-            await invoke("ChooseSeat", seat);
+            await invoke(method, ...args);
             await syncRoom();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -792,7 +792,15 @@ return (
         </div>
 
         <LobbyTeams room={room} yourSeat={roomState!.yourSeat}
-            busy={busy || status !== "connected"} onChooseSeat={chooseSeat} />
+            busy={busy || status !== "connected"} isHost={isLobbyHost}
+            onChooseSeat={seat => lobbyAction("ChooseSeat", seat)}
+            onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)} />
+
+        {isLobbyHost && room.players.length < 4 && <button type="button" disabled={busy || status !== "connected"}
+            onClick={() => void lobbyAction("FillWithBots")}
+            className="mt-4 min-h-11 w-full cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+            Запълни с ботове
+        </button>}
 
         <button
             type="button"

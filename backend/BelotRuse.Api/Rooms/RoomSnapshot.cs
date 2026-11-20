@@ -4,7 +4,10 @@ public sealed record RoomPlayerInfo(
     string DisplayName,
     string Seat,
     bool IsHost,
-    bool IsConnected);
+    bool IsConnected)
+{
+    public bool IsBot { get; init; }
+}
 
 public sealed record RoomSnapshot(
     string Code,
