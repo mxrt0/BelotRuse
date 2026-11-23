@@ -35,8 +35,8 @@ public sealed class BotRoomTests
         Assert.Throws<InvalidOperationException>(() => manager.SetBot("host", "West", true));
         var filled = manager.FillWithBots("host");
         Assert.That(filled.Players.Count(player => player.IsBot), Is.EqualTo(2));
-        Assert.That(filled.Players.Single(player => player.Seat == "South").IsBot, Is.True,
-            "The opposite seat is the host's fixed partner and can be a bot.");
+        Assert.That(filled.Players.Where(player => player.IsBot).Select(player => player.DisplayName),
+            Is.EquivalentTo(new[] { "Бот Зет", "Бот У" }));
         Assert.That(filled.CanStart, Is.True);
         manager.JoinRoom("third", room.Code, "Third");
         Assert.That(manager.GetSnapshot(room.Code).Players.Count(player => player.IsBot), Is.EqualTo(1));

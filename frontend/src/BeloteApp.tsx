@@ -796,6 +796,8 @@ return (
             onChooseSeat={seat => lobbyAction("ChooseSeat", seat)}
             onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)} />
 
+        {isLobbyHost && <p className="mt-3 text-center text-xs text-muted">Ботовете могат да заемат всяко свободно място.</p>}
+
         {isLobbyHost && room.players.length < 4 && <button type="button" disabled={busy || status !== "connected"}
             onClick={() => void lobbyAction("FillWithBots")}
             className="mt-4 min-h-11 w-full cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">

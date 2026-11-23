@@ -241,7 +241,7 @@ public sealed class RoomManager
 
     private static RoomPlayer CreateBot(PlayerSeat seat)
     {
-        string[] names = ["Бот Ася", "Бот Борис", "Бот Вики", "Бот Дани"];
+        string[] names = ["Бот Х", "Бот Игрек", "Бот Зет", "Бот У"];
         return new RoomPlayer($"bot-{Guid.NewGuid():N}", names[(int)seat], seat, false, "")
         { IsBot = true };
     }
