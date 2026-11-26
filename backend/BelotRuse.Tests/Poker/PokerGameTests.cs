@@ -18,10 +18,28 @@ public sealed class PokerGameTests
         var fullHouse = PokerHandEvaluator.Evaluate([C(14), C(14, 1), C(14, 2), C(13), C(13, 1), C(12), C(12, 1)]);
         Assert.Multiple(() =>
         {
-            Assert.That(wheel.Name, Is.EqualTo("Кента"));
+            Assert.That(wheel.Name, Is.EqualTo("Straight"));
             Assert.That(sixHigh.Score, Is.GreaterThan(wheel.Score));
-            Assert.That(flush.Name, Is.EqualTo("Флъш"));
+            Assert.That(flush.Name, Is.EqualTo("Flush"));
             Assert.That(fullHouse.Score, Is.GreaterThan(flush.Score));
+            Assert.That(wheel.Cards, Has.Count.EqualTo(5));
+            Assert.That(wheel.Cards.Select(card => card.Rank), Is.EquivalentTo(new[] { 14, 2, 3, 4, 5 }));
+            Assert.That(flush.Cards.All(card => card.Suit == 0), Is.True);
+        });
+    }
+
+    [Test]
+    public void CombinationCardsDistinguishTheMadeHandFromKickers()
+    {
+        var pair = PokerHandEvaluator.Evaluate([C(14), C(14, 1), C(13, 2), C(12, 3), C(9), C(7, 1), C(2, 2)]);
+        var trips = PokerHandEvaluator.Evaluate([C(14), C(14, 1), C(14, 2), C(13, 3), C(9), C(7, 1), C(2, 2)]);
+        var twoPair = PokerHandEvaluator.Evaluate([C(14), C(14, 1), C(13, 2), C(13, 1), C(9), C(7, 3), C(2, 2)]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(pair.CombinationCards.Select(card => card.Rank), Is.EqualTo(new[] { 14, 14 }));
+            Assert.That(trips.CombinationCards.Select(card => card.Rank), Is.EqualTo(new[] { 14, 14, 14 }));
+            Assert.That(twoPair.CombinationCards, Has.Count.EqualTo(4));
+            Assert.That(pair.Cards, Has.Count.EqualTo(5));
         });
     }
 
@@ -127,7 +145,8 @@ public sealed class PokerGameTests
             game.Act(seat, game.ToCall(seat) > 0 ? "Call" : "Check");
         }
         Assert.That(game.Players.Select(player => player.Chips), Is.EqualTo(new[] { 100, 100 }));
-        Assert.That(game.Players.All(player => player.HandName == "Стрейт флъш"), Is.True);
+        Assert.That(game.Players.All(player => player.HandName == "Straight flush"), Is.True);
+        Assert.That(game.Players.All(player => player.BestHand.All(game.Board.Contains)), Is.True);
     }
 
     [Test]
@@ -159,6 +178,7 @@ public sealed class PokerGameTests
         Assert.That(game.Player(0).Chips, Is.EqualTo(1015));
         Assert.That(game.AwardedPot, Is.EqualTo(25));
         Assert.That(game.Showdown, Is.False);
+        Assert.That(game.Players.All(player => player.BestHand.Count == 0), Is.True);
         game.StartHand();
         Assert.That(game.DealerSeat, Is.EqualTo(1));
         Assert.That(game.ActorSeat, Is.EqualTo(1));

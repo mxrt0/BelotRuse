@@ -85,6 +85,12 @@ public sealed class CuttingAndTimerTests
         _clock.Advance(2);
         Assert.That(_rooms.SendReaction("West-returned", "Bravo").Reaction, Is.EqualTo("Bravo"));
         _clock.Advance(2);
+        Assert.That(_rooms.SendReaction("West-returned", "Thanks").Reaction, Is.EqualTo("Thanks"));
+        _clock.Advance(2);
+        Assert.That(_rooms.SendReaction("West-returned", "KeepItUp").Reaction, Is.EqualTo("KeepItUp"));
+        _clock.Advance(2);
+        Assert.That(_rooms.SendReaction("West-returned", "WellPlayed").Reaction, Is.EqualTo("WellPlayed"));
+        _clock.Advance(2);
         Assert.That(_rooms.SendReaction("West-returned", "RunBot").Reaction, Is.EqualTo("RunBot"));
     }
 

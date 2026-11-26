@@ -10,5 +10,6 @@ public sealed record RoomPlayer(
     string ReconnectToken,
     bool IsConnected = true)
 {
+    public bool IsBot { get; init; }
     public DateTimeOffset? LastReactionAt { get; init; }
 }

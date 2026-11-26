@@ -6,4 +6,7 @@ public sealed record ActionTimingOptions
     public int TurnSeconds { get; init; } = 30;
 }
 
-public sealed record TimedRoomUpdate(RoomChanged Change, PlayerCallout? Callout);
+public sealed record TimedRoomUpdate(RoomChanged Change, PlayerCallout? Callout)
+{
+    public IReadOnlyList<PlayerCallout> AdditionalCallouts { get; init; } = [];
+}

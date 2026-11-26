@@ -19,6 +19,8 @@ public sealed class ActionTimerService(RoomManager rooms, IHubContext<BelotHub> 
                     {
                         if (update.Callout is { } callout)
                             await hub.Clients.Group(update.Change.RoomCode).SendAsync("PlayerCalled", callout, stoppingToken);
+                        foreach (var declaration in update.AdditionalCallouts)
+                            await hub.Clients.Group(update.Change.RoomCode).SendAsync("PlayerCalled", declaration, stoppingToken);
                         await hub.Clients.Group(update.Change.RoomCode).SendAsync("RoomChanged", update.Change, stoppingToken);
                     }
                 }

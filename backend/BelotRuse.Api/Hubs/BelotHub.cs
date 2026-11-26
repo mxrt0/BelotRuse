@@ -96,6 +96,24 @@ public sealed class BelotHub : Hub
         await Clients.Group(callout.RoomCode).SendAsync("PlayerCalled", callout);
     }
 
+    public async Task SetBot(string seat, bool enabled)
+    {
+        RoomSnapshot room;
+        try { room = _rooms.SetBot(Context.ConnectionId, seat, enabled); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
+    public async Task FillWithBots()
+    {
+        RoomSnapshot room;
+        try { room = _rooms.FillWithBots(Context.ConnectionId); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
     public async Task ChooseSeat(string seat)
     {
         RoomSnapshot room;

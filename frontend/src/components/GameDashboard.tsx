@@ -7,6 +7,18 @@ const displayHand = [
     { suit: "Spades", rank: "Jack" }
 ];
 
+function PokerChipStack({ color, className }: { color: string; className: string }) {
+    return <svg viewBox="0 0 100 80" className={className} fill={color}>
+        {[52, 44, 36, 28].map(y => <g key={y}>
+            <ellipse cx="50" cy={y + 5} rx="43" ry="19" fill="#100e17" opacity=".5" />
+            <ellipse cx="50" cy={y} rx="43" ry="19" stroke="#f7e9d0" strokeWidth="2" />
+            <ellipse cx="50" cy={y} rx="39" ry="16" fill="none" stroke="#f7e9d0" strokeWidth="6" strokeDasharray="10 13" />
+        </g>)}
+        <ellipse cx="50" cy="28" rx="28" ry="11" stroke="#f7e9d0" strokeWidth="1.5" />
+        <path d="m50 21 7 7-7 7-7-7Z" fill="#f7e9d0" />
+    </svg>;
+}
+
 export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
     onChooseBelote: () => void;
     onChoosePoker: () => void;
@@ -47,14 +59,27 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                                 </span>
                             </div>
                         </button>
-                        <button type="button" onClick={onChoosePoker} aria-label="Играй покер"
-                            className="group relative flex min-h-44 cursor-pointer flex-col justify-end overflow-hidden rounded-3xl border border-[#754d58] bg-[#39232c] p-6 text-left transition hover:border-[#e5be78] sm:min-h-[400px] sm:p-8">
-                            <span aria-hidden="true" className="absolute right-6 top-4 text-8xl leading-none text-[#d4ab8d]/20 sm:right-8 sm:top-14 sm:text-[160px]">♠</span>
+                        <button type="button" onClick={onChoosePoker} aria-label="Play poker" lang="en"
+                            className="group relative flex min-h-80 cursor-pointer flex-col overflow-hidden rounded-3xl border border-[#956473] bg-[#39232c] p-6 text-left shadow-xl transition-[transform,border-color,box-shadow] duration-300 hover:border-[#e5be78] hover:shadow-[0_16px_40px_#10091080,0_0_30px_#d39a5520] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5be78] motion-safe:hover:-translate-y-1 sm:min-h-[400px] sm:p-8">
+                            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_55%_30%,#ad657c55,transparent_70%)]" />
+                            <div aria-hidden="true" className="pointer-events-none relative flex flex-1 items-center justify-center pb-6 pt-3">
+                                <div className="relative h-36 w-56 transition-transform duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rotate-2 sm:h-44">
+                                    <div className="absolute left-[68px] top-0 -rotate-12 transition-transform duration-300 motion-safe:group-hover:-rotate-[17deg]">
+                                        <PlayingCard card={{ suit: "Hearts", rank: "Ace" }} />
+                                    </div>
+                                    <div className="absolute left-[114px] top-0 rotate-12 transition-transform duration-300 motion-safe:group-hover:rotate-[17deg]">
+                                        <PlayingCard card={{ suit: "Clubs", rank: "Ace" }} />
+                                    </div>
+                                    <PokerChipStack color="#a3475d" className="absolute -left-1 bottom-0 w-24 drop-shadow-lg sm:w-28" />
+                                    <PokerChipStack color="#bd914d" className="absolute bottom-[-10px] left-12 w-24 drop-shadow-lg sm:left-14 sm:w-28" />
+                                    <svg viewBox="0 0 24 24" className="absolute -top-3 left-6 size-5 text-[#f5d99c]" fill="currentColor"><path d="m12 0 3 9 9 3-9 3-3 9-3-9-9-3 9-3Z" /></svg>
+                                </div>
+                            </div>
                             <div className="relative flex items-end justify-between gap-4">
                                 <div>
-                                    <h2 id="poker-title" className="text-3xl font-semibold sm:text-4xl">Покер</h2>
+                                    <h2 id="poker-title" className="text-3xl font-semibold sm:text-4xl">Poker</h2>
                                 </div>
-                                <span aria-hidden="true" className="grid size-12 place-items-center rounded-full border border-[#d6b99a]/50 text-[#e5be78]">
+                                <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e5be78] text-[#35212b] shadow-[0_4px_16px_#0003] transition-transform duration-300 motion-safe:group-hover:translate-x-1">
                                     <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
                                 </span>
                             </div>

@@ -2,12 +2,16 @@ namespace BelotRuse.Game.Poker;
 
 public sealed record PokerCard(int Rank, int Suit);
 
-public sealed record PokerHandValue(long Score, string Name);
+public sealed record PokerHandValue(long Score, string Name)
+{
+    public IReadOnlyList<PokerCard> Cards { get; init; } = [];
+    public IReadOnlyList<PokerCard> CombinationCards { get; init; } = [];
+}
 
 public static class PokerHandEvaluator
 {
     private static readonly string[] Names =
-        ["Висока карта", "Чифт", "Два чифта", "Тройка", "Кента", "Флъш", "Фул хаус", "Каре", "Стрейт флъш"];
+        ["High card", "Pair", "Two pair", "Three of a kind", "Straight", "Flush", "Full house", "Four of a kind", "Straight flush"];
 
     public static PokerHandValue Evaluate(IReadOnlyList<PokerCard> cards)
     {
@@ -51,6 +55,14 @@ public static class PokerHandEvaluator
         }
         long score = category;
         for (var index = 0; index < 5; index++) score = score * 15 + (index < kickers.Length ? kickers[index] : 0);
-        return new PokerHandValue(score, Names[category]);
+        var combination = category switch
+        {
+            0 => cards.Where(card => card.Rank == ranks[0]),
+            1 or 2 => cards.Where(card => groups.Any(group => group.Count() == 2 && group.Key == card.Rank)),
+            3 => cards.Where(card => card.Rank == groups[0].Key),
+            7 => cards.Where(card => card.Rank == groups[0].Key),
+            _ => cards.AsEnumerable()
+        };
+        return new PokerHandValue(score, Names[category]) { Cards = cards, CombinationCards = combination.ToArray() };
     }
 }
