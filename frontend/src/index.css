@@ -71,6 +71,9 @@ select:focus-visible {
 .reaction-emoji[data-emoji="Snore"] { animation: reaction-breathe 1150ms ease-in-out infinite; }
 .reaction-snore { animation: reaction-zzz 1150ms ease-out infinite; }
 .reaction-gold-tooth { animation: reaction-shine 850ms alternate infinite; }
+.reaction-emoji[data-emoji="ThumbsUp"] { transform-origin: 50% 90%; animation: reaction-thumb 900ms ease-in-out infinite; }
+.reaction-emoji[data-emoji="Cry"] { animation: reaction-sob 1100ms ease-in-out infinite; }
+.reaction-tear { animation: reaction-tear 1100ms ease-in infinite; }
 
 @keyframes declaration-in {
     from { opacity: 0; visibility: hidden; }
@@ -103,6 +106,25 @@ select:focus-visible {
     to { fill: #fff2a5; }
 }
 
+@keyframes reaction-thumb {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    35% { transform: translateY(-4px) rotate(-14deg) scale(1.12); }
+    60% { transform: translateY(-1px) rotate(6deg); }
+}
+
+@keyframes reaction-sob {
+    0%, 100% { transform: translateY(0); }
+    20%, 60% { transform: translateY(1px) scaleY(.95); }
+    40%, 80% { transform: translateY(-1px); }
+}
+
+@keyframes reaction-tear {
+    0% { opacity: 0; translate: 0 0; }
+    20% { opacity: 1; }
+    85% { opacity: 1; translate: 0 9px; }
+    100% { opacity: 0; translate: 0 11px; }
+}
+
 @keyframes show-drop-reveal {
     0%, 100% { opacity: 0; transform: translateY(6px); }
     6%, 94% { opacity: 1; transform: translateY(0); }
@@ -122,6 +144,6 @@ select:focus-visible {
     .dealt-card-reveal { animation: none; }
     .trick-card-enter { animation: none; }
     .poker-card-enter { animation: none; }
-    .declaration-enter, .reaction-emoji[data-emoji], .reaction-snore, .reaction-gold-tooth { animation: none; }
+    .declaration-enter, .reaction-emoji[data-emoji], .reaction-snore, .reaction-gold-tooth, .reaction-tear { animation: none; }
     .drop-reveal, .drop-results-enter { animation: none; }
 }

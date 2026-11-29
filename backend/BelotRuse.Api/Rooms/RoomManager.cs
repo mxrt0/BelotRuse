@@ -173,8 +173,9 @@ public sealed class RoomManager
     public PlayerCallout SendReaction(string connectionId, string reaction)
     {
         if (reaction is not ("Smile" or "Laugh" or "Surprise" or "Applause" or "Snore" or "Rage" or
-            "GoldTooth" or "OhMy" or "Bravo" or "Thanks" or "KeepItUp" or "WellPlayed" or
-            "Almost" or "Brave" or "RunBot"))
+            "GoldTooth" or "ThumbsUp" or "Cry" or "OhMy" or "Bravo" or "Thanks" or "KeepItUp" or
+            "WellPlayed" or "Almost" or "Brave" or "RunBot" or "Balright" or "Sorry" or
+            "LearnRules" or "Ok" or "Kidding"))
             throw new ArgumentException("Unknown table reaction.", nameof(reaction));
 
         lock (_lock)
