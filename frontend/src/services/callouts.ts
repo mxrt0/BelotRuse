@@ -7,7 +7,9 @@ export const tableEmojis = [
     { id: "Applause", text: "👏", label: "Аплодисменти" },
     { id: "Snore", text: "😴", label: "Хъркане" },
     { id: "Rage", text: "😡", label: "Яд" },
-    { id: "GoldTooth", text: "😁", label: "Златен зъб" }
+    { id: "GoldTooth", text: "😁", label: "Златен зъб" },
+    { id: "ThumbsUp", text: "👍", label: "Палец нагоре" },
+    { id: "Cry", text: "😢", label: "Плач" }
 ] as const;
 
 export const quickChats = [
@@ -18,7 +20,12 @@ export const quickChats = [
     { id: "WellPlayed", text: "Добре изиграно!", label: "Добре изиграно!" },
     { id: "Almost", text: "За малко!", label: "За малко!" },
     { id: "Brave", text: "Пашата обича смелите!", label: "Пашата обича смелите!" },
-    { id: "RunBot", text: "Пускай бота и бягай!", label: "Пускай бота и бягай!" }
+    { id: "RunBot", text: "Пускай бота и бягай!", label: "Пускай бота и бягай!" },
+    { id: "Balright", text: "Balright!", label: "Balright!" },
+    { id: "Sorry", text: "Извинявай!", label: "Извинявай!" },
+    { id: "LearnRules", text: "Научи правилата!", label: "Научи правилата!" },
+    { id: "Ok", text: "ОК", label: "ОК" },
+    { id: "Kidding", text: "Шегуваш ли се?", label: "Шегуваш ли се?" }
 ] as const;
 
 export type TableReaction = typeof tableEmojis[number]["id"] | typeof quickChats[number]["id"];

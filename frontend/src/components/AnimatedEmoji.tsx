@@ -16,7 +16,8 @@ export default function AnimatedEmoji({ id }: { id: string }) {
                     <path className="reaction-gold-tooth" d="M17 17h4v4h-4Z" fill="#e9a113" />
                 </svg>
             ) : emoji.text}
-            {id === "Snore" && <span className="reaction-snore absolute -right-1 -top-1 text-[0.55rem] font-black text-sky-600">zZ</span>}
+            {id === "Cry" && <span className="reaction-tear absolute left-[22%] top-[52%] block size-[0.32rem] rounded-[50%_0_50%_50%] bg-sky-400 rotate-[-45deg]" />}
+            {id === "Snore" &&<span className="reaction-snore absolute -right-1 -top-1 text-[0.55rem] font-black text-sky-600">zZ</span>}
         </span>
     );
 }

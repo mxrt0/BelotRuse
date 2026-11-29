@@ -62,7 +62,7 @@ export default function TableReactionMenu({ disabled, cutting, choosingBid, clea
     }
 
     return (
-        <div ref={root} className={`pointer-events-none absolute inset-x-2 bottom-2 z-20 sm:right-auto sm:bottom-4 sm:left-4 ${choosingBid ? "max-sm:hidden" : ""}`}>
+        <div ref={root} className={`pointer-events-none absolute inset-x-2 bottom-2 z-40 sm:right-auto sm:bottom-4 sm:left-4 ${choosingBid ? "max-sm:hidden" : ""}`}>
             <div className="flex gap-1">
                 {menus.map(menu => (
                     <button key={menu.id} type="button" aria-label={menu.label} aria-expanded={visible && open === menu.id}
@@ -82,19 +82,19 @@ export default function TableReactionMenu({ disabled, cutting, choosingBid, clea
                 ))}
             </div>
             {visible && <div id={panelId} role="group" aria-label={open === "emoji" ? "Емотикони" : "Бързи реплики"}
-                className={`pointer-events-auto absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-xl border border-white/20 bg-[#102b23] p-1.5 text-[#fff9eb] shadow-xl sm:bottom-full sm:left-0 sm:mb-2 sm:max-w-none sm:translate-x-0 ${panelOffset}`}>
-                {open === "emoji" ? <div className="flex flex-wrap justify-center gap-0.5">
+                className={`pointer-events-auto absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-xl border border-white/20 bg-[#102b23] p-1.5 text-[#fff9eb] shadow-xl sm:bottom-full sm:left-0 sm:mb-2 sm:translate-x-0 ${open === "chat" ? "sm:max-lg:mb-[172px] sm:max-lg:max-w-[min(27rem,calc(100vw-4rem))] lg:max-w-[17.5rem]" : "sm:max-w-none"} ${panelOffset}`}>
+                {open === "emoji" ? <div className="flex flex-wrap justify-center sm:gap-0.5">
                     {tableEmojis.map(reaction => (
                         <button key={reaction.id} type="button" aria-label={reaction.label} title={reaction.label}
                             disabled={sending} onClick={() => void send(reaction.id)}
-                            className="grid size-9 cursor-pointer place-items-center rounded-md hover:bg-white/10 disabled:opacity-50">
+                            className="grid size-[34px] cursor-pointer sm:size-9 place-items-center rounded-md hover:bg-white/10 disabled:opacity-50">
                             <AnimatedEmoji id={reaction.id} />
                         </button>
                     ))}
-                </div> : <div className="grid gap-0.5">
+                </div> : <div className="flex flex-wrap justify-center gap-1">
                     {quickChats.map(reaction => (
                         <button key={reaction.id} type="button" disabled={sending} onClick={() => void send(reaction.id)}
-                            className="min-h-8 cursor-pointer whitespace-nowrap rounded-md px-2 text-left text-xs font-medium hover:bg-white/10 disabled:opacity-50 sm:text-sm">
+                            className="min-h-7 cursor-pointer whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium hover:bg-white/15 disabled:opacity-50 sm:min-h-8 sm:text-sm">
                             {reaction.text}
                         </button>
                     ))}
