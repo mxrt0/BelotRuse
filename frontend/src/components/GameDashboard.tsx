@@ -85,6 +85,14 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                             </div>
                         </button>
                     </div>
+                    <a href="#/rules"
+                        className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-felt-700 bg-felt-800/80 px-5 py-4 transition hover:border-gold-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500 sm:px-7">
+                        <span>
+                            <span className="block font-semibold">Научи правилата</span>
+                            <span className="block text-sm text-muted">Обявяване, анонси и точкуване по правилата на Русе</span>
+                        </span>
+                        <span aria-hidden="true" className="text-xl text-gold-500">→</span>
+                    </a>
                 </section>
             </div>
         </main>
