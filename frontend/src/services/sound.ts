@@ -55,17 +55,18 @@ export function playCardSound(): void {
     const audio = ready();
     if (!audio) return;
     const now = audio.currentTime;
-    swoosh(audio, now, { duration: 0.14, from: 1800, to: 5200, q: 1.3, peak: 0.45, attack: 0.01 });
+    swoosh(audio, now, { duration: 0.13, from: 2400, to: 5600, q: 1.3, peak: 0.36, attack: 0.01 });
+    // A light, high click rather than a low thump, so the card lands without bass.
     const tap = audio.createOscillator();
     const tapGain = audio.createGain();
-    tap.frequency.setValueAtTime(220, now + 0.11);
-    tap.frequency.exponentialRampToValueAtTime(90, now + 0.17);
+    tap.frequency.setValueAtTime(720, now + 0.11);
+    tap.frequency.exponentialRampToValueAtTime(380, now + 0.15);
     tapGain.gain.setValueAtTime(0.0001, now + 0.11);
-    tapGain.gain.exponentialRampToValueAtTime(0.18, now + 0.115);
-    tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    tapGain.gain.exponentialRampToValueAtTime(0.05, now + 0.114);
+    tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
     tap.connect(tapGain).connect(audio.destination);
     tap.start(now + 0.11);
-    tap.stop(now + 0.2);
+    tap.stop(now + 0.18);
 }
 
 // A longer, falling slide as a finished trick is swept to its winner.
