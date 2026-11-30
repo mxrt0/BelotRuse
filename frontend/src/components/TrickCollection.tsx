@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
+import { playCollectSound } from "../services/sound";
 
 export default function TrickCollection({ winner, trickNumber, table, final, onFinished, children }: {
     winner?: string;
@@ -28,9 +29,12 @@ export default function TrickCollection({ winner, trickNumber, table, final, onF
             ], { delay: 850, duration: 650, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
         }
         const timer = window.setTimeout(onFinished, final ? 2300 : 1500);
+        // The sweep sound starts with the slide toward the winner.
+        const sweep = window.setTimeout(playCollectSound, 850);
         return () => {
             animation?.cancel();
             window.clearTimeout(timer);
+            window.clearTimeout(sweep);
         };
     }, [winner, trickNumber, table, final, onFinished]);
 

@@ -12,4 +12,7 @@ public sealed record RoomPlayerInfo(
 public sealed record RoomSnapshot(
     string Code,
     IReadOnlyList<RoomPlayerInfo> Players,
-    bool CanStart);
+    bool CanStart)
+{
+    public int TurnSeconds { get; init; }
+}

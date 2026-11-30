@@ -1,0 +1,58 @@
+import { useSyncExternalStore } from "react";
+
+export interface TableSettings {
+    sound: boolean;
+    vibration: boolean;
+    ascending: boolean;
+}
+
+const storageKey = "belotruse.settings";
+const defaults: TableSettings = { sound: true, vibration: true, ascending: false };
+const listeners = new Set<() => void>();
+
+export function parseSettings(raw: string | null): TableSettings {
+    try {
+        const stored: unknown = JSON.parse(raw ?? "{}");
+        if (!stored || typeof stored !== "object") return defaults;
+        const pick = (key: keyof TableSettings) => {
+            const value = (stored as Record<string, unknown>)[key];
+            return typeof value === "boolean" ? value : defaults[key];
+        };
+        return { sound: pick("sound"), vibration: pick("vibration"), ascending: pick("ascending") };
+    } catch {
+        return defaults;
+    }
+}
+
+function load(): TableSettings {
+    try {
+        return parseSettings(globalThis.localStorage?.getItem(storageKey) ?? null);
+    } catch {
+        return defaults;
+    }
+}
+
+let current = load();
+
+export function getSettings(): TableSettings {
+    return current;
+}
+
+export function updateSettings(change: Partial<TableSettings>): void {
+    current = { ...current, ...change };
+    try {
+        globalThis.localStorage?.setItem(storageKey, JSON.stringify(current));
+    } catch {
+        // Settings still apply for this page when storage is blocked.
+    }
+    listeners.forEach(listener => listener());
+}
+
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+}
+
+export function useSettings(): TableSettings {
+    return useSyncExternalStore(subscribe, getSettings, getSettings);
+}

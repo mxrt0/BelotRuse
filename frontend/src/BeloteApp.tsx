@@ -25,10 +25,14 @@ import {
 import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
 import LobbyTeams from "./components/LobbyTeams";
+import TurnTimerPicker from "./components/TurnTimerPicker";
 import { calloutText } from "./services/callouts";
 import type { TableReaction } from "./services/callouts";
 import { localizedError } from "./services/localization";
 import { isSessionRejected, retryDelay } from "./services/connection";
+import { inviteCode, inviteLink } from "./services/invite";
+import { playBidSound, unlockAudio } from "./services/sound";
+import SettingsMenu from "./components/SettingsMenu";
 import type { CardDto } from "./types/game";
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -68,17 +72,46 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
 
     const [displayName, setDisplayName] = useState("");
     const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
-    const [roomCodeInput, setRoomCodeInput] = useState("");
+    const [invitedCode] = useState(() => inviteCode(window.location.hash));
+    const [roomCodeInput, setRoomCodeInput] = useState(invitedCode ?? "");
 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [copyFeedback, setCopyFeedback] = useState({ code: "", count: 0 });
+
+    // Browsers only allow audio after a tap or key press on the page.
+    useEffect(() => {
+        document.addEventListener("pointerdown", unlockAudio);
+        document.addEventListener("keydown", unlockAudio);
+        return () => {
+            document.removeEventListener("pointerdown", unlockAudio);
+            document.removeEventListener("keydown", unlockAudio);
+        };
+    }, []);
 
     useEffect(() => {
         if (!copyFeedback.code) return;
         const timer = window.setTimeout(() => setCopyFeedback(value => ({ ...value, code: "" })), 1600);
         return () => window.clearTimeout(timer);
     }, [copyFeedback]);
+
+    async function shareInvite(code: string) {
+        const url = inviteLink(code, window.location);
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: "BelotRuse", text: `Ела да играем белот! Стая ${code}`, url });
+                return;
+            } catch (err) {
+                if (err instanceof DOMException && err.name === "AbortError") return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopyFeedback(value => ({ code: `link:${code}`, count: value.count + 1 }));
+        } catch {
+            setError("Връзката не беше копирана. Изпратете кода на стаята.");
+        }
+    }
 
     async function copyRoomCode(code: string) {
         try {
@@ -208,6 +241,8 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
 
         connection.on("PlayerCalled", (call: PlayerCallout) => {
             if (disposed || call.roomCode !== roomCodeRef.current) return;
+            if (call.kind === "Bid" || call.kind === "Pass" || call.kind === "Contra" || call.kind === "Recontra")
+                playBidSound(call.kind);
             const text = calloutText(call);
             if (!text) return;
             const id = crypto.randomUUID();
@@ -443,7 +478,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         }
     };
 
-    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "FillWithBots", ...args: unknown[]) => {
+    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "FillWithBots" | "SetTurnTimer", ...args: unknown[]) => {
         if (busy || status !== "connected") return;
         setBusy(true);
         setError(null);
@@ -656,6 +691,9 @@ return (
                     </div>
 
                     <div className="mt-10 w-full rounded-2xl border border-felt-700 bg-felt-800 p-6 text-left shadow-2xl shadow-black/20 sm:p-8">
+                        {invitedCode && <p className="mb-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
+                            Поканени сте в стая <span className="font-mono font-bold tracking-widest">{invitedCode}</span>. Въведете име и влезте.
+                        </p>}
                         <label
                             htmlFor="display-name"
                             className="mb-2 block text-sm font-medium text-slate-200"
@@ -665,6 +703,7 @@ return (
 
                         <input
                             id="display-name"
+                            autoFocus={!!invitedCode}
                             maxLength={24}
                             value={displayName}
                             onChange={(e) =>
@@ -746,6 +785,16 @@ return (
                                 {copyFeedback.code === room.code ? <span key={copyFeedback.count} role="status" className="copy-feedback">Копирано ✓</span> : "Копирай кода"}
                             </button>}
 
+                            {!game && <button
+                                type="button"
+                                onClick={() => void shareInvite(room.code)}
+                                className="flex-1 cursor-pointer rounded-lg border border-gold-500/40 bg-gold-500/10 px-5 py-3 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/20 sm:flex-none"
+                            >
+                                {copyFeedback.code === `link:${room.code}` ? <span key={copyFeedback.count} role="status" className="copy-feedback">Връзката е копирана ✓</span> : "Покани"}
+                            </button>}
+
+                            {game && <SettingsMenu />}
+
                             <button
                                 type="button"
                                 onClick={leaveRoom}
@@ -803,6 +852,9 @@ return (
             className="mt-4 min-h-11 w-full cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
             Запълни с ботове
         </button>}
+
+        <TurnTimerPicker seconds={room.turnSeconds} isHost={isLobbyHost} busy={busy || status !== "connected"}
+            onChange={seconds => void lobbyAction("SetTurnTimer", seconds)} />
 
         <button
             type="button"
