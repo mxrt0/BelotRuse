@@ -1,0 +1,123 @@
+import { getSettings } from "./settings";
+
+// Card sounds are synthesized from filtered noise, so no audio files are needed.
+let context: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+
+// Browsers start audio suspended until the page is tapped; call this from a user gesture.
+export function unlockAudio(): void {
+    if (typeof window === "undefined" || !("AudioContext" in window)) return;
+    context ??= new AudioContext();
+    if (context.state === "suspended") void context.resume();
+}
+
+function noiseBuffer(audio: AudioContext): AudioBuffer {
+    if (!noise) {
+        noise = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.8), audio.sampleRate);
+        const samples = noise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    return noise;
+}
+
+interface Swoosh {
+    duration: number;
+    from: number;
+    to: number;
+    q: number;
+    peak: number;
+    attack: number;
+}
+
+function swoosh(audio: AudioContext, start: number, shape: Swoosh) {
+    const source = audio.createBufferSource();
+    source.buffer = noiseBuffer(audio);
+    const filter = audio.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = shape.q;
+    filter.frequency.setValueAtTime(shape.from, start);
+    filter.frequency.exponentialRampToValueAtTime(shape.to, start + shape.duration);
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(shape.peak, start + shape.attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + shape.duration);
+    source.connect(filter).connect(gain).connect(audio.destination);
+    source.start(start);
+    source.stop(start + shape.duration + 0.02);
+}
+
+function ready(): AudioContext | null {
+    return getSettings().sound && context?.state === "running" ? context : null;
+}
+
+// A quick, bright flick of a card onto the felt, ending in a soft tap.
+export function playCardSound(): void {
+    const audio = ready();
+    if (!audio) return;
+    const now = audio.currentTime;
+    swoosh(audio, now, { duration: 0.14, from: 1800, to: 5200, q: 1.3, peak: 0.45, attack: 0.01 });
+    const tap = audio.createOscillator();
+    const tapGain = audio.createGain();
+    tap.frequency.setValueAtTime(220, now + 0.11);
+    tap.frequency.exponentialRampToValueAtTime(90, now + 0.17);
+    tapGain.gain.setValueAtTime(0.0001, now + 0.11);
+    tapGain.gain.exponentialRampToValueAtTime(0.18, now + 0.115);
+    tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    tap.connect(tapGain).connect(audio.destination);
+    tap.start(now + 0.11);
+    tap.stop(now + 0.2);
+}
+
+// A longer, falling slide as a finished trick is swept to its winner.
+export function playCollectSound(): void {
+    const audio = ready();
+    if (!audio) return;
+    swoosh(audio, audio.currentTime, { duration: 0.55, from: 2600, to: 380, q: 0.8, peak: 0.32, attack: 0.14 });
+}
+
+export type BidSoundKind = "Bid" | "Pass" | "Contra" | "Recontra";
+
+// Recorded bid sounds go in public/sounds/ and are listed here, e.g. Pass: "/sounds/pass.mp3".
+const bidSoundFiles: Partial<Record<BidSoundKind, string>> = {};
+
+export function playBidSound(kind: BidSoundKind): void {
+    const file = bidSoundFiles[kind];
+    if (!file || !getSettings().sound) return;
+    void new Audio(file).play().catch(() => undefined);
+}
+
+export function vibrate(pattern: number | number[]): void {
+    if (getSettings().vibration && typeof navigator !== "undefined" && "vibrate" in navigator)
+        navigator.vibrate(pattern);
+}
+
+// Flashes the tab title while the page is in the background; returns a stop function.
+export function startTitleAlert(message = "● Ваш ход!"): () => void {
+    const original = document.title;
+    let timer: number | undefined;
+    let flashing = false;
+
+    const stop = () => {
+        if (timer !== undefined) window.clearInterval(timer);
+        timer = undefined;
+        flashing = false;
+        document.title = original;
+    };
+    const update = () => {
+        if (!document.hidden) return stop();
+        if (timer !== undefined) return;
+        const tick = () => {
+            flashing = !flashing;
+            document.title = flashing ? `${message} — ${original}` : original;
+        };
+        tick();
+        timer = window.setInterval(tick, 1000);
+    };
+
+    document.addEventListener("visibilitychange", update);
+    update();
+    return () => {
+        document.removeEventListener("visibilitychange", update);
+        stop();
+    };
+}

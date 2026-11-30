@@ -15,6 +15,7 @@ export interface RoomSnapshot {
     code: string;
     players: RoomPlayerInfo[];
     canStart: boolean;
+    turnSeconds: number;
 }
 
 export interface RoomSession {

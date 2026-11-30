@@ -21,6 +21,9 @@ public sealed class RoomManager
     private readonly Dictionary<string, List<RoomPlayer>> _rooms = [];
     private readonly Dictionary<string, string> _connectionRooms = [];
     private readonly Dictionary<string, long> _roomVersions = [];
+    private readonly Dictionary<string, int> _turnSeconds = [];
+
+    public static readonly IReadOnlyList<int> TurnTimerChoices = [5, 8, 10, 15, 20, 30, 45];
 
     private readonly DealService _dealService;
     private readonly BiddingService _biddingService;
@@ -108,6 +111,7 @@ public sealed class RoomManager
             ];
 
             _roomVersions.Add(code, 1);
+            _turnSeconds.Remove(code);
             _connectionRooms.Add(connectionId, code);
 
             return GetSnapshotInternal(code);
@@ -351,7 +355,29 @@ public sealed class RoomManager
     }
 
 
-    private double GetActionDurationSeconds(GameState state, bool isBot = false)
+    private int TurnSecondsFor(string code) =>
+        _turnSeconds.TryGetValue(code, out var seconds) ? seconds : _timing.TurnSeconds;
+
+    public RoomSnapshot SetTurnTimer(string connectionId, int seconds)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            if (!_rooms[code].Single(player => player.ConnectionId == connectionId).IsHost)
+                throw new InvalidOperationException("Само домакинът може да променя времето за ход.");
+            if (_games.ContainsKey(code))
+                throw new InvalidOperationException("Времето за ход се избира преди началото на играта.");
+            if (!TurnTimerChoices.Contains(seconds))
+                throw new InvalidOperationException("Невалидно време за ход.");
+
+            _turnSeconds[code] = seconds;
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
+    private double GetActionDurationSeconds(string code, GameState state, bool isBot = false)
     {
         var duration = state.Phase switch
         {
@@ -359,7 +385,7 @@ public sealed class RoomManager
         GamePhase.Bidding when state.HighestBid == ContractType.AllTrump &&
             _biddingService.GetAvailableBids(state, state.CurrentPlayerSeat).Actions.SequenceEqual(["Pass"]) => 0.35,
         GamePhase.Playing when state.GetPlayer(state.CurrentPlayerSeat).Hand.Count == 1 => 0.35,
-            _ => _timing.TurnSeconds
+            _ => TurnSecondsFor(code)
         };
         return isBot ? Math.Min(duration, 1.1) : duration;
     }
@@ -367,7 +393,7 @@ public sealed class RoomManager
     private void SetActionDeadline(string code, GameState state, double pauseSeconds = 0)
     {
         if (state.Phase is GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing)
-            _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds + GetActionDurationSeconds(state,
+            _deadlines[code] = _time.GetUtcNow().AddSeconds(pauseSeconds + GetActionDurationSeconds(code, state,
                 _rooms[code].Single(player => player.Seat == state.CurrentPlayerSeat).IsBot));
         else _deadlines.Remove(code);
     }
@@ -381,8 +407,8 @@ public sealed class RoomManager
             !_deadlines.TryGetValue(code, out var deadline))
             return;
 
-        var human = GetActionDurationSeconds(state);
-        var bot = GetActionDurationSeconds(state, isBot: true);
+        var human = GetActionDurationSeconds(code, state);
+        var bot = GetActionDurationSeconds(code, state, isBot: true);
         var adjusted = deadline.AddSeconds(nowBot ? bot - human : human - bot);
         var now = _time.GetUtcNow();
         _deadlines[code] = adjusted < now ? now : adjusted;
@@ -423,6 +449,7 @@ public sealed class RoomManager
             {
                 if (_time.GetUtcNow() - since < _abandonedRetention) continue;
                 _rooms.Remove(code);
+                _turnSeconds.Remove(code);
                 _games.Remove(code);
                 _scoreboards.Remove(code);
                 _lastDealScores.Remove(code);
@@ -687,7 +714,7 @@ public sealed class RoomManager
                 card.Rank.ToString()))
             .ToArray();
 
-        var actionDuration = GetActionDurationSeconds(state,
+        var actionDuration = GetActionDurationSeconds(code, state,
             _rooms[code].Single(player => player.Seat == state.CurrentPlayerSeat).IsBot);
         var scheduledAt = _deadlines.TryGetValue(code, out var deadline) ? (DateTimeOffset?)deadline : null;
         var actionDeadline = state.Phase == GamePhase.Scoring ? null : scheduledAt;
@@ -1185,6 +1212,7 @@ public sealed class RoomManager
                     _dropReveals.Remove(code);
                     _deadlines.Remove(code);
                     _rooms.Remove(code);
+                    _turnSeconds.Remove(code);
                     _roomVersions.Remove(code);
                     _abandonedSince.Remove(code);
                     _trickWinners.Remove(code);
@@ -1215,6 +1243,7 @@ public sealed class RoomManager
             if (players.Count == 0)
             {
                 _rooms.Remove(code);
+                _turnSeconds.Remove(code);
                 _roomVersions.Remove(code);
                 _abandonedSince.Remove(code);
                 return (code, null);
@@ -1500,7 +1529,8 @@ public sealed class RoomManager
             publicPlayers,
             CanStart: players.Count == 4 &&
               players.All(p => p.IsConnected) &&
-              !_games.ContainsKey(code));
+              !_games.ContainsKey(code))
+        { TurnSeconds = TurnSecondsFor(code) };
     }
 
     private static Card ParseCard(CardPlayRequest request)

@@ -26,6 +26,8 @@ import CutDeckPanel from "./CutDeckPanel";
 import OpponentHand from "./OpponentHand";
 import DealAnimation from "./DealAnimation";
 import TrickCollection from "./TrickCollection";
+import { playCardSound, startTitleAlert, vibrate } from "../services/sound";
+import { updateSettings, useSettings } from "../services/settings";
 import { handLayout } from "../services/handLayout";
 import { CUT_DURATION, DEAL_REVEAL_LEAD, FLIGHT_DURATION, planDeal } from "../services/dealing";
 import type { CutOrigin, DealBatch } from "../services/dealing";
@@ -174,6 +176,10 @@ function CenterTrick({
     );
 }
 
+function shownTrickPlays(plays: TrickSnapshot["plays"] | undefined, pendingCard: CardDto | null, seat: string) {
+    return [...(plays ?? []), ...(pendingCard ? [{ seat, card: pendingCard }] : [])];
+}
+
 export default function GameTable({
     state,
     callouts = [],
@@ -252,7 +258,7 @@ export default function GameTable({
     const speech = (seat: string) => callouts.filter(call =>
         call.roomCode === state.room.code && call.seat === seat && (call.version ?? 0) <= state.version);
 
-    const [ascending, setAscending] = useState(false);
+    const { ascending } = useSettings();
     const [declarationCard, setDeclarationCard] = useState<CardDto | null>(null);
     const [declarationAccepted, setDeclarationAccepted] = useState(false);
     const [collectingTrick, setCollectingTrick] = useState<{ id: number; trick: TrickSnapshot; final: boolean } | null>(null);
@@ -300,6 +306,27 @@ export default function GameTable({
         setCollectingTrick(completedCount > previousCompletedCount && trick?.winnerSeat && !state.dropReveal
             ? { id: completedCount, trick, final: scoring } : null);
     }
+
+    // One card sound per card that lands on the table; bulk changes (rejoin, revealed drop) stay silent.
+    const playedCount = new Set([
+        ...state.completedTricks.flatMap(trick => trick.plays),
+        ...(shownTrickPlays(state.currentTrick?.plays, pendingCard, state.yourSeat))
+    ].map(play => keyOf(play.card))).size;
+    const playedCountRef = useRef<number | null>(null);
+    useEffect(() => {
+        const previous = playedCountRef.current;
+        playedCountRef.current = playedCount;
+        if (previous !== null && playedCount > previous && playedCount - previous <= 2) playCardSound();
+    }, [playedCount]);
+
+    // Nudge the player when a decision is theirs: vibrate, and flash the tab title while it is hidden.
+    const yourDecision = yourTurn && !state.dropReveal &&
+        (cutting || (bidding && !automaticPass) || canChooseCard);
+    useEffect(() => {
+        if (!yourDecision) return;
+        vibrate(120);
+        return startTitleAlert();
+    }, [yourDecision]);
 
     const [nextDealSeconds, setNextDealSeconds] = useState(5);
     const nextDealAt = game.nextDealAtUtc;
@@ -440,7 +467,7 @@ export default function GameTable({
                     <div className="relative z-10 flex justify-center pb-2 sm:pb-1">
                         <div className="relative">
                             <Player seat={positions.bottom} state={state} callout={speech(positions.bottom)} bubblePosition="above" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0} />
-                            {!cutting && <button type="button" disabled={!!dealBatch} onClick={() => setAscending(value => !value)}
+                            {!cutting && <button type="button" disabled={!!dealBatch} onClick={() => updateSettings({ ascending: !ascending })}
                                 aria-label={ascending ? "Подреди в низходящ ред" : "Подреди във възходящ ред"}
                                 className="absolute left-full top-1/2 ml-2 mt-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border border-[#f5d99c] bg-[#e5be78] text-[#17241d] shadow-md hover:bg-[#f5d99c] active:bg-[#d6ad62] disabled:cursor-default disabled:opacity-60">
                                 <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 ${ascending ? "scale-y-[-1]" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

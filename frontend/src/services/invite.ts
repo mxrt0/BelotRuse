@@ -1,0 +1,18 @@
+const codePattern = /^[A-HJ-NP-Z2-9]{6}$/;
+
+// The route part of a hash such as "#/belote?room=ABC123" → "#/belote".
+export function hashRoute(hash: string): string {
+    return hash.split("?")[0];
+}
+
+// A valid room code from an invite hash, or null.
+export function inviteCode(hash: string): string | null {
+    const query = hash.split("?")[1];
+    if (!query) return null;
+    const code = new URLSearchParams(query).get("room")?.trim().toUpperCase() ?? "";
+    return codePattern.test(code) ? code : null;
+}
+
+export function inviteLink(code: string, location: Pick<Location, "origin" | "pathname">): string {
+    return `${location.origin}${location.pathname}#/belote?room=${encodeURIComponent(code)}`;
+}

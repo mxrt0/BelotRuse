@@ -14,10 +14,12 @@ export default function ActionTimer({ game }: { game: GameSnapshot }) {
     if (!game.actionDeadlineUtc || remaining > game.actionDurationSeconds * 1000) return null;
     const seconds = Math.ceil(remaining / 1000);
     const percent = Math.min(100, remaining / (game.actionDurationSeconds * 1000) * 100);
+    // Warn for the last five seconds, or the last third of a short turn.
+    const warning = seconds <= Math.min(5, Math.ceil(game.actionDurationSeconds / 3));
     return (
         <div role="timer" aria-live="off" aria-label={`${seconds} секунди остават`} className="mt-1.5 w-full min-w-10">
             <div className="h-1.5 overflow-hidden rounded-sm bg-black/35">
-                <div className={`h-full transition-[width] duration-100 ease-linear motion-reduce:transition-none ${seconds <= 5 ? "bg-rose-400" : "bg-[#e5be78]"}`} style={{ width: `${percent}%` }} />
+                <div className={`h-full transition-[width] duration-100 ease-linear motion-reduce:transition-none ${warning ? "bg-rose-400" : "bg-[#e5be78]"}`} style={{ width: `${percent}%` }} />
             </div>
         </div>
     );

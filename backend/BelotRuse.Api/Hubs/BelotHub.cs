@@ -105,6 +105,15 @@ public sealed class BelotHub : Hub
         await PublishRoomChanged(room.Code);
     }
 
+    public async Task SetTurnTimer(int seconds)
+    {
+        RoomSnapshot room;
+        try { room = _rooms.SetTurnTimer(Context.ConnectionId, seconds); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
     public async Task FillWithBots()
     {
         RoomSnapshot room;

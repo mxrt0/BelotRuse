@@ -4,12 +4,14 @@ import GameDashboard from "./components/GameDashboard";
 import PokerApp from "./PokerApp";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
+import { hashRoute } from "./services/invite";
 
 type GameRoute = "dashboard" | "belote" | "poker";
 
 function currentRoute(): GameRoute {
-    if (window.location.hash === "#/belote") return "belote";
-    if (window.location.hash === "#/poker") return "poker";
+    const route = hashRoute(window.location.hash);
+    if (route === "#/belote") return "belote";
+    if (route === "#/poker") return "poker";
     return "dashboard";
 }
 
