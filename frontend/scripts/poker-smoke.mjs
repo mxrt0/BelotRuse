@@ -127,17 +127,15 @@ try {
     const botChips = botState.startingChips * 6;
     let botMoves = 0;
     const botDeadline = performance.now() + 120000;
+    // Poll gently: the hub allows 240 calls a minute per connection.
     while (botState.handNumber === 1 && botState.phase !== "Complete" && performance.now() < botDeadline) {
         assert.ok(botState.players.filter(player => player.seat !== botState.yourSeat).every(player =>
             player.cards.length === 0 || ["Results", "Complete"].includes(botState.phase)));
-        if (botState.actorSeat === botState.yourSeat) await botHost.invoke("Act", botState.toCall ? "Call" : "Check", 0);
-        else {
-            const actor = botState.actorSeat;
-            await delay(200);
-            const next = await botHost.invoke("SyncRoom");
-            if (actor !== null && next.actorSeat !== actor) botMoves++;
-        }
+        const actor = botState.actorSeat;
+        if (actor === botState.yourSeat) await botHost.invoke("Act", botState.toCall ? "Call" : "Check", 0);
+        else await delay(600);
         botState = await botHost.invoke("SyncRoom");
+        if (actor !== null && actor !== botState.yourSeat && botState.actorSeat !== actor) botMoves++;
     }
     assert.ok(botMoves > 0, "Bots never acted.");
     assert.ok(botState.handNumber >= 2 || botState.phase === "Complete", "The bot hand did not finish.");
