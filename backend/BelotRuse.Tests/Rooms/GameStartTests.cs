@@ -129,16 +129,15 @@ public sealed class GameStartTests
     }
 
     [Test]
-    public void ActiveGameIsClosedWhenPlayerLeaves()
+    public void ActiveGameContinuesWithABotWhenPlayerLeaves()
     {
         _manager.StartGameAfterCut("conn-1");
+        var seat = _manager.GetMyGame("conn-2").YourSeat;
 
         var result = _manager.LeaveRoom("conn-2");
 
         Assert.That(result, Is.Not.Null);
-        Assert.That(result!.Value.Snapshot, Is.Null);
-
-        Assert.Throws<InvalidOperationException>(() =>
-            _manager.GetMyGame("conn-1"));
+        Assert.That(result!.Value.Snapshot!.Players.Single(player => player.Seat == seat).IsBot, Is.True);
+        Assert.That(_manager.GetMyGame("conn-1").Phase, Is.EqualTo("Bidding"));
     }
 }
