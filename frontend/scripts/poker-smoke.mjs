@@ -109,7 +109,45 @@ try {
     await removed.start();
     await assert.rejects(() => removed.invoke("RejoinRoom", lobby.snapshot.code, offlineSession.token), /Invalid poker session/);
     await lobbyHost.invoke("LeaveRoom");
-    console.log("Passed six-player poker rooms, chip settings, private cards, session takeover, host refresh, all betting streets, showdown, automatic next hand, all-ins, chip conservation, and disconnected lobby-seat recovery.");
+
+    // One human plays a full hand against bots driven by the server timer.
+    const botHost = client();
+    await botHost.start();
+    const botRoom = await botHost.invoke("CreateRoom", "Bot table host");
+    await botHost.invoke("SetBot", 3, true);
+    assert.equal((await botHost.invoke("SyncRoom")).players.find(player => player.seat === 3)?.isBot, true);
+    await botHost.invoke("SetBot", 3, false);
+    assert.equal((await botHost.invoke("SyncRoom")).players.length, 1);
+    await botHost.invoke("FillWithBots");
+    let botState = await botHost.invoke("SyncRoom");
+    assert.equal(botState.players.length, 6);
+    assert.equal(botState.players.filter(player => player.isBot).length, 5);
+    await botHost.invoke("StartGame");
+    botState = await botHost.invoke("SyncRoom");
+    const botChips = botState.startingChips * 6;
+    let botMoves = 0;
+    const botDeadline = performance.now() + 120000;
+    while (botState.handNumber === 1 && botState.phase !== "Complete" && performance.now() < botDeadline) {
+        assert.ok(botState.players.filter(player => player.seat !== botState.yourSeat).every(player =>
+            player.cards.length === 0 || ["Results", "Complete"].includes(botState.phase)));
+        if (botState.actorSeat === botState.yourSeat) await botHost.invoke("Act", botState.toCall ? "Call" : "Check", 0);
+        else {
+            const actor = botState.actorSeat;
+            await delay(200);
+            const next = await botHost.invoke("SyncRoom");
+            if (actor !== null && next.actorSeat !== actor) botMoves++;
+        }
+        botState = await botHost.invoke("SyncRoom");
+    }
+    assert.ok(botMoves > 0, "Bots never acted.");
+    assert.ok(botState.handNumber >= 2 || botState.phase === "Complete", "The bot hand did not finish.");
+    assert.equal(botState.players.reduce((sum, player) => sum + player.chips, 0) +
+        (["Results", "Complete"].includes(botState.phase) ? 0 : botState.pot), botChips);
+    await botHost.invoke("LeaveRoom");
+    const afterBots = client();
+    await afterBots.start();
+    await assert.rejects(() => afterBots.invoke("RejoinRoom", botRoom.snapshot.code, botRoom.token), /Poker room not found/);
+    console.log("Passed six-player poker rooms, chip settings, private cards, session takeover, host refresh, all betting streets, showdown, automatic next hand, all-ins, chip conservation, disconnected lobby-seat recovery, and a full hand against bots that closes the room when only bots remain.");
 } finally {
     await Promise.allSettled(connections.map(hub => hub.stop()));
 }
