@@ -30,6 +30,7 @@ const errors: Record<string, string> = {
     "It is not your turn to cut the deck.": "Не е ваш ред да цепите.",
     "Your action time has expired.": "Времето за хода изтече.",
     "The game has already started.": "Играта вече е започнала.",
+    "This game has already started.": "Играта вече е започнала и няма свободно място.",
     "Only the host can start the game.": "Само домакинът може да започне играта."
 };
 

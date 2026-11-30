@@ -131,10 +131,21 @@ public sealed class RoomManager
                 throw new InvalidOperationException(
                     "Room not found.");
             }
-            if (_games.ContainsKey(code))
+            if (_games.TryGetValue(code, out var game))
             {
-                throw new InvalidOperationException(
-                    "This game has already started.");
+                // A game in progress can only be joined by taking over a bot's seat.
+                var botIndex = players.FindIndex(player => player.IsBot);
+                if (botIndex < 0)
+                    throw new InvalidOperationException("This game has already started.");
+
+                var seat = players[botIndex].Seat;
+                players[botIndex] = new RoomPlayer(connectionId, displayName, seat, IsHost: false,
+                    ReconnectToken: GenerateReconnectToken());
+                RescheduleCurrentTurn(code, game, seat, nowBot: false);
+                _connectionRooms.Add(connectionId, code);
+                _abandonedSince.Remove(code);
+                IncrementVersion(code);
+                return GetSnapshotInternal(code);
             }
 
             if (players.Count >= MaxPlayers)
@@ -361,6 +372,22 @@ public sealed class RoomManager
         else _deadlines.Remove(code);
     }
 
+    // When a seat switches between a human and a bot on its own turn, keep the elapsed time
+    // but swap the remaining allowance for the new occupant's.
+    private void RescheduleCurrentTurn(string code, GameState state, PlayerSeat seat, bool nowBot)
+    {
+        if (state.CurrentPlayerSeat != seat ||
+            state.Phase is not (GamePhase.Cutting or GamePhase.Bidding or GamePhase.Playing) ||
+            !_deadlines.TryGetValue(code, out var deadline))
+            return;
+
+        var human = GetActionDurationSeconds(state);
+        var bot = GetActionDurationSeconds(state, isBot: true);
+        var adjusted = deadline.AddSeconds(nowBot ? bot - human : human - bot);
+        var now = _time.GetUtcNow();
+        _deadlines[code] = adjusted < now ? now : adjusted;
+    }
+
     private void EnsureActionOnTime(string code)
     {
         if (_deadlines.TryGetValue(code, out var deadline) && _time.GetUtcNow() >= deadline)
@@ -412,17 +439,19 @@ public sealed class RoomManager
                 if (player.IsBot && _abandonedSince.ContainsKey(code)) continue;
                 PlayerCallout? callout = null;
                 var additionalCallouts = new List<PlayerCallout>();
+                // Bots, and humans who have dropped off, get the bot's judgment rather than a blind default.
+                var automatic = player.IsBot || !player.IsConnected;
                 switch (state.Phase)
                 {
                     case GamePhase.Cutting:
                         CutDeckLocked(code, state, player.Seat, RandomNumberGenerator.GetInt32(1, 32));
                         break;
                     case GamePhase.Bidding:
-                        var bid = player.IsBot ? ChooseBotBid(state, player.Seat) : new BidRequest("Pass");
+                        var bid = automatic ? ChooseBotBid(state, player.Seat) : new BidRequest("Pass");
                         callout = SubmitBidLocked(code, state, player, bid).Callout;
                         break;
                     case GamePhase.Playing:
-                        var request = player.IsBot ? ChooseBotPlay(state, player.Seat) : DefaultTimeoutPlay(state, player.Seat);
+                        var request = automatic ? ChooseBotPlay(state, player.Seat) : DefaultTimeoutPlay(state, player.Seat);
                         var played = SubmitCardLocked(code, state, player, request);
                         foreach (var declaration in played.Announcements)
                             additionalCallouts.Add(new PlayerCallout(code, declaration.Seat, declaration.Kind,
@@ -1142,23 +1171,39 @@ public sealed class RoomManager
 
             var players = _rooms[code];
 
-            if (_games.Remove(code))
+            if (_games.TryGetValue(code, out var game))
             {
-                _scoreboards.Remove(code);
-                _lastDealScores.Remove(code);
-                _dropReveals.Remove(code);
-                _deadlines.Remove(code);
-                // Temporary policy: closing any seat closes an active game.
-                foreach (var player in players)
+                var leaverIndex = players.FindIndex(player => player.ConnectionId == connectionId);
+                var leaver = players[leaverIndex];
+
+                // The last human closes the game; otherwise a bot keeps the seat and the match going.
+                if (players.Count(player => !player.IsBot) <= 1)
                 {
-                    _connectionRooms.Remove(player.ConnectionId);
+                    _games.Remove(code);
+                    _scoreboards.Remove(code);
+                    _lastDealScores.Remove(code);
+                    _dropReveals.Remove(code);
+                    _deadlines.Remove(code);
+                    _rooms.Remove(code);
+                    _roomVersions.Remove(code);
+                    _abandonedSince.Remove(code);
+                    _trickWinners.Remove(code);
+                    return (code, null);
                 }
 
-                _rooms.Remove(code);
-                _roomVersions.Remove(code);
-                _abandonedSince.Remove(code);
-                _trickWinners.Remove(code);
-                return (code, null);
+                players[leaverIndex] = CreateBot(leaver.Seat);
+                RescheduleCurrentTurn(code, game, leaver.Seat, nowBot: true);
+                if (players.Where(player => !player.IsBot).All(player => !player.IsConnected))
+                    _abandonedSince.TryAdd(code, _time.GetUtcNow());
+                if (leaver.IsHost)
+                {
+                    var hostIndex = players.FindIndex(player => !player.IsBot && player.IsConnected);
+                    if (hostIndex < 0) hostIndex = players.FindIndex(player => !player.IsBot);
+                    players[hostIndex] = players[hostIndex] with { IsHost = true };
+                }
+
+                IncrementVersion(code);
+                return (code, GetSnapshotInternal(code));
             }
 
             players.RemoveAll(player =>

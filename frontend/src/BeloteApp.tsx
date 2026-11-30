@@ -752,8 +752,8 @@ return (
                                 disabled={
                                     busy || status !== "connected"
                                 }
-                                aria-label="Напусни стаята"
-                                title="Напусни стаята"
+                                aria-label={game ? "Напусни играта (бот ще заеме мястото ви)" : "Напусни стаята"}
+                                title={game ? "Напусни играта (бот ще заеме мястото ви)" : "Напусни стаята"}
                                 className={`cursor-pointer rounded-lg text-red-300 transition hover:bg-red-950/80 disabled:cursor-not-allowed disabled:opacity-50 ${game ? "flex size-9 items-center justify-center" : "flex-1 border border-red-900/50 bg-red-950/40 px-5 py-3 text-sm font-semibold sm:flex-none"}`}
                             >
                                 {game ? <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg> : "Напусни стаята"}
