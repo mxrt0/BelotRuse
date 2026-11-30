@@ -16,6 +16,7 @@ export interface PokerPlayer {
     handName: string | null;
     bestHand: CardDto[];
     combinationCards: CardDto[];
+    isBot: boolean;
 }
 
 export interface PokerSnapshot {

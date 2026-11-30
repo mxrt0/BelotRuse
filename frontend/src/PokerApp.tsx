@@ -181,18 +181,34 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                     {state.phase === "Lobby" ? (
                         <section className="mx-auto max-w-lg rounded-2xl border border-[#466052] bg-[#15251f] p-5 sm:p-7">
                             <div className="mb-5 flex items-center justify-between"><h1 className="text-2xl font-semibold">Poker</h1><span className="text-sm text-[#b5c2b9]">{state.players.length}/6</span></div>
-                            <ul className="mb-6 grid gap-2">
-                                {state.players.map(player => <li key={player.seat} className="flex items-center justify-between gap-2 rounded-lg bg-[#0b1812] px-3 py-2.5">
-                                    <span className="truncate">{player.name}</span>
-                                    <span className="flex shrink-0 items-center gap-2 text-xs text-[#b5c2b9]">
-                                        {!player.connected ? "Offline" : player.isHost ? "Host" : player.seat === state.yourSeat ? "You" : ""}
-                                        {host && !player.connected && <button type="button" disabled={disabled}
-                                            aria-label={`Remove seat for ${player.name}`}
-                                            onClick={() => void run(async () => { await connection.current!.invoke("RemovePlayer", player.seat); })}
-                                            className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-red-300 hover:bg-red-950/50 disabled:opacity-40">×</button>}
-                                    </span>
-                                </li>)}
+                            <ul className={`${host ? "mb-3" : "mb-6"} grid gap-2`}>
+                                {Array.from({ length: 6 }, (_, seat) => {
+                                    const player = state.players.find(candidate => candidate.seat === seat);
+                                    if (!player && !host) return null;
+                                    return <li key={seat} className={`flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 py-1.5 ${player ? "bg-[#0b1812]" : "border border-dashed border-[#29463b]"}`}>
+                                        <span className={`truncate ${player ? "" : "text-sm text-[#b5c2b9]"}`}>{player?.name ?? "Empty seat"}</span>
+                                        <span className="flex shrink-0 items-center gap-2 text-xs text-[#b5c2b9]">
+                                            {player && (!player.connected ? "Offline" : player.isHost ? "Host" : player.seat === state.yourSeat ? "You" : player.isBot ? "Bot" : "")}
+                                            {host && player && !player.connected && <button type="button" disabled={disabled}
+                                                aria-label={`Remove seat for ${player.name}`}
+                                                onClick={() => void run(async () => { await connection.current!.invoke("RemovePlayer", player.seat); })}
+                                                className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-red-300 hover:bg-red-950/50 disabled:opacity-40">×</button>}
+                                            {host && (!player || player.isBot) && <button type="button" disabled={disabled}
+                                                aria-label={player ? `Remove ${player.name}` : `Add a bot to seat ${seat + 1}`}
+                                                onClick={() => void run(async () => { await connection.current!.invoke("SetBot", seat, !player); })}
+                                                className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-40">
+                                                {player ? "Remove bot" : "Add bot"}
+                                            </button>}
+                                        </span>
+                                    </li>;
+                                })}
                             </ul>
+                            {host && <p className="mb-3 text-center text-xs text-[#b5c2b9]">Bots can take any empty seat.</p>}
+                            {host && state.players.length < 6 && <button type="button" disabled={disabled}
+                                onClick={() => void run(async () => { await connection.current!.invoke("FillWithBots"); })}
+                                className="mb-6 min-h-11 w-full cursor-pointer rounded-xl border border-[#e5be78]/50 px-4 py-2 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-40">
+                                Fill with bots
+                            </button>}
                             <div className="grid grid-cols-2 gap-3">
                                 <label className="text-sm text-[#b5c2b9]">Starting chips
                                     <input type="number" min={100} max={1000000} disabled={!host || disabled}

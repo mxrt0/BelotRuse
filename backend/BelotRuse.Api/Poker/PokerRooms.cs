@@ -11,6 +11,7 @@ public sealed record PokerPlayerView(int Seat, string Name, bool IsHost, bool Co
 {
     public IReadOnlyList<PokerCardView> BestHand { get; init; } = [];
     public IReadOnlyList<PokerCardView> CombinationCards { get; init; } = [];
+    public bool IsBot { get; init; }
 }
 public sealed record PokerSnapshot(long Version, string Code, int YourSeat, string Phase,
     int StartingChips, int SmallBlind, int BigBlind, IReadOnlyList<PokerPlayerView> Players,
@@ -33,6 +34,7 @@ internal sealed class PokerMember(int seat, string name, string connectionId)
     public bool Connected { get; set; } = true;
     public bool Left { get; set; }
     public DateTimeOffset? DisconnectedAt { get; set; }
+    public bool IsBot { get; init; }
 }
 
 internal sealed class PokerRoom(string code)
@@ -57,6 +59,9 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private readonly Dictionary<string, PokerRoom> _connections = [];
     private static readonly string[] Ranks = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
     private static readonly string[] Suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
+    private static readonly string[] BotNames = ["Bot Ace", "Bot King", "Bot Queen", "Bot Jack", "Bot Ten", "Bot Nine"];
+    private const double BotTurnSeconds = 1.1;
+    private readonly PokerBot _bot = new();
 
     public PokerSession Create(string connection, string name)
     {
@@ -85,7 +90,12 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             if (!_rooms.TryGetValue(code?.Trim().ToUpperInvariant() ?? "", out var room))
                 throw new InvalidOperationException("Poker room not found.");
             if (room.Game is not null) throw new InvalidOperationException("The game has already started.");
-            if (room.Members.Count >= 6) throw new InvalidOperationException("The room is full.");
+            if (room.Members.Count >= 6)
+            {
+                var bot = room.Members.FirstOrDefault(member => member.IsBot)
+                    ?? throw new InvalidOperationException("The room is full.");
+                room.Members.Remove(bot);
+            }
             var seat = Enumerable.Range(0, 6).First(seat => room.Members.All(member => member.Seat != seat));
             var player = new PokerMember(seat, name, connection);
             room.Members.Add(player);
@@ -102,7 +112,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             EnsureUnseated(connection);
             if (!_rooms.TryGetValue(code ?? "", out var room))
                 throw new InvalidOperationException("Poker room not found.");
-            var member = room.Members.SingleOrDefault(member => !member.Left && member.Token == token);
+            var member = room.Members.SingleOrDefault(member => !member.IsBot && !member.Left && member.Token == token);
             if (member is null) throw new InvalidOperationException("Invalid poker session.");
             _connections.Remove(member.ConnectionId);
             member.ConnectionId = connection;
@@ -173,6 +183,33 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         }
     }
 
+    public string SetBot(string connection, int seat, bool enabled)
+    {
+        if (seat is < 0 or > 5) throw new ArgumentException("Invalid seat.", nameof(seat));
+        lock (_lock)
+        {
+            var room = BotLobby(connection);
+            var occupant = room.Members.SingleOrDefault(member => member.Seat == seat);
+            if (occupant is { IsBot: false }) throw new InvalidOperationException("That seat is taken by a player.");
+            if (enabled && occupant is null) room.Members.Add(CreateBot(seat));
+            if (!enabled && occupant is not null) room.Members.Remove(occupant);
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public string FillWithBots(string connection)
+    {
+        lock (_lock)
+        {
+            var room = BotLobby(connection);
+            for (var seat = 0; seat < 6; seat++)
+                if (room.Members.All(member => member.Seat != seat)) room.Members.Add(CreateBot(seat));
+            Changed(room);
+            return room.Code;
+        }
+    }
+
     public string Act(string connection, string action, int amount)
     {
         lock (_lock)
@@ -222,9 +259,10 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             }
             if (leave && room.Game is null) room.Members.Remove(member);
             if (leave && room.HostSeat == member.Seat)
-                room.HostSeat = room.Members.FirstOrDefault(other => other.Connected && !other.Left)?.Seat
-                    ?? room.Members.FirstOrDefault(other => !other.Left)?.Seat ?? -1;
-            if (room.Members.All(other => other.Left)) _rooms.Remove(room.Code);
+                room.HostSeat = room.Members.FirstOrDefault(other => !other.IsBot && other.Connected && !other.Left)?.Seat
+                    ?? room.Members.FirstOrDefault(other => !other.IsBot && !other.Left)?.Seat ?? -1;
+            // Bots never keep a room alive on their own.
+            if (room.Members.All(other => other.IsBot || other.Left)) _rooms.Remove(room.Code);
             Changed(room);
             return room.Code;
         }
@@ -238,7 +276,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             var now = time.GetUtcNow();
             foreach (var room in _rooms.Values.ToArray())
             {
-                if (room.Members.All(member => !member.Connected) &&
+                var humansAway = room.Members.All(member => member.IsBot || !member.Connected);
+                if (humansAway &&
                     now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
                 {
                     _rooms.Remove(room.Code);
@@ -247,7 +286,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 var host = room.Members.SingleOrDefault(member => member.Seat == room.HostSeat);
                 if (host?.DisconnectedAt is { } disconnectedAt && now - disconnectedAt >= TimeSpan.FromSeconds(30))
                 {
-                    var replacement = room.Members.FirstOrDefault(member => member.Connected && !member.Left);
+                    var replacement = room.Members.FirstOrDefault(member => !member.IsBot && member.Connected && !member.Left);
                     if (replacement is not null)
                     {
                         room.HostSeat = replacement.Seat;
@@ -257,7 +296,16 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 }
                 if (room.Deadline is not { } deadline || now < deadline || room.Game is not { } game) continue;
                 if (game.IsBetting && game.ActorSeat is { } seat)
-                    game.Act(seat, game.ToCall(seat) == 0 ? "Check" : "Fold");
+                {
+                    if (IsBot(room, seat))
+                    {
+                        // Bots wait while every human is offline, like Belote bots in an abandoned room.
+                        if (humansAway) continue;
+                        var decision = _bot.Decide(PokerBotObservation.From(game, seat));
+                        game.Act(seat, decision.Action, decision.Amount);
+                    }
+                    else game.Act(seat, game.ToCall(seat) == 0 ? "Check" : "Fold");
+                }
                 else if (game.Phase == "Results")
                 {
                     game.RemoveDepartedPlayers(room.Members.Where(member => member.Left).Select(member => member.Seat));
@@ -275,7 +323,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     {
         lock (_lock)
             return _rooms.TryGetValue(code, out var room)
-                ? room.Members.Where(member => member.Connected).Select(member => (member.ConnectionId, Snapshot(room, member))).ToArray()
+                ? room.Members.Where(member => !member.IsBot && member.Connected).Select(member => (member.ConnectionId, Snapshot(room, member))).ToArray()
                 : [];
     }
 
@@ -299,8 +347,21 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         {
             "Results" => time.GetUtcNow().AddSeconds(6),
             "Complete" => null,
+            _ when room.Game?.ActorSeat is { } actor && IsBot(room, actor) => time.GetUtcNow().AddSeconds(BotTurnSeconds),
             _ => time.GetUtcNow().AddSeconds(30)
         };
+
+    private static bool IsBot(PokerRoom room, int seat) => room.Members.Any(member => member.Seat == seat && member.IsBot);
+    private PokerRoom BotLobby(string connection)
+    {
+        var room = Room(connection);
+        if (Member(room, connection).Seat != room.HostSeat)
+            throw new InvalidOperationException("Only the host can add or remove bots.");
+        if (room.Game is not null) throw new InvalidOperationException("Bots are chosen before the game starts.");
+        return room;
+    }
+    private static PokerMember CreateBot(int seat) =>
+        new(seat, BotNames[seat], $"bot-{Guid.NewGuid():N}") { IsBot = true };
 
     private void Changed(PokerRoom room) { room.Version++; room.LastActive = time.GetUtcNow(); }
     private PokerRoom Room(string connection) => _connections.TryGetValue(connection, out var room) ? room
@@ -337,7 +398,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 player?.LastAction ?? "", player?.Won ?? 0, cardsVisible ? player?.HandName : null)
             {
                 BestHand = cardsVisible ? player?.BestHand.Select(Card).ToArray() ?? [] : [],
-                CombinationCards = cardsVisible ? player?.CombinationCards.Select(Card).ToArray() ?? [] : []
+                CombinationCards = cardsVisible ? player?.CombinationCards.Select(Card).ToArray() ?? [] : [],
+                IsBot = member.IsBot
             };
         }).ToArray();
         return new PokerSnapshot(room.Version, room.Code, viewer.Seat, game?.Phase ?? "Lobby",
