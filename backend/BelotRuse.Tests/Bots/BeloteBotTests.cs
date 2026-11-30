@@ -31,6 +31,43 @@ public sealed class BeloteBotTests
     }
 
     [Test]
+    public void EasyBotsNeedAClearMarginToBidAndNeverDouble()
+    {
+        string[] contracts = Enum.GetNames<ContractType>();
+        Card[] fair = [C(Suit.Hearts, Rank.Jack), C(Suit.Hearts, Rank.Nine),
+            C(Suit.Hearts, Rank.Seven), C(Suit.Hearts, Rank.Eight), C(Suit.Clubs, Rank.Seven)];
+        Assert.That(_bot.ChooseBid(fair, PlayerSeat.North, null, null, ["Pass", "Bid"], contracts),
+            Is.EqualTo(BidAction.Bid(ContractType.Hearts)));
+        Assert.That(_bot.ChooseBid(fair, PlayerSeat.North, null, null, ["Pass", "Bid"], contracts, BotLevel.Easy),
+            Is.EqualTo(BidAction.Pass()));
+
+        Card[] monster = [C(Suit.Hearts, Rank.Jack), C(Suit.Hearts, Rank.Nine), C(Suit.Hearts, Rank.Ace),
+            C(Suit.Hearts, Rank.Ten), C(Suit.Hearts, Rank.King)];
+        Assert.That(_bot.ChooseBid(monster, PlayerSeat.North, null, null, ["Pass", "Bid"], contracts, BotLevel.Easy),
+            Is.EqualTo(BidAction.Bid(ContractType.Hearts)));
+
+        Card[] spades = monster.Select(card => C(Suit.Spades, card.Rank)).ToArray();
+        Assert.That(_bot.ChooseBid(spades, PlayerSeat.North, ContractType.Spades, PlayerSeat.West, ["Pass", "Contra"], []),
+            Is.EqualTo(BidAction.Contra()));
+        Assert.That(_bot.ChooseBid(spades, PlayerSeat.North, ContractType.Spades, PlayerSeat.West, ["Pass", "Contra"], [],
+            BotLevel.Easy), Is.EqualTo(BidAction.Pass()));
+    }
+
+    [Test]
+    public void EasyBotsPlayOnlyLegalCardsButVaryTheirChoices()
+    {
+        var game = CreateGame(ContractType.AllTrump, 99);
+        var legal = new PlayRules().GetLegalCards(game, PlayerSeat.North);
+        var view = new BotObservation(PlayerSeat.North, game.GetPlayer(PlayerSeat.North).Hand.ToArray(),
+            game.Players.ToDictionary(player => player.Seat, player => player.Hand.Count),
+            game.Contract!.Value, PlayerSeat.North, null, [], []);
+        var choices = Enumerable.Range(0, 60)
+            .Select(seed => _bot.ChooseCard(view, legal, seed, BotLevel.Easy)).ToArray();
+        Assert.That(choices, Is.All.Matches<Card>(card => legal.Contains(card)));
+        Assert.That(choices.Distinct().Count(), Is.GreaterThan(1));
+    }
+
+    [Test]
     public void PrefersNoTrumpWithAcesAndOnlyUsesAvailableBidActions()
     {
         Card[] aces = Enum.GetValues<Suit>().Select(suit => C(suit, Rank.Ace))

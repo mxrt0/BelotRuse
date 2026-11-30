@@ -478,7 +478,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         }
     };
 
-    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "FillWithBots" | "SetTurnTimer", ...args: unknown[]) => {
+    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer", ...args: unknown[]) => {
         if (busy || status !== "connected") return;
         setBusy(true);
         setError(null);
@@ -759,6 +759,9 @@ return (
                             Влез в стаята
                         </button>
                     </div>
+                    <a href="#/rules" className="mt-6 text-sm text-muted underline decoration-felt-700 underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
+                        Не си сигурен в правилата? Научи ги тук
+                    </a>
                 </section>
             ) : (
                 /* Room screen */
@@ -843,7 +846,8 @@ return (
         <LobbyTeams room={room} yourSeat={roomState!.yourSeat}
             busy={busy || status !== "connected"} isHost={isLobbyHost}
             onChooseSeat={seat => lobbyAction("ChooseSeat", seat)}
-            onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)} />
+            onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)}
+            onSetBotLevel={(seat, level) => lobbyAction("SetBotLevel", seat, level)} />
 
         {isLobbyHost && <p className="mt-3 text-center text-xs text-muted">Ботовете могат да заемат всяко свободно място.</p>}
 

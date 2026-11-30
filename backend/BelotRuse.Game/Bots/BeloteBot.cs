@@ -20,11 +20,17 @@ public sealed class BeloteBot
     private static readonly Card[] Deck = Enum.GetValues<Suit>()
         .SelectMany(suit => Enum.GetValues<Rank>().Select(rank => new Card(suit, rank))).ToArray();
 
+    // Easy bots need a stronger hand to call and never double.
+    private const double EasyBidMargin = 4;
+    private const double EasyRandomPlayChance = .4;
+
     public BidAction ChooseBid(IReadOnlyList<Card> hand, PlayerSeat seat, ContractType? highest,
-        PlayerSeat? highestBidder, IReadOnlyList<string> actions, IReadOnlyList<string> contracts)
+        PlayerSeat? highestBidder, IReadOnlyList<string> actions, IReadOnlyList<string> contracts,
+        BotLevel level = BotLevel.Normal)
     {
         var partnerCalled = highestBidder?.GetTeam() == seat.GetTeam();
-        if (highest is { } contract)
+        var margin = level == BotLevel.Easy ? EasyBidMargin : 0;
+        if (highest is { } contract && level == BotLevel.Normal)
         {
             var power = BidPower(hand, contract);
             if (actions.Contains("Recontra") && power >= Threshold(contract) + 3) return BidAction.Recontra();
@@ -33,7 +39,7 @@ public sealed class BeloteBot
         if (partnerCalled || !actions.Contains("Bid")) return BidAction.Pass();
         var bid = contracts.Select(Enum.Parse<ContractType>)
             .Select(contract => (Contract: contract, Margin: BidPower(hand, contract) - Threshold(contract)))
-            .Where(candidate => candidate.Margin >= 0)
+            .Where(candidate => candidate.Margin >= margin)
             .OrderByDescending(candidate => candidate.Margin).ThenByDescending(candidate => candidate.Contract)
             .ToArray();
         return bid.Length > 0 ? BidAction.Bid(bid[0].Contract) : BidAction.Pass();
@@ -100,11 +106,17 @@ public sealed class BeloteBot
         return best;
     }
 
-    public Card ChooseCard(BotObservation observation, IReadOnlyList<Card> legalCards, int? seed = null)
+    public Card ChooseCard(BotObservation observation, IReadOnlyList<Card> legalCards, int? seed = null,
+        BotLevel level = BotLevel.Normal)
     {
         if (legalCards.Count == 0) throw new ArgumentException("No legal bot move.", nameof(legalCards));
         if (legalCards.Count == 1) return legalCards[0];
         var random = new Random(seed ?? Random.Shared.Next());
+        // Easy bots skip the look-ahead: a quick rule of thumb, or now and then any legal card.
+        if (level == BotLevel.Easy)
+            return random.NextDouble() < EasyRandomPlayChance
+                ? legalCards[random.Next(legalCards.Count)]
+                : PolicyForVisibleCards(observation, legalCards);
         var totals = new double[legalCards.Count];
         var samples = 0;
         for (var trial = 0; trial < 24; trial++)

@@ -5,13 +5,16 @@ const teams = [
     { label: "Отбор 2", seats: ["West", "East"] }
 ];
 
-export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot }: {
+const levelNames: Record<string, string> = { Easy: "Лесен", Normal: "Нормален" };
+
+export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onSetBotLevel }: {
     room: RoomSnapshot;
     yourSeat: string;
     busy: boolean;
     isHost: boolean;
     onChooseSeat: (seat: string) => Promise<void>;
     onSetBot: (seat: string, enabled: boolean) => Promise<void>;
+    onSetBotLevel: (seat: string, level: "Easy" | "Normal") => Promise<void>;
 }) {
     return <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {teams.map(team => <section key={team.label} aria-label={team.label}
@@ -30,18 +33,32 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                                 <circle cx="24" cy="16" r="9" /><path d="M6 48v-5a18 18 0 0 1 36 0v5Z" />
                             </svg>
                             <span className="w-full truncate text-sm font-semibold">{player.displayName}</span>
-                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие" : player.isBot ? "Бот" : "Размени ↔"}</span>
+                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие" : player.isBot ? `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}` : "Размени ↔"}</span>
                         </> : <>
                             <span aria-hidden="true" className="text-3xl font-light text-muted">+</span>
                             <span className="text-xs font-semibold text-muted">Заеми място</span>
                         </>}
                     </button>
-                    {isHost && (!player || player.isBot) && <button type="button" disabled={busy}
-                        aria-label={player ? `Премахни ${player.displayName}` : `Добави бот в ${team.label.toLocaleLowerCase("bg-BG")}`}
-                        onClick={() => void onSetBot(seat, !player)}
+                    {isHost && !player && <button type="button" disabled={busy}
+                        aria-label={`Добави бот в ${team.label.toLocaleLowerCase("bg-BG")}`}
+                        onClick={() => void onSetBot(seat, true)}
                         className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
-                        {player ? "Премахни бота" : "Добави бот"}
+                        Добави бот
                     </button>}
+                    {isHost && player?.isBot && <div className="absolute inset-x-0 bottom-0 flex min-h-9 gap-1">
+                        <button type="button" disabled={busy}
+                            aria-label={`Трудност на ${player.displayName}: ${levelNames[player.botLevel ?? "Normal"]}. Смени`}
+                            onClick={() => void onSetBotLevel(seat, player.botLevel === "Easy" ? "Normal" : "Easy")}
+                            className={`flex-1 cursor-pointer rounded-lg px-1 text-xs font-semibold transition disabled:opacity-40 ${player.botLevel === "Easy" ? "bg-white/5 text-slate-300 hover:bg-white/10" : "bg-gold-500/15 text-gold-400 hover:bg-gold-500/25"}`}>
+                            {levelNames[player.botLevel ?? "Normal"]}
+                        </button>
+                        <button type="button" disabled={busy}
+                            aria-label={`Премахни ${player.displayName}`}
+                            onClick={() => void onSetBot(seat, false)}
+                            className="flex-1 cursor-pointer rounded-lg px-1 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+                            Премахни
+                        </button>
+                    </div>}
                     </div>;
                 })}
             </div>
