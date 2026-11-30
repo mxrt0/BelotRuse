@@ -114,6 +114,15 @@ public sealed class BelotHub : Hub
         await PublishRoomChanged(room.Code);
     }
 
+    public async Task SetBotLevel(string seat, string level)
+    {
+        RoomSnapshot room;
+        try { room = _rooms.SetBotLevel(Context.ConnectionId, seat, level); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
     public async Task FillWithBots()
     {
         RoomSnapshot room;

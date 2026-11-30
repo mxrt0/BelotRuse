@@ -7,6 +7,7 @@ public sealed record RoomPlayerInfo(
     bool IsConnected)
 {
     public bool IsBot { get; init; }
+    public string? BotLevel { get; init; }
 }
 
 public sealed record RoomSnapshot(

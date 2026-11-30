@@ -50,6 +50,53 @@ public sealed class BotRoomTests
     }
 
     [Test]
+    public void HostChoosesEachBotsDifficultyInTheLobby()
+    {
+        var manager = Manager(new Clock());
+        var room = manager.CreateRoom("host", "Host");
+        manager.JoinRoom("guest", room.Code, "Guest");
+        manager.FillWithBots("host");
+        var bot = manager.GetSnapshot(room.Code).Players.First(player => player.IsBot);
+        Assert.That(bot.BotLevel, Is.EqualTo("Normal"));
+        Assert.That(manager.GetSnapshot(room.Code).Players.Where(player => !player.IsBot)
+            .Select(player => player.BotLevel), Is.All.Null);
+
+        Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("guest", bot.Seat, "Easy"));
+        Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("host", bot.Seat, "Hard"));
+        Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("host", "North", "Easy"));
+        Assert.Throws<ArgumentException>(() => manager.SetBotLevel("host", "Nowhere", "Easy"));
+
+        var updated = manager.SetBotLevel("host", bot.Seat, "Easy");
+        Assert.That(updated.Players.Single(player => player.Seat == bot.Seat).BotLevel, Is.EqualTo("Easy"));
+        Assert.That(updated.Players.Count(player => player.BotLevel == "Easy"), Is.EqualTo(1));
+
+        manager.StartGame("host");
+        Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("host", bot.Seat, "Normal"));
+    }
+
+    [Test]
+    public void EasyBotsFinishADealWithLegalPlay()
+    {
+        var clock = new Clock();
+        var manager = Manager(clock);
+        var room = manager.CreateRoom("host", "Host");
+        manager.FillWithBots("host");
+        foreach (var seat in manager.GetSnapshot(room.Code).Players.Where(player => player.IsBot).Select(player => player.Seat))
+            manager.SetBotLevel("host", seat, "Easy");
+        manager.StartGame("host");
+        var steps = 0;
+        var snapshot = manager.SyncRoom("host");
+        while (snapshot.Game!.Phase != "Scoring" && steps++ < 200)
+        {
+            clock.Now = snapshot.Game.ActionDeadlineUtc!.Value;
+            manager.ProcessExpiredActions();
+            snapshot = manager.SyncRoom("host");
+        }
+        Assert.That(snapshot.Game!.Phase, Is.EqualTo("Scoring"));
+        Assert.That(snapshot.CompletedTricks.SelectMany(trick => trick.Plays).Select(play => play.Card).Distinct().Count(), Is.EqualTo(32));
+    }
+
+    [Test]
     public void SoloHostAndThreeBotsCanFinishAndStartAnotherDeal()
     {
         var clock = new Clock();

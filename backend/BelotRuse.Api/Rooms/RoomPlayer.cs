@@ -1,3 +1,4 @@
+using BelotRuse.Game.Bots;
 using BelotRuse.Game.Match;
 
 namespace BelotRuse.Api.Rooms;
@@ -11,5 +12,6 @@ public sealed record RoomPlayer(
     bool IsConnected = true)
 {
     public bool IsBot { get; init; }
+    public BotLevel BotLevel { get; init; } = BotLevel.Normal;
     public DateTimeOffset? LastReactionAt { get; init; }
 }

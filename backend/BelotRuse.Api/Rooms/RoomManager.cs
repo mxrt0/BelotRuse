@@ -231,6 +231,23 @@ public sealed class RoomManager
         }
     }
 
+    public RoomSnapshot SetBotLevel(string connectionId, string seat, string level)
+    {
+        if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
+            throw new ArgumentException("Невалидно място.", nameof(seat));
+        if (!Enum.TryParse<BotLevel>(level, out var botLevel) || !Enum.IsDefined(botLevel) || botLevel.ToString() != level)
+            throw new InvalidOperationException("Невалидна трудност.");
+        lock (_lock)
+        {
+            var (code, players) = BotLobby(connectionId);
+            var index = players.FindIndex(player => player.Seat == target && player.IsBot);
+            if (index < 0) throw new InvalidOperationException("На това място няма бот.");
+            players[index] = players[index] with { BotLevel = botLevel };
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
     public RoomSnapshot FillWithBots(string connectionId)
     {
         lock (_lock)
@@ -474,11 +491,11 @@ public sealed class RoomManager
                         CutDeckLocked(code, state, player.Seat, RandomNumberGenerator.GetInt32(1, 32));
                         break;
                     case GamePhase.Bidding:
-                        var bid = automatic ? ChooseBotBid(state, player.Seat) : new BidRequest("Pass");
+                        var bid = automatic ? ChooseBotBid(state, player.Seat, player.BotLevel) : new BidRequest("Pass");
                         callout = SubmitBidLocked(code, state, player, bid).Callout;
                         break;
                     case GamePhase.Playing:
-                        var request = automatic ? ChooseBotPlay(state, player.Seat) : DefaultTimeoutPlay(state, player.Seat);
+                        var request = automatic ? ChooseBotPlay(state, player.Seat, player.BotLevel) : DefaultTimeoutPlay(state, player.Seat);
                         var played = SubmitCardLocked(code, state, player, request);
                         foreach (var declaration in played.Announcements)
                             additionalCallouts.Add(new PlayerCallout(code, declaration.Seat, declaration.Kind,
@@ -500,11 +517,11 @@ public sealed class RoomManager
         }
     }
 
-    private BidRequest ChooseBotBid(GameState state, PlayerSeat seat)
+    private BidRequest ChooseBotBid(GameState state, PlayerSeat seat, BotLevel level)
     {
         var available = _biddingService.GetAvailableBids(state, seat);
         var choice = _bot.ChooseBid(state.GetPlayer(seat).Hand, seat, state.HighestBid,
-            state.HighestBidderSeat, available.Actions, available.Contracts);
+            state.HighestBidderSeat, available.Actions, available.Contracts, level);
         return new BidRequest(choice.Type.ToString(), choice.Contract?.ToString());
     }
 
@@ -514,13 +531,13 @@ public sealed class RoomManager
         return new CardPlayRequest(card.Suit.ToString(), card.Rank.ToString());
     }
 
-    private CardPlayRequest ChooseBotPlay(GameState state, PlayerSeat seat)
+    private CardPlayRequest ChooseBotPlay(GameState state, PlayerSeat seat, BotLevel level)
     {
         var view = new BotObservation(seat, state.GetPlayer(seat).Hand.ToArray(),
             state.Players.ToDictionary(player => player.Seat, player => player.Hand.Count),
             state.Contract!.Value, state.ContractOwnerSeat!.Value, state.CurrentTrick,
             state.CompletedTricks, state.AnnouncementClaims);
-        var card = _bot.ChooseCard(view, _trickService.GetLegalCards(state, seat));
+        var card = _bot.ChooseCard(view, _trickService.GetLegalCards(state, seat), level: level);
         var announcements = _bot.ChooseAnnouncements(_announcementService.GetAvailableAnnouncements(state, seat));
         var belote = _announcementService.CanDeclareBelote(state, seat, card);
         return new CardPlayRequest(card.Suit.ToString(), card.Rank.ToString(), belote,
@@ -1521,7 +1538,11 @@ public sealed class RoomManager
                 player.DisplayName,
                 player.Seat.ToString(),
                 player.IsHost,
-                player.IsConnected) { IsBot = player.IsBot })
+                player.IsConnected)
+            {
+                IsBot = player.IsBot,
+                BotLevel = player.IsBot ? player.BotLevel.ToString() : null
+            })
             .ToArray();
 
         return new RoomSnapshot(

@@ -478,7 +478,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         }
     };
 
-    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "FillWithBots" | "SetTurnTimer", ...args: unknown[]) => {
+    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer", ...args: unknown[]) => {
         if (busy || status !== "connected") return;
         setBusy(true);
         setError(null);
@@ -846,7 +846,8 @@ return (
         <LobbyTeams room={room} yourSeat={roomState!.yourSeat}
             busy={busy || status !== "connected"} isHost={isLobbyHost}
             onChooseSeat={seat => lobbyAction("ChooseSeat", seat)}
-            onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)} />
+            onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)}
+            onSetBotLevel={(seat, level) => lobbyAction("SetBotLevel", seat, level)} />
 
         {isLobbyHost && <p className="mt-3 text-center text-xs text-muted">Ботовете могат да заемат всяко свободно място.</p>}
 
