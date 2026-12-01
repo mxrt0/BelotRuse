@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { isAvatar, isColor } from "./appearance.ts";
 import type { AvatarId, ColorId } from "./appearance.ts";
+import { isCardBack, isFelt } from "./theme.ts";
+import type { CardBackId, FeltId } from "./theme.ts";
 
 export interface TableSettings {
     sound: boolean;
@@ -9,10 +11,12 @@ export interface TableSettings {
     // null until the player picks a look; the room then shows a seat default.
     avatar: AvatarId | null;
     color: ColorId | null;
+    felt: FeltId;
+    cardBack: CardBackId;
 }
 
 const storageKey = "belotruse.settings";
-const defaults: TableSettings = { sound: true, vibration: true, ascending: false, avatar: null, color: null };
+const defaults: TableSettings = { sound: true, vibration: true, ascending: false, avatar: null, color: null, felt: "green", cardBack: "blue" };
 const listeners = new Set<() => void>();
 
 export function parseSettings(raw: string | null): TableSettings {
@@ -25,7 +29,9 @@ export function parseSettings(raw: string | null): TableSettings {
         return {
             sound: pick("sound"), vibration: pick("vibration"), ascending: pick("ascending"),
             avatar: isAvatar(values.avatar) ? values.avatar : null,
-            color: isColor(values.color) ? values.color : null
+            color: isColor(values.color) ? values.color : null,
+            felt: isFelt(values.felt) ? values.felt : defaults.felt,
+            cardBack: isCardBack(values.cardBack) ? values.cardBack : defaults.cardBack
         };
     } catch {
         return defaults;

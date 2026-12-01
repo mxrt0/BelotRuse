@@ -72,7 +72,7 @@ export default function TableReactionMenu({ disabled, cutting, choosingBid, clea
                             setError(null);
                             setOpen(value => value === menu.id ? null : menu.id);
                         }}
-                        className="pointer-events-auto grid size-10 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#0b3026] text-[#f5d99c] shadow-md hover:bg-[#184838] aria-expanded:bg-[#214e3d] disabled:opacity-50">
+                        className="pointer-events-auto grid size-10 cursor-pointer place-items-center rounded-full border border-white/20 bg-[var(--felt-panel)] text-[#f5d99c] shadow-md hover:bg-[var(--felt-panel-hover)] aria-expanded:bg-[var(--felt-panel-active)] disabled:opacity-50">
                         <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                             {menu.id === "emoji"
                                 ? <><circle cx="12" cy="12" r="8.5" /><path d="M8 13.5a4.5 4.5 0 0 0 8 0M9 9h.01M15 9h.01" /></>
@@ -82,7 +82,7 @@ export default function TableReactionMenu({ disabled, cutting, choosingBid, clea
                 ))}
             </div>
             {visible && <div id={panelId} role="group" aria-label={open === "emoji" ? "Емотикони" : "Бързи реплики"}
-                className={`pointer-events-auto absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-xl border border-white/20 bg-[#102b23] p-1.5 text-[#fff9eb] shadow-xl sm:bottom-full sm:left-0 sm:mb-2 sm:translate-x-0 ${open === "chat" ? "sm:max-lg:mb-[172px] sm:max-lg:max-w-[min(27rem,calc(100vw-4rem))] lg:max-w-[17.5rem]" : "sm:max-w-none"} ${panelOffset}`}>
+                className={`pointer-events-auto absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-xl border border-white/20 bg-[var(--felt-menu)] p-1.5 text-[#fff9eb] shadow-xl sm:bottom-full sm:left-0 sm:mb-2 sm:translate-x-0 ${open === "chat" ? "sm:max-lg:mb-[172px] sm:max-lg:max-w-[min(27rem,calc(100vw-4rem))] lg:max-w-[17.5rem]" : "sm:max-w-none"} ${panelOffset}`}>
                 {open === "emoji" ? <div className="flex flex-wrap justify-center sm:gap-0.5">
                     {tableEmojis.map(reaction => (
                         <button key={reaction.id} type="button" aria-label={reaction.label} title={reaction.label}
