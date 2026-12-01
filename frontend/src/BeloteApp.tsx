@@ -31,7 +31,7 @@ import type { TableReaction } from "./services/callouts";
 import { localizedError } from "./services/localization";
 import { isSessionRejected, retryDelay } from "./services/connection";
 import { inviteCode, inviteLink } from "./services/invite";
-import { playBidSound, unlockAudio } from "./services/sound";
+import { playBidSound, preloadBidSounds, unlockAudio } from "./services/sound";
 import SettingsMenu from "./components/SettingsMenu";
 import ScoreSheet from "./components/ScoreSheet";
 import AvatarPicker from "./components/AvatarPicker";
@@ -102,6 +102,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
 
     // Browsers only allow audio after a tap or key press on the page.
     useEffect(() => {
+        preloadBidSounds();
         document.addEventListener("pointerdown", unlockAudio);
         document.addEventListener("keydown", unlockAudio);
         return () => {
@@ -263,7 +264,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         connection.on("PlayerCalled", (call: PlayerCallout) => {
             if (disposed || call.roomCode !== roomCodeRef.current) return;
             if (call.kind === "Bid" || call.kind === "Pass" || call.kind === "Contra" || call.kind === "Recontra")
-                playBidSound(call.kind);
+                playBidSound(call.kind, call.contract);
             const text = calloutText(call);
             if (!text) return;
             const id = crypto.randomUUID();
