@@ -6,6 +6,8 @@ export interface CardDto {
 export interface RoomPlayerInfo {
     isBot?: boolean;
     botLevel?: "Easy" | "Normal" | null;
+    avatar?: string;
+    color?: string;
     displayName: string;
     seat: string;
     isHost: boolean;

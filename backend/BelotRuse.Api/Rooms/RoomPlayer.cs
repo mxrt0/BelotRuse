@@ -14,4 +14,6 @@ public sealed record RoomPlayer(
     public bool IsBot { get; init; }
     public BotLevel BotLevel { get; init; } = BotLevel.Normal;
     public DateTimeOffset? LastReactionAt { get; init; }
+    public string? Avatar { get; init; }
+    public string? Color { get; init; }
 }

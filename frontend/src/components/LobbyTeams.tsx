@@ -1,4 +1,5 @@
 import type { RoomSnapshot } from "../types/game";
+import PlayerAvatar from "./PlayerAvatar";
 
 const teams = [
     { label: "Отбор 1", seats: ["North", "South"] },
@@ -7,7 +8,7 @@ const teams = [
 
 const levelNames: Record<string, string> = { Easy: "Лесен", Normal: "Нормален" };
 
-export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onSetBotLevel }: {
+export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onSetBotLevel, onEditAppearance }: {
     room: RoomSnapshot;
     yourSeat: string;
     busy: boolean;
@@ -15,6 +16,7 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
     onChooseSeat: (seat: string) => Promise<void>;
     onSetBot: (seat: string, enabled: boolean) => Promise<void>;
     onSetBotLevel: (seat: string, level: "Easy" | "Normal") => Promise<void>;
+    onEditAppearance: () => void;
 }) {
     return <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {teams.map(team => <section key={team.label} aria-label={team.label}
@@ -24,16 +26,14 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                 {team.seats.map(seat => {
                     const player = room.players.find(p => p.seat === seat);
                     const isYou = seat === yourSeat;
-                    return <div key={seat} className={isHost ? "relative pb-9" : ""}><button type="button" disabled={busy || isYou}
-                        aria-label={isYou ? `${player?.displayName}, вашето място` : player ? `Размени мястото си с ${player.displayName}` : `Заеми свободното място в ${team.label.toLocaleLowerCase("bg-BG")}`}
-                        onClick={() => void onChooseSeat(seat)}
-                        className={`flex min-h-32 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-2 py-3 text-center transition disabled:cursor-default ${isYou ? "border-gold-500/70 bg-gold-500/10" : "cursor-pointer border-felt-700 bg-felt-900 hover:border-gold-500/60 hover:bg-felt-800 disabled:opacity-50"}`}>
+                    return <div key={seat} className={isHost ? "relative pb-9" : ""}><button type="button" disabled={busy && !isYou}
+                        aria-label={isYou ? `${player?.displayName}, вашето място. Смени вида си` : player ? `Размени мястото си с ${player.displayName}` : `Заеми свободното място в ${team.label.toLocaleLowerCase("bg-BG")}`}
+                        onClick={() => isYou ? onEditAppearance() : void onChooseSeat(seat)}
+                        className={`flex min-h-32 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-2 py-3 text-center transition disabled:cursor-default ${isYou ? "cursor-pointer border-gold-500/70 bg-gold-500/10 hover:bg-gold-500/15" : "cursor-pointer border-felt-700 bg-felt-900 hover:border-gold-500/60 hover:bg-felt-800 disabled:opacity-50"}`}>
                         {player ? <>
-                            <svg aria-hidden="true" viewBox="0 0 48 48" className="size-10 rounded-md bg-[#315c50] text-[#c3d7cd]" fill="currentColor">
-                                <circle cx="24" cy="16" r="9" /><path d="M6 48v-5a18 18 0 0 1 36 0v5Z" />
-                            </svg>
+                            <span className="size-10"><PlayerAvatar avatar={player.avatar} color={player.color} /></span>
                             <span className="w-full truncate text-sm font-semibold">{player.displayName}</span>
-                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие" : player.isBot ? `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}` : "Размени ↔"}</span>
+                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие · смени вида" : player.isBot ? `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}` : "Размени ↔"}</span>
                         </> : <>
                             <span aria-hidden="true" className="text-3xl font-light text-muted">+</span>
                             <span className="text-xs font-semibold text-muted">Заеми място</span>

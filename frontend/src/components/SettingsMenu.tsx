@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { updateSettings, useSettings } from "../services/settings";
-import type { TableSettings } from "../services/settings";
 import { unlockAudio, playCardSound } from "../services/sound";
 
-const options: { key: keyof TableSettings; label: string; on: string; off: string }[] = [
+type Toggle = "sound" | "vibration" | "ascending";
+
+const options: { key: Toggle; label: string; on: string; off: string }[] = [
     { key: "sound", label: "Звуци", on: "Вкл.", off: "Изкл." },
     { key: "vibration", label: "Вибрация при ход", on: "Вкл.", off: "Изкл." },
     { key: "ascending", label: "Подреждане на картите", on: "Възходящо", off: "Низходящо" }
@@ -34,7 +35,7 @@ export default function SettingsMenu() {
         };
     }, [open]);
 
-    function toggle(key: keyof TableSettings) {
+    function toggle(key: Toggle) {
         const value = !settings[key];
         updateSettings({ [key]: value });
         if (key === "sound" && value) {

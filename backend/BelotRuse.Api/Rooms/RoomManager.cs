@@ -232,6 +232,22 @@ public sealed class RoomManager
         }
     }
 
+    public RoomSnapshot SetAppearance(string connectionId, string avatar, string color)
+    {
+        if (!Appearance.Avatars.Contains(avatar ?? "") || !Appearance.Colors.Contains(color ?? ""))
+            throw new InvalidOperationException("Невалиден аватар или цвят.");
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            var players = _rooms[code];
+            var index = players.FindIndex(player => player.ConnectionId == connectionId);
+            players[index] = players[index] with { Avatar = avatar, Color = color };
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
     public RoomSnapshot SetBotLevel(string connectionId, string seat, string level)
     {
         if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
@@ -1571,7 +1587,9 @@ public sealed class RoomManager
                 player.IsConnected)
             {
                 IsBot = player.IsBot,
-                BotLevel = player.IsBot ? player.BotLevel.ToString() : null
+                BotLevel = player.IsBot ? player.BotLevel.ToString() : null,
+                Avatar = player.IsBot ? Appearance.BotAvatar : player.Avatar ?? Appearance.DefaultAvatar(player.Seat),
+                Color = player.Color ?? Appearance.DefaultColor(player.Seat)
             })
             .ToArray();
 

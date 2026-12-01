@@ -8,6 +8,8 @@ public sealed record RoomPlayerInfo(
 {
     public bool IsBot { get; init; }
     public string? BotLevel { get; init; }
+    public string Avatar { get; init; } = "";
+    public string Color { get; init; } = "";
 }
 
 public sealed record RoomSnapshot(

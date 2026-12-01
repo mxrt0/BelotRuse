@@ -34,6 +34,10 @@ import { inviteCode, inviteLink } from "./services/invite";
 import { playBidSound, unlockAudio } from "./services/sound";
 import SettingsMenu from "./components/SettingsMenu";
 import ScoreSheet from "./components/ScoreSheet";
+import AvatarPicker from "./components/AvatarPicker";
+import PlayerAvatar from "./components/PlayerAvatar";
+import { useSettings } from "./services/settings";
+import { defaultLook } from "./services/appearance";
 import type { CardDto } from "./types/game";
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -71,6 +75,19 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         useState<RoomSyncSnapshot | null>(null);
     const [resultsVisible, setResultsVisible] = useState(false);
     const [scoreSheetOpen, setScoreSheetOpen] = useState(false);
+    const [pickerOpen, setPickerOpen] = useState(false);
+    const closePicker = useCallback(() => setPickerOpen(false), []);
+    const { avatar, color } = useSettings();
+
+    // Send the chosen look whenever we are in a room: after creating, joining or rejoining, and on each change.
+    const roomCode = roomState?.room.code;
+    useEffect(() => {
+        if (!roomCode || status !== "connected" || !avatar || !color) return;
+        const timer = window.setTimeout(() => {
+            connectionRef.current?.invoke("SetAppearance", avatar, color).catch(() => undefined);
+        }, 300);
+        return () => window.clearTimeout(timer);
+    }, [roomCode, status, avatar, color]);
     const openScoreSheet = useCallback(() => setScoreSheetOpen(true), []);
     const closeScoreSheet = useCallback(() => setScoreSheetOpen(false), []);
 
@@ -698,6 +715,15 @@ return (
                         {invitedCode && <p className="mb-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
                             Поканени сте в стая <span className="font-mono font-bold tracking-widest">{invitedCode}</span>. Въведете име и влезте.
                         </p>}
+                        <button type="button" onClick={() => setPickerOpen(true)}
+                            className="mb-5 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-felt-700 bg-felt-900 p-2.5 text-left transition hover:border-gold-500/60">
+                            <span className="size-12 shrink-0"><PlayerAvatar avatar={avatar ?? defaultLook.avatar} color={color ?? defaultLook.color} /></span>
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-semibold text-slate-100">Твоят вид</span>
+                                <span className="block text-xs text-muted">{avatar ? "Натисни, за да смениш" : "Избери аватар и цвят"}</span>
+                            </span>
+                            <span aria-hidden="true" className="text-gold-500">›</span>
+                        </button>
                         <label
                             htmlFor="display-name"
                             className="mb-2 block text-sm font-medium text-slate-200"
@@ -863,7 +889,8 @@ return (
             busy={busy || status !== "connected"} isHost={isLobbyHost}
             onChooseSeat={seat => lobbyAction("ChooseSeat", seat)}
             onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)}
-            onSetBotLevel={(seat, level) => lobbyAction("SetBotLevel", seat, level)} />
+            onSetBotLevel={(seat, level) => lobbyAction("SetBotLevel", seat, level)}
+            onEditAppearance={() => setPickerOpen(true)} />
 
         {isLobbyHost && <p className="mt-3 text-center text-xs text-muted">Ботовете могат да заемат всяко свободно място.</p>}
 
@@ -889,6 +916,7 @@ return (
                 </section>
             )}
         </div>
+        {pickerOpen && <AvatarPicker name={displayName.trim() || roomState?.room.players.find(player => player.seat === roomState.yourSeat)?.displayName || ""} onClose={closePicker} />}
     </main>
 );
 
