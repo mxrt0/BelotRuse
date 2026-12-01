@@ -26,6 +26,7 @@ import CutDeckPanel from "./CutDeckPanel";
 import OpponentHand from "./OpponentHand";
 import DealAnimation from "./DealAnimation";
 import TrickCollection from "./TrickCollection";
+import PlayerAvatar from "./PlayerAvatar";
 import { playCardSound, startTitleAlert, vibrate } from "../services/sound";
 import { updateSettings, useSettings } from "../services/settings";
 import { handLayout } from "../services/handLayout";
@@ -111,10 +112,7 @@ function Player({
                 {hand}
                 {lastBid && <span className="pointer-events-none absolute -top-2 left-1/2 z-10 max-w-[76px] -translate-x-1/2 -translate-y-full truncate rounded bg-[#e5be78] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-[#17241d] shadow-sm sm:max-w-32 sm:text-xs sm:leading-4"
                     title={lastBid.toLocaleUpperCase("bg-BG")}>{lastBid}</span>}
-                <svg aria-hidden="true" viewBox="0 0 48 48" className={`relative h-full w-full rounded-md border bg-[#315c50] text-[#c3d7cd] shadow-sm ${active ? "border-amber-300 ring-2 ring-amber-300/30" : "border-white/25"}`} fill="currentColor">
-                    <circle cx="24" cy="16" r="9" />
-                    <path d="M6 48v-5a18 18 0 0 1 36 0v5Z" />
-                </svg>
+                <PlayerAvatar avatar={person?.avatar} color={person?.color} active={active} />
                 {dealer && <span aria-label="Раздаващ" title="Раздаващ"
                     className="pointer-events-none absolute -bottom-1 -right-2 z-10 grid size-5 place-items-center rounded-full border border-[#fff0bc] bg-[#edae2d] text-xs font-bold leading-none text-[#17241d] shadow-sm sm:size-6 sm:text-sm">D</span>}
                 {dealer && showDeck && <div

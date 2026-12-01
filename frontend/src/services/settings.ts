@@ -1,24 +1,32 @@
 import { useSyncExternalStore } from "react";
+import { isAvatar, isColor } from "./appearance.ts";
+import type { AvatarId, ColorId } from "./appearance.ts";
 
 export interface TableSettings {
     sound: boolean;
     vibration: boolean;
     ascending: boolean;
+    // null until the player picks a look; the room then shows a seat default.
+    avatar: AvatarId | null;
+    color: ColorId | null;
 }
 
 const storageKey = "belotruse.settings";
-const defaults: TableSettings = { sound: true, vibration: true, ascending: false };
+const defaults: TableSettings = { sound: true, vibration: true, ascending: false, avatar: null, color: null };
 const listeners = new Set<() => void>();
 
 export function parseSettings(raw: string | null): TableSettings {
     try {
         const stored: unknown = JSON.parse(raw ?? "{}");
         if (!stored || typeof stored !== "object") return defaults;
-        const pick = (key: keyof TableSettings) => {
-            const value = (stored as Record<string, unknown>)[key];
-            return typeof value === "boolean" ? value : defaults[key];
+        const values = stored as Record<string, unknown>;
+        const pick = (key: "sound" | "vibration" | "ascending") =>
+            typeof values[key] === "boolean" ? values[key] as boolean : defaults[key];
+        return {
+            sound: pick("sound"), vibration: pick("vibration"), ascending: pick("ascending"),
+            avatar: isAvatar(values.avatar) ? values.avatar : null,
+            color: isColor(values.color) ? values.color : null
         };
-        return { sound: pick("sound"), vibration: pick("vibration"), ascending: pick("ascending") };
     } catch {
         return defaults;
     }
