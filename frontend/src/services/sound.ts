@@ -1,4 +1,4 @@
-import { getSettings } from "./settings";
+import { getSettings } from "./settings.ts";
 
 // Card sounds are synthesized from filtered noise, so no audio files are needed.
 let context: AudioContext | null = null;
@@ -78,13 +78,53 @@ export function playCollectSound(): void {
 
 export type BidSoundKind = "Bid" | "Pass" | "Contra" | "Recontra";
 
-// Recorded bid sounds go in public/sounds/ and are listed here, e.g. Pass: "/sounds/pass.mp3".
-const bidSoundFiles: Partial<Record<BidSoundKind, string>> = {};
+// Recorded voice clips in public/sounds/, trimmed to the word and matched in loudness.
+const actionSoundFiles: Partial<Record<BidSoundKind, string>> = {
+    Pass: "/sounds/pass.mp3",
+    Contra: "/sounds/contra.mp3",
+    Recontra: "/sounds/recontra.mp3"
+};
 
-export function playBidSound(kind: BidSoundKind): void {
-    const file = bidSoundFiles[kind];
-    if (!file || !getSettings().sound) return;
-    void new Audio(file).play().catch(() => undefined);
+// A bid speaks its contract.
+const contractSoundFiles: Record<string, string> = {
+    Clubs: "/sounds/clubs.mp3",
+    Diamonds: "/sounds/diamonds.mp3",
+    Hearts: "/sounds/hearts.mp3",
+    Spades: "/sounds/spades.mp3",
+    NoTrump: "/sounds/no-trump.mp3",
+    AllTrump: "/sounds/all-trump.mp3"
+};
+
+const VOICE_VOLUME = 0.85;
+const voiceClips = new Map<string, HTMLAudioElement>();
+
+function voiceClip(file: string): HTMLAudioElement {
+    let clip = voiceClips.get(file);
+    if (!clip) {
+        clip = new Audio(file);
+        clip.preload = "auto";
+        clip.volume = VOICE_VOLUME;
+        voiceClips.set(file, clip);
+    }
+    return clip;
+}
+
+export function bidSoundFile(kind: BidSoundKind, contract?: string | null): string | undefined {
+    return kind === "Bid" ? (contract ? contractSoundFiles[contract] : undefined) : actionSoundFiles[kind];
+}
+
+// Fetch the clips ahead of time so the first bid is not delayed.
+export function preloadBidSounds(): void {
+    if (typeof Audio === "undefined") return;
+    [...Object.values(actionSoundFiles), ...Object.values(contractSoundFiles)].forEach(voiceClip);
+}
+
+export function playBidSound(kind: BidSoundKind, contract?: string | null): void {
+    const file = bidSoundFile(kind, contract);
+    if (!file || !getSettings().sound || typeof Audio === "undefined") return;
+    const clip = voiceClip(file);
+    clip.currentTime = 0;
+    void clip.play().catch(() => undefined);
 }
 
 export function vibrate(pattern: number | number[]): void {
