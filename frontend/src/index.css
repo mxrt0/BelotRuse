@@ -106,6 +106,17 @@ select:focus-visible {
     to { fill: #fff2a5; }
 }
 
+.score-sheet-enter { animation: score-sheet-up 220ms cubic-bezier(.2,.8,.2,1); }
+@media (min-width: 640px) { .score-sheet-enter { animation-name: score-sheet-left; } }
+
+@keyframes score-sheet-up {
+    from { transform: translateY(24px); opacity: 0; }
+}
+
+@keyframes score-sheet-left {
+    from { transform: translateX(32px); opacity: 0; }
+}
+
 @keyframes reaction-thumb {
     0%, 100% { transform: translateY(0) rotate(0); }
     35% { transform: translateY(-4px) rotate(-14deg) scale(1.12); }
@@ -144,6 +155,6 @@ select:focus-visible {
     .dealt-card-reveal { animation: none; }
     .trick-card-enter { animation: none; }
     .poker-card-enter { animation: none; }
-    .declaration-enter, .reaction-emoji[data-emoji], .reaction-snore, .reaction-gold-tooth, .reaction-tear { animation: none; }
+    .declaration-enter, .reaction-emoji[data-emoji], .reaction-snore, .reaction-gold-tooth, .reaction-tear, .score-sheet-enter { animation: none; }
     .drop-reveal, .drop-results-enter { animation: none; }
 }

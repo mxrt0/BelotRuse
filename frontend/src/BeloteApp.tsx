@@ -33,6 +33,7 @@ import { isSessionRejected, retryDelay } from "./services/connection";
 import { inviteCode, inviteLink } from "./services/invite";
 import { playBidSound, unlockAudio } from "./services/sound";
 import SettingsMenu from "./components/SettingsMenu";
+import ScoreSheet from "./components/ScoreSheet";
 import type { CardDto } from "./types/game";
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -69,6 +70,9 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     const [roomState, setRoomState] =
         useState<RoomSyncSnapshot | null>(null);
     const [resultsVisible, setResultsVisible] = useState(false);
+    const [scoreSheetOpen, setScoreSheetOpen] = useState(false);
+    const openScoreSheet = useCallback(() => setScoreSheetOpen(true), []);
+    const closeScoreSheet = useCallback(() => setScoreSheetOpen(false), []);
 
     const [displayName, setDisplayName] = useState("");
     const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
@@ -796,6 +800,13 @@ return (
                                 {copyFeedback.code === `link:${room.code}` ? <span key={copyFeedback.count} role="status" className="copy-feedback">Връзката е копирана ✓</span> : "Покани"}
                             </button>}
 
+                            {game && <button type="button" onClick={openScoreSheet} aria-label="Тефтер" title="Тефтер"
+                                className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-white/5 hover:text-white">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6Z" /><path d="M6 3v18M4 7h4M4 12h4M4 17h4M11 8h5M11 12h5M11 16h3" />
+                                </svg>
+                            </button>}
+
                             {game && <SettingsMenu />}
 
                             <button
@@ -816,6 +827,7 @@ return (
                     </div>
 
                     {game ? (
+    <>
     <MatchViewport results={game.phase === "Scoring" && resultsVisible}>
     <GameTable
         state={roomState!}
@@ -829,8 +841,12 @@ return (
         onReaction={sendReaction}
         reactionsDisabled={status !== "connected"}
         onResultsVisible={setResultsVisible}
+        onOpenScoreSheet={openScoreSheet}
     />
     </MatchViewport>
+    {scoreSheetOpen && <ScoreSheet state={roomState!} onClose={closeScoreSheet}
+        hideLatest={game.phase === "Scoring" && (!resultsVisible || !!roomState!.dropReveal)} />}
+    </>
 ) : (
     <section className="mx-auto max-w-2xl rounded-2xl border border-felt-700 bg-felt-800 p-6 sm:p-8">
         <div className="mb-6 flex items-center justify-between">

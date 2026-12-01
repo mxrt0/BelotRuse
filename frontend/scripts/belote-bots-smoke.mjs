@@ -44,6 +44,10 @@ function assertCompleteDeal(state) {
     assert.equal(state.completedTricks.length, 8);
     assert.equal(new Set(state.completedTricks.flatMap(trick => trick.plays.map(play => `${play.card.suit}:${play.card.rank}`))).size, 32);
     assert.ok(state.lastDealScore);
+    const line = state.dealHistory?.at(-1);
+    assert.ok(line, "The scoresheet should record the deal");
+    assert.equal(line.northSouthTotal, state.matchScore.northSouthScore);
+    assert.equal(line.westEastTotal, state.matchScore.westEastScore);
 }
 
 const host = connect();

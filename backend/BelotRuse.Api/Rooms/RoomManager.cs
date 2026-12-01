@@ -34,6 +34,7 @@ public sealed class RoomManager
     private readonly RuseScoringOptions _scoringOptions;
 
     private readonly Dictionary<string, MatchScoreboard> _scoreboards = [];
+    private readonly Dictionary<string, List<DealRecord>> _dealHistory = [];
 
     private readonly Dictionary<string, GameState> _games = [];
 
@@ -363,6 +364,7 @@ public sealed class RoomManager
             _scoreboards.Add(
                 code,
                 new MatchScoreboard(_scoringOptions));
+            _dealHistory[code] = [];
             _trickWinners.Add(code, []);
 
             IncrementVersion(code);
@@ -469,6 +471,7 @@ public sealed class RoomManager
                 _turnSeconds.Remove(code);
                 _games.Remove(code);
                 _scoreboards.Remove(code);
+                _dealHistory.Remove(code);
                 _lastDealScores.Remove(code);
                 _dropReveals.Remove(code);
                 _trickWinners.Remove(code);
@@ -636,6 +639,7 @@ public sealed class RoomManager
 
             _games.Remove(code);
             _scoreboards.Remove(code);
+            _dealHistory.Remove(code);
             _lastDealScores.Remove(code);
             _dropReveals.Remove(code);
             _trickWinners.Remove(code);
@@ -708,6 +712,29 @@ public sealed class RoomManager
         _trickWinners[code].Clear();
         IncrementVersion(code);
         return newState;
+    }
+
+    private void RecordDeal(string code, GameState state, DealScore score, MatchScoreboard scoreboard)
+    {
+        var history = _dealHistory[code];
+        history.Add(new DealRecord(
+            Number: history.Count + 1,
+            DealerSeat: state.DealerSeat.ToString(),
+            Contract: state.Contract!.Value.ToString(),
+            CallerSeat: state.ContractOwnerSeat!.Value.ToString(),
+            Multiplier: state.ContractMultiplier,
+            Outcome: score.Outcome.ToString(),
+            IsCapot: score.IsCapot,
+            NorthSouthDelta: score.NorthSouthDelta,
+            WestEastDelta: score.WestEastDelta,
+            NorthSouthKertik: score.NorthSouthKertikPenalty,
+            WestEastKertik: score.WestEastKertikPenalty,
+            HangingPointsAdded: score.HangingPointsAdded,
+            HangingPointsAwarded: score.HangingPointsAwarded,
+            HangingAwardedTo: score.HangingPointsAwarded > 0 ? score.WinningTeam?.ToString() : null,
+            NorthSouthTotal: scoreboard.NorthSouthScore,
+            WestEastTotal: scoreboard.WestEastScore,
+            PendingHangingPoints: scoreboard.PendingHangingPoints));
     }
 
     private GameSnapshot CreateGameSnapshot(
@@ -893,6 +920,7 @@ public sealed class RoomManager
                 dealScore = dealScore with { HangingPointsAwarded = scoreboard.PendingHangingPoints };
 
             scoreboard.Apply(dealScore);
+            RecordDeal(code, state, dealScore, scoreboard);
 
             var declarations = state.AnnouncementClaims
                 .OrderBy(claim => claim.Kind)
@@ -1225,6 +1253,7 @@ public sealed class RoomManager
                 {
                     _games.Remove(code);
                     _scoreboards.Remove(code);
+                    _dealHistory.Remove(code);
                     _lastDealScores.Remove(code);
                     _dropReveals.Remove(code);
                     _deadlines.Remove(code);
@@ -1414,6 +1443,7 @@ public sealed class RoomManager
                 LegalActions: legalActions)
             {
                 DealAnnouncements = lastDeal.Announcements ?? [],
+                DealHistory = _dealHistory.TryGetValue(code, out var history) ? history.ToArray() : [],
                 DropReveal = state.Phase == GamePhase.Scoring &&
                     _dropReveals.TryGetValue(code, out var reveal) && privateGame.ServerTimeUtc < reveal.EndsAtUtc
                     ? reveal : null
