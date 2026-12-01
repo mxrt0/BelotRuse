@@ -12,6 +12,14 @@
     --color-muted: #9dbbac;
 }
 
+:root {
+    --felt-base: #13563f; --felt-light: #237a56; --felt-mid: #14583f; --felt-dark: #0a342a;
+    --felt-border: #63796d; --felt-label: rgb(21 69 54 / .85); --felt-panel: #0b3026;
+    --felt-panel-hover: #184838; --felt-panel-active: #214e3d; --felt-menu: #102b23;
+    --back-bg: #263d51; --back-stripe: #536877; --back-border: #a3b4c6;
+    --back-inner: rgb(142 162 184 / .7); --back-icon: #c2ced8;
+}
+
 html {
     background: #0b1413;
     color-scheme: dark;

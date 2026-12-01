@@ -132,7 +132,7 @@ function Player({
                 </div>}
                 {callout.length > 0 && <PlayerSpeechBubble callouts={callout} position={bubblePosition} name={person?.displayName ?? seat} />}
             </div>
-            <span className="relative max-w-full truncate rounded bg-[#154536]/85 px-1 text-[11px] font-semibold text-white sm:px-1.5 sm:text-sm">
+            <span className="relative max-w-full truncate rounded bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white sm:px-1.5 sm:text-sm">
                 {person?.displayName ?? seat}
             </span>
             <div className="relative h-3 w-full [&>div]:absolute [&>div]:bottom-0 [&>div]:left-0 [&>div]:mt-0">
@@ -377,12 +377,12 @@ export default function GameTable({
     const showDropButton = canChooseCard && !!legal?.canDropRemaining;
 
     return (
-        <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[#63796d] bg-[#13563f] shadow-2xl sm:rounded-3xl">
+        <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] shadow-2xl sm:rounded-3xl">
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
             {!scoring && !pendingCard && <TableReactionMenu key={game.phase + (bidding && yourTurn ? "-bid" : "")}
                 disabled={reactionsDisabled} cutting={cutting} choosingBid={bidding && yourTurn}
                 clearingDropButton={showDropButton} onSend={onReaction} />}
-            <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,#237a56_0%,#14583f_55%,#0a342a_100%)]" />
+            <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">
                     <MatchScorePanel state={state} beforeDealResult={scoring && (!showResults || showReveal)} />
@@ -439,7 +439,7 @@ export default function GameTable({
                             className="relative @container h-[90px] translate-y-3 [--card-height:102px] [--card-width:68px] [--fan-clearance:128px] sm:h-[132px] sm:translate-y-9 sm:[--card-height:135px] sm:[--card-width:92px] sm:[--fan-clearance:174px]">
                             {showDropButton && <button type="button" aria-label="Свали картите"
                                 disabled={!canAct || !!pendingCard} onClick={() => void onDropRemaining()}
-                                className="absolute bottom-full left-1/2 z-10 mb-3 min-h-11 -translate-x-1/2 cursor-pointer rounded-lg border border-[#e5be78]/40 bg-[#153b2e] px-4 text-sm font-semibold text-[#f5d99c] transition-colors hover:bg-[#214e3d] disabled:cursor-default disabled:opacity-40">
+                                className="absolute bottom-full left-1/2 z-10 mb-3 min-h-11 -translate-x-1/2 cursor-pointer rounded-lg border border-[#e5be78]/40 bg-[var(--felt-panel)] px-4 text-sm font-semibold text-[#f5d99c] transition-colors hover:bg-[var(--felt-panel-active)] disabled:cursor-default disabled:opacity-40">
                                 Свали!
                             </button>}
                             {sortedHand.map(({ card, handIndex }, i) => {

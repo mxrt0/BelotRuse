@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { updateSettings, useSettings } from "../services/settings";
 import { unlockAudio, playCardSound } from "../services/sound";
+import { cardBacks, felts } from "../services/theme";
 
 type Toggle = "sound" | "vibration" | "ascending";
 
@@ -67,6 +68,29 @@ export default function SettingsMenu() {
                         </span>
                     </button>
                 ))}
+                <div className="mt-1 border-t border-white/10 px-3 pb-2 pt-3">
+                    <p id={`${panelId}-felt`} className="mb-2 text-xs text-muted">Маса</p>
+                    <div role="radiogroup" aria-labelledby={`${panelId}-felt`} className="flex gap-2">
+                        {felts.map(felt => (
+                            <button key={felt.id} type="button" role="radio" aria-checked={settings.felt === felt.id}
+                                aria-label={felt.label} title={felt.label} onClick={() => updateSettings({ felt: felt.id })}
+                                className={`size-8 cursor-pointer rounded-full border-2 transition ${settings.felt === felt.id ? "border-white ring-2 ring-white/30" : "border-white/20 hover:scale-110"}`}
+                                style={{ background: `radial-gradient(circle at 40% 35%, ${felt.vars["--felt-light"]}, ${felt.vars["--felt-dark"]})` }} />
+                        ))}
+                    </div>
+                    <p id={`${panelId}-back`} className="mb-2 mt-3 text-xs text-muted">Гръб на картите</p>
+                    <div role="radiogroup" aria-labelledby={`${panelId}-back`} className="flex gap-2">
+                        {cardBacks.map(back => (
+                            <button key={back.id} type="button" role="radio" aria-checked={settings.cardBack === back.id}
+                                aria-label={back.label} title={back.label} onClick={() => updateSettings({ cardBack: back.id })}
+                                className={`h-10 w-7 cursor-pointer rounded border-2 p-0.5 transition ${settings.cardBack === back.id ? "ring-2 ring-white" : "hover:-translate-y-0.5"}`}
+                                style={{ borderColor: back.vars["--back-border"], background: back.vars["--back-bg"] }}>
+                                <span aria-hidden="true" className="block h-full w-full rounded-sm"
+                                    style={{ background: `repeating-linear-gradient(45deg, ${back.vars["--back-stripe"]} 0 1px, ${back.vars["--back-bg"]} 1px 4px)` }} />
+                            </button>
+                        ))}
+                    </div>
+                </div>
             </div>}
         </div>
     );

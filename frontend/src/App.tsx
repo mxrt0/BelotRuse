@@ -6,6 +6,8 @@ import RulesPage from "./components/RulesPage";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
 import { hashRoute } from "./services/invite";
+import { useSettings } from "./services/settings";
+import { applyTheme } from "./services/theme";
 
 type GameRoute = "dashboard" | "belote" | "poker" | "rules";
 
@@ -18,6 +20,11 @@ function currentRoute(): GameRoute {
 }
 
 export default function App() {
+    const { felt, cardBack } = useSettings();
+    useEffect(() => {
+        applyTheme(felt, cardBack);
+    }, [felt, cardBack]);
+
     const [route, setRoute] = useState<GameRoute>(() => {
         if (!window.location.hash && loadPokerSession()) return "poker";
         if (!window.location.hash && loadSession()) return "belote";

@@ -42,8 +42,8 @@ export default function CutDeckPanel({ yourTurn, playerName, busy, onCut, onLayo
                     <button key={i} type="button" aria-label={`Цепене на карта ${i + 1}`}
                         disabled={!yourTurn || busy} onClick={() => void onCut(i + 1)}
                         className="group relative h-full min-w-0 flex-1 cursor-pointer outline-none disabled:cursor-default">
-                        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-12 rounded-lg border-[3px] border-[#a3b4c6] bg-[#263d51] p-1 shadow-[2px_0_3px_rgba(0,0,0,0.4)] pointer-events-none group-focus-visible:ring-2 group-focus-visible:ring-amber-300 sm:w-20 group-last:pointer-events-auto">
-                            <span className="flex h-full items-center justify-center rounded border border-[#8ea2b8] bg-[repeating-linear-gradient(45deg,#536877_0px,#536877_1px,#263d51_1px,#263d51_4px)] text-[#c2ced8]"><SuitIcon suit="Spades" className="h-6 w-6" /></span>
+                        <span aria-hidden="true" className="absolute inset-y-0 left-0 w-12 rounded-lg border-[3px] border-[var(--back-border)] bg-[var(--back-bg)] p-1 shadow-[2px_0_3px_rgba(0,0,0,0.4)] pointer-events-none group-focus-visible:ring-2 group-focus-visible:ring-amber-300 sm:w-20 group-last:pointer-events-auto">
+                            <span className="flex h-full items-center justify-center rounded border border-[var(--back-inner)] bg-[repeating-linear-gradient(45deg,var(--back-stripe)_0px,var(--back-stripe)_1px,var(--back-bg)_1px,var(--back-bg)_4px)] text-[var(--back-icon)]"><SuitIcon suit="Spades" className="h-6 w-6" /></span>
                         </span>
                     </button>
                 ))}
