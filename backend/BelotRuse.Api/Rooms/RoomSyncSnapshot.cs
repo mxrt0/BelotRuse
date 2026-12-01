@@ -17,6 +17,7 @@ public sealed record RoomSyncSnapshot(
 {
     public DropReveal? DropReveal { get; init; }
     public IReadOnlyList<DealAnnouncement> DealAnnouncements { get; init; } = [];
+    public IReadOnlyList<DealRecord> DealHistory { get; init; } = [];
 }
 
 public sealed record DealAnnouncement(int Team, bool IsBelote, int Points, IReadOnlyList<CardDto> Cards, bool IsCanceled);

@@ -46,6 +46,7 @@ interface GameTableProps {
     onReaction: (reaction: TableReaction) => Promise<void>;
     reactionsDisabled: boolean;
     onResultsVisible: (visible: boolean) => void;
+    onOpenScoreSheet: () => void;
 }
 
 const seats = ["North", "West", "South", "East"];
@@ -191,7 +192,8 @@ export default function GameTable({
     onCutDeck,
     onReaction,
     reactionsDisabled,
-    onResultsVisible
+    onResultsVisible,
+    onOpenScoreSheet
 }: GameTableProps) {
     const game = state.game!;
     const bid = state.bidding;
@@ -386,6 +388,8 @@ export default function GameTable({
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">
                     <MatchScorePanel state={state} beforeDealResult={scoring && (!showResults || showReveal)} />
+                    <button type="button" onClick={onOpenScoreSheet} aria-label="Отвори тефтера" title="Тефтер"
+                        className="absolute inset-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5be78]" />
                 </div>
             </div>
 

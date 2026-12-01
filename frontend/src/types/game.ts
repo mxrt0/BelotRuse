@@ -121,7 +121,28 @@ export interface DealAnnouncement {
     isCanceled: boolean;
 }
 
+export interface DealRecord {
+    number: number;
+    dealerSeat: string;
+    contract: string;
+    callerSeat: string;
+    multiplier: number;
+    outcome: "Made" | "Failed" | "Hanging";
+    isCapot: boolean;
+    northSouthDelta: number;
+    westEastDelta: number;
+    northSouthKertik: number;
+    westEastKertik: number;
+    hangingPointsAdded: number;
+    hangingPointsAwarded: number;
+    hangingAwardedTo: "NorthSouth" | "WestEast" | null;
+    northSouthTotal: number;
+    westEastTotal: number;
+    pendingHangingPoints: number;
+}
+
 export interface RoomSyncSnapshot {
+    dealHistory?: DealRecord[];
     dropReveal?: { seat: string; hands: { seat: string; cards: CardDto[] }[]; endsAtUtc: string } | null;
     dealAnnouncements?: DealAnnouncement[];
     version: number;

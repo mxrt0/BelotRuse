@@ -1,0 +1,133 @@
+import { useEffect, useRef } from "react";
+import type { DealRecord, RoomSyncSnapshot } from "../types/game";
+import SuitIcon from "./SuitIcon";
+import { isSuitContract } from "../services/callouts";
+import { gameNames } from "../services/localization";
+
+const shortContract: Record<string, string> = { NoTrump: "БК", AllTrump: "ВК" };
+
+function signed(value: number) {
+    return value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0";
+}
+
+function Badge({ tone, children }: { tone: "rose" | "amber" | "gold" | "muted"; children: string }) {
+    const tones = {
+        rose: "bg-rose-400/15 text-rose-200",
+        amber: "bg-amber-300/15 text-amber-200",
+        gold: "bg-gold-500/20 text-gold-400",
+        muted: "bg-white/10 text-muted"
+    };
+    return <span className={`rounded px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide ${tones[tone]}`}>{children}</span>;
+}
+
+function Cell({ total, delta, kertik, awarded }: { total: number; delta: number; kertik: number; awarded: number }) {
+    return (
+        <td className="px-3 py-2.5 text-right align-top">
+            <div className="text-base font-bold tabular-nums text-white">{total}</div>
+            <div className="flex flex-wrap justify-end gap-1 pt-0.5 text-xs tabular-nums text-muted">
+                <span>{signed(delta)}</span>
+                {/* The delta already includes the kertik, so the badge only names it. */}
+                {kertik > 0 && <Badge tone="rose">Кертик</Badge>}
+                {awarded > 0 && <Badge tone="amber">{`+${awarded} висящи`}</Badge>}
+            </div>
+        </td>
+    );
+}
+
+// The viewer's team ("Ние") is always the left column, as in the score panel.
+export default function ScoreSheet({ state, hideLatest, onClose }: {
+    state: RoomSyncSnapshot;
+    hideLatest: boolean;
+    onClose: () => void;
+}) {
+    const closeButton = useRef<HTMLButtonElement>(null);
+    const us = state.yourSeat === "North" || state.yourSeat === "South";
+    const all = state.dealHistory ?? [];
+    const lines = hideLatest ? all.slice(0, -1) : all;
+    const latest = lines.at(-1);
+    const name = (seat: string) => state.room.players.find(player => player.seat === seat)?.displayName ?? "—";
+    const ours = (line: DealRecord) => us
+        ? { delta: line.northSouthDelta, total: line.northSouthTotal, kertik: line.northSouthKertik }
+        : { delta: line.westEastDelta, total: line.westEastTotal, kertik: line.westEastKertik };
+    const theirs = (line: DealRecord) => us
+        ? { delta: line.westEastDelta, total: line.westEastTotal, kertik: line.westEastKertik }
+        : { delta: line.northSouthDelta, total: line.northSouthTotal, kertik: line.northSouthKertik };
+    const ourTeam = us ? "NorthSouth" : "WestEast";
+    const theirTeam = us ? "WestEast" : "NorthSouth";
+    const awardedTo = (line: DealRecord, team: string) => line.hangingAwardedTo === team ? line.hangingPointsAwarded : 0;
+
+    useEffect(() => {
+        closeButton.current?.focus();
+        function onKey(event: KeyboardEvent) {
+            if (event.key === "Escape") onClose();
+        }
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [onClose]);
+
+    return (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-stretch sm:justify-end">
+            <button type="button" aria-label="Затвори тефтера" tabIndex={-1} onClick={onClose}
+                className="absolute inset-0 cursor-default bg-black/50 backdrop-blur-[2px]" />
+            <section role="dialog" aria-modal="true" aria-labelledby="score-sheet-title"
+                className="score-sheet-enter relative flex max-h-[85dvh] w-full flex-col rounded-t-2xl border border-felt-700 bg-felt-800 text-[#f6f4eb] shadow-2xl sm:max-h-none sm:w-[400px] sm:rounded-none sm:rounded-l-2xl">
+                <header className="flex items-center justify-between gap-3 border-b border-felt-700 px-5 py-4">
+                    <div>
+                        <h2 id="score-sheet-title" className="text-lg font-semibold">Тефтер</h2>
+                        <p className="text-xs text-muted">{lines.length ? `${lines.length} ${lines.length === 1 ? "раздаване" : "раздавания"}` : "Още няма изиграни раздавания"}</p>
+                    </div>
+                    <button ref={closeButton} type="button" onClick={onClose} aria-label="Затвори"
+                        className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-muted transition hover:bg-white/10 hover:text-white">×</button>
+                </header>
+
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                    <table className="w-full text-sm">
+                        <thead className="sticky top-0 bg-felt-900 text-xs uppercase tracking-wide text-muted">
+                            <tr>
+                                <th scope="col" className="w-10 px-3 py-2 text-left font-semibold">№</th>
+                                <th scope="col" className="px-2 py-2 text-left font-semibold">Обява</th>
+                                <th scope="col" className="px-3 py-2 text-right font-semibold">Ние</th>
+                                <th scope="col" className="px-3 py-2 text-right font-semibold">Вие</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-felt-700">
+                            {lines.map(line => {
+                                const called = name(line.callerSeat);
+                                const contract = gameNames[line.contract] ?? line.contract;
+                                return (
+                                    <tr key={line.number}>
+                                        <td className="px-3 py-2.5 align-top text-xs tabular-nums text-muted">{line.number}</td>
+                                        <td className="px-2 py-2.5 align-top">
+                                            <div className="flex items-center gap-1.5 font-semibold" aria-label={`${line.multiplier > 1 ? `${line.multiplier} пъти ` : ""}${contract}`}>
+                                                {line.multiplier > 1 && <span className="text-xs text-gold-400">{line.multiplier}×</span>}
+                                                {isSuitContract(line.contract)
+                                                    ? <span className="grid size-5 place-items-center rounded bg-[#fff9eb]"><SuitIcon suit={line.contract} colored className="size-3.5" /></span>
+                                                    : <span className="rounded bg-[#fff9eb] px-1 text-xs font-black text-[#17241d]">{shortContract[line.contract]}</span>}
+                                                <span className="truncate text-xs font-normal text-slate-300">{called}</span>
+                                            </div>
+                                            <div className="mt-1 flex flex-wrap gap-1">
+                                                {line.outcome === "Failed" && <Badge tone="rose">Вътре</Badge>}
+                                                {line.outcome === "Hanging" && <Badge tone="amber">{`Виси ${line.hangingPointsAdded}`}</Badge>}
+                                                {line.isCapot && <Badge tone="gold">Капо</Badge>}
+                                            </div>
+                                        </td>
+                                        <Cell {...ours(line)} awarded={awardedTo(line, ourTeam)} />
+                                        <Cell {...theirs(line)} awarded={awardedTo(line, theirTeam)} />
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+
+                {latest && <footer className="border-t border-felt-700 bg-felt-900/70 px-5 py-3">
+                    <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted">Общо</span>
+                        <span className="font-bold tabular-nums"><span className="text-gold-400">{ours(latest).total}</span> : {theirs(latest).total}</span>
+                    </div>
+                    {latest.pendingHangingPoints > 0 && <p className="mt-1 text-right text-xs text-amber-200">Висящи точки: {latest.pendingHangingPoints}</p>}
+                </footer>}
+            </section>
+        </div>
+    );
+}
