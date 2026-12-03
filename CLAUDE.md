@@ -1,0 +1,67 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A private multiplayer card-game site: four-player Belot with Ruse scoring rules (the main game, with optional bots) and a separate Texas Hold'em poker table. The backend is ASP.NET Core (.NET 10) with SignalR. The frontend is React 19 + TypeScript + Vite 8 + Tailwind 4. All UI text is Bulgarian.
+
+## Commands
+
+Backend (from the repository root):
+
+```sh
+dotnet run --project backend/BelotRuse.Api --launch-profile http    # API + hubs on http://localhost:5081
+dotnet test BelotRuse.slnx                                          # all NUnit tests
+dotnet test backend/BelotRuse.Tests --filter "FullyQualifiedName~RoomTrickTests"   # one class
+dotnet test backend/BelotRuse.Tests --filter "Name=CuttingHidesEveryHandAndAppliesTheChosenDeckRotation"
+```
+
+If the API is already running via `dotnet run`, its DLLs are locked and `dotnet test` cannot rebuild. Stop the API, or build tests to a separate folder with `-p:OutDir=<temp dir>/`.
+
+Frontend (from `frontend/`):
+
+```sh
+npm ci
+npm run dev        # Vite; proxies /hubs to http://localhost:5081
+npm run lint
+npm test           # node --test over tests/*.test.mjs (Node 22.17+ or 24)
+node --experimental-strip-types --test tests/dealing.test.mjs   # one file
+npm run build      # tsc -b && vite build
+```
+
+`VITE_API_URL` overrides the backend URL at build time and bypasses the Vite proxy. A local, git-ignored `frontend/.env.development` may set it, for example to `https://localhost:7157`. In that case, run the API with `--launch-profile https`. The API's dev CORS list (`appsettings.Development.json`) allows `http://localhost:5173`.
+
+Packaged app and smoke tests (CI runs all of these against the Docker image):
+
+```sh
+docker build -t belotruse .
+docker run --rm -p 127.0.0.1:8080:8080 belotruse     # GET /health for readiness
+cd frontend && node scripts/smoke.mjs                # also poker-smoke.mjs, belote-bots-smoke.mjs; SMOKE_BASE_URL overrides the target
+```
+
+CI (`.github/workflows/verify.yml`) runs lint, frontend tests, build, `dotnet test`, the Docker build, and the three smoke scripts. Production is a single Render Free service (`render.yaml`, `docs/deployment.md`) with manual deploys.
+
+## Architecture
+
+### Server holds all state; clients pull snapshots
+
+- `BelotRuse.Game` is a pure engine with no web dependencies. `GameState` has `internal` setters that only engine services mutate. Its services are `DealService` (cutting/dealing), `BiddingService`, `TrickService`, `AnnouncementService`, and `ScoringService` → `IScoringRules`/`RuseScoringRules`. Legal plays come from `Rules/PlayRules`. The "drop cards" auto-finish is `DropCardsService` plus `DropProofSolver`, which proves that the current player wins every remaining trick. `InternalsVisibleTo("BelotRuse.Tests")` exposes internals to the tests.
+- `BelotRuse.Api/Rooms/RoomManager.cs` is the hub of the app. It is a singleton that keeps every room in memory: players, `GameState`, scoreboards, deadlines, and per-room version numbers. One `Lock` guards all of it. It validates every action, builds each player's **private** snapshot (own hand plus `LegalActionsSnapshot`), and handles reconnect tokens, abandoned-room expiry, and bots. Restarting the process deletes every room.
+- `Hubs/BelotHub.cs` stays thin. It calls `RoomManager` and then broadcasts. Most state changes increment the room version and broadcast `RoomChanged {roomCode, version}`. Clients then call `SyncRoom` to fetch a full `RoomSyncSnapshot`. Do not push game state in events. Transient effects (bids, declarations, reactions) go out separately as `PlayerCalled` callouts.
+- `ActionTimerService` ticks every 250 ms and calls `RoomManager.ProcessExpiredActions()`. That method handles turn timeouts (random cut, pass, or first legal card) **and** bot moves. Bots are `RoomPlayer`s with `IsBot`. `BeloteBot` decides only from a `BotObservation`: its own hand plus public table information. Keep it that way so bots never see hidden cards.
+- Timing is configurable: `ActionTiming:CutSeconds`/`TurnSeconds` and `RoomLifecycle:AbandonedMinutes`/`MaxRooms`. `HubTrafficFilter` rate-limits hub calls per connection.
+- Poker is separate: `Poker/PokerHub.cs` → `PokerRooms` (its own lock and its own timer service) → `BelotRuse.Game/Poker/PokerGame.cs`. It shares nothing with the Belot room code except `RoomLifecycleOptions`.
+
+### Frontend
+
+- `App.tsx` switches games by URL hash (`#/`, `#/belote`, `#/poker`); there is no router library. `BeloteApp.tsx` and `PokerApp.tsx` each own a SignalR connection, the reconnect/backoff logic, and the session token (in `sessionStorage`, via `services/session.ts` / `pokerSession.ts`).
+- `BeloteApp` applies a snapshot only when its version is newer than the current one. `components/GameTable.tsx` lays out the table and runs the deal, cut, and trick animations.
+- `src/types/game.ts` and `types/poker.ts` are written by hand to mirror the C# records, which serialize to camelCase. Change both sides together.
+
+### Cross-cutting gotchas
+
+- Table reactions (emojis and quick chats) are listed in `frontend/src/services/callouts.ts`, and **the server checks them against a hard-coded allow-list** in `RoomManager.SendReaction`. A new reaction must be added in both places, or the server rejects it. A test in `Rooms/CuttingAndTimerTests.cs` covers the list. Animated emojis are rendered in `components/AnimatedEmoji.tsx`, with their keyframes in `index.css`.
+- Floating table UI (reaction menu, speech bubbles, drop button) depends on z-index layering inside `GameTable`'s `isolate` section. Check layout changes at phone (~375px), tablet (768px), and desktop widths. The hand, trick, and side players sit at fixed pixel offsets.
+- Room tests that start a deal must get past the cutting phase first. Use `RoomTestExtensions.StartGameAfterCut` and `StartNextDealAfterCut`.
+- Deploy with one instance only. Room state is not shared, so any restart or redeploy ends active matches.
