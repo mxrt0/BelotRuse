@@ -1,12 +1,17 @@
 import { useEffect, useRef } from "react";
-import { avatars, colors, defaultLook } from "../services/appearance";
+import { avatars, colors, defaultLook, isAvatar, isColor } from "../services/appearance";
 import { updateSettings, useSettings } from "../services/settings";
 import PlayerAvatar from "./PlayerAvatar";
 
-export default function AvatarPicker({ name, onClose }: { name: string; onClose: () => void }) {
+// Until a look is saved, start from the one the seat already shows.
+export default function AvatarPicker({ name, current, onClose }: {
+    name: string;
+    current?: { avatar?: string; color?: string };
+    onClose: () => void;
+}) {
     const settings = useSettings();
-    const avatar = settings.avatar ?? defaultLook.avatar;
-    const color = settings.color ?? defaultLook.color;
+    const avatar = settings.avatar ?? (isAvatar(current?.avatar) ? current.avatar : defaultLook.avatar);
+    const color = settings.color ?? (isColor(current?.color) ? current.color : defaultLook.color);
     const doneButton = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
@@ -32,7 +37,7 @@ export default function AvatarPicker({ name, onClose }: { name: string; onClose:
                 <div className="mb-5 flex items-center gap-4">
                     <div className="size-16 shrink-0"><PlayerAvatar avatar={avatar} color={color} /></div>
                     <div className="min-w-0">
-                        <h2 id="avatar-picker-title" className="text-lg font-semibold">Твоят вид</h2>
+                        <h2 id="avatar-picker-title" className="text-lg font-semibold">Аватар</h2>
                         <p className="truncate text-sm text-muted">{name || "Така ще те виждат на масата."}</p>
                     </div>
                 </div>

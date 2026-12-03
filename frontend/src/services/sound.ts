@@ -50,23 +50,12 @@ function ready(): AudioContext | null {
     return getSettings().sound && context?.state === "running" ? context : null;
 }
 
-// A quick, bright flick of a card onto the felt, ending in a soft tap.
+// A short, airy whoosh as a card glides onto the felt: the same family as the trick sweep,
+// but quicker, higher and lighter so the two stay distinct.
 export function playCardSound(): void {
     const audio = ready();
     if (!audio) return;
-    const now = audio.currentTime;
-    swoosh(audio, now, { duration: 0.13, from: 2400, to: 5600, q: 1.3, peak: 0.36, attack: 0.01 });
-    // A light, high click rather than a low thump, so the card lands without bass.
-    const tap = audio.createOscillator();
-    const tapGain = audio.createGain();
-    tap.frequency.setValueAtTime(720, now + 0.11);
-    tap.frequency.exponentialRampToValueAtTime(380, now + 0.15);
-    tapGain.gain.setValueAtTime(0.0001, now + 0.11);
-    tapGain.gain.exponentialRampToValueAtTime(0.05, now + 0.114);
-    tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-    tap.connect(tapGain).connect(audio.destination);
-    tap.start(now + 0.11);
-    tap.stop(now + 0.18);
+    swoosh(audio, audio.currentTime, { duration: 0.24, from: 3400, to: 1100, q: 0.9, peak: 0.2, attack: 0.05 });
 }
 
 // A longer, falling slide as a finished trick is swept to its winner.
@@ -77,8 +66,10 @@ export function playCollectSound(): void {
 }
 
 export type BidSoundKind = "Bid" | "Pass" | "Contra" | "Recontra";
+export type AnnouncementSoundKind = "Sequence" | "FourOfAKind" | "Belote";
 
-// Recorded voice clips in public/sounds/, trimmed to the word and matched in loudness.
+// Recorded voice clips in public/sounds/, trimmed to the word and matched in loudness
+// with scripts/audio/process-voice.py.
 const actionSoundFiles: Partial<Record<BidSoundKind, string>> = {
     Pass: "/sounds/pass.mp3",
     Contra: "/sounds/contra.mp3",
@@ -95,7 +86,48 @@ const contractSoundFiles: Record<string, string> = {
     AllTrump: "/sounds/all-trump.mp3"
 };
 
+// Declarations speak their name: терца, 50, 100 (five cards or more), каре, белот.
+const sequenceSoundFiles: Record<number, string> = {
+    3: "/sounds/tierce.mp3",
+    4: "/sounds/fifty.mp3",
+    5: "/sounds/hundred.mp3"
+};
+const otherAnnouncementFiles = { FourOfAKind: "/sounds/carre.mp3", Belote: "/sounds/belote.mp3" };
+
+export function bidSoundFile(kind: BidSoundKind, contract?: string | null): string | undefined {
+    return kind === "Bid" ? (contract ? contractSoundFiles[contract] : undefined) : actionSoundFiles[kind];
+}
+
+export function announcementSoundFile(kind: AnnouncementSoundKind, cardCount?: number | null): string | undefined {
+    if (kind !== "Sequence") return otherAnnouncementFiles[kind];
+    return cardCount && cardCount >= 3 ? sequenceSoundFiles[Math.min(cardCount, 5)] : undefined;
+}
+
+// Plays clips one after another so several calls on one card (терца and белот, two терци)
+// or a quick run of bids never talk over each other. A long backlog drops its oldest clips.
+export function createVoiceQueue(play: (file: string) => Promise<void>, gapMs = 70, maxPending = 4) {
+    const pending: string[] = [];
+    let busy = false;
+    async function drain() {
+        busy = true;
+        while (pending.length) {
+            await play(pending.shift()!).catch(() => undefined);
+            if (pending.length) await new Promise(resolve => setTimeout(resolve, gapMs));
+        }
+        busy = false;
+    }
+    return {
+        enqueue(file: string) {
+            pending.push(file);
+            if (pending.length > maxPending) pending.splice(0, pending.length - maxPending);
+            if (!busy) void drain();
+        },
+        get pending() { return pending.length; }
+    };
+}
+
 const VOICE_VOLUME = 0.85;
+const LONGEST_CLIP_MS = 2500;
 const voiceClips = new Map<string, HTMLAudioElement>();
 
 function voiceClip(file: string): HTMLAudioElement {
@@ -109,22 +141,44 @@ function voiceClip(file: string): HTMLAudioElement {
     return clip;
 }
 
-export function bidSoundFile(kind: BidSoundKind, contract?: string | null): string | undefined {
-    return kind === "Bid" ? (contract ? contractSoundFiles[contract] : undefined) : actionSoundFiles[kind];
+// Resolves when the clip ends, fails or (as a safety net) after the longest clip's length.
+function playClip(file: string): Promise<void> {
+    return new Promise(resolve => {
+        const clip = voiceClip(file);
+        const done = () => {
+            clip.removeEventListener("ended", done);
+            clip.removeEventListener("error", done);
+            window.clearTimeout(timer);
+            resolve();
+        };
+        const timer = window.setTimeout(done, LONGEST_CLIP_MS);
+        clip.addEventListener("ended", done);
+        clip.addEventListener("error", done);
+        clip.currentTime = 0;
+        clip.play().catch(done);
+    });
 }
 
-// Fetch the clips ahead of time so the first bid is not delayed.
-export function preloadBidSounds(): void {
+const voiceQueue = createVoiceQueue(playClip);
+
+function speak(file: string | undefined): void {
+    if (!file || !getSettings().sound || typeof Audio === "undefined") return;
+    voiceQueue.enqueue(file);
+}
+
+// Fetch the clips ahead of time so the first call is not delayed.
+export function preloadVoiceClips(): void {
     if (typeof Audio === "undefined") return;
-    [...Object.values(actionSoundFiles), ...Object.values(contractSoundFiles)].forEach(voiceClip);
+    [...Object.values(actionSoundFiles), ...Object.values(contractSoundFiles),
+        ...Object.values(sequenceSoundFiles), ...Object.values(otherAnnouncementFiles)].forEach(voiceClip);
 }
 
 export function playBidSound(kind: BidSoundKind, contract?: string | null): void {
-    const file = bidSoundFile(kind, contract);
-    if (!file || !getSettings().sound || typeof Audio === "undefined") return;
-    const clip = voiceClip(file);
-    clip.currentTime = 0;
-    void clip.play().catch(() => undefined);
+    speak(bidSoundFile(kind, contract));
+}
+
+export function playAnnouncementSound(kind: AnnouncementSoundKind, cardCount?: number | null): void {
+    speak(announcementSoundFile(kind, cardCount));
 }
 
 export function vibrate(pattern: number | number[]): void {

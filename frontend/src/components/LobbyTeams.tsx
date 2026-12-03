@@ -27,13 +27,13 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                     const player = room.players.find(p => p.seat === seat);
                     const isYou = seat === yourSeat;
                     return <div key={seat} className={isHost ? "relative pb-9" : ""}><button type="button" disabled={busy && !isYou}
-                        aria-label={isYou ? `${player?.displayName}, вашето място. Смени вида си` : player ? `Размени мястото си с ${player.displayName}` : `Заеми свободното място в ${team.label.toLocaleLowerCase("bg-BG")}`}
+                        aria-label={isYou ? `${player?.displayName}, вашето място. Смени аватара` : player ? `Размени мястото си с ${player.displayName}` : `Заеми свободното място в ${team.label.toLocaleLowerCase("bg-BG")}`}
                         onClick={() => isYou ? onEditAppearance() : void onChooseSeat(seat)}
                         className={`flex min-h-32 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-2 py-3 text-center transition disabled:cursor-default ${isYou ? "cursor-pointer border-gold-500/70 bg-gold-500/10 hover:bg-gold-500/15" : "cursor-pointer border-felt-700 bg-felt-900 hover:border-gold-500/60 hover:bg-felt-800 disabled:opacity-50"}`}>
                         {player ? <>
                             <span className="size-10"><PlayerAvatar avatar={player.avatar} color={player.color} /></span>
                             <span className="w-full truncate text-sm font-semibold">{player.displayName}</span>
-                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие · смени вида" : player.isBot ? `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}` : "Размени ↔"}</span>
+                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие" : player.isBot ? `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}` : "Размени ↔"}</span>
                         </> : <>
                             <span aria-hidden="true" className="text-3xl font-light text-muted">+</span>
                             <span className="text-xs font-semibold text-muted">Заеми място</span>

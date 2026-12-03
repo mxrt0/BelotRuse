@@ -31,13 +31,11 @@ import type { TableReaction } from "./services/callouts";
 import { localizedError } from "./services/localization";
 import { isSessionRejected, retryDelay } from "./services/connection";
 import { inviteCode, inviteLink } from "./services/invite";
-import { playBidSound, preloadBidSounds, unlockAudio } from "./services/sound";
+import { playAnnouncementSound, playBidSound, preloadVoiceClips, unlockAudio } from "./services/sound";
 import SettingsMenu from "./components/SettingsMenu";
 import ScoreSheet from "./components/ScoreSheet";
 import AvatarPicker from "./components/AvatarPicker";
-import PlayerAvatar from "./components/PlayerAvatar";
 import { useSettings } from "./services/settings";
-import { defaultLook } from "./services/appearance";
 import type { CardDto } from "./types/game";
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
@@ -102,7 +100,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
 
     // Browsers only allow audio after a tap or key press on the page.
     useEffect(() => {
-        preloadBidSounds();
+        preloadVoiceClips();
         document.addEventListener("pointerdown", unlockAudio);
         document.addEventListener("keydown", unlockAudio);
         return () => {
@@ -265,6 +263,8 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
             if (disposed || call.roomCode !== roomCodeRef.current) return;
             if (call.kind === "Bid" || call.kind === "Pass" || call.kind === "Contra" || call.kind === "Recontra")
                 playBidSound(call.kind, call.contract);
+            else if (call.kind === "Sequence" || call.kind === "FourOfAKind" || call.kind === "Belote")
+                playAnnouncementSound(call.kind, call.cardCount);
             const text = calloutText(call);
             if (!text) return;
             const id = crypto.randomUUID();
@@ -650,6 +650,7 @@ const dropRemaining = async (): Promise<void> => {
 };
 
     const room = roomState?.room;
+    const me = room?.players.find(player => player.seat === roomState?.yourSeat);
     const game = roomState?.game;
     // Identify the host by the seat in the server snapshot.
     const isLobbyHost =
@@ -716,15 +717,6 @@ return (
                         {invitedCode && <p className="mb-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
                             Поканени сте в стая <span className="font-mono font-bold tracking-widest">{invitedCode}</span>. Въведете име и влезте.
                         </p>}
-                        <button type="button" onClick={() => setPickerOpen(true)}
-                            className="mb-5 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-felt-700 bg-felt-900 p-2.5 text-left transition hover:border-gold-500/60">
-                            <span className="size-12 shrink-0"><PlayerAvatar avatar={avatar ?? defaultLook.avatar} color={color ?? defaultLook.color} /></span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-semibold text-slate-100">Твоят вид</span>
-                                <span className="block text-xs text-muted">{avatar ? "Натисни, за да смениш" : "Избери аватар и цвят"}</span>
-                            </span>
-                            <span aria-hidden="true" className="text-gold-500">›</span>
-                        </button>
                         <label
                             htmlFor="display-name"
                             className="mb-2 block text-sm font-medium text-slate-200"
@@ -917,7 +909,7 @@ return (
                 </section>
             )}
         </div>
-        {pickerOpen && <AvatarPicker name={displayName.trim() || roomState?.room.players.find(player => player.seat === roomState.yourSeat)?.displayName || ""} onClose={closePicker} />}
+        {pickerOpen && <AvatarPicker name={displayName.trim() || me?.displayName || ""} current={me} onClose={closePicker} />}
     </main>
 );
 
