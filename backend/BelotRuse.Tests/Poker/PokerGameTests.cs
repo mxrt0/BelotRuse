@@ -29,6 +29,46 @@ public sealed class PokerGameTests
     }
 
     [Test]
+    public void AceHighStraightFlushIsNamedRoyalFlushInEverySuit()
+    {
+        for (var suit = 0; suit < 4; suit++)
+        {
+            var royal = PokerHandEvaluator.Evaluate([C(10, suit), C(11, suit), C(12, suit), C(13, suit), C(14, suit),
+                C(2, (suit + 1) % 4), C(9, suit)]);
+            Assert.That(royal.Name, Is.EqualTo("Royal flush"));
+            Assert.That(royal.Cards.Select(card => card.Rank), Is.EquivalentTo(new[] { 10, 11, 12, 13, 14 }));
+        }
+        var kingHigh = PokerHandEvaluator.Evaluate([C(9), C(10), C(11), C(12), C(13)]);
+        var wheel = PokerHandEvaluator.Evaluate([C(14), C(2), C(3), C(4), C(5)]);
+        var royalClubs = PokerHandEvaluator.Evaluate([C(10), C(11), C(12), C(13), C(14)]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(kingHigh.Name, Is.EqualTo("Straight flush"));
+            Assert.That(wheel.Name, Is.EqualTo("Straight flush"));
+            Assert.That(royalClubs.Score, Is.GreaterThan(kingHigh.Score));
+        });
+    }
+
+    [Test]
+    public void FirstWagerOfAStreetIsABetAndLaterOnesAreRaises()
+    {
+        var game = new PokerGame([0, 1], 1000, 10);
+        game.StartHand();
+        game.Act(game.ActorSeat!.Value, "Call");
+        game.Act(game.ActorSeat!.Value, "Check");
+        Assert.That(game.Phase, Is.EqualTo("Flop"));
+        var opener = game.ActorSeat!.Value;
+        game.Act(opener, "Raise", 20);
+        var raiser = game.ActorSeat!.Value;
+        game.Act(raiser, "Raise", 60);
+        Assert.Multiple(() =>
+        {
+            Assert.That(game.Player(opener).LastAction, Is.EqualTo("Bet"));
+            Assert.That(game.Player(raiser).LastAction, Is.EqualTo("Raise"));
+        });
+    }
+
+    [Test]
     public void CombinationCardsDistinguishTheMadeHandFromKickers()
     {
         var pair = PokerHandEvaluator.Evaluate([C(14), C(14, 1), C(13, 2), C(12, 3), C(9), C(7, 1), C(2, 2)]);
@@ -145,7 +185,7 @@ public sealed class PokerGameTests
             game.Act(seat, game.ToCall(seat) > 0 ? "Call" : "Check");
         }
         Assert.That(game.Players.Select(player => player.Chips), Is.EqualTo(new[] { 100, 100 }));
-        Assert.That(game.Players.All(player => player.HandName == "Straight flush"), Is.True);
+        Assert.That(game.Players.All(player => player.HandName == "Royal flush"), Is.True);
         Assert.That(game.Players.All(player => player.BestHand.All(game.Board.Contains)), Is.True);
     }
 

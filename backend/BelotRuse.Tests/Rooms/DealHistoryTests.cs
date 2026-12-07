@@ -76,7 +76,9 @@ public sealed class DealHistoryTests
 
         var second = PlayDeal();
         Assert.That(second.DealHistory.Select(line => line.Number), Is.EqualTo(new[] { 1, 2 }));
-        Assert.That(second.DealHistory[1].DealerSeat, Is.Not.EqualTo(record.DealerSeat));
+        // All-pass redeals also rotate the dealer, so the second dealer is whoever dealt the deal that was played.
+        Assert.That(second.DealHistory[1].DealerSeat, Is.EqualTo(State.DealerSeat.ToString()));
+        Assert.That(second.DealHistory[0], Is.EqualTo(record));
     }
 
     [Test]

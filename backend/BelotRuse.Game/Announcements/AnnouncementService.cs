@@ -79,7 +79,8 @@ public sealed class AnnouncementService
         PlayerSeat seat,
         Rank rank)
     {
-        EnsureDeclarationWindow(state, seat);
+        // In No Trump only four aces may be declared (Ruse rule: worth 400 at scoring).
+        EnsureDeclarationWindow(state, seat, fourAces: rank == Rank.Ace);
 
         if (rank is Rank.Seven or Rank.Eight)
         {
@@ -104,12 +105,7 @@ public sealed class AnnouncementService
                 "You do not hold all four cards of that rank.");
         }
 
-        var points = rank switch
-        {
-            Rank.Jack => 200,
-            Rank.Nine => 150,
-            _ => 100
-        };
+        var points = FourOfAKindPoints(rank, state.Contract!.Value);
 
         EnsureCardsNotAlreadyDeclared(state, seat, cards);
 
@@ -262,10 +258,13 @@ public sealed class AnnouncementService
 
         if (state.Phase != GamePhase.Playing ||
             state.CurrentPlayerSeat != seat ||
-            state.Contract == ContractType.NoTrump)
+            state.Contract is not { } contract)
         {
             return [];
         }
+
+        // No Trump has no sequences, and only four aces can be declared.
+        var noTrump = contract == ContractType.NoTrump;
 
         // The declaration window closes after the player
         // has played their first card of this deal.
@@ -297,7 +296,7 @@ public sealed class AnnouncementService
         var result = new List<AvailableAnnouncement>();
 
         // Sequences: three or more consecutive ranks in a suit.
-        foreach (var suit in Enum.GetValues<Suit>())
+        foreach (var suit in noTrump ? Array.Empty<Suit>() : Enum.GetValues<Suit>())
         {
             var run = new List<Card>();
 
@@ -322,7 +321,7 @@ public sealed class AnnouncementService
         // Four-of-a-kind combinations.
         foreach (var rank in Enum.GetValues<Rank>())
         {
-            if (rank is Rank.Seven or Rank.Eight)
+            if (rank is Rank.Seven or Rank.Eight || noTrump && rank != Rank.Ace)
             {
                 continue;
             }
@@ -336,12 +335,7 @@ public sealed class AnnouncementService
                 continue;
             }
 
-            int points = rank switch
-            {
-                Rank.Jack => 200,
-                Rank.Nine => 150,
-                _ => 100
-            };
+            var points = FourOfAKindPoints(rank, contract);
 
             result.Add(new AvailableAnnouncement(
                 AnnouncementKind.FourOfAKind,
@@ -364,8 +358,8 @@ public sealed class AnnouncementService
     {
         var bonuses = new List<ScoreBonus>();
 
-        // No Trump has no sequence/carré declarations or belote.
-        // The Ruse four-aces bonus is handled by RuseScoringRules.
+        // No Trump has no sequences or belote. A declared carré of aces is
+        // only a call: its 400 comes from RuseScoringRules, declared or not.
         if (contract == ContractType.NoTrump)
         {
             return bonuses;
@@ -425,9 +419,18 @@ public sealed class AnnouncementService
         return bonuses;
     }
 
+    private static int FourOfAKindPoints(Rank rank, ContractType contract) => rank switch
+    {
+        Rank.Ace when contract == ContractType.NoTrump => 400,
+        Rank.Jack => 200,
+        Rank.Nine => 150,
+        _ => 100
+    };
+
     private static void EnsureDeclarationWindow(
         GameState state,
-        PlayerSeat seat)
+        PlayerSeat seat,
+        bool fourAces = false)
     {
         if (state.Phase != GamePhase.Playing)
         {
@@ -445,10 +448,10 @@ public sealed class AnnouncementService
             ?? throw new InvalidOperationException(
                 "The deal has no contract.");
 
-        if (contract == ContractType.NoTrump)
+        if (contract == ContractType.NoTrump && !fourAces)
         {
             throw new InvalidOperationException(
-                "Sequence and four-of-a-kind declarations are not allowed in No Trump.");
+                "In No Trump only four aces can be declared.");
         }
 
         if (HasPlayedCard(state, seat))

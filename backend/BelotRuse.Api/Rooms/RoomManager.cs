@@ -942,7 +942,7 @@ public sealed class RoomManager
                 .OrderBy(claim => claim.Kind)
                 .Select(claim => CreateDealAnnouncement(
                     claim.Seat, claim.Points, claim.Cards, isBelote: false,
-                    isCanceled: !bonuses.Any(bonus => !bonus.IsBelote &&
+                    isCanceled: state.Contract != ContractType.NoTrump && !bonuses.Any(bonus => !bonus.IsBelote &&
                         bonus.AwardedToSeat == claim.Seat && bonus.Cards.SequenceEqual(claim.Cards))));
             var belotes = bonuses.Where(bonus => bonus.IsBelote)
                 .Select(bonus => CreateDealAnnouncement(

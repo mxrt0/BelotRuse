@@ -63,6 +63,8 @@ public static class PokerHandEvaluator
             7 => cards.Where(card => card.Rank == groups[0].Key),
             _ => cards.AsEnumerable()
         };
-        return new PokerHandValue(score, Names[category]) { Cards = cards, CombinationCards = combination.ToArray() };
+        // An ace-high straight flush is a royal flush: same rank, its own name.
+        var name = category == 8 && straight == 14 ? "Royal flush" : Names[category];
+        return new PokerHandValue(score, name) { Cards = cards, CombinationCards = combination.ToArray() };
     }
 }

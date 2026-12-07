@@ -166,6 +166,7 @@ public sealed class PokerGame
                 if (!CanRaise(seat) || amount <= CurrentBet || amount > maximum ||
                     (amount < MinimumRaiseTo && amount != maximum))
                     throw new InvalidOperationException("Invalid raise.");
+                var opening = CurrentBet == 0;
                 var increase = amount - CurrentBet;
                 Pay(player, amount - player.RoundBet);
                 if (increase >= MinimumRaise) MinimumRaise = increase;
@@ -173,7 +174,7 @@ public sealed class PokerGame
                 _pending.Clear();
                 foreach (var other in Players.Where(CanAct).Where(other => other.Seat != seat))
                     _pending.Add(other.Seat);
-                player.LastAction = player.Chips == 0 ? "All-in" : "Raise";
+                player.LastAction = player.Chips == 0 ? "All-in" : opening ? "Bet" : "Raise";
                 break;
             default:
                 throw new ArgumentException("Invalid action.", nameof(action));
