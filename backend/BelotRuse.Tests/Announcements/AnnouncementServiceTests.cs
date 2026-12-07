@@ -169,6 +169,67 @@ public sealed class AnnouncementServiceTests
         Assert.That(bonuses, Is.Empty);
     }
 
+    [Test]
+    public void NoTrumpOffersOnlyFourAcesWorthFourHundred()
+    {
+        var state = PlayingState(ContractType.NoTrump, PlayerSeat.East,
+            Aces().Concat([new Card(Suit.Hearts, Rank.Seven), new Card(Suit.Hearts, Rank.Eight),
+                new Card(Suit.Hearts, Rank.Nine), new Card(Suit.Clubs, Rank.King)]).ToArray());
+        var service = new AnnouncementService();
+
+        var available = service.GetAvailableAnnouncements(state, PlayerSeat.East);
+
+        Assert.That(available, Has.Count.EqualTo(1));
+        Assert.That(available[0].Kind, Is.EqualTo(AnnouncementKind.FourOfAKind));
+        Assert.That(available[0].Rank, Is.EqualTo(Rank.Ace));
+        Assert.That(available[0].Points, Is.EqualTo(400));
+
+        var claim = service.DeclareFourOfAKind(state, PlayerSeat.East, Rank.Ace);
+        Assert.That(claim.Points, Is.EqualTo(400));
+        Assert.That(() => service.DeclareSequence(state, PlayerSeat.East, Suit.Hearts, Rank.Seven),
+            Throws.InvalidOperationException);
+        // The 400 is still added by the scoring rules from the played cards, not as a bonus.
+        Assert.That(AnnouncementService.ResolveScoringBonuses(ContractType.NoTrump, [claim], []), Is.Empty);
+    }
+
+    [Test]
+    public void NoTrumpRefusesOtherFourOfAKinds()
+    {
+        var kings = Enum.GetValues<Suit>().Select(suit => new Card(suit, Rank.King)).ToArray();
+        var state = PlayingState(ContractType.NoTrump, PlayerSeat.East, kings);
+        var service = new AnnouncementService();
+
+        Assert.That(service.GetAvailableAnnouncements(state, PlayerSeat.East), Is.Empty);
+        Assert.That(() => service.DeclareFourOfAKind(state, PlayerSeat.East, Rank.King),
+            Throws.InvalidOperationException);
+    }
+
+    [Test]
+    public void FourAcesStayWorthOneHundredInOtherContracts()
+    {
+        var state = PlayingState(ContractType.AllTrump, PlayerSeat.East, Aces());
+        var available = new AnnouncementService().GetAvailableAnnouncements(state, PlayerSeat.East);
+
+        Assert.That(available.Single().Points, Is.EqualTo(100));
+    }
+
+    private static Card[] Aces() => Enum.GetValues<Suit>().Select(suit => new Card(suit, Rank.Ace)).ToArray();
+
+    private static GameState PlayingState(ContractType contract, PlayerSeat seat, Card[] hand)
+    {
+        var players = Enum.GetValues<PlayerSeat>()
+            .Select(player => new GamePlayer(Guid.NewGuid(), player.ToString(), player))
+            .ToArray();
+        var state = new GameState(players, PlayerSeat.South, Array.Empty<Card>())
+        {
+            Contract = contract,
+            Phase = GamePhase.Playing,
+            CurrentPlayerSeat = seat
+        };
+        foreach (var card in hand) state.GetPlayer(seat).AddCard(card);
+        return state;
+    }
+
     private static AnnouncementClaim Claim(
         PlayerSeat seat,
         AnnouncementKind kind,

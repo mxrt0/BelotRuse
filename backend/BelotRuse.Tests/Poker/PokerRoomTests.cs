@@ -44,6 +44,52 @@ public sealed class PokerRoomTests
     }
 
     [Test]
+    public void WithThreeOrMorePlayersBlindsRiseOnlyWhenSomeoneIsOut()
+    {
+        var clock = new Clock();
+        var rooms = new PokerRooms(clock, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        rooms.Join("third", host.Snapshot.Code, "Third");
+        rooms.Start("host");
+        Assert.That(rooms.Sync("host").NextBlindUtc, Is.Null);
+
+        clock.Advance(600); // Time alone does not raise the blinds while three are playing.
+        PlayUntilHand(rooms, clock, 2);
+        var second = rooms.Sync("host");
+        Assert.That(second.SmallBlind, Is.EqualTo(25));
+        Assert.That(second.BlindLevel, Is.EqualTo(1));
+        Assert.That(second.NextSmallBlind, Is.EqualTo(50));
+        Assert.That(second.NextBlindUtc, Is.Null);
+
+        rooms.Disconnect("third", leave: true);
+        PlayUntilHand(rooms, clock, 3);
+        var headsUp = rooms.Sync("host");
+        Assert.Multiple(() =>
+        {
+            Assert.That(headsUp.SmallBlind, Is.EqualTo(50));
+            Assert.That(headsUp.BlindLevel, Is.EqualTo(2));
+            // Heads-up: the timer starts now.
+            Assert.That(headsUp.NextBlindUtc, Is.EqualTo(clock.GetUtcNow().AddMinutes(3)));
+        });
+
+        clock.Advance(180);
+        PlayUntilHand(rooms, clock, 4);
+        Assert.That(rooms.Sync("host").SmallBlind, Is.EqualTo(100));
+        Assert.That(rooms.Sync("host").BlindLevel, Is.EqualTo(3));
+    }
+
+    private static void PlayUntilHand(PokerRooms rooms, Clock clock, int hand)
+    {
+        for (var step = 0; step < 40 && rooms.Sync("host").HandNumber < hand; step++)
+        {
+            clock.Advance(30);
+            rooms.Tick();
+        }
+        Assert.That(rooms.Sync("host").HandNumber, Is.EqualTo(hand));
+    }
+
+    [Test]
     public void BlindScheduleCapsAtTotalChipsWithoutOverflow()
     {
         var clock = new Clock();

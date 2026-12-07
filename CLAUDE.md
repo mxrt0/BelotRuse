@@ -51,11 +51,11 @@ CI (`.github/workflows/verify.yml`) runs lint, frontend tests, build, `dotnet te
 - `Hubs/BelotHub.cs` stays thin. It calls `RoomManager` and then broadcasts. Most state changes increment the room version and broadcast `RoomChanged {roomCode, version}`. Clients then call `SyncRoom` to fetch a full `RoomSyncSnapshot`. Do not push game state in events. Transient effects (bids, declarations, reactions) go out separately as `PlayerCalled` callouts.
 - `ActionTimerService` ticks every 250 ms and calls `RoomManager.ProcessExpiredActions()`. That method handles turn timeouts (random cut, pass, or first legal card) **and** bot moves. Bots are `RoomPlayer`s with `IsBot`. `BeloteBot` decides only from a `BotObservation`: its own hand plus public table information. Keep it that way so bots never see hidden cards.
 - Timing is configurable: `ActionTiming:CutSeconds`/`TurnSeconds` and `RoomLifecycle:AbandonedMinutes`/`MaxRooms`. `HubTrafficFilter` rate-limits hub calls per connection.
-- Poker is separate: `Poker/PokerHub.cs` → `PokerRooms` (its own lock and its own timer service) → `BelotRuse.Game/Poker/PokerGame.cs`. It shares nothing with the Belot room code except `RoomLifecycleOptions`.
+- Poker is separate: `Poker/PokerHub.cs` → `PokerRooms` (its own lock and its own timer service) → `BelotRuse.Game/Poker/PokerGame.cs`. It shares nothing with the Belot room code except `RoomLifecycleOptions`. Blinds double per knocked-out player, and every 3 minutes once heads-up (`PokerRooms.StartHand`). Poker UI is Bulgarian, but betting actions and hand names stay in English; server errors are translated in `services/pokerText.ts`.
 
 ### Frontend
 
-- `App.tsx` switches games by URL hash (`#/`, `#/belote`, `#/poker`); there is no router library. `BeloteApp.tsx` and `PokerApp.tsx` each own a SignalR connection, the reconnect/backoff logic, and the session token (in `sessionStorage`, via `services/session.ts` / `pokerSession.ts`).
+- `App.tsx` switches games by URL hash (`#/`, `#/belote`, `#/poker`, and each game's rules at `#/belote/rules` / `#/poker/rules`); there is no router library. Rules pages share `components/rules/RulesLayout.tsx` and must match the engines' numbers. `BeloteApp.tsx` and `PokerApp.tsx` each own a SignalR connection, the reconnect/backoff logic, and the session token (in `sessionStorage`, via `services/session.ts` / `pokerSession.ts`).
 - `BeloteApp` applies a snapshot only when its version is newer than the current one. `components/GameTable.tsx` lays out the table and runs the deal, cut, and trick animations.
 - `src/types/game.ts` and `types/poker.ts` are written by hand to mirror the C# records, which serialize to camelCase. Change both sides together.
 

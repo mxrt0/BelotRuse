@@ -34,7 +34,8 @@ try {
     assert.ok(before.players.every(player => player.bestHand.length === 0 && player.combinationCards.length === 0));
     assert.equal(before.blindLevel, 1);
     assert.equal(before.nextSmallBlind, 10);
-    assert.ok(Date.parse(before.nextBlindUtc) > Date.parse(before.serverTimeUtc));
+    // With more than two players, blinds rise on knockouts, not on a timer.
+    assert.equal(before.nextBlindUtc, null);
     await assert.rejects(() => players.get(1).invoke("Act", "Fold", 0), /It is not your turn/);
     const restored = client();
     await restored.start();
@@ -86,6 +87,20 @@ try {
     assert.equal(state.players.reduce((sum, player) => sum + player.chips, 0), 3000);
     assert.equal(state.board.length, 5);
     assert.ok(state.players.some(player => player.won > 0));
+    const survivors = state.players.filter(player => player.chips > 0).length;
+    if (state.phase === "Results" && survivors >= 2 && survivors < 6) {
+        // Someone was knocked out by the all-ins, so the next hand doubles the blinds per knockout.
+        const nextDeadline = performance.now() + 10000;
+        while (state.handNumber === 2 && performance.now() < nextDeadline) {
+            await delay(250);
+            state = await host.invoke("SyncRoom");
+        }
+        assert.equal(state.handNumber, 3);
+        assert.equal(state.smallBlind, Math.min(5 * 2 ** (6 - survivors), 1500));
+        assert.equal(state.blindLevel, 1 + (6 - survivors));
+        // Two left: the heads-up timer starts, unless posting the blinds already ended the game.
+        if (state.phase !== "Complete") assert.equal(state.nextBlindUtc === null, survivors > 2);
+    }
     if (state.phase === "Complete") {
         await host.invoke("ReturnToLobby");
         assert.equal((await host.invoke("SyncRoom")).phase, "Lobby");
@@ -145,7 +160,7 @@ try {
     const afterBots = client();
     await afterBots.start();
     await assert.rejects(() => afterBots.invoke("RejoinRoom", botRoom.snapshot.code, botRoom.token), /Poker room not found/);
-    console.log("Passed six-player poker rooms, chip settings, private cards, session takeover, host refresh, all betting streets, showdown, automatic next hand, all-ins, chip conservation, disconnected lobby-seat recovery, and a full hand against bots that closes the room when only bots remain.");
+    console.log("Passed six-player poker rooms, chip settings, private cards, session takeover, host refresh, all betting streets, showdown, automatic next hand, all-ins, blinds rising on knockouts, chip conservation, disconnected lobby-seat recovery, and a full hand against bots that closes the room when only bots remain.");
 } finally {
     await Promise.allSettled(connections.map(hub => hub.stop()));
 }

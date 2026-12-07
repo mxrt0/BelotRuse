@@ -782,7 +782,7 @@ return (
                             Влез в стаята
                         </button>
                     </div>
-                    <a href="#/rules" className="mt-6 text-sm text-muted underline decoration-felt-700 underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
+                    <a href="#/belote/rules" className="mt-6 text-sm text-muted underline decoration-felt-700 underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
                         Не си сигурен в правилата? Научи ги тук
                     </a>
                 </section>

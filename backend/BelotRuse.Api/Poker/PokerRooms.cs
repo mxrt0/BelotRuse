@@ -50,6 +50,9 @@ internal sealed class PokerRoom(string code)
     public DateTimeOffset LastActive { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
     public int BlindLevel { get; set; } = 1;
+    public int StartingPlayers { get; set; }
+    public DateTimeOffset? HeadsUpSince { get; set; }
+    public int HeadsUpLevels { get; set; }
 }
 
 public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle)
@@ -61,6 +64,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private static readonly string[] Suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
     private static readonly string[] BotNames = ["Bot Ace", "Bot King", "Bot Queen", "Bot Jack", "Bot Ten", "Bot Nine"];
     private const double BotTurnSeconds = 1.1;
+    // Blinds double each time a player is knocked out, and every few minutes once it is heads-up.
+    private const int HeadsUpLevelMinutes = 3;
     private readonly PokerBot _bot = new();
 
     public PokerSession Create(string connection, string name)
@@ -160,6 +165,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 throw new InvalidOperationException("At least two connected players are required.");
             room.Game = new PokerGame(room.Members.Select(member => member.Seat), room.StartingChips, room.SmallBlind);
             room.StartedAt = time.GetUtcNow();
+            room.StartingPlayers = room.Members.Count;
             StartHand(room);
             Schedule(room);
             Changed(room);
@@ -236,6 +242,9 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             room.Game = null;
             room.StartedAt = null;
             room.BlindLevel = 1;
+            room.StartingPlayers = 0;
+            room.HeadsUpSince = null;
+            room.HeadsUpLevels = 0;
             room.Deadline = null;
             Changed(room);
             return room.Code;
@@ -330,17 +339,26 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private void StartHand(PokerRoom room)
     {
         // A level change affects the next deal, never bets already in progress.
-        var elapsedLevels = (int)Math.Clamp((time.GetUtcNow() - room.StartedAt!.Value).TotalMinutes / 3, 0, 30);
-        var cap = room.StartingChips * room.Members.Count / 2;
+        var game = room.Game!;
+        var now = time.GetUtcNow();
+        var remaining = game.Players.Count(player => player.Chips > 0);
+        var knockedOut = Math.Max(0, room.StartingPlayers - remaining);
+        if (remaining <= 2) room.HeadsUpSince ??= now;
+        room.HeadsUpLevels = room.HeadsUpSince is { } since
+            ? (int)Math.Clamp((now - since).TotalMinutes / HeadsUpLevelMinutes, 0, 30) : 0;
+        var cap = BlindCap(room);
         var blind = room.SmallBlind;
         room.BlindLevel = 1;
-        for (var level = 0; level < elapsedLevels && blind < cap; level++)
+        for (var level = 0; level < knockedOut + room.HeadsUpLevels && blind < cap; level++)
         {
             blind = Math.Min(blind * 2, cap);
             room.BlindLevel++;
         }
-        room.Game!.StartHand(smallBlind: blind);
+        game.StartHand(smallBlind: blind);
     }
+
+    private static int BlindCap(PokerRoom room) =>
+        room.StartingChips * Math.Max(room.StartingPlayers, room.Members.Count) / 2;
 
     private void Schedule(PokerRoom room) =>
         room.Deadline = room.Game?.Phase switch
@@ -411,9 +429,10 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             time.GetUtcNow(), room.Deadline, game?.PotResults.ToArray() ?? [])
         {
             BlindLevel = room.BlindLevel,
-            NextSmallBlind = Math.Min((game?.SmallBlind ?? room.SmallBlind) * 2, room.StartingChips * room.Members.Count / 2),
-            NextBlindUtc = game is not null && game.Phase != "Complete" && game.SmallBlind < room.StartingChips * room.Members.Count / 2
-                ? room.StartedAt!.Value.AddMinutes(room.BlindLevel * 3) : null
+            NextSmallBlind = Math.Min((game?.SmallBlind ?? room.SmallBlind) * 2, BlindCap(room)),
+            NextBlindUtc = game is not null && game.Phase != "Complete" && game.SmallBlind < BlindCap(room) &&
+                room.HeadsUpSince is { } headsUp
+                ? headsUp.AddMinutes((room.HeadsUpLevels + 1) * HeadsUpLevelMinutes) : null
         };
     }
 }

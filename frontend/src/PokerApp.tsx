@@ -4,6 +4,7 @@ import type { PokerSession, PokerSnapshot } from "./types/poker";
 import { loadPokerSession, savePokerSession } from "./services/pokerSession";
 import { retryDelay } from "./services/connection";
 import PokerTable from "./components/poker/PokerTable";
+import { pokerErrorText } from "./services/pokerText";
 
 const api = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 const button = "min-h-11 cursor-pointer rounded-lg bg-[#e5be78] px-4 py-2.5 font-semibold text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-default disabled:opacity-40";
@@ -11,7 +12,7 @@ const input = "mt-2 block w-full rounded-lg border border-[#466052] bg-[#0e1e17]
 
 function errorMessage(error: unknown) {
     const text = error instanceof Error ? error.message : String(error);
-    return text.split("HubException:").at(-1)?.trim() ?? "Something went wrong.";
+    return text.split("HubException:").at(-1)?.trim() ?? "Нещо се обърка.";
 }
 
 export default function PokerApp({ onHome }: { onHome: () => void }) {
@@ -79,7 +80,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                             version.current = -1;
                             setState(null);
                             setRestoring(false);
-                            setError(errorMessage(failure));
+                            setError(pokerErrorText(errorMessage(failure)));
                         } else throw failure;
                     }
                 }
@@ -109,11 +110,11 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
         setBusy(true);
         setError(null);
         try { await action(); }
-        catch (failure) { setError(errorMessage(failure)); }
+        catch (failure) { setError(pokerErrorText(errorMessage(failure))); }
         finally { setBusy(false); }
     }
     async function enter(method: "CreateRoom" | "JoinRoom") {
-        if (!name.trim()) { setError("Enter your name."); return; }
+        if (!name.trim()) { setError("Въведете име."); return; }
         await run(async () => {
             const session = method === "CreateRoom"
                 ? await connection.current!.invoke<PokerSession>(method, name.trim())
@@ -135,39 +136,42 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
     const savedPending = restoring && !state;
     async function copyCode() {
         try { await navigator.clipboard.writeText(state!.code); setCopied(value => value + 1); }
-        catch { setError("Could not copy the code. Please copy it manually."); }
+        catch { setError("Кодът не беше копиран. Копирайте го ръчно."); }
     }
 
     return (
-        <main lang="en" className="min-h-dvh bg-[#0b1413] px-3 pb-5 text-[#f6f4eb] sm:px-7">
+        <main lang="bg" className="min-h-dvh bg-[#0b1413] px-3 pb-5 text-[#f6f4eb] sm:px-7">
             <div className="mx-auto max-w-6xl">
                 <header className="relative flex h-16 items-center justify-center border-b border-[#29463b]">
-                    {!state && !savedPending && <button type="button" onClick={onHome} aria-label="All games"
+                    {!state && !savedPending && <button type="button" onClick={onHome} aria-label="Всички игри"
                         className="absolute left-0 grid size-11 cursor-pointer place-items-center rounded-full text-2xl text-[#e5be78] hover:bg-white/5">←</button>}
                     <span className="text-xl font-bold">Belot<span className="text-[#e5be78]">Ruse</span></span>
                 </header>
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
-                    {error}<button type="button" aria-label="Close" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
+                    {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}
-                {!connected && <p role="status" className="py-2 text-center text-sm text-[#e5be78]">Connecting…</p>}
-                {!state ? savedPending ? <p className="py-10 text-center text-sm text-[#b5c2b9]">Restoring your room…</p> : (
+                {!connected && <p role="status" className="py-2 text-center text-sm text-[#e5be78]">Свързване…</p>}
+                {!state ? savedPending ? <p className="py-10 text-center text-sm text-[#b5c2b9]">Възстановяване на стаята…</p> : (
                     <section className="mx-auto max-w-sm py-8">
-                        <h1 className="text-3xl font-semibold">Poker</h1>
-                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em · Play chips</p>
-                        <label className="block text-sm">Name<input maxLength={24} value={name} onChange={event => setName(event.target.value)} className={input} autoComplete="nickname" /></label>
-                        <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Create room</button>
+                        <h1 className="text-3xl font-semibold">Покер</h1>
+                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em · игра с чипове, без пари</p>
+                        <label className="block text-sm">Име<input maxLength={24} value={name} onChange={event => setName(event.target.value)} className={input} autoComplete="nickname" /></label>
+                        <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Създай стая</button>
                         <div className="my-6 h-px bg-[#29463b]" />
-                        <label className="block text-sm">Room code<input maxLength={6} value={code} onChange={event => setCode(event.target.value.toUpperCase())} className={`${input} font-mono uppercase tracking-widest`} /></label>
+                        <label className="block text-sm">Код на стаята<input maxLength={6} value={code} onChange={event => setCode(event.target.value.toUpperCase())} className={`${input} font-mono uppercase tracking-widest`} /></label>
                         <button type="button" disabled={disabled || code.length !== 6} onClick={() => void enter("JoinRoom")}
-                            className={`${button} mt-4 w-full border border-[#466052] bg-[#233b2e] text-[#f6f4eb] hover:bg-[#31503d]`}>Join room</button>
+                            className={`${button} mt-4 w-full border border-[#466052] bg-[#233b2e] text-[#f6f4eb] hover:bg-[#31503d]`}>Влез в стаята</button>
+                        <a href="#/poker/rules" className="mt-8 block text-center text-sm text-[#b5c2b9] underline decoration-[#466052] underline-offset-4 transition hover:text-[#e5be78] hover:decoration-[#e5be78]">
+                            Не си сигурен в правилата? Научи ги тук
+                        </a>
                     </section>
                 ) : <>
-                    <nav aria-label="Poker room" className="flex h-12 items-center justify-between">
+                    <nav aria-label="Покер стая" className="flex h-12 items-center justify-between">
                         <div className="flex items-center gap-2">
-                            <button type="button" onClick={() => void copyCode()} aria-label={`Copy room code ${state.code}`} className="cursor-pointer font-mono text-sm tracking-widest text-[#b5c2b9]">{state.code}</button>
-                            {!!copied && <span key={copied} role="status" className="copy-feedback text-xs text-[#e5be78]">Copied ✓</span>}
+                            <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="cursor-pointer font-mono text-sm tracking-widest text-[#b5c2b9]">{state.code}</button>
+                            {!!copied && <span key={copied} role="status" className="copy-feedback text-xs text-[#e5be78]">Копирано ✓</span>}
                         </div>
-                        <button type="button" disabled={disabled} aria-label="Leave room" title="Leave room"
+                        <button type="button" disabled={disabled} aria-label="Напусни стаята" title="Напусни стаята"
                             onClick={() => void run(async () => {
                                 await connection.current!.invoke("LeaveRoom");
                                 credentials.current = null;
@@ -180,37 +184,37 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                     </nav>
                     {state.phase === "Lobby" ? (
                         <section className="mx-auto max-w-lg rounded-2xl border border-[#466052] bg-[#15251f] p-5 sm:p-7">
-                            <div className="mb-5 flex items-center justify-between"><h1 className="text-2xl font-semibold">Poker</h1><span className="text-sm text-[#b5c2b9]">{state.players.length}/6</span></div>
+                            <div className="mb-5 flex items-center justify-between"><h1 className="text-2xl font-semibold">Покер</h1><span className="text-sm text-[#b5c2b9]">{state.players.length}/6</span></div>
                             <ul className={`${host ? "mb-3" : "mb-6"} grid gap-2`}>
                                 {Array.from({ length: 6 }, (_, seat) => {
                                     const player = state.players.find(candidate => candidate.seat === seat);
                                     if (!player && !host) return null;
                                     return <li key={seat} className={`flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 py-1.5 ${player ? "bg-[#0b1812]" : "border border-dashed border-[#29463b]"}`}>
-                                        <span className={`truncate ${player ? "" : "text-sm text-[#b5c2b9]"}`}>{player?.name ?? "Empty seat"}</span>
+                                        <span className={`truncate ${player ? "" : "text-sm text-[#b5c2b9]"}`}>{player?.name ?? "Свободно място"}</span>
                                         <span className="flex shrink-0 items-center gap-2 text-xs text-[#b5c2b9]">
-                                            {player && (!player.connected ? "Offline" : player.isHost ? "Host" : player.seat === state.yourSeat ? "You" : player.isBot ? "Bot" : "")}
+                                            {player && (!player.connected ? "Офлайн" : player.isHost ? "Домакин" : player.seat === state.yourSeat ? "Вие" : player.isBot ? "Бот" : "")}
                                             {host && player && !player.connected && <button type="button" disabled={disabled}
-                                                aria-label={`Remove seat for ${player.name}`}
+                                                aria-label={`Премахни мястото на ${player.name}`}
                                                 onClick={() => void run(async () => { await connection.current!.invoke("RemovePlayer", player.seat); })}
                                                 className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-red-300 hover:bg-red-950/50 disabled:opacity-40">×</button>}
                                             {host && (!player || player.isBot) && <button type="button" disabled={disabled}
-                                                aria-label={player ? `Remove ${player.name}` : `Add a bot to seat ${seat + 1}`}
+                                                aria-label={player ? `Премахни ${player.name}` : `Добави бот на място ${seat + 1}`}
                                                 onClick={() => void run(async () => { await connection.current!.invoke("SetBot", seat, !player); })}
                                                 className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-40">
-                                                {player ? "Remove bot" : "Add bot"}
+                                                {player ? "Махни бота" : "Добави бот"}
                                             </button>}
                                         </span>
                                     </li>;
                                 })}
                             </ul>
-                            {host && <p className="mb-3 text-center text-xs text-[#b5c2b9]">Bots can take any empty seat.</p>}
+                            {host && <p className="mb-3 text-center text-xs text-[#b5c2b9]">Ботове могат да заемат всяко свободно място.</p>}
                             {host && state.players.length < 6 && <button type="button" disabled={disabled}
                                 onClick={() => void run(async () => { await connection.current!.invoke("FillWithBots"); })}
                                 className="mb-6 min-h-11 w-full cursor-pointer rounded-xl border border-[#e5be78]/50 px-4 py-2 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-40">
-                                Fill with bots
+                                Попълни с ботове
                             </button>}
                             <div className="grid grid-cols-2 gap-3">
-                                <label className="text-sm text-[#b5c2b9]">Starting chips
+                                <label className="text-sm text-[#b5c2b9]">Начални чипове
                                     <input type="number" min={100} max={1000000} disabled={!host || disabled}
                                         value={settings.chips} onChange={event => setSettings(value => ({ ...value, chips: event.target.value }))} className={input} />
                                 </label>
@@ -219,15 +223,15 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                                         value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={input} />
                                 </label>
                             </div>
-                            <p className="mt-3 text-xs text-[#b5c2b9]">Blinds {state.smallBlind} / {state.bigBlind} · {state.startingChips.toLocaleString("en-US")} chips each</p>
-                            <p className="mt-1 text-xs text-[#e5be78]">Blinds double every 3 minutes, starting next hand.</p>
+                            <p className="mt-3 text-xs text-[#b5c2b9]">Blinds {state.smallBlind} / {state.bigBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
+                            <p className="mt-1 text-xs text-[#e5be78]">Blinds се удвояват всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
                             {host && <button type="button" disabled={disabled || !Number.isSafeInteger(Number(settings.chips)) || !Number.isSafeInteger(Number(settings.blind))}
                                 onClick={() => void run(async () => { await connection.current!.invoke("Configure", Number(settings.chips), Number(settings.blind)); })}
-                                className="mt-4 min-h-11 w-full cursor-pointer rounded-lg border border-[#e5be78]/50 px-4 py-2 text-sm text-[#e5be78] disabled:opacity-40">Save settings</button>}
+                                className="mt-4 min-h-11 w-full cursor-pointer rounded-lg border border-[#e5be78]/50 px-4 py-2 text-sm text-[#e5be78] disabled:opacity-40">Запази настройките</button>}
                             {host ? <button type="button" disabled={disabled || state.players.length < 2 || state.players.some(player => !player.connected) ||
                                 Number(settings.chips) !== state.startingChips || Number(settings.blind) !== state.smallBlind}
-                                onClick={() => void run(async () => { await connection.current!.invoke("StartGame"); })} className={`${button} mt-3 w-full`}>Start game</button>
-                                : <p className="mt-5 text-center text-sm text-[#b5c2b9]">Waiting for host</p>}
+                                onClick={() => void run(async () => { await connection.current!.invoke("StartGame"); })} className={`${button} mt-3 w-full`}>Започни играта</button>
+                                : <p className="mt-5 text-center text-sm text-[#b5c2b9]">Изчакваме домакина</p>}
                         </section>
                     ) : <PokerTable state={state} disabled={disabled}
                         onAct={(action, amount = 0) => run(async () => { await connection.current!.invoke("Act", action, amount); })}
