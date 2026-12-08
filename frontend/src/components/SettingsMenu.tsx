@@ -11,7 +11,8 @@ const options: { key: Toggle; label: string; on: string; off: string }[] = [
     { key: "ascending", label: "Подреждане на картите", on: "Възходящо", off: "Низходящо" }
 ];
 
-export default function SettingsMenu() {
+// Card sorting only applies to Belote hands, so the poker table leaves it out.
+export default function SettingsMenu({ game = "belote" }: { game?: "belote" | "poker" }) {
     const settings = useSettings();
     const panelId = useId();
     const root = useRef<HTMLDivElement>(null);
@@ -57,7 +58,7 @@ export default function SettingsMenu() {
             </button>
             {open && <div id={panelId} role="group" aria-label="Настройки"
                 className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/15 bg-[#102b23] p-1.5 text-sm text-[#fff9eb] shadow-xl">
-                {options.map(option => (
+                {options.filter(option => game === "belote" || option.key !== "ascending").map(option => (
                     <button key={option.key} type="button" role="switch" aria-checked={settings[option.key]}
                         aria-label={`${option.label}: ${settings[option.key] ? option.on : option.off}`}
                         onClick={() => toggle(option.key)}

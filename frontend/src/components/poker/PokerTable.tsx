@@ -121,18 +121,18 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                 <span>Blinds {number(state.smallBlind)} / {number(state.bigBlind)}</span>
                 {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-[#e5be78]">Ниво {state.blindLevel} · Следващи {number(state.nextSmallBlind)}/{number(state.nextSmallBlind * 2)} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
             </div>
-            <section aria-label="Покер маса" className="relative h-[clamp(460px,calc(100dvh-340px),560px)] overflow-hidden rounded-3xl border border-[#56404a] bg-[#171a19] sm:min-h-[520px]">
-                <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[#4b3339] bg-[radial-gradient(ellipse_at_center,#713d4a_0%,#452532_75%)] shadow-[inset_0_0_45px_#160e16aa,0_8px_20px_#0005] sm:inset-x-12 sm:rounded-[42%]" />
+            <section aria-label="Покер маса" className="relative h-[clamp(460px,calc(100dvh-340px),560px)] overflow-hidden rounded-3xl border border-white/10 bg-[#171a19] sm:min-h-[520px]">
+                <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[var(--felt-dark)] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_45px_#000a,0_8px_20px_#0005] sm:inset-x-12 sm:rounded-[42%]" />
                 <div className="absolute inset-x-0 top-[35%] flex flex-col items-center">
-                    <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-[#21161d]/80 px-4 py-1.5 text-sm">
-                        <span className="text-[#c9b6bb]">Пот</span><strong className="tabular-nums text-[#f1d39a]">{number(state.pot)}</strong>
+                    <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-black/45 px-4 py-1.5 text-sm">
+                        <span className="text-[#d6d0c4]">Пот</span><strong className="tabular-nums text-[#f1d39a]">{number(state.pot)}</strong>
                     </div>
                     <div key={state.handNumber} aria-label="Общи карти" className="flex gap-1 sm:gap-1.5">
                         {Array.from({ length: 5 }, (_, index) => (
                             <div key={index} className="h-[64px] w-[44px] rounded-md sm:h-[86px] sm:w-[60px]">
                                 {state.board[index]
                                     ? <div className="poker-card-enter h-full"><PokerCard card={state.board[index]} highlighted={isWinningCard(state.board[index])} muted={winningCards.length > 0 && !isWinningCard(state.board[index])} /></div>
-                                    : <div className="h-full w-full rounded-lg border border-[#c7a0ae]/25 bg-[#21161d]/25" />}
+                                    : <div className="h-full w-full rounded-lg border border-white/20 bg-black/15" />}
                             </div>
                         ))}
                     </div>
@@ -154,9 +154,9 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                                     </div>
                                 )) : Array.from({ length: player.cardCount }, (_, index) => <div key={index} className={`h-8 w-6 sm:h-10 sm:w-7 ${index === 0 ? "-rotate-8" : "rotate-8"}`}><CardBack /></div>)}
                             </div>}
-                            {player.lastAction && <span className={`absolute bottom-full mb-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase shadow-md sm:text-xs ${active ? "border-[#e5be78] bg-[#e5be78] text-[#17241d]" : "border-[#e5be78]/40 bg-[#30232b] text-[#f1d39a]"}`}>{actionLabels[player.lastAction] ?? player.lastAction}</span>}
+                            {player.lastAction && <span className={`absolute bottom-full mb-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase shadow-md sm:text-xs ${active ? "border-[#e5be78] bg-[#e5be78] text-[#17241d]" : "border-[#e5be78]/40 bg-[#262420] text-[#f1d39a]"}`}>{actionLabels[player.lastAction] ?? player.lastAction}</span>}
                             <div aria-label={active ? `${player.name} е на ход` : undefined}
-                                className={`relative grid size-8 place-items-center rounded-full border text-sm font-semibold sm:size-10 ${active || results && player.won > 0 ? "border-[#e5be78] bg-[#3b5246] text-[#f1d39a] ring-2 ring-[#e5be78]/40 shadow-[0_0_18px_#e5be7840]" : "border-[#b29a96]/50 bg-[#41383d] text-[#e2d8d2]"} ${player.folded || !player.connected ? "opacity-50" : ""}`}>
+                                className={`relative grid size-8 place-items-center rounded-full border text-sm font-semibold sm:size-10 ${active || results && player.won > 0 ? "border-[#e5be78] bg-[#3b5246] text-[#f1d39a] ring-2 ring-[#e5be78]/40 shadow-[0_0_18px_#e5be7840]" : "border-white/30 bg-[#3a3a38] text-[#e2d8d2]"} ${player.folded || !player.connected ? "opacity-50" : ""}`}>
                                 {player.name.slice(0, 1).toLocaleUpperCase("en-US")}
                                 {player.seat === state.dealerSeat && <span aria-label="Дилър" className="absolute -bottom-1 -right-2 grid size-4 place-items-center rounded-full bg-[#f5ead7] text-[9px] font-bold text-[#352730]">D</span>}
                             </div>
@@ -165,14 +165,14 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                             {active && <div role="progressbar" aria-label="Оставащо време" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(remaining * 100)} className="mt-1 h-1 w-12 overflow-hidden rounded-full bg-[#171a19]">
                                 <div className="h-full origin-left bg-[#e5be78] transition-transform duration-100" style={{ transform: `scaleX(${Math.min(1, remaining)})` }} />
                             </div>}
-                            {player.bet > 0 && !results && <span className={`absolute top-1/2 -translate-x-1/2 rounded-full border border-[#d3ab7c]/40 bg-[#21161d] px-2 py-0.5 text-[10px] tabular-nums text-[#f1d39a] ${slot <= 3 ? "left-[130%]" : "left-[-30%]"}`}>{number(player.bet)}</span>}
+                            {player.bet > 0 && !results && <span className={`absolute top-1/2 -translate-x-1/2 rounded-full border border-[#d3ab7c]/40 bg-[#1a1918] px-2 py-0.5 text-[10px] tabular-nums text-[#f1d39a] ${slot <= 3 ? "left-[130%]" : "left-[-30%]"}`}>{number(player.bet)}</span>}
                         </div>
                     );
                 })}
             </section>
             {results ? <section aria-label="Резултат от ръката" className="mx-auto mt-3 max-w-xl rounded-xl border border-[#e5be78]/50 bg-[#15251f] p-3 text-center">
                 {state.potResults.length > 1 && <div className="mb-2 space-y-1 border-b border-[#e5be78]/20 pb-2">
-                    {state.potResults.map((pot, index) => <p key={index} className="text-xs text-[#cbb9bd]">
+                    {state.potResults.map((pot, index) => <p key={index} className="text-xs text-[#b5c2b9]">
                         {index === 0 ? "Основен пот" : `Страничен пот ${index}`} · {number(pot.amount)} · {pot.winnerSeats.map(seat => state.players.find(player => player.seat === seat)?.name).join(", ")}
                     </p>)}
                 </div>}

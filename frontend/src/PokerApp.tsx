@@ -5,6 +5,9 @@ import { loadPokerSession, savePokerSession } from "./services/pokerSession";
 import { retryDelay } from "./services/connection";
 import PokerTable from "./components/poker/PokerTable";
 import { pokerErrorText } from "./services/pokerText";
+import SettingsMenu from "./components/SettingsMenu";
+import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
+import { startTitleAlert, unlockAudio } from "./services/sound";
 
 const api = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 const button = "min-h-11 cursor-pointer rounded-lg bg-[#e5be78] px-4 py-2.5 font-semibold text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-default disabled:opacity-40";
@@ -35,6 +38,24 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
         setSettingsVersion(lobbySettings);
         setSettings({ chips: String(state!.startingChips), blind: String(state!.smallBlind) });
     }
+    // Table sounds come from comparing each snapshot with the one before it.
+    const heard = useRef<PokerSnapshot | null>(null);
+    useEffect(() => {
+        if (!state) { heard.current = null; return; }
+        playPokerSounds(pokerSoundEvents(heard.current, state));
+        heard.current = state;
+    }, [state]);
+    const yourTurn = !!state && state.actorSeat === state.yourSeat && state.phase !== "Results" && state.phase !== "Complete" && state.phase !== "Lobby";
+    useEffect(() => yourTurn ? startTitleAlert() : undefined, [yourTurn]);
+    useEffect(() => {
+        document.addEventListener("pointerdown", unlockAudio);
+        document.addEventListener("keydown", unlockAudio);
+        return () => {
+            document.removeEventListener("pointerdown", unlockAudio);
+            document.removeEventListener("keydown", unlockAudio);
+        };
+    }, []);
+
     useEffect(() => {
         if (!copied) return;
         const timer = window.setTimeout(() => setCopied(0), 1600);
@@ -171,6 +192,8 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                             <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="cursor-pointer font-mono text-sm tracking-widest text-[#b5c2b9]">{state.code}</button>
                             {!!copied && <span key={copied} role="status" className="copy-feedback text-xs text-[#e5be78]">Копирано ✓</span>}
                         </div>
+                        <div className="flex items-center gap-1">
+                        <SettingsMenu game="poker" />
                         <button type="button" disabled={disabled} aria-label="Напусни стаята" title="Напусни стаята"
                             onClick={() => void run(async () => {
                                 await connection.current!.invoke("LeaveRoom");
@@ -181,6 +204,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                             })} className="grid size-11 cursor-pointer place-items-center rounded-lg text-red-300 hover:bg-red-950/50 disabled:opacity-40">
                             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>
                         </button>
+                        </div>
                     </nav>
                     {state.phase === "Lobby" ? (
                         <section className="mx-auto max-w-lg rounded-2xl border border-[#466052] bg-[#15251f] p-5 sm:p-7">
