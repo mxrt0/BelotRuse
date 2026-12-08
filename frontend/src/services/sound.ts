@@ -65,6 +65,67 @@ export function playCollectSound(): void {
     swoosh(audio, audio.currentTime, { duration: 0.55, from: 2600, to: 380, q: 0.8, peak: 0.32, attack: 0.14 });
 }
 
+// A single chip tick: a very short, narrow burst high in the spectrum.
+function click(audio: AudioContext, start: number, frequency: number, peak: number) {
+    swoosh(audio, start, { duration: 0.045, from: frequency, to: frequency * 0.8, q: 7, peak, attack: 0.003 });
+}
+
+// Chips landing in the pot: a few quick ticks, or a longer spill for an all-in.
+export function playChipSound(heavy = false): void {
+    const audio = ready();
+    if (!audio) return;
+    const now = audio.currentTime;
+    const ticks = heavy ? [0, 0.04, 0.075, 0.12, 0.15, 0.2, 0.26, 0.33] : [0, 0.045, 0.085];
+    ticks.forEach((offset, index) => click(audio, now + offset, [4200, 3500, 4800, 3900][index % 4], heavy ? 0.24 : 0.2));
+}
+
+// Two soft knocks on the felt.
+export function playCheckSound(): void {
+    const audio = ready();
+    if (!audio) return;
+    for (const offset of [0, 0.13])
+        swoosh(audio, audio.currentTime + offset, { duration: 0.09, from: 700, to: 380, q: 1.4, peak: 0.45, attack: 0.004 });
+}
+
+// Cards pushed away face down: lower and quieter than a card being played.
+export function playFoldSound(): void {
+    const audio = ready();
+    if (!audio) return;
+    swoosh(audio, audio.currentTime, { duration: 0.3, from: 1500, to: 520, q: 0.8, peak: 0.12, attack: 0.06 });
+}
+
+// A pot raked in: a cascade of chips that slows down as it settles.
+export function playWinSound(): void {
+    const audio = ready();
+    if (!audio) return;
+    let offset = 0;
+    for (let index = 0; index < 11; index++) {
+        click(audio, audio.currentTime + offset, [4600, 3800, 4200, 3400][index % 4], 0.22 - index * 0.012);
+        offset += 0.035 + index * 0.009;
+    }
+}
+
+function tone(audio: AudioContext, start: number, frequency: number, duration: number, peak: number) {
+    const oscillator = audio.createOscillator();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+}
+
+// A gentle rising two-note chime when it becomes your turn.
+export function playTurnChime(): void {
+    const audio = ready();
+    if (!audio) return;
+    tone(audio, audio.currentTime, 659, 0.22, 0.12);
+    tone(audio, audio.currentTime + 0.14, 880, 0.3, 0.12);
+}
+
 export type BidSoundKind = "Bid" | "Pass" | "Contra" | "Recontra";
 export type AnnouncementSoundKind = "Sequence" | "FourOfAKind" | "Belote";
 
