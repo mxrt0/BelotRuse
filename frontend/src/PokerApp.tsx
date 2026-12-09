@@ -258,7 +258,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                             {host && state.players.length < 6 && <button type="button" disabled={disabled}
                                 onClick={() => void run(async () => { await connection.current!.invoke("FillWithBots"); })}
                                 className="mb-6 min-h-11 w-full cursor-pointer rounded-xl border border-[#e5be78]/50 px-4 py-2 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-40">
-                                Попълни с ботове
+                                Запълни с ботове
                             </button>}
                             <div role="radiogroup" aria-label="Вариант" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-[#466052] bg-[#0b1812] p-1">
                                 {(["Holdem", "Ante"] as const).map(variant => (
@@ -280,7 +280,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                                 </label>
                             </div>
                             <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#b5c2b9]">
-                                <span>{state.variant === "Ante" ? `Вход ${state.smallBlind}` : `Blinds ${state.smallBlind} / ${state.bigBlind}`} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</span>
+                                <span>{state.variant === "Ante" ? `Вход ${state.smallBlind}` : `Blinds ${state.smallBlind} / ${state.bigBlind}`}</span>
                                 <VariantInfo variant={state.variant} />
                             </div>
                             {host && <button type="button" disabled={disabled || !Number.isSafeInteger(Number(settings.chips)) || !Number.isSafeInteger(Number(settings.blind))}
