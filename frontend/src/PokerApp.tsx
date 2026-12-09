@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import type { PokerSession, PokerSnapshot } from "./types/poker";
 import { loadPokerSession, savePokerSession } from "./services/pokerSession";
@@ -6,6 +6,9 @@ import { retryDelay } from "./services/connection";
 import PokerTable from "./components/poker/PokerTable";
 import { pokerErrorText } from "./services/pokerText";
 import SettingsMenu from "./components/SettingsMenu";
+import PublicRooms from "./components/PublicRooms";
+import RoomListing, { NewRoomVisibility } from "./components/RoomListing";
+import { usePublicRooms } from "./services/usePublicRooms";
 import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
 import { startTitleAlert, unlockAudio } from "./services/sound";
 
@@ -32,6 +35,8 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
     const [copied, setCopied] = useState(0);
     const [settings, setSettings] = useState({ chips: "2000", blind: "25" });
     const [settingsVersion, setSettingsVersion] = useState("");
+    const [createPublic, setCreatePublic] = useState(false);
+    const [createName, setCreateName] = useState("");
 
     const lobbySettings = state?.phase === "Lobby" ? `${state.startingChips}:${state.smallBlind}` : "";
     if (lobbySettings && lobbySettings !== settingsVersion) {
@@ -134,16 +139,21 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
         catch (failure) { setError(pokerErrorText(errorMessage(failure))); }
         finally { setBusy(false); }
     }
-    async function enter(method: "CreateRoom" | "JoinRoom") {
+    async function enter(method: "CreateRoom" | "JoinRoom", listedCode?: string) {
         if (!name.trim()) { setError("Въведете име."); return; }
         await run(async () => {
             const session = method === "CreateRoom"
                 ? await connection.current!.invoke<PokerSession>(method, name.trim())
-                : await connection.current!.invoke<PokerSession>(method, code.trim().toUpperCase(), name.trim());
+                : await connection.current!.invoke<PokerSession>(method, (listedCode ?? code).trim().toUpperCase(), name.trim());
             credentials.current = { code: session.snapshot.code, token: session.token };
             savePokerSession(credentials.current);
             version.current = session.snapshot.version;
             setState(session.snapshot);
+            // Rooms are created private; list it straight away if the creator asked for a public room.
+            if (method === "CreateRoom" && createPublic) {
+                try { await connection.current!.invoke("SetListing", true, createName.trim() || null); }
+                catch (failure) { setError(pokerErrorText(errorMessage(failure))); }
+            }
             const latest = await connection.current!.invoke<PokerSnapshot>("SyncRoom");
             if (latest.version >= version.current) {
                 version.current = latest.version;
@@ -151,6 +161,8 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
             }
         });
     }
+    const getConnection = useCallback(() => connection.current, []);
+    const publicRooms = usePublicRooms(getConnection, !state && !restoring && connected);
     const you = state?.players.find(player => player.seat === state.yourSeat);
     const host = you?.isHost;
     const disabled = busy || !connected;
@@ -178,6 +190,9 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                         <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em · игра с чипове, без пари</p>
                         <label className="block text-sm">Име<input maxLength={24} value={name} onChange={event => setName(event.target.value)} className={input} autoComplete="nickname" /></label>
                         <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Създай стая</button>
+                        <NewRoomVisibility isPublic={createPublic} name={createName} onToggle={setCreatePublic} onName={setCreateName} />
+                        <div className="my-6 h-px bg-[#29463b]" />
+                        <PublicRooms rooms={publicRooms} hasName={!!name.trim()} busy={disabled} onJoin={listed => void enter("JoinRoom", listed)} />
                         <div className="my-6 h-px bg-[#29463b]" />
                         <label className="block text-sm">Код на стаята<input maxLength={6} value={code} onChange={event => setCode(event.target.value.toUpperCase())} className={`${input} font-mono uppercase tracking-widest`} /></label>
                         <button type="button" disabled={disabled || code.length !== 6} onClick={() => void enter("JoinRoom")}
@@ -191,6 +206,13 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                         <div className="flex items-center gap-2">
                             <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="cursor-pointer font-mono text-sm tracking-widest text-[#b5c2b9]">{state.code}</button>
                             {!!copied && <span key={copied} role="status" className="copy-feedback text-xs text-[#e5be78]">Копирано ✓</span>}
+                            {host && state.phase !== "Lobby" && <button type="button" disabled={disabled}
+                                onClick={() => void run(async () => { await connection.current!.invoke("SetListing", !state.isPublic, state.roomName); })}
+                                aria-label={state.isPublic ? "Публична стая. Направи я частна" : "Частна стая. Направи я публична"}
+                                title={state.isPublic ? "Публична: вижда се в списъка" : "Частна: само с код"}
+                                className="grid size-9 cursor-pointer place-items-center rounded-lg text-sm hover:bg-white/5 disabled:opacity-40">
+                                {state.isPublic ? "🌐" : "🔒"}
+                            </button>}
                         </div>
                         <div className="flex items-center gap-1">
                         <SettingsMenu game="poker" />
@@ -256,6 +278,9 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                                 Number(settings.chips) !== state.startingChips || Number(settings.blind) !== state.smallBlind}
                                 onClick={() => void run(async () => { await connection.current!.invoke("StartGame"); })} className={`${button} mt-3 w-full`}>Започни играта</button>
                                 : <p className="mt-5 text-center text-sm text-[#b5c2b9]">Изчакваме домакина</p>}
+                            <RoomListing isPublic={state.isPublic} roomName={state.roomName} isHost={!!host} busy={disabled}
+                                hostName={state.players.find(player => player.isHost)?.name ?? ""}
+                                onChange={(isPublic, roomName) => void run(async () => { await connection.current!.invoke("SetListing", isPublic, roomName); })} />
                         </section>
                     ) : <PokerTable state={state} disabled={disabled}
                         onAct={(action, amount = 0) => run(async () => { await connection.current!.invoke("Act", action, amount); })}

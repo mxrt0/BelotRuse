@@ -19,6 +19,8 @@ export interface RoomSnapshot {
     players: RoomPlayerInfo[];
     canStart: boolean;
     turnSeconds: number;
+    isPublic: boolean;
+    roomName: string | null;
 }
 
 export interface RoomSession {

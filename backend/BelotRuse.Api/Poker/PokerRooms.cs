@@ -22,6 +22,8 @@ public sealed record PokerSnapshot(long Version, string Code, int YourSeat, stri
     public int BlindLevel { get; init; } = 1;
     public DateTimeOffset? NextBlindUtc { get; init; }
     public int NextSmallBlind { get; init; }
+    public bool IsPublic { get; init; }
+    public string? RoomName { get; init; }
 }
 public sealed record PokerSession(string Token, PokerSnapshot Snapshot);
 
@@ -53,6 +55,10 @@ internal sealed class PokerRoom(string code)
     public int StartingPlayers { get; set; }
     public DateTimeOffset? HeadsUpSince { get; set; }
     public int HeadsUpLevels { get; set; }
+    // Rooms start private (unlisted); the host can list them in the public browser.
+    public bool IsPublic { get; set; }
+    public string? Name { get; set; }
+    public DateTimeOffset CreatedAt { get; init; }
 }
 
 public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle)
@@ -67,6 +73,9 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     // Blinds double each time a player is knocked out, and every few minutes once it is heads-up.
     private const int HeadsUpLevelMinutes = 3;
     private readonly PokerBot _bot = new();
+    private const int MaxSeats = 6;
+    // The same unambiguous alphabet as Belote codes: about a billion codes, so private rooms stay hard to guess.
+    private const string CodeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     public PokerSession Create(string connection, string name)
     {
@@ -76,8 +85,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             name = ValidateName(name);
             if (_rooms.Count >= lifecycle.MaxRooms) throw new InvalidOperationException("The server is full.");
             string code;
-            do { code = Convert.ToHexString(RandomNumberGenerator.GetBytes(3)); } while (_rooms.ContainsKey(code));
-            var room = new PokerRoom(code) { LastActive = time.GetUtcNow() };
+            do { code = RandomNumberGenerator.GetString(CodeCharacters, 6); } while (_rooms.ContainsKey(code));
+            var room = new PokerRoom(code) { LastActive = time.GetUtcNow(), CreatedAt = time.GetUtcNow() };
             var member = new PokerMember(0, name, connection);
             room.Members.Add(member);
             _rooms.Add(code, room);
@@ -151,6 +160,40 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             room.SmallBlind = smallBlind;
             Changed(room);
             return room.Code;
+        }
+    }
+
+    public string SetListing(string connection, bool isPublic, string? name)
+    {
+        name = RoomNames.Normalize(name);
+        lock (_lock)
+        {
+            var room = Room(connection);
+            RequireHost(room, connection);
+            room.IsPublic = isPublic;
+            room.Name = name;
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    public IReadOnlyList<PublicRoomView> ListPublic()
+    {
+        lock (_lock)
+        {
+            var rooms = new List<(PublicRoomView, DateTimeOffset)>();
+            foreach (var room in _rooms.Values)
+            {
+                if (!room.IsPublic || !room.Members.Any(member => !member.IsBot && !member.Left && member.Connected)) continue;
+                var host = room.Members.FirstOrDefault(member => member.Seat == room.HostSeat) ?? room.Members[0];
+                var bots = room.Members.Count(member => member.IsBot);
+                var humans = room.Members.Count(member => !member.IsBot && !member.Left);
+                // Poker is joined only in the lobby: a free seat or a bot to replace.
+                var joinable = room.Game is null && (room.Members.Count < MaxSeats || bots > 0);
+                rooms.Add((new PublicRoomView(room.Code, room.Name, host.Name, humans, bots, MaxSeats,
+                    room.Game is not null, joinable), room.CreatedAt));
+            }
+            return RoomNames.Order(rooms);
         }
     }
 
@@ -429,6 +472,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             time.GetUtcNow(), room.Deadline, game?.PotResults.ToArray() ?? [])
         {
             BlindLevel = room.BlindLevel,
+            IsPublic = room.IsPublic,
+            RoomName = room.Name,
             NextSmallBlind = Math.Min((game?.SmallBlind ?? room.SmallBlind) * 2, BlindCap(room)),
             NextBlindUtc = game is not null && game.Phase != "Complete" && game.SmallBlind < BlindCap(room) &&
                 room.HeadsUpSince is { } headsUp

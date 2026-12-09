@@ -16,6 +16,18 @@ try {
     const session = await host.invoke("CreateRoom", "Poker host");
     const players = new Map([[0, host]]);
     const sessions = new Map([[0, session]]);
+
+    // Rooms start private: a visitor's public list must not show it until the host lists it.
+    const visitor = client();
+    await visitor.start();
+    const listed = async () => (await visitor.invoke("ListPublicRooms")).find(room => room.code === session.snapshot.code);
+    assert.match(session.snapshot.code, /^[A-HJ-NP-Z2-9]{6}$/);
+    assert.equal(await listed(), undefined);
+    await host.invoke("SetListing", true, "Smoke poker");
+    assert.deepEqual(await listed(), {
+        code: session.snapshot.code, name: "Smoke poker", hostName: "Poker host",
+        humans: 1, bots: 0, maxPlayers: 6, inGame: false, joinable: true
+    });
     for (let index = 1; index < 6; index++) {
         const guest = client();
         await guest.start();
@@ -27,6 +39,10 @@ try {
     await host.invoke("Configure", 500, 5);
     assert.equal((await players.get(1).invoke("SyncRoom")).startingChips, 500);
     await host.invoke("StartGame");
+    assert.equal((await listed()).inGame, true);
+    assert.equal((await listed()).joinable, false);
+    await host.invoke("SetListing", false, null);
+    assert.equal(await listed(), undefined);
     const before = await players.get(1).invoke("SyncRoom");
     assert.equal(before.players.reduce((sum, player) => sum + player.chips + player.bet, 0), 3000);
     assert.equal(before.players.find(player => player.seat === 1).cards.length, 2);

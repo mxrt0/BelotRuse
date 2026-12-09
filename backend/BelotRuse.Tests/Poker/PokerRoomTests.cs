@@ -218,4 +218,44 @@ public sealed class PokerRoomTests
         Assert.That(rooms.Sync("guest").HandNumber, Is.EqualTo(2));
         Assert.That(rooms.Sync("guest").DealerSeat, Is.EqualTo(1));
     }
+
+    [Test]
+    public void PokerRoomsArePrivateUntilTheHostListsThem()
+    {
+        var rooms = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());
+        var code = rooms.Create("host", "Host").Snapshot.Code;
+        rooms.Join("guest", code, "Guest");
+        Assert.That(code, Does.Match("^[A-HJ-NP-Z2-9]{6}$"));
+        Assert.That(rooms.ListPublic(), Is.Empty);
+        Assert.Throws<InvalidOperationException>(() => rooms.SetListing("guest", true, null));
+
+        rooms.SetListing("host", true, " Покер вечер ");
+        rooms.SetBot("host", 2, true);
+        Assert.That(rooms.Sync("guest").IsPublic, Is.True);
+        Assert.That(rooms.Sync("guest").RoomName, Is.EqualTo("Покер вечер"));
+        Assert.That(rooms.ListPublic().Single(), Is.EqualTo(
+            new PublicRoomView(code, "Покер вечер", "Host", Humans: 2, Bots: 1, MaxPlayers: 6, InGame: false, Joinable: true)));
+        Assert.Throws<ArgumentException>(() => rooms.SetListing("host", true, new string('x', 31)));
+
+        rooms.SetListing("host", false, null);
+        Assert.That(rooms.ListPublic(), Is.Empty);
+    }
+
+    [Test]
+    public void PokerGamesInProgressAreListedButCannotBeJoined()
+    {
+        var rooms = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());
+        var code = rooms.Create("host", "Host").Snapshot.Code;
+        rooms.FillWithBots("host");
+        rooms.SetListing("host", true, null);
+        Assert.That(rooms.ListPublic().Single().Joinable, Is.True);
+
+        rooms.Start("host");
+        var listed = rooms.ListPublic().Single();
+        Assert.That(listed.InGame, Is.True);
+        Assert.That(listed.Joinable, Is.False);
+
+        rooms.Disconnect("host", leave: true);
+        Assert.That(rooms.ListPublic().Select(room => room.Code), Does.Not.Contain(code));
+    }
 }
