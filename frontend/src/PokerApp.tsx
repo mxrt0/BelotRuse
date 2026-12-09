@@ -7,6 +7,7 @@ import PokerTable from "./components/poker/PokerTable";
 import { pokerErrorText } from "./services/pokerText";
 import SettingsMenu from "./components/SettingsMenu";
 import PublicRooms from "./components/PublicRooms";
+import VariantInfo from "./components/poker/VariantInfo";
 import RoomListing, { NewRoomVisibility } from "./components/RoomListing";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
@@ -278,13 +279,10 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                                         value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={input} />
                                 </label>
                             </div>
-                            {state.variant === "Ante" ? <>
-                                <p className="mt-3 text-xs text-[#b5c2b9]">Вход {state.smallBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
-                                <p className="mt-1 text-xs text-[#e5be78]">Без blinds: в началото на всяка ръка всеки плаща един и същ вход. Входът се удвоява, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
-                            </> : <>
-                                <p className="mt-3 text-xs text-[#b5c2b9]">Blinds {state.smallBlind} / {state.bigBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
-                                <p className="mt-1 text-xs text-[#e5be78]">Blinds се удвояват всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
-                            </>}
+                            <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#b5c2b9]">
+                                <span>{state.variant === "Ante" ? `Вход ${state.smallBlind}` : `Blinds ${state.smallBlind} / ${state.bigBlind}`} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</span>
+                                <VariantInfo variant={state.variant} />
+                            </div>
                             {host && <button type="button" disabled={disabled || !Number.isSafeInteger(Number(settings.chips)) || !Number.isSafeInteger(Number(settings.blind))}
                                 onClick={() => void run(async () => { await connection.current!.invoke("Configure", Number(settings.chips), Number(settings.blind)); })}
                                 className="mt-4 min-h-11 w-full cursor-pointer rounded-lg border border-[#e5be78]/50 px-4 py-2 text-sm text-[#e5be78] disabled:opacity-40">Запази настройките</button>}
