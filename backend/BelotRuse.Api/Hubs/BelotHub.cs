@@ -114,6 +114,18 @@ public sealed class BelotHub : Hub
         await PublishRoomChanged(room.Code);
     }
 
+    public async Task SetListing(bool isPublic, string? name)
+    {
+        RoomSnapshot room;
+        try { room = _rooms.SetListing(Context.ConnectionId, isPublic, name); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
+    // Callable before joining a room; the entry screen polls it.
+    public IReadOnlyList<PublicRoomView> ListPublicRooms() => _rooms.ListPublicRooms();
+
     public async Task SetAppearance(string avatar, string color)
     {
         RoomSnapshot room;

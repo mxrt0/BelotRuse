@@ -22,6 +22,8 @@ public sealed class RoomManager
     private readonly Dictionary<string, string> _connectionRooms = [];
     private readonly Dictionary<string, long> _roomVersions = [];
     private readonly Dictionary<string, int> _turnSeconds = [];
+    // Rooms start private (unlisted); the host can list them in the public browser.
+    private readonly Dictionary<string, RoomListing> _listings = [];
 
     public static readonly IReadOnlyList<int> TurnTimerChoices = [5, 8, 10, 15, 20, 30, 45];
 
@@ -113,6 +115,7 @@ public sealed class RoomManager
 
             _roomVersions.Add(code, 1);
             _turnSeconds.Remove(code);
+            _listings[code] = new RoomListing(false, null, _time.GetUtcNow());
             _connectionRooms.Add(connectionId, code);
 
             return GetSnapshotInternal(code);
@@ -390,6 +393,44 @@ public sealed class RoomManager
     }
 
 
+    public RoomSnapshot SetListing(string connectionId, bool isPublic, string? name)
+    {
+        name = RoomNames.Normalize(name);
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            if (!_rooms[code].Single(player => player.ConnectionId == connectionId).IsHost)
+                throw new InvalidOperationException("Only the host can change who can find the room.");
+            var created = _listings.TryGetValue(code, out var listing) ? listing.CreatedAt : _time.GetUtcNow();
+            _listings[code] = new RoomListing(isPublic, name, created);
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
+    public IReadOnlyList<PublicRoomView> ListPublicRooms()
+    {
+        lock (_lock)
+        {
+            var rooms = new List<(PublicRoomView, DateTimeOffset)>();
+            foreach (var (code, listing) in _listings)
+            {
+                if (!listing.IsPublic || !_rooms.TryGetValue(code, out var players)) continue;
+                if (!players.Any(player => !player.IsBot && player.IsConnected)) continue;
+                var host = players.FirstOrDefault(player => player.IsHost && !player.IsBot)
+                    ?? players.First(player => !player.IsBot);
+                var bots = players.Count(player => player.IsBot);
+                var inGame = _games.ContainsKey(code);
+                // The same rules JoinRoom applies: a free seat or a bot to replace, and only a bot once playing.
+                var joinable = inGame ? bots > 0 : players.Count < MaxPlayers || bots > 0;
+                rooms.Add((new PublicRoomView(code, listing.Name, host.DisplayName, players.Count - bots, bots,
+                    MaxPlayers, inGame, joinable), listing.CreatedAt));
+            }
+            return RoomNames.Order(rooms);
+        }
+    }
+
     private int TurnSecondsFor(string code) =>
         _turnSeconds.TryGetValue(code, out var seconds) ? seconds : _timing.TurnSeconds;
 
@@ -485,6 +526,7 @@ public sealed class RoomManager
                 if (_time.GetUtcNow() - since < _abandonedRetention) continue;
                 _rooms.Remove(code);
                 _turnSeconds.Remove(code);
+                _listings.Remove(code);
                 _games.Remove(code);
                 _scoreboards.Remove(code);
                 _dealHistory.Remove(code);
@@ -1275,6 +1317,7 @@ public sealed class RoomManager
                     _deadlines.Remove(code);
                     _rooms.Remove(code);
                     _turnSeconds.Remove(code);
+                    _listings.Remove(code);
                     _roomVersions.Remove(code);
                     _abandonedSince.Remove(code);
                     _trickWinners.Remove(code);
@@ -1306,6 +1349,7 @@ public sealed class RoomManager
             {
                 _rooms.Remove(code);
                 _turnSeconds.Remove(code);
+                _listings.Remove(code);
                 _roomVersions.Remove(code);
                 _abandonedSince.Remove(code);
                 return (code, null);
@@ -1599,7 +1643,11 @@ public sealed class RoomManager
             CanStart: players.Count == 4 &&
               players.All(p => p.IsConnected) &&
               !_games.ContainsKey(code))
-        { TurnSeconds = TurnSecondsFor(code) };
+        {
+            TurnSeconds = TurnSecondsFor(code),
+            IsPublic = _listings.TryGetValue(code, out var listing) && listing.IsPublic,
+            RoomName = listing?.Name
+        };
     }
 
     private static Card ParseCard(CardPlayRequest request)

@@ -26,6 +26,18 @@ try {
     await host.start();
     const session = await host.invoke("CreateRoom", "Smoke North");
     players.set("North", host);
+
+    // Rooms start private: a visitor's public list must not show it until the host lists it.
+    const visitor = client();
+    await visitor.start();
+    const listed = async () => (await visitor.invoke("ListPublicRooms")).find(room => room.code === session.room.code);
+    assert.equal(session.room.isPublic, false);
+    assert.equal(await listed(), undefined);
+    await host.invoke("SetListing", true, "Smoke table");
+    assert.deepEqual(await listed(), {
+        code: session.room.code, name: "Smoke table", hostName: "Smoke North",
+        humans: 1, bots: 0, maxPlayers: 4, inGame: false, joinable: true
+    });
     for (const seat of ["West", "South", "East"]) {
         const connection = client();
         await connection.start();
@@ -33,6 +45,9 @@ try {
         tokens.set(seat, joined.reconnectToken);
         players.set(seat, connection);
     }
+    assert.equal((await listed()).joinable, false);
+    await host.invoke("SetListing", false, null);
+    assert.equal(await listed(), undefined);
     await host.invoke("StartGame");
     const cutting = await host.invoke("SyncRoom");
     assert.equal(cutting.game.phase, "Cutting");

@@ -25,7 +25,8 @@ const messages: Record<string, string> = {
     "You must call or fold.": "Трябва да платите (Call) или да се откажете (Fold).",
     "You can check.": "Можете да чекнете (Check).",
     "Invalid raise.": "Невалиден залог.",
-    "Invalid action.": "Невалиден ход."
+    "Invalid action.": "Невалиден ход.",
+    "Room names can have at most 30 characters.": "Името на стаята е до 30 знака."
 };
 
 export function pokerErrorText(message: string): string {

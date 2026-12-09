@@ -26,6 +26,9 @@ import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
 import LobbyTeams from "./components/LobbyTeams";
 import TurnTimerPicker from "./components/TurnTimerPicker";
+import PublicRooms from "./components/PublicRooms";
+import RoomListing, { NewRoomVisibility } from "./components/RoomListing";
+import { usePublicRooms } from "./services/usePublicRooms";
 import { calloutText } from "./services/callouts";
 import type { TableReaction } from "./services/callouts";
 import { localizedError } from "./services/localization";
@@ -93,6 +96,8 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
     const [roomCodeInput, setRoomCodeInput] = useState(invitedCode ?? "");
+    const [createPublic, setCreatePublic] = useState(false);
+    const [createName, setCreateName] = useState("");
 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -460,6 +465,12 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
             roomCodeRef.current = session.room.code;
             versionRef.current = -1;
 
+            // Rooms are created private; list it straight away if the creator asked for a public room.
+            if (createPublic) {
+                try { await invoke("SetListing", true, createName.trim() || null); }
+                catch (err) { setError(getErrorMessage(err)); }
+            }
+
             await syncRoom();
         } catch (err) {
             setError(getErrorMessage(err));
@@ -468,8 +479,9 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         }
     };
 
-    const joinRoom = async () => {
-        if (!displayName.trim() || !roomCodeInput.trim()) {
+    const joinRoom = async (listedCode?: string) => {
+        const code = (listedCode ?? roomCodeInput).trim().toUpperCase();
+        if (!displayName.trim() || !code) {
             setError("Въведете име и код на стаята.");
             return;
         }
@@ -480,7 +492,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         try {
             const session = await invoke<RoomSession>(
                 "JoinRoom",
-                roomCodeInput.trim().toUpperCase(),
+                code,
                 displayName.trim()
             );
 
@@ -500,7 +512,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         }
     };
 
-    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer", ...args: unknown[]) => {
+    const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetListing", ...args: unknown[]) => {
         if (busy || status !== "connected") return;
         setBusy(true);
         setError(null);
@@ -650,6 +662,8 @@ const dropRemaining = async (): Promise<void> => {
 };
 
     const room = roomState?.room;
+    const getConnection = useCallback(() => connectionRef.current, []);
+    const publicRooms = usePublicRooms(getConnection, !room && status === "connected");
     const me = room?.players.find(player => player.seat === roomState?.yourSeat);
     const game = roomState?.game;
     // Identify the host by the seat in the server snapshot.
@@ -744,11 +758,16 @@ return (
                         >
                             {busy ? "Изчакайте…" : "Създай стая"}
                         </button>
+                        <NewRoomVisibility isPublic={createPublic} name={createName} onToggle={setCreatePublic} onName={setCreateName} />
+
+                        <div className="my-7 h-px bg-felt-700" />
+                        <PublicRooms rooms={publicRooms} hasName={!!displayName.trim()} busy={busy || status !== "connected"}
+                            onJoin={code => void joinRoom(code)} />
 
                         <div className="my-7 flex items-center gap-4">
                             <div className="h-px flex-1 bg-felt-700" />
                             <span className="text-xs text-muted">
-                                ИЛИ ВЛЕЗ В СТАЯ
+                                ИЛИ ВЛЕЗ С КОД
                             </span>
                             <div className="h-px flex-1 bg-felt-700" />
                         </div>
@@ -776,7 +795,7 @@ return (
                         <button
                             type="button"
                             disabled={busy || status !== "connected"}
-                            onClick={joinRoom}
+                            onClick={() => void joinRoom()}
                             className="w-full cursor-pointer rounded-lg border border-felt-700 bg-[#2a3d32] px-5 py-3.5 font-semibold text-slate-100 transition hover:bg-[#3b5444] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Влез в стаята
@@ -799,6 +818,13 @@ return (
                                     {room.code}
                                 </button>
                                 {copyFeedback.code === room.code && <span key={copyFeedback.count} role="status" className="copy-feedback text-xs text-[#f5d99c]">Копирано ✓</span>}
+                                {isLobbyHost && <button type="button" disabled={busy || status !== "connected"}
+                                    onClick={() => void lobbyAction("SetListing", !room.isPublic, room.roomName)}
+                                    aria-label={room.isPublic ? "Публична стая. Направи я частна" : "Частна стая. Направи я публична"}
+                                    title={room.isPublic ? "Публична: вижда се в списъка" : "Частна: само с код или покана"}
+                                    className="grid size-8 cursor-pointer place-items-center rounded text-sm hover:bg-white/5 disabled:opacity-40">
+                                    {room.isPublic ? "🌐" : "🔒"}
+                                </button>}
                             </div> : <h1 className="font-mono text-4xl font-extrabold tracking-[0.15em] sm:text-5xl">{room.code}</h1>}
                         </div>
 
@@ -895,6 +921,11 @@ return (
 
         <TurnTimerPicker seconds={room.turnSeconds} isHost={isLobbyHost} busy={busy || status !== "connected"}
             onChange={seconds => void lobbyAction("SetTurnTimer", seconds)} />
+
+        <RoomListing isPublic={room.isPublic} roomName={room.roomName} isHost={isLobbyHost}
+            hostName={room.players.find(player => player.isHost)?.displayName ?? ""}
+            busy={busy || status !== "connected"}
+            onChange={(isPublic, name) => void lobbyAction("SetListing", isPublic, name)} />
 
         <button
             type="button"

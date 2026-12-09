@@ -30,6 +30,8 @@ export interface PokerSnapshot {
     blindLevel: number;
     nextBlindUtc: string | null;
     nextSmallBlind: number;
+    isPublic: boolean;
+    roomName: string | null;
     players: PokerPlayer[];
     board: CardDto[];
     dealerSeat: number;

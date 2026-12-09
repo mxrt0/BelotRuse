@@ -1,3 +1,4 @@
+using BelotRuse.Api.Rooms;
 using Microsoft.AspNetCore.SignalR;
 
 namespace BelotRuse.Api.Poker;
@@ -14,6 +15,9 @@ public sealed class PokerHub(PokerRooms rooms) : Hub
     }
     public Task Configure(int startingChips, int smallBlind) =>
         Execute(() => rooms.Configure(Context.ConnectionId, startingChips, smallBlind));
+    public Task SetListing(bool isPublic, string? name) => Execute(() => rooms.SetListing(Context.ConnectionId, isPublic, name));
+    // Callable before joining a room; the entry screen polls it.
+    public IReadOnlyList<PublicRoomView> ListPublicRooms() => rooms.ListPublic();
     public Task StartGame() => Execute(() => rooms.Start(Context.ConnectionId));
     public Task RemovePlayer(int seat) => Execute(() => rooms.RemoveDisconnectedPlayer(Context.ConnectionId, seat));
     public Task SetBot(int seat, bool enabled) => Execute(() => rooms.SetBot(Context.ConnectionId, seat, enabled));
