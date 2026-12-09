@@ -8,7 +8,7 @@ import { Example, Fact, Prose, Table } from "./RulesParts";
 const sections = [
     { id: "goal", title: "Цел и маса" },
     { id: "blinds", title: "Дилър и blinds" },
-    { id: "ante", title: "Вариант Ante" },
+    { id: "ante", title: "Игра с вход" },
     { id: "streets", title: "Ход на ръката" },
     { id: "actions", title: "Действия" },
     { id: "hands", title: "Комбинации" },
@@ -54,7 +54,7 @@ function Term({ children }: { children: ReactNode }) {
 function content(id: SectionId): ReactNode {
     switch (id) {
         case "goal": return <Prose>
-            <p>Играе се <strong>Texas Hold’em</strong> с blinds или във варианта <strong>Ante</strong>, който домакинът избира в стаята. На масата сядат от <strong>двама до шестима</strong> играчи, всеки с еднакъв брой начални чипове.</p>
+            <p>Играе се <strong>Texas Hold’em</strong> с blinds или <strong>с вход</strong> — домакинът избира в стаята. На масата сядат от <strong>двама до шестима</strong> играчи, всеки с еднакъв брой начални чипове.</p>
             <div className="grid grid-cols-3 gap-2">
                 <Fact value="2–6" label="играчи" />
                 <Fact value="2" label="лични карти" />
@@ -76,21 +76,21 @@ function content(id: SectionId): ReactNode {
             </Example>
         </Prose>;
         case "ante": return <Prose>
-            <p>В <Term>Ante</Term> няма blinds. Когато се раздават картите, <strong>всеки играч плаща един и същ залог</strong> — ante — направо в пота. Който няма достатъчно, плаща каквото има и е <Term>All-in</Term>.</p>
+            <p>В играта с вход (опцията <Term>Ante</Term> в стаята) няма blinds. Когато се раздават картите, <strong>всеки играч плаща един и същ вход</strong> направо в пота. Който няма достатъчно, плаща каквото има и е <Term>All-in</Term>.</p>
             <ul className="list-disc space-y-2 pl-5">
                 <li>Бутонът на дилъра се мести с едно място след всяка ръка. Първи действа играчът след дилъра — и на <Term>Preflop</Term>, и след това.</li>
-                <li>Ante не е залог за доплащане, затова на <Term>Preflop</Term> можеш да <Term>Check</Term>-неш. Най-малкият залог е <strong>двойно ante</strong>.</li>
-                <li>След ante ръката продължава като обикновен Hold’em: същите кръгове, действия и комбинации.</li>
-                <li><strong>Ante расте</strong> като blinds: удвоява се при всяко отпадане, а когато останат двама — на всеки 3 минути, от следващата ръка.</li>
+                <li>Входът не е залог за доплащане, затова на <Term>Preflop</Term> можеш да <Term>Check</Term>-неш. Най-малкият залог е <strong>двоен вход</strong>.</li>
+                <li>След входа ръката продължава като обикновен Hold’em: същите кръгове, действия и комбинации.</li>
+                <li><strong>Входът расте</strong> като blinds: удвоява се при всяко отпадане, а когато останат двама — на всеки 3 минути, от следващата ръка.</li>
             </ul>
-            <Example title="Пример с шестима, по 200 чипа и ante 5">
-                Всеки плаща 5 и потът започва от 30. Най-малкият залог е 10. След първото отпадане ante става 10, после 20.
+            <Example title="Пример с шестима, по 200 чипа и вход 5">
+                Всеки плаща 5 и потът започва от 30. Най-малкият залог е 10. След първото отпадане входът става 10, после 20.
             </Example>
         </Prose>;
         case "streets": return <Prose>
             <p>Ръката минава през четири кръга залагане. Във всеки кръг всеки по ред действа, докато всички останали са сложили еднакъв залог.</p>
             <Table head={["Кръг", "Какво се случва"]} rows={[
-                [<Term>Preflop</Term>, "Раздават се личните карти. Първи действа играчът след big blind (в Ante — след дилъра)."],
+                [<Term>Preflop</Term>, "Раздават се личните карти. Първи действа играчът след big blind (в играта с вход — след дилъра)."],
                 [<Term>Flop</Term>, "Откриват се три общи карти."],
                 [<Term>Turn</Term>, "Открива се четвърта обща карта."],
                 [<Term>River</Term>, "Открива се петата обща карта."],
@@ -120,7 +120,7 @@ function content(id: SectionId): ReactNode {
                 [<Term>All-in</Term>, "Залагаш всичките си чипове."]
             ]} />
             <ul className="list-disc space-y-2 pl-5">
-                <li>Най-малкият залог е колкото big blind (в Ante — двойно ante). Всяко качване трябва да е поне колкото предишното качване в кръга. Ако не стигат чиповете, винаги можеш да играеш <Term>All-in</Term>.</li>
+                <li>Най-малкият залог е колкото big blind (в играта с вход — двоен вход). Всяко качване трябва да е поне колкото предишното качване в кръга. Ако не стигат чиповете, винаги можеш да играеш <Term>All-in</Term>.</li>
                 <li>Сумата избираш с чиповете (<strong>+25, +50…</strong>, според blinds), с бутоните <strong>−</strong> и <strong>+</strong> или с бързите избори <strong>Мин</strong>, <strong>½ пот</strong>, <strong>Пот</strong> и <Term>All-in</Term>.</li>
             </ul>
         </Prose>;
@@ -153,7 +153,7 @@ function content(id: SectionId): ReactNode {
             </Example>
         </Prose>;
         case "room": return <Prose>
-            <p><strong>Стая.</strong> Домакинът създава стаята и дава кода ѝ на останалите. Преди играта той избира варианта (<Term>Texas Hold’em</Term> или <Term>Ante</Term>), началните чипове и <Term>Small blind</Term> или ante, и може да сложи ботове на свободните места.</p>
+            <p><strong>Стая.</strong> Домакинът създава стаята и дава кода ѝ на останалите. Преди играта той избира варианта (<Term>Texas Hold’em</Term> или <Term>Ante</Term> — с вход), началните чипове и <Term>Small blind</Term> или входа, и може да сложи ботове на свободните места.</p>
             <p><strong>Време.</strong> За всеки ход има 30 секунди. Ако времето изтече, играта прави <Term>Check</Term>, ако може, иначе <Term>Fold</Term>.</p>
             <p><strong>Напускане.</strong> Който напусне по време на игра, се отказва от текущата ръка и отпада. Ако домакинът напусне, друг играч поема стаята.</p>
             <p><strong>Край.</strong> Когато остане един играч с чипове, играта свършва. Домакинът може да започне нова игра със същата стая.</p>
@@ -163,5 +163,5 @@ function content(id: SectionId): ReactNode {
 
 export default function PokerRules({ onBack }: { onBack: () => void }) {
     return <RulesLayout sections={sections} render={content} onBack={onBack} backLabel="Покер" playHref="#/poker"
-        title="Покер: Texas Hold’em и Ante" intro="Правилата, по които играе масата — от blinds и ante до разделянето на пота." />;
+        title="Покер: Texas Hold’em" intro="Правилата, по които играе масата — от blinds и входа до разделянето на пота." />;
 }

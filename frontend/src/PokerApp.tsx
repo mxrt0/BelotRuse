@@ -187,7 +187,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-[#b5c2b9]">Възстановяване на стаята…</p> : (
                     <section className="mx-auto max-w-sm py-8">
                         <h1 className="text-3xl font-semibold">Покер</h1>
-                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em и Ante</p>
+                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em с blinds или с вход</p>
                         <label className="block text-sm">Име<input maxLength={24} value={name} onChange={event => setName(event.target.value)} className={input} autoComplete="nickname" /></label>
                         <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Създай стая</button>
                         <NewRoomVisibility isPublic={createPublic} name={createName} onToggle={setCreatePublic} onName={setCreateName} />
@@ -273,14 +273,14 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                                     <input type="number" min={100} max={1000000} disabled={!host || disabled}
                                         value={settings.chips} onChange={event => setSettings(value => ({ ...value, chips: event.target.value }))} className={input} />
                                 </label>
-                                <label className="text-sm text-[#b5c2b9]">{state.variant === "Ante" ? "Ante" : "Small blind"}
+                                <label className="text-sm text-[#b5c2b9]">{state.variant === "Ante" ? "Вход" : "Small blind"}
                                     <input type="number" min={1} max={Math.floor(Number(settings.chips) / 4)} disabled={!host || disabled}
                                         value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={input} />
                                 </label>
                             </div>
                             {state.variant === "Ante" ? <>
-                                <p className="mt-3 text-xs text-[#b5c2b9]">Ante {state.smallBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
-                                <p className="mt-1 text-xs text-[#e5be78]">Всеки плаща ante във всяка ръка, без blinds. Ante се удвоява всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
+                                <p className="mt-3 text-xs text-[#b5c2b9]">Вход {state.smallBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
+                                <p className="mt-1 text-xs text-[#e5be78]">Без blinds: в началото на всяка ръка всеки плаща един и същ вход. Входът се удвоява, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
                             </> : <>
                                 <p className="mt-3 text-xs text-[#b5c2b9]">Blinds {state.smallBlind} / {state.bigBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
                                 <p className="mt-1 text-xs text-[#e5be78]">Blinds се удвояват всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
