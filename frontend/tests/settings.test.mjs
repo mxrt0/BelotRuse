@@ -29,3 +29,31 @@ test("table themes keep known ids and fall back to the classic table", () => {
     assert.equal(unknown.felt, "green");
     assert.equal(unknown.cardBack, "blue");
 });
+
+test("an account's saved settings apply over the browser's, ignoring bad or missing values", async () => {
+    const { mergeSettings, isBlankRemote, toSavedSettings } = await import("../src/services/settings.ts");
+    const local = { sound: true, vibration: true, ascending: false, avatar: "fox", color: null, felt: "green", cardBack: "blue" };
+    assert.equal(isBlankRemote({}), true);
+    assert.equal(isBlankRemote(null), true);
+    assert.deepEqual(mergeSettings(local, {}), local);
+    assert.deepEqual(mergeSettings(local, { sound: false, avatar: "owl", color: "teal", felt: "nope", cardBack: null, extra: 1 }),
+        { ...local, sound: false, avatar: "owl", color: "teal" });
+    assert.deepEqual(mergeSettings(local, { ascending: "yes", avatar: "robot" }), local);
+    assert.deepEqual(toSavedSettings(local), { sound: true, vibration: true, ascending: false, avatar: "fox", felt: "green", cardBack: "blue" });
+});
+
+test("account config and errors are read safely", async () => {
+    const { parseAccountConfig, authErrorText, validEmail } = await import("../src/services/accountText.ts");
+    assert.equal(parseAccountConfig({ accounts: false, supabaseUrl: null, publishableKey: null }), null);
+    assert.equal(parseAccountConfig({ accounts: true, supabaseUrl: "http://x.supabase.co", publishableKey: "k" }), null);
+    assert.equal(parseAccountConfig({ accounts: true, supabaseUrl: "https://x.supabase.co", publishableKey: "" }), null);
+    assert.equal(parseAccountConfig("<!doctype html>"), null);
+    assert.deepEqual(parseAccountConfig({ accounts: true, supabaseUrl: "https://x.supabase.co", publishableKey: "k" }),
+        { supabaseUrl: "https://x.supabase.co", publishableKey: "k" });
+    assert.equal(authErrorText({ code: "invalid_credentials" }), "Грешен имейл или парола.");
+    assert.match(authErrorText({ code: "user_already_exists" }), /Вече има профил/);
+    assert.match(authErrorText({ name: "AuthRetryableFetchError" }), /Няма връзка/);
+    assert.match(authErrorText({ code: "something_new" }), /Нещо се обърка/);
+    assert.equal(validEmail(" a@b.bg "), true);
+    assert.equal(validEmail("a@b"), false);
+});

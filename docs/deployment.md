@@ -78,3 +78,33 @@ If a release fails its health or smoke check, select the previous successful
 deployment in Render's dashboard. Rollback starts a fresh process and clears
 rooms as well. Keep automatic deployment off until restarts and persistence
 have the behavior needed for a wider launch.
+
+## Accounts (optional, Supabase)
+
+Players can play as guests forever. Accounts only add a saved name and table
+settings. Without the three settings below, the site runs guest-only and the
+"Вход" button does not appear.
+
+1. Create a free Supabase project in **Frankfurt (eu-central-1)** and keep its
+   database password.
+2. **Authentication → Sign In / Providers → Email:** keep Email enabled and turn
+   **Confirm email** off. Supabase's built-in mailer only reaches the project's
+   own team, so confirmation and password reset need a mail service (for example
+   Resend with your own domain) first.
+3. **Project Settings → API Keys:** copy the **publishable** key. Make sure the
+   project uses the asymmetric **JWT signing keys** (the default for new
+   projects); the API checks tokens against
+   `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`.
+4. **Connect → Session pooler:** copy the connection string and fill in the
+   password. Render's free plan cannot reach the IPv6-only direct connection.
+5. In Render → Environment, set `Supabase__Url` (`https://<ref>.supabase.co`),
+   `Supabase__PublishableKey`, and the secret `ConnectionStrings__Accounts`,
+   then deploy. On startup the API creates its tables
+   (`Accounts/Migrations/*.sql`, recorded in `schema_migrations`).
+
+For local development, set the same values with
+`dotnet user-secrets set "Supabase:Url" …` (and `Supabase:PublishableKey`,
+`ConnectionStrings:Accounts`) in `backend/BelotRuse.Api`. Never commit them.
+
+A free Supabase project pauses after about a week without activity. Sign-in
+then fails until you resume it from the Supabase dashboard; games keep working.
