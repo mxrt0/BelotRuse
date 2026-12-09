@@ -32,6 +32,7 @@ export interface PokerSnapshot {
     nextSmallBlind: number;
     isPublic: boolean;
     roomName: string | null;
+    variant: "Holdem" | "Ante";
     players: PokerPlayer[];
     board: CardDto[];
     dealerSeat: number;

@@ -18,6 +18,7 @@ public sealed class PokerHub(PokerRooms rooms) : Hub
     public Task SetListing(bool isPublic, string? name) => Execute(() => rooms.SetListing(Context.ConnectionId, isPublic, name));
     // Callable before joining a room; the entry screen polls it.
     public IReadOnlyList<PublicRoomView> ListPublicRooms() => rooms.ListPublic();
+    public Task SetVariant(string variant) => Execute(() => rooms.SetVariant(Context.ConnectionId, variant));
     public Task StartGame() => Execute(() => rooms.Start(Context.ConnectionId));
     public Task RemovePlayer(int seat) => Execute(() => rooms.RemoveDisconnectedPlayer(Context.ConnectionId, seat));
     public Task SetBot(int seat, bool enabled) => Execute(() => rooms.SetBot(Context.ConnectionId, seat, enabled));

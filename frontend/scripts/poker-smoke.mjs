@@ -176,7 +176,30 @@ try {
     const afterBots = client();
     await afterBots.start();
     await assert.rejects(() => afterBots.invoke("RejoinRoom", botRoom.snapshot.code, botRoom.token), /Poker room not found/);
-    console.log("Passed six-player poker rooms, chip settings, private cards, session takeover, host refresh, all betting streets, showdown, automatic next hand, all-ins, blinds rising on knockouts, chip conservation, disconnected lobby-seat recovery, and a full hand against bots that closes the room when only bots remain.");
+    // Ante: everyone pays the same entry bet, preflop opens unbet, and the bots play it out.
+    const anteHost = client();
+    await anteHost.start();
+    await anteHost.invoke("CreateRoom", "Ante host");
+    await anteHost.invoke("SetVariant", "Ante");
+    let anteState = await anteHost.invoke("SyncRoom");
+    assert.deepEqual([anteState.variant, anteState.startingChips, anteState.smallBlind], ["Ante", 200, 5]);
+    await anteHost.invoke("FillWithBots");
+    await anteHost.invoke("StartGame");
+    anteState = await anteHost.invoke("SyncRoom");
+    assert.equal(anteState.pot, 30);
+    assert.deepEqual(anteState.players.map(player => [player.chips, player.lastAction]), Array(6).fill([195, "Ante"]));
+    assert.equal(anteState.players.reduce((sum, player) => sum + player.chips, 0) + anteState.pot, 1200);
+    const anteDeadline = performance.now() + 60000;
+    while (anteState.handNumber === 1 && anteState.phase !== "Complete" && performance.now() < anteDeadline) {
+        if (anteState.actorSeat === anteState.yourSeat) {
+            if (!anteState.toCall) assert.equal(anteState.minimumRaiseTo, 10);
+            await anteHost.invoke("Act", anteState.toCall ? "Call" : "Check", 0);
+        } else await delay(600);
+        anteState = await anteHost.invoke("SyncRoom");
+    }
+    assert.ok(anteState.handNumber >= 2 || anteState.phase === "Complete", "The ante hand did not finish.");
+    await anteHost.invoke("LeaveRoom");
+    console.log("Passed six-player poker rooms, chip settings, private cards, session takeover, host refresh, all betting streets, showdown, automatic next hand, all-ins, blinds rising on knockouts, chip conservation, disconnected lobby-seat recovery, a full hand against bots that closes the room when only bots remain, and an Ante hand.");
 } finally {
     await Promise.allSettled(connections.map(hub => hub.stop()));
 }

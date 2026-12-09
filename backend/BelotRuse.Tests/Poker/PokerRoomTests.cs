@@ -258,4 +258,55 @@ public sealed class PokerRoomTests
         rooms.Disconnect("host", leave: true);
         Assert.That(rooms.ListPublic().Select(room => room.Code), Does.Not.Contain(code));
     }
+
+    [Test]
+    public void TheHostPicksTheVariantInTheLobbyAndUntouchedSettingsFollowIt()
+    {
+        var rooms = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());
+        rooms.Create("host", "Host");
+        rooms.Join("guest", rooms.Sync("host").Code, "Guest");
+        Assert.That(rooms.Sync("guest").Variant, Is.EqualTo("Holdem"));
+        Assert.Throws<InvalidOperationException>(() => rooms.SetVariant("guest", "Ante"));
+        Assert.Throws<ArgumentException>(() => rooms.SetVariant("host", "Omaha"));
+
+        rooms.SetVariant("host", "Ante");
+        var ante = rooms.Sync("guest");
+        Assert.That((ante.Variant, ante.StartingChips, ante.SmallBlind), Is.EqualTo(("Ante", 200, 5)));
+        rooms.SetVariant("host", "Holdem");
+        Assert.That((rooms.Sync("host").StartingChips, rooms.Sync("host").SmallBlind), Is.EqualTo((2000, 25)));
+
+        rooms.Configure("host", 500, 10);
+        rooms.SetVariant("host", "Ante");
+        Assert.That((rooms.Sync("host").StartingChips, rooms.Sync("host").SmallBlind), Is.EqualTo((500, 10)));
+
+        rooms.Start("host");
+        Assert.Throws<InvalidOperationException>(() => rooms.SetVariant("host", "Holdem"));
+        var table = rooms.Sync("host");
+        Assert.That(table.Players.Select(player => player.LastAction), Is.All.EqualTo("Ante"));
+        Assert.That(table.Pot, Is.EqualTo(20));
+    }
+
+    [Test]
+    public void TheAnteDoublesWhenSomeoneIsOut()
+    {
+        var clock = new Clock();
+        var rooms = new PokerRooms(clock, new RoomLifecycleOptions());
+        var host = rooms.Create("host", "Host");
+        rooms.Join("guest", host.Snapshot.Code, "Guest");
+        rooms.Join("third", host.Snapshot.Code, "Third");
+        rooms.SetVariant("host", "Ante");
+        rooms.Start("host");
+        Assert.That(rooms.Sync("host").SmallBlind, Is.EqualTo(5));
+
+        rooms.Disconnect("third", leave: true);
+        PlayUntilHand(rooms, clock, 2);
+        var headsUp = rooms.Sync("host");
+        Assert.Multiple(() =>
+        {
+            Assert.That(headsUp.SmallBlind, Is.EqualTo(10));
+            Assert.That(headsUp.BlindLevel, Is.EqualTo(2));
+            Assert.That(headsUp.Pot, Is.EqualTo(20));
+            Assert.That(headsUp.NextBlindUtc, Is.EqualTo(clock.GetUtcNow().AddMinutes(3)));
+        });
+    }
 }

@@ -187,7 +187,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-[#b5c2b9]">Възстановяване на стаята…</p> : (
                     <section className="mx-auto max-w-sm py-8">
                         <h1 className="text-3xl font-semibold">Покер</h1>
-                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em · игра с чипове, без пари</p>
+                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em и Ante</p>
                         <label className="block text-sm">Име<input maxLength={24} value={name} onChange={event => setName(event.target.value)} className={input} autoComplete="nickname" /></label>
                         <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Създай стая</button>
                         <NewRoomVisibility isPublic={createPublic} name={createName} onToggle={setCreatePublic} onName={setCreateName} />
@@ -259,18 +259,32 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                                 className="mb-6 min-h-11 w-full cursor-pointer rounded-xl border border-[#e5be78]/50 px-4 py-2 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-40">
                                 Попълни с ботове
                             </button>}
+                            <div role="radiogroup" aria-label="Вариант" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-[#466052] bg-[#0b1812] p-1">
+                                {(["Holdem", "Ante"] as const).map(variant => (
+                                    <button key={variant} type="button" role="radio" aria-checked={state.variant === variant} disabled={!host || disabled}
+                                        onClick={() => { if (state.variant !== variant) void run(async () => { await connection.current!.invoke("SetVariant", variant); }); }}
+                                        className={`min-h-10 rounded-lg text-sm font-semibold transition ${state.variant === variant ? "bg-[#e5be78] text-[#17241d]" : "text-[#d6e0d9] enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
+                                        {variant === "Holdem" ? "Texas Hold’em" : "Ante"}
+                                    </button>
+                                ))}
+                            </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <label className="text-sm text-[#b5c2b9]">Начални чипове
                                     <input type="number" min={100} max={1000000} disabled={!host || disabled}
                                         value={settings.chips} onChange={event => setSettings(value => ({ ...value, chips: event.target.value }))} className={input} />
                                 </label>
-                                <label className="text-sm text-[#b5c2b9]">Small blind
+                                <label className="text-sm text-[#b5c2b9]">{state.variant === "Ante" ? "Ante" : "Small blind"}
                                     <input type="number" min={1} max={Math.floor(Number(settings.chips) / 4)} disabled={!host || disabled}
                                         value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={input} />
                                 </label>
                             </div>
-                            <p className="mt-3 text-xs text-[#b5c2b9]">Blinds {state.smallBlind} / {state.bigBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
-                            <p className="mt-1 text-xs text-[#e5be78]">Blinds се удвояват всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
+                            {state.variant === "Ante" ? <>
+                                <p className="mt-3 text-xs text-[#b5c2b9]">Ante {state.smallBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
+                                <p className="mt-1 text-xs text-[#e5be78]">Всеки плаща ante във всяка ръка, без blinds. Ante се удвоява всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
+                            </> : <>
+                                <p className="mt-3 text-xs text-[#b5c2b9]">Blinds {state.smallBlind} / {state.bigBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
+                                <p className="mt-1 text-xs text-[#e5be78]">Blinds се удвояват всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
+                            </>}
                             {host && <button type="button" disabled={disabled || !Number.isSafeInteger(Number(settings.chips)) || !Number.isSafeInteger(Number(settings.blind))}
                                 onClick={() => void run(async () => { await connection.current!.invoke("Configure", Number(settings.chips), Number(settings.blind)); })}
                                 className="mt-4 min-h-11 w-full cursor-pointer rounded-lg border border-[#e5be78]/50 px-4 py-2 text-sm text-[#e5be78] disabled:opacity-40">Запази настройките</button>}
