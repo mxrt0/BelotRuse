@@ -24,6 +24,7 @@ public sealed record PokerSnapshot(long Version, string Code, int YourSeat, stri
     public int NextSmallBlind { get; init; }
     public bool IsPublic { get; init; }
     public string? RoomName { get; init; }
+    public string Variant { get; init; } = nameof(PokerVariant.Holdem);
 }
 public sealed record PokerSession(string Token, PokerSnapshot Snapshot);
 
@@ -44,8 +45,9 @@ internal sealed class PokerRoom(string code)
     public string Code { get; } = code;
     public List<PokerMember> Members { get; } = [];
     public int HostSeat { get; set; }
-    public int StartingChips { get; set; } = 2000;
-    public int SmallBlind { get; set; } = 25;
+    public int StartingChips { get; set; } = PokerRooms.HoldemDefaults.Chips;
+    public int SmallBlind { get; set; } = PokerRooms.HoldemDefaults.Stake;
+    public PokerVariant Variant { get; set; }
     public PokerGame? Game { get; set; }
     public long Version { get; set; }
     public DateTimeOffset? Deadline { get; set; }
@@ -74,6 +76,9 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private const int HeadsUpLevelMinutes = 3;
     private readonly PokerBot _bot = new();
     private const int MaxSeats = 6;
+    // Each variant's starting chips and stake (small blind or ante) for a fresh room.
+    internal static readonly (int Chips, int Stake) HoldemDefaults = (2000, 25);
+    internal static readonly (int Chips, int Stake) AnteDefaults = (200, 5);
     // The same unambiguous alphabet as Belote codes: about a billion codes, so private rooms stay hard to guess.
     private const string CodeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -147,6 +152,26 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         }
     }
 
+    public string SetVariant(string connection, string variant)
+    {
+        if (!Enum.TryParse<PokerVariant>(variant, out var chosen) || !Enum.IsDefined(chosen) || chosen.ToString() != variant)
+            throw new ArgumentException("Unknown poker variant.");
+        lock (_lock)
+        {
+            var room = Room(connection);
+            RequireHost(room, connection);
+            if (room.Game is not null) throw new InvalidOperationException("Settings can only be changed before the game.");
+            if (room.Variant == chosen) return room.Code;
+            // Untouched settings follow the variant; settings the host picked by hand are kept.
+            var (oldDefaults, newDefaults) = chosen == PokerVariant.Ante ? (HoldemDefaults, AnteDefaults) : (AnteDefaults, HoldemDefaults);
+            if (room.StartingChips == oldDefaults.Chips && room.SmallBlind == oldDefaults.Stake)
+                (room.StartingChips, room.SmallBlind) = newDefaults;
+            room.Variant = chosen;
+            Changed(room);
+            return room.Code;
+        }
+    }
+
     public string Configure(string connection, int startingChips, int smallBlind)
     {
         lock (_lock)
@@ -206,7 +231,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             if (room.Game is not null) throw new InvalidOperationException("The game has already started.");
             if (room.Members.Count < 2 || room.Members.Any(member => !member.Connected))
                 throw new InvalidOperationException("At least two connected players are required.");
-            room.Game = new PokerGame(room.Members.Select(member => member.Seat), room.StartingChips, room.SmallBlind);
+            room.Game = new PokerGame(room.Members.Select(member => member.Seat), room.StartingChips, room.SmallBlind, room.Variant);
             room.StartedAt = time.GetUtcNow();
             room.StartingPlayers = room.Members.Count;
             StartHand(room);
@@ -473,6 +498,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         {
             BlindLevel = room.BlindLevel,
             IsPublic = room.IsPublic,
+            Variant = room.Variant.ToString(),
             RoomName = room.Name,
             NextSmallBlind = Math.Min((game?.SmallBlind ?? room.SmallBlind) * 2, BlindCap(room)),
             NextBlindUtc = game is not null && game.Phase != "Complete" && game.SmallBlind < BlindCap(room) &&

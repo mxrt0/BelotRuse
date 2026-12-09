@@ -104,6 +104,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
         return () => window.clearInterval(timer);
     }, [state.deadlineUtc, state.serverTimeUtc]);
     const results = state.phase === "Results" || state.phase === "Complete";
+    const ante = state.variant === "Ante";
     const yourTurn = state.actorSeat === state.yourSeat && !results;
     const you = state.players.find(player => player.seat === state.yourSeat)!;
     const winners = state.players.filter(player => player.won > 0);
@@ -118,8 +119,8 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
         <>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#b5c2b9]">
                 <span>{phaseNames[state.phase]} · #{state.handNumber}</span>
-                <span>Blinds {number(state.smallBlind)} / {number(state.bigBlind)}</span>
-                {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-[#e5be78]">Ниво {state.blindLevel} · Следващи {number(state.nextSmallBlind)}/{number(state.nextSmallBlind * 2)} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
+                <span>{ante ? `Ante ${number(state.smallBlind)}` : `Blinds ${number(state.smallBlind)} / ${number(state.bigBlind)}`}</span>
+                {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-[#e5be78]">Ниво {state.blindLevel} · {ante ? `Следващ ante ${number(state.nextSmallBlind)}` : `Следващи ${number(state.nextSmallBlind)}/${number(state.nextSmallBlind * 2)}`} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
             </div>
             <section aria-label="Покер маса" className="relative h-[clamp(460px,calc(100dvh-340px),560px)] overflow-hidden rounded-3xl border border-white/10 bg-[#171a19] sm:min-h-[520px]">
                 <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[var(--felt-dark)] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_45px_#000a,0_8px_20px_#0005] sm:inset-x-12 sm:rounded-[42%]" />

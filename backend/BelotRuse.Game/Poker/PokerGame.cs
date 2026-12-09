@@ -20,6 +20,10 @@ public sealed class PokerPlayer(int seat, int chips)
 
 public sealed record PokerPotResult(int Amount, IReadOnlyList<int> WinnerSeats);
 
+// Holdem posts a small and a big blind; Ante has every player pay the same entry bet instead.
+// Both keep the stake in SmallBlind, so doubling and bet sizes work the same way.
+public enum PokerVariant { Holdem, Ante }
+
 public sealed class PokerGame
 {
     private readonly Queue<PokerCard> _deck = new();
@@ -41,9 +45,12 @@ public sealed class PokerGame
     public bool Showdown { get; private set; }
     public List<PokerPotResult> PotResults { get; } = [];
     public bool IsBetting => Phase is "Preflop" or "Flop" or "Turn" or "River";
+    public PokerVariant Variant { get; }
 
-    public PokerGame(IEnumerable<int> seats, int startingChips, int smallBlind)
+    public PokerGame(IEnumerable<int> seats, int startingChips, int smallBlind, PokerVariant variant = PokerVariant.Holdem)
     {
+        if (!Enum.IsDefined(variant)) throw new ArgumentOutOfRangeException(nameof(variant));
+        Variant = variant;
         var occupied = seats.Order().ToArray();
         if (occupied.Length is < 2 or > 6 || occupied.Distinct().Count() != occupied.Length ||
             occupied.Any(seat => seat is < 0 or > 5))
@@ -95,7 +102,8 @@ public sealed class PokerGame
         }
         // The next surviving player due for the big blind anchors the new hand.
         // Use the occupied seat before the small blind as the effective button.
-        if (BigBlindSeat < 0) DealerSeat = NextSeat(DealerSeat, player => player.InHand);
+        // With antes the button simply moves one funded seat to the left.
+        if (Variant == PokerVariant.Ante || BigBlindSeat < 0) DealerSeat = NextSeat(DealerSeat, player => player.InHand);
         else
         {
             var nextBig = NextSeat(BigBlindSeat, player => player.InHand);
@@ -111,7 +119,16 @@ public sealed class PokerGame
                 Player(seat).Cards.Add(_deck.Dequeue());
             }
         }
-        var small = funded.Length == 2 ? DealerSeat : NextSeat(DealerSeat, player => player.InHand);
+        Phase = "Preflop";
+        var opensAfter = Variant == PokerVariant.Ante ? PostAntes() : PostBlinds(funded.Length);
+        foreach (var player in Players.Where(CanAct)) _pending.Add(player.Seat);
+        ContinueAfter(opensAfter);
+    }
+
+    // Returns the seat the first preflop action follows: the big blind.
+    private int PostBlinds(int fundedCount)
+    {
+        var small = fundedCount == 2 ? DealerSeat : NextSeat(DealerSeat, player => player.InHand);
         var big = NextSeat(small, player => player.InHand);
         BigBlindSeat = big;
         Pay(Player(small), Math.Min(SmallBlind, Player(small).Chips));
@@ -119,9 +136,22 @@ public sealed class PokerGame
         Pay(Player(big), Math.Min(BigBlind, Player(big).Chips));
         Player(big).LastAction = "Big blind";
         CurrentBet = MinimumRaise = BigBlind;
-        Phase = "Preflop";
-        foreach (var player in Players.Where(CanAct)) _pending.Add(player.Seat);
-        ContinueAfter(big);
+        return big;
+    }
+
+    // Everyone pays the same ante straight into the pot. It is dead money, not a bet to match,
+    // so preflop opens unbet and the player left of the button acts first.
+    private int PostAntes()
+    {
+        foreach (var player in Players.Where(player => player.InHand))
+        {
+            Pay(player, Math.Min(SmallBlind, player.Chips));
+            player.RoundBet = 0;
+            player.LastAction = "Ante";
+        }
+        CurrentBet = 0;
+        MinimumRaise = BigBlind;
+        return DealerSeat;
     }
 
     public PokerPlayer Player(int seat) => Players.Single(player => player.Seat == seat);

@@ -298,4 +298,80 @@ public sealed class PokerGameTests
             }
         }
     }
+
+    [Test]
+    public void AnteHandsChargeEveryoneTheSameAndOpenUnbet()
+    {
+        var game = new PokerGame([0, 2, 4], 200, 5, PokerVariant.Ante);
+        game.StartHand();
+        Assert.Multiple(() =>
+        {
+            Assert.That(game.Players.Select(player => player.Chips), Is.All.EqualTo(195));
+            Assert.That(game.Players.Select(player => player.LastAction), Is.All.EqualTo("Ante"));
+            Assert.That(game.Pot, Is.EqualTo(15));
+            Assert.That(game.CurrentBet, Is.Zero);
+            Assert.That(game.BigBlindSeat, Is.EqualTo(-1));
+            Assert.That(game.DealerSeat, Is.EqualTo(0));
+            Assert.That(game.ActorSeat, Is.EqualTo(2));
+            Assert.That(game.ToCall(2), Is.Zero);
+            Assert.That(game.MinimumRaiseTo, Is.EqualTo(10));
+        });
+
+        // Everyone can check the ante through to the flop.
+        game.Act(2, "Check");
+        game.Act(4, "Check");
+        game.Act(0, "Check");
+        Assert.That(game.Phase, Is.EqualTo("Flop"));
+        Assert.That(game.ActorSeat, Is.EqualTo(2));
+        Assert.That(game.Pot, Is.EqualTo(15));
+    }
+
+    [Test]
+    public void AnteBetsAreNormalHoldemBetting()
+    {
+        var game = new PokerGame([0, 1, 2], 200, 5, PokerVariant.Ante);
+        game.StartHand();
+        Assert.Throws<InvalidOperationException>(() => game.Act(1, "Raise", 9));
+        game.Act(1, "Raise", 10);
+        Assert.That(game.Player(1).LastAction, Is.EqualTo("Bet"));
+        Assert.That(game.ToCall(2), Is.EqualTo(10));
+        game.Act(2, "Fold");
+        game.Act(0, "Call");
+        Assert.That(game.Phase, Is.EqualTo("Flop"));
+        Assert.That(game.Pot, Is.EqualTo(35));
+    }
+
+    [Test]
+    public void AShortStackAntesWhatItHasAndTheButtonMovesEachHand()
+    {
+        var game = new PokerGame([0, 1, 2], 200, 5, PokerVariant.Ante);
+        game.Player(2).Chips = 3;
+        game.StartHand();
+        Assert.That(game.Player(2).Chips, Is.Zero);
+        Assert.That(game.Pot, Is.EqualTo(13));
+        Assert.That(game.ActorSeat, Is.EqualTo(1));
+        game.Act(1, "Check");
+        game.Act(0, "Check");
+        Assert.That(game.Phase, Is.EqualTo("Flop"));
+        Assert.That(game.ActorSeat, Is.EqualTo(1));
+
+        while (game.IsBetting) game.Act(game.ActorSeat!.Value, "Check");
+        Assert.That(game.Phase, Is.EqualTo("Results"));
+        Assert.That(game.Players.Sum(player => player.Chips), Is.EqualTo(403));
+        game.StartHand();
+        Assert.That(game.DealerSeat, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void HeadsUpAnteTheOtherPlayerActsFirst()
+    {
+        var game = new PokerGame([1, 4], 200, 5, PokerVariant.Ante);
+        game.StartHand();
+        Assert.That(game.DealerSeat, Is.EqualTo(1));
+        Assert.That(game.ActorSeat, Is.EqualTo(4));
+        while (game.IsBetting) game.Act(game.ActorSeat!.Value, "Check");
+        game.StartHand();
+        Assert.That(game.DealerSeat, Is.EqualTo(4));
+        Assert.That(game.ActorSeat, Is.EqualTo(1));
+    }
 }
