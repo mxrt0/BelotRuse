@@ -16,7 +16,7 @@ const seatLayouts: Record<number, number[]> = {
 const phaseNames: Record<string, string> = { Preflop: "Preflop", Flop: "Flop", Turn: "Turn", River: "River", Results: "Showdown", Complete: "Край на играта" };
 const number = (value: number) => value.toLocaleString("en-US");
 
-const actionLabels: Record<string, string> = { Bet: "Заложи" };
+const actionLabels: Record<string, string> = { Bet: "Заложи", Ante: "Вход" };
 const chipColors = ["bg-[#e9e3d6] text-[#2a2420] border-[#a79f90]", "bg-[#b8323f] text-white border-[#e9a2aa]",
     "bg-[#2d6a4f] text-white border-[#93c9ae]", "bg-[#1f2b44] text-white border-[#8ea2c8]"];
 
@@ -117,11 +117,12 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
 
     return (
         <>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#b5c2b9]">
+            {/* The entry-bet game keeps the table bare; its rules are summed up in the lobby. */}
+            {!ante && <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#b5c2b9]">
                 <span>{phaseNames[state.phase]} · #{state.handNumber}</span>
-                <span>{ante ? `Ante ${number(state.smallBlind)}` : `Blinds ${number(state.smallBlind)} / ${number(state.bigBlind)}`}</span>
-                {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-[#e5be78]">Ниво {state.blindLevel} · {ante ? `Следващ ante ${number(state.nextSmallBlind)}` : `Следващи ${number(state.nextSmallBlind)}/${number(state.nextSmallBlind * 2)}`} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
-            </div>
+                <span>Blinds {number(state.smallBlind)} / {number(state.bigBlind)}</span>
+                {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-[#e5be78]">Ниво {state.blindLevel} · Следващи {number(state.nextSmallBlind)}/{number(state.nextSmallBlind * 2)} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
+            </div>}
             <section aria-label="Покер маса" className="relative h-[clamp(460px,calc(100dvh-340px),560px)] overflow-hidden rounded-3xl border border-white/10 bg-[#171a19] sm:min-h-[520px]">
                 <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[var(--felt-dark)] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_45px_#000a,0_8px_20px_#0005] sm:inset-x-12 sm:rounded-[42%]" />
                 <div className="absolute inset-x-0 top-[35%] flex flex-col items-center">

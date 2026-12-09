@@ -7,6 +7,7 @@ import PokerTable from "./components/poker/PokerTable";
 import { pokerErrorText } from "./services/pokerText";
 import SettingsMenu from "./components/SettingsMenu";
 import PublicRooms from "./components/PublicRooms";
+import VariantInfo from "./components/poker/VariantInfo";
 import RoomListing, { NewRoomVisibility } from "./components/RoomListing";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
@@ -187,7 +188,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-[#b5c2b9]">Възстановяване на стаята…</p> : (
                     <section className="mx-auto max-w-sm py-8">
                         <h1 className="text-3xl font-semibold">Покер</h1>
-                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em и Ante</p>
+                        <p className="mb-7 mt-1 text-sm text-[#b5c2b9]">Texas Hold’em с blinds или с вход</p>
                         <label className="block text-sm">Име<input maxLength={24} value={name} onChange={event => setName(event.target.value)} className={input} autoComplete="nickname" /></label>
                         <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Създай стая</button>
                         <NewRoomVisibility isPublic={createPublic} name={createName} onToggle={setCreatePublic} onName={setCreateName} />
@@ -257,7 +258,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                             {host && state.players.length < 6 && <button type="button" disabled={disabled}
                                 onClick={() => void run(async () => { await connection.current!.invoke("FillWithBots"); })}
                                 className="mb-6 min-h-11 w-full cursor-pointer rounded-xl border border-[#e5be78]/50 px-4 py-2 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-40">
-                                Попълни с ботове
+                                Запълни с ботове
                             </button>}
                             <div role="radiogroup" aria-label="Вариант" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-[#466052] bg-[#0b1812] p-1">
                                 {(["Holdem", "Ante"] as const).map(variant => (
@@ -273,18 +274,15 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                                     <input type="number" min={100} max={1000000} disabled={!host || disabled}
                                         value={settings.chips} onChange={event => setSettings(value => ({ ...value, chips: event.target.value }))} className={input} />
                                 </label>
-                                <label className="text-sm text-[#b5c2b9]">{state.variant === "Ante" ? "Ante" : "Small blind"}
+                                <label className="text-sm text-[#b5c2b9]">{state.variant === "Ante" ? "Вход" : "Small blind"}
                                     <input type="number" min={1} max={Math.floor(Number(settings.chips) / 4)} disabled={!host || disabled}
                                         value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={input} />
                                 </label>
                             </div>
-                            {state.variant === "Ante" ? <>
-                                <p className="mt-3 text-xs text-[#b5c2b9]">Ante {state.smallBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
-                                <p className="mt-1 text-xs text-[#e5be78]">Всеки плаща ante във всяка ръка, без blinds. Ante се удвоява всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
-                            </> : <>
-                                <p className="mt-3 text-xs text-[#b5c2b9]">Blinds {state.smallBlind} / {state.bigBlind} · по {state.startingChips.toLocaleString("en-US")} чипа на играч</p>
-                                <p className="mt-1 text-xs text-[#e5be78]">Blinds се удвояват всеки път, когато играч отпадне, а при двама останали — на всеки 3 минути.</p>
-                            </>}
+                            <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#b5c2b9]">
+                                <span>{state.variant === "Ante" ? `Вход ${state.smallBlind}` : `Blinds ${state.smallBlind} / ${state.bigBlind}`}</span>
+                                <VariantInfo variant={state.variant} />
+                            </div>
                             {host && <button type="button" disabled={disabled || !Number.isSafeInteger(Number(settings.chips)) || !Number.isSafeInteger(Number(settings.blind))}
                                 onClick={() => void run(async () => { await connection.current!.invoke("Configure", Number(settings.chips), Number(settings.blind)); })}
                                 className="mt-4 min-h-11 w-full cursor-pointer rounded-lg border border-[#e5be78]/50 px-4 py-2 text-sm text-[#e5be78] disabled:opacity-40">Запази настройките</button>}
