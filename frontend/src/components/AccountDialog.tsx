@@ -8,8 +8,8 @@ type Mode = "signIn" | "signUp";
 const input = "mt-1.5 min-h-11 w-full rounded-lg border border-[#466052] bg-[#0b1812] px-3 text-[#f6f4eb] outline-none transition focus:border-[#e5be78]";
 
 // Sign-in / sign-up form. It opens only when the player taps "Вход"; guests can always close it.
-export default function AccountDialog({ onClose }: { onClose: () => void }) {
-    const [mode, setMode] = useState<Mode>("signIn");
+export default function AccountDialog({ initialMode = "signIn", onClose }: { initialMode?: Mode; onClose: () => void }) {
+    const [mode, setMode] = useState<Mode>(initialMode);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [name, setName] = useState("");
@@ -43,12 +43,6 @@ export default function AccountDialog({ onClose }: { onClose: () => void }) {
         else setError(result.error);
     }
 
-    const tab = (value: Mode, label: string) => (
-        <button type="button" role="tab" aria-selected={mode === value} onClick={() => switchMode(value)}
-            className={`min-h-10 cursor-pointer rounded-lg text-sm font-semibold transition ${mode === value ? "bg-[#e5be78] text-[#17241d]" : "text-[#d6e0d9] hover:bg-white/10"}`}>
-            {label}
-        </button>
-    );
 
     return (
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
@@ -63,10 +57,6 @@ export default function AccountDialog({ onClose }: { onClose: () => void }) {
                     </div>
                     <button type="button" aria-label="Затвори" onClick={onClose}
                         className="-mr-2 -mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-[#b5c2b9] hover:bg-white/10">×</button>
-                </div>
-                <div role="tablist" aria-label="Вход или регистрация" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-[#466052] bg-[#0b1812] p-1">
-                    {tab("signIn", "Вход")}
-                    {tab("signUp", "Регистрация")}
                 </div>
                 <form noValidate onSubmit={event => void submit(event)} className="space-y-3">
                     <label className="block text-sm text-[#b5c2b9]">Имейл
@@ -87,7 +77,14 @@ export default function AccountDialog({ onClose }: { onClose: () => void }) {
                         {busy ? "Момент…" : mode === "signIn" ? "Влез" : "Създай профил"}
                     </button>
                 </form>
-                <button type="button" onClick={onClose} className="mx-auto mt-3 block cursor-pointer text-sm text-[#b5c2b9] underline-offset-4 hover:text-[#f6f4eb] hover:underline">
+                <p className="mt-4 text-center text-sm text-[#b5c2b9]">
+                    {mode === "signIn" ? "Нямате профил? " : "Вече имате профил? "}
+                    <button type="button" onClick={() => switchMode(mode === "signIn" ? "signUp" : "signIn")}
+                        className="cursor-pointer font-semibold text-[#e5be78] underline-offset-4 hover:underline">
+                        {mode === "signIn" ? "Регистрирайте се" : "Влезте"}
+                    </button>
+                </p>
+                <button type="button" onClick={onClose} className="mx-auto mt-2 block cursor-pointer text-sm text-[#b5c2b9] underline-offset-4 hover:text-[#f6f4eb] hover:underline">
                     Продължи като гост
                 </button>
             </section>
