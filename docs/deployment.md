@@ -97,14 +97,24 @@ settings. Without the three settings below, the site runs guest-only and the
    `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`.
 4. **Connect → Session pooler:** copy the connection string and fill in the
    password. Render's free plan cannot reach the IPv6-only direct connection.
+   Either the `.NET` form or the default `postgresql://` URI works; the API
+   converts URIs (percent-encode special characters in a URI password).
 5. In Render → Environment, set `Supabase__Url` (`https://<ref>.supabase.co`),
    `Supabase__PublishableKey`, and the secret `ConnectionStrings__Accounts`,
    then deploy. On startup the API creates its tables
    (`Accounts/Migrations/*.sql`, recorded in `schema_migrations`).
 
-For local development, set the same values with
-`dotnet user-secrets set "Supabase:Url" …` (and `Supabase:PublishableKey`,
-`ConnectionStrings:Accounts`) in `backend/BelotRuse.Api`. Never commit them.
+For local development, store the same values as user secrets (kept outside
+the repository; the project already has a `UserSecretsId`):
+
+```powershell
+dotnet user-secrets set "Supabase:Url" "https://<ref>.supabase.co" --project backend/BelotRuse.Api
+dotnet user-secrets set "Supabase:PublishableKey" "<publishable key>" --project backend/BelotRuse.Api
+dotnet user-secrets set "ConnectionStrings:Accounts" "<Session pooler string>" --project backend/BelotRuse.Api
+```
+
+User secrets load only in the Development environment, for example
+`dotnet run --project backend/BelotRuse.Api --launch-profile http`.
 
 A free Supabase project pauses after about a week without activity. Sign-in
 then fails until you resume it from the Supabase dashboard; games keep working.

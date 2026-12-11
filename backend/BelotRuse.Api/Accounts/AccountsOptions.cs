@@ -1,3 +1,5 @@
+using Npgsql;
+
 namespace BelotRuse.Api.Accounts;
 
 /// <summary>
@@ -22,10 +24,35 @@ public sealed class AccountsOptions
     /// <summary>Public keys that verify Supabase access tokens.</summary>
     public string JwksUrl => $"{Issuer}/.well-known/jwks.json";
 
+    /// <summary>
+    /// The connection string in Npgsql's key=value form. Supabase's dashboard shows a postgresql:// URI
+    /// by default, so that form is converted; the ".NET" form passes through unchanged.
+    /// </summary>
+    public static string ToNpgsql(string connectionString)
+    {
+        var value = connectionString.Trim();
+        if (!value.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+            !value.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            return value;
+
+        var uri = new Uri(value);
+        var credentials = uri.UserInfo.Split(':', 2);
+        var builder = new NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.IsDefaultPort || uri.Port < 0 ? 5432 : uri.Port,
+            Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')) is { Length: > 0 } database ? database : "postgres",
+            Username = Uri.UnescapeDataString(credentials[0]),
+            Password = credentials.Length > 1 ? Uri.UnescapeDataString(credentials[1]) : null,
+            SslMode = SslMode.Require
+        };
+        return builder.ConnectionString;
+    }
+
     public static AccountsOptions From(IConfiguration configuration) => new()
     {
         SupabaseUrl = configuration["Supabase:Url"],
         PublishableKey = configuration["Supabase:PublishableKey"],
-        ConnectionString = configuration.GetConnectionString("Accounts")
+        ConnectionString = configuration.GetConnectionString("Accounts") is { Length: > 0 } connection ? ToNpgsql(connection) : null
     };
 }

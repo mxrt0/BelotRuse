@@ -110,4 +110,23 @@ public class AccountTests
             Is.EqualTo(new[] { "002_second", "010_later" }));
         Assert.That(DatabaseMigrator.Pending(all, new HashSet<string> { "001_first", "002_second", "010_later" }), Is.Empty);
     }
+
+    [Test]
+    public void SupabaseUriConnectionStringsBecomeNpgsqlOnes()
+    {
+        var converted = new Npgsql.NpgsqlConnectionStringBuilder(AccountsOptions.ToNpgsql(
+            "postgresql://postgres.abcdef:p%40ss%3Aw0rd@aws-0-eu-central-1.pooler.supabase.com:5432/postgres"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(converted.Host, Is.EqualTo("aws-0-eu-central-1.pooler.supabase.com"));
+            Assert.That(converted.Port, Is.EqualTo(5432));
+            Assert.That(converted.Database, Is.EqualTo("postgres"));
+            Assert.That(converted.Username, Is.EqualTo("postgres.abcdef"));
+            Assert.That(converted.Password, Is.EqualTo("p@ss:w0rd"));
+            Assert.That(converted.SslMode, Is.EqualTo(Npgsql.SslMode.Require));
+        });
+        const string dotNet = "User Id=postgres.abcdef;Password=secret;Server=aws-0-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres";
+        Assert.That(AccountsOptions.ToNpgsql(dotNet), Is.EqualTo(dotNet));
+        Assert.That(Options("https://abc.supabase.co", "key", "postgres://u:p@h/db").ConnectionString, Does.Contain("Host=h"));
+    }
 }
