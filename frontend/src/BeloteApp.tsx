@@ -1,4 +1,6 @@
 
+import AccountButton from "./components/AccountButton";
+import { saveDisplayName, useAccount } from "./services/account";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     HubConnection,
@@ -93,6 +95,13 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     const closeScoreSheet = useCallback(() => setScoreSheetOpen(false), []);
 
     const [displayName, setDisplayName] = useState("");
+    const account = useAccount();
+    // Signed-in players start with their saved name; whatever they type afterwards wins.
+    const [accountName, setAccountName] = useState("");
+    if (account.displayName !== accountName) {
+        setAccountName(account.displayName);
+        if (account.displayName && !displayName.trim()) setDisplayName(account.displayName);
+    }
     const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
     const [roomCodeInput, setRoomCodeInput] = useState(invitedCode ?? "");
@@ -457,6 +466,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                 displayName.trim()
             );
 
+            void saveDisplayName(displayName);
             saveSession({
                 roomCode: session.room.code,
                 reconnectToken: session.reconnectToken
@@ -496,6 +506,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                 displayName.trim()
             );
 
+            void saveDisplayName(displayName);
             saveSession({
                 roomCode: session.room.code,
                 reconnectToken: session.reconnectToken
@@ -688,7 +699,8 @@ return (
 
         <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7"}`}>
             {/* Header */}
-            {!game && <header className="flex h-20 shrink-0 items-center justify-center border-b border-[#29463b]">
+            {!game && <header className="relative flex h-20 shrink-0 items-center justify-center border-b border-[#29463b]">
+                {!room && <AccountButton className="absolute right-0" />}
                 <div className="flex items-center gap-3">
                     <span className="text-4xl text-gold-500">♠</span>
                     <span className="text-2xl font-bold tracking-tight">

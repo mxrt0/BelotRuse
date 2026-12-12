@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@microsoft/signalr": "^10.0.11",
+    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.3",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

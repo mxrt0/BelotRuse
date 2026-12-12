@@ -1,3 +1,4 @@
+import AccountButton from "./AccountButton";
 import PlayingCard from "./PlayingCard";
 
 const displayHand = [
@@ -27,7 +28,8 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
         <main className="min-h-dvh bg-[#0b1413] px-5 text-[#f6f4eb] selection:bg-amber-400/30 sm:px-8">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
             <div className="relative mx-auto max-w-5xl">
-                <header className="flex h-20 items-center justify-center border-b border-[#29463b]">
+                <header className="relative flex h-20 items-center justify-center border-b border-[#29463b]">
+                    <AccountButton className="absolute right-0" />
                     <span className="mr-3 text-3xl text-[#e5be78]" aria-hidden="true">♠</span>
                     <span className="text-2xl font-bold tracking-tight">Belot<span className="text-[#e5be78]">Ruse</span></span>
                 </header>

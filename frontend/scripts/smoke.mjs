@@ -14,6 +14,10 @@ function client() {
 try {
     const health = await fetch(`${base}/health`, { signal: AbortSignal.timeout(10000) });
     assert.equal(health.status, 200);
+    // Without Supabase settings the site runs guest-only, and unknown API paths never fall through to the app page.
+    const config = await (await fetch(`${base}/api/config`, { signal: AbortSignal.timeout(10000) })).json();
+    if (!process.env.SMOKE_EXPECT_ACCOUNTS) assert.deepEqual(config, { accounts: false, supabaseUrl: null, publishableKey: null });
+    assert.equal((await fetch(`${base}/api/nothing-here`, { signal: AbortSignal.timeout(10000) })).status, 404);
     const page = await fetch(base, { signal: AbortSignal.timeout(10000) });
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("x-content-type-options"), "nosniff");
@@ -107,7 +111,7 @@ try {
     await noisy.invoke("LeaveRoom");
     assert.equal((await host.invoke("SyncRoom")).room.code, session.room.code);
     await host.invoke("LeaveRoom");
-    console.log("Passed health, security headers, four-player deal, session takeover, private hand, bidding history, scoring, next-deal, and request-budget smoke checks.");
+    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, bidding history, scoring, next-deal, and request-budget smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

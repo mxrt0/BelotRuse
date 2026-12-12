@@ -3,6 +3,8 @@ import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } fro
 import type { PokerSession, PokerSnapshot } from "./types/poker";
 import { loadPokerSession, savePokerSession } from "./services/pokerSession";
 import { retryDelay } from "./services/connection";
+import AccountButton from "./components/AccountButton";
+import { saveDisplayName, useAccount } from "./services/account";
 import PokerTable from "./components/poker/PokerTable";
 import { pokerErrorText } from "./services/pokerText";
 import SettingsMenu from "./components/SettingsMenu";
@@ -32,6 +34,13 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [name, setName] = useState("");
+    const account = useAccount();
+    // Signed-in players start with their saved name; whatever they type afterwards wins.
+    const [accountName, setAccountName] = useState("");
+    if (account.displayName !== accountName) {
+        setAccountName(account.displayName);
+        if (account.displayName && !name.trim()) setName(account.displayName);
+    }
     const [code, setCode] = useState("");
     const [copied, setCopied] = useState(0);
     const [settings, setSettings] = useState({ chips: "2000", blind: "25" });
@@ -146,6 +155,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
             const session = method === "CreateRoom"
                 ? await connection.current!.invoke<PokerSession>(method, name.trim())
                 : await connection.current!.invoke<PokerSession>(method, (listedCode ?? code).trim().toUpperCase(), name.trim());
+            void saveDisplayName(name);
             credentials.current = { code: session.snapshot.code, token: session.token };
             savePokerSession(credentials.current);
             version.current = session.snapshot.version;
@@ -180,6 +190,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                     {!state && !savedPending && <button type="button" onClick={onHome} aria-label="Всички игри"
                         className="absolute left-0 grid size-11 cursor-pointer place-items-center rounded-full text-2xl text-[#e5be78] hover:bg-white/5">←</button>}
                     <span className="text-xl font-bold">Belot<span className="text-[#e5be78]">Ruse</span></span>
+                    {!state && !savedPending && <AccountButton className="absolute right-0" />}
                 </header>
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
                     {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>

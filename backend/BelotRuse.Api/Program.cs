@@ -1,3 +1,4 @@
+using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Hubs;
 using BelotRuse.Api.Poker;
 using BelotRuse.Api.Rooms;
@@ -9,6 +10,11 @@ using BelotRuse.Game.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -62,6 +68,28 @@ builder.Services.AddHostedService<ActionTimerService>();
 builder.Services.AddSingleton<PokerRooms>();
 builder.Services.AddHostedService<PokerTimerService>();
 
+// Optional accounts: Supabase Auth issues the tokens, our Postgres tables hold the data.
+var accounts = AccountsOptions.From(builder.Configuration);
+builder.Services.AddSingleton(accounts);
+if (accounts.Enabled)
+{
+    builder.Services.AddSingleton(NpgsqlDataSource.Create(accounts.ConnectionString!));
+    builder.Services.AddSingleton<IProfileStore, PostgresProfileStore>();
+    builder.Services.AddHostedService<DatabaseMigrator>();
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
+            accounts.JwksUrl, new SupabaseKeys(), new HttpDocumentRetriever { RequireHttps = true });
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = accounts.Issuer,
+            ValidAudience = "authenticated",
+            NameClaimType = "sub"
+        };
+    });
+}
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -74,13 +102,14 @@ if (app.Configuration.GetValue("Hosting:HttpsRedirect", true))
     app.UseHttpsRedirection();
 if (!app.Environment.IsDevelopment())
 {
+    var supabaseOrigin = accounts.Enabled ? " " + accounts.Origin : "";
     app.Use(async (context, next) =>
     {
         var host = context.Request.Host.ToUriComponent();
         context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers.ContentSecurityPolicy =
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-            $"img-src 'self' data:; connect-src 'self' ws://{host} wss://{host}; " +
+            $"img-src 'self' data:; connect-src 'self' ws://{host} wss://{host}{supabaseOrigin}; " +
             "base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
         context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         await next();
@@ -92,9 +121,11 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseCors("ReactClient");
 
+if (accounts.Enabled) app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapAccounts(accounts);
 
 app.MapHub<BelotHub>("/hubs/belot");
 app.MapHub<PokerHub>("/hubs/poker");

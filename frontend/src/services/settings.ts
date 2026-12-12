@@ -62,11 +62,35 @@ export function updateSettings(change: Partial<TableSettings>): void {
     listeners.forEach(listener => listener());
 }
 
-function subscribe(listener: () => void) {
+export function subscribeSettings(listener: () => void) {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
 }
 
 export function useSettings(): TableSettings {
-    return useSyncExternalStore(subscribe, getSettings, getSettings);
+    return useSyncExternalStore(subscribeSettings, getSettings, getSettings);
+}
+
+/** True when an account has never saved settings, so the local ones should be uploaded instead. */
+export function isBlankRemote(remote: unknown): boolean {
+    return !remote || typeof remote !== "object" || Object.keys(remote).length === 0;
+}
+
+/** Applies an account's saved settings over this browser's; unknown or invalid saved values are ignored. */
+export function mergeSettings(local: TableSettings, remote: unknown): TableSettings {
+    if (isBlankRemote(remote)) return local;
+    const values = remote as Record<string, unknown>;
+    const merged: Record<string, unknown> = { ...local };
+    for (const key of Object.keys(local) as (keyof TableSettings)[]) {
+        const value = values[key];
+        if (value === undefined || value === null) continue;
+        // parseSettings keeps a value only when it is valid for that key.
+        if (parseSettings(JSON.stringify({ [key]: value }))[key] === value) merged[key] = value;
+    }
+    return merged as unknown as TableSettings;
+}
+
+/** The settings as the account stores them: unset choices are left out. */
+export function toSavedSettings(settings: TableSettings): Partial<TableSettings> {
+    return Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== null)) as Partial<TableSettings>;
 }
