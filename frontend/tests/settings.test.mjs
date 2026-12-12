@@ -57,3 +57,18 @@ test("account config and errors are read safely", async () => {
     assert.equal(validEmail(" a@b.bg "), true);
     assert.equal(validEmail("a@b"), false);
 });
+
+test("profile photos are cut from the centre of the picture", async () => {
+    const { squareCrop } = await import("../src/services/photo.ts");
+    assert.deepEqual(squareCrop(400, 300), { x: 50, y: 0, size: 300 });
+    assert.deepEqual(squareCrop(300, 500), { x: 0, y: 100, size: 300 });
+    assert.deepEqual(squareCrop(256, 256), { x: 0, y: 0, size: 256 });
+});
+
+test("only server-built photo addresses become image sources", async () => {
+    const { photoSource } = await import("../src/services/apiBase.ts");
+    assert.equal(photoSource("/api/avatars/abc?v=1"), "/api/avatars/abc?v=1");
+    assert.equal(photoSource("https://evil.example/x.png"), undefined);
+    assert.equal(photoSource("javascript:alert(1)"), undefined);
+    assert.equal(photoSource(null), undefined);
+});

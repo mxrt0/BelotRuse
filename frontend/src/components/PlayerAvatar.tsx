@@ -1,10 +1,13 @@
 import { avatars, colorHex } from "../services/appearance";
+import { photoSource } from "../services/apiBase";
 import SuitIcon from "./SuitIcon";
 
 // Fills its parent; the parent sets the size. Unknown avatars fall back to the silhouette.
-export default function PlayerAvatar({ avatar, color, active = false, className = "" }: {
+// A signed-in player's photo replaces the drawn avatar; the colour still frames it.
+export default function PlayerAvatar({ avatar, color, photo, active = false, className = "" }: {
     avatar?: string;
     color?: string;
+    photo?: string | null;
     active?: boolean;
     className?: string;
 }) {
@@ -15,7 +18,9 @@ export default function PlayerAvatar({ avatar, color, active = false, className 
         <span aria-hidden="true"
             className={`relative grid h-full w-full place-items-center overflow-hidden rounded-md border shadow-sm aspect-square [container-type:inline-size] ${ring} ${className}`}
             style={{ background: `radial-gradient(circle at 50% 35%, ${tint}66, ${tint}26 70%), #1d3b33` }}>
-            {avatar === "robot"
+            {photoSource(photo)
+                ? <img src={photoSource(photo)} alt="" draggable={false} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                : avatar === "robot"
                 ? <span className="text-[58cqw] leading-none">🤖</span>
                 : art && "emoji" in art
                     ? <span className="text-[58cqw] leading-none">{art.emoji}</span>

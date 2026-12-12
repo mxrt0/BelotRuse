@@ -1,3 +1,4 @@
+using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Rooms;
 using Microsoft.AspNetCore.SignalR;
 
@@ -6,10 +7,12 @@ namespace BelotRuse.Api.Hubs;
 public sealed class BelotHub : Hub
 {
     private readonly RoomManager _rooms;
+    private readonly IPlayerPhotos _photos;
 
-    public BelotHub(RoomManager rooms)
+    public BelotHub(RoomManager rooms, IPlayerPhotos photos)
     {
         _rooms = rooms;
+        _photos = photos;
     }
 
     public async Task<RoomSession> CreateRoom(string displayName)
@@ -125,6 +128,17 @@ public sealed class BelotHub : Hub
 
     // Callable before joining a room; the entry screen polls it.
     public IReadOnlyList<PublicRoomView> ListPublicRooms() => _rooms.ListPublicRooms();
+
+    /// <summary>A signed-in player sends their access token after joining; the server shows their profile photo on the seat.</summary>
+    public async Task ShowPhoto(string? accessToken)
+    {
+        var photo = await _photos.PhotoFor(accessToken);
+        RoomSnapshot room;
+        try { room = _rooms.SetPhoto(Context.ConnectionId, photo); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
 
     public async Task SetAppearance(string avatar, string color)
     {

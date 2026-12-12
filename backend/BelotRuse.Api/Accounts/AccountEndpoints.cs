@@ -6,6 +6,11 @@ namespace BelotRuse.Api.Accounts;
 
 public sealed record ClientConfig(bool Accounts, string? SupabaseUrl, string? PublishableKey);
 
+/// <summary>What GET and PUT /api/profile return: the saved profile plus the photo address, if any.</summary>
+public sealed record ProfileView(string DisplayName, ProfileSettings Settings, string? Photo);
+
+public sealed record PhotoView(string? Photo);
+
 public static class AccountEndpoints
 {
     public static void MapAccounts(this WebApplication app, AccountsOptions options)
@@ -18,11 +23,22 @@ public static class AccountEndpoints
             profile.MapGet("", (ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) => Get(user, store, cancel));
             profile.MapPut("", async (HttpRequest request, ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) =>
             {
-                var body = await ReadLimited(request, cancel);
+                var body = await ReadLimited(request, ProfileRules.MaxRequestBytes, cancel);
                 return body is null
                     ? (IResult)TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge)
-                    : await Put(user, store, body, cancel);
+                    : await Put(user, store, Encoding.UTF8.GetString(body), cancel);
             });
+            profile.MapPut("/photo", async (HttpRequest request, ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) =>
+            {
+                var body = await ReadLimited(request, PhotoRules.MaxBytes, cancel);
+                return body is null
+                    ? (IResult)TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge)
+                    : await PutPhoto(user, store, body, cancel);
+            });
+            profile.MapDelete("/photo", (ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) => DeletePhoto(user, store, cancel));
+            // Photos are public, like the names shown at the table; anyone in a room can load them.
+            api.MapGet("/avatars/{userId:guid}", (Guid userId, HttpContext context, IProfileStore store, CancellationToken cancel) =>
+                ServePhoto(userId, context, store, cancel));
         }
         // Unknown API paths must not fall through to index.html.
         api.MapFallback(() => TypedResults.NotFound());
@@ -32,30 +48,64 @@ public static class AccountEndpoints
         ? new ClientConfig(true, options.Origin, options.PublishableKey)
         : new ClientConfig(false, null, null));
 
-    public static async Task<Results<Ok<Profile>, UnauthorizedHttpResult>> Get(ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) =>
-        UserId(user) is { } id ? TypedResults.Ok(await store.GetOrCreate(id, cancel)) : TypedResults.Unauthorized();
+    public static async Task<Results<Ok<ProfileView>, UnauthorizedHttpResult>> Get(ClaimsPrincipal user, IProfileStore store, CancellationToken cancel)
+    {
+        if (UserId(user) is not { } id) return TypedResults.Unauthorized();
+        var profile = await store.GetOrCreate(id, cancel);
+        return TypedResults.Ok(await View(id, profile, store, cancel));
+    }
 
-    public static async Task<Results<Ok<Profile>, BadRequest<string>, UnauthorizedHttpResult>> Put(
+    public static async Task<Results<Ok<ProfileView>, BadRequest<string>, UnauthorizedHttpResult>> Put(
         ClaimsPrincipal user, IProfileStore store, string body, CancellationToken cancel)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var (profile, error) = ProfileRules.Parse(body);
         if (profile is null) return TypedResults.BadRequest(error!);
         await store.Save(id, profile, cancel);
-        return TypedResults.Ok(profile);
+        return TypedResults.Ok(await View(id, profile, store, cancel));
     }
+
+    public static async Task<Results<Ok<PhotoView>, BadRequest<string>, UnauthorizedHttpResult>> PutPhoto(
+        ClaimsPrincipal user, IProfileStore store, byte[] body, CancellationToken cancel)
+    {
+        if (UserId(user) is not { } id) return TypedResults.Unauthorized();
+        if (PhotoRules.Detect(body) is not { } contentType) return TypedResults.BadRequest("Unsupported image.");
+        var version = await store.SavePhoto(id, body, contentType, cancel);
+        return TypedResults.Ok(new PhotoView(PhotoRules.Url(id, version)));
+    }
+
+    public static async Task<Results<Ok<PhotoView>, UnauthorizedHttpResult>> DeletePhoto(ClaimsPrincipal user, IProfileStore store, CancellationToken cancel)
+    {
+        if (UserId(user) is not { } id) return TypedResults.Unauthorized();
+        await store.DeletePhoto(id, cancel);
+        return TypedResults.Ok(new PhotoView(null));
+    }
+
+    public static async Task<IResult> ServePhoto(Guid userId, HttpContext context, IProfileStore store, CancellationToken cancel)
+    {
+        if (await store.GetPhoto(userId, cancel) is not { } photo) return TypedResults.NotFound();
+        // Addresses carry the photo's version, so a versioned request can be cached for good.
+        var versioned = context.Request.Query["v"] == photo.Version.ToString();
+        context.Response.Headers.CacheControl = versioned ? "public, max-age=31536000, immutable" : "public, max-age=60";
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        return TypedResults.File(photo.Data, photo.ContentType);
+    }
+
+    private static async Task<ProfileView> View(Guid id, Profile profile, IProfileStore store, CancellationToken cancel) =>
+        new(profile.DisplayName, profile.Settings,
+            await store.PhotoVersion(id, cancel) is { } version ? PhotoRules.Url(id, version) : null);
 
     /// <summary>Supabase puts the user's id in the token's "sub" claim.</summary>
     public static Guid? UserId(ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirstValue("sub"), out var id) ? id : null;
 
-    private static async Task<string?> ReadLimited(HttpRequest request, CancellationToken cancel)
+    private static async Task<byte[]?> ReadLimited(HttpRequest request, int limit, CancellationToken cancel)
     {
-        if (request.ContentLength > ProfileRules.MaxRequestBytes) return null;
-        var buffer = new byte[ProfileRules.MaxRequestBytes + 1];
+        if (request.ContentLength > limit) return null;
+        var buffer = new byte[limit + 1];
         var length = 0;
         int read;
         while (length < buffer.Length && (read = await request.Body.ReadAsync(buffer.AsMemory(length), cancel)) > 0) length += read;
-        return length > ProfileRules.MaxRequestBytes ? null : Encoding.UTF8.GetString(buffer, 0, length);
+        return length > limit ? null : buffer[..length];
     }
 }

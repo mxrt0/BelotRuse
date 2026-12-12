@@ -4,7 +4,7 @@ import type { PokerSession, PokerSnapshot } from "./types/poker";
 import { loadPokerSession, savePokerSession } from "./services/pokerSession";
 import { retryDelay } from "./services/connection";
 import AccountButton from "./components/AccountButton";
-import { saveDisplayName, useAccount } from "./services/account";
+import { saveDisplayName, showPhotoOnSeat, useAccount } from "./services/account";
 import PokerTable from "./components/poker/PokerTable";
 import { pokerErrorText } from "./services/pokerText";
 import SettingsMenu from "./components/SettingsMenu";
@@ -109,6 +109,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                     try {
                         const restored = await hub.invoke<PokerSession>("RejoinRoom", saved.code, saved.token);
                         accept(restored.snapshot);
+                        showPhotoOnSeat(hub);
                     } catch (failure) {
                         if (/Poker room not found|Invalid poker session/.test(errorMessage(failure))) {
                             credentials.current = null;
@@ -156,6 +157,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                 ? await connection.current!.invoke<PokerSession>(method, name.trim())
                 : await connection.current!.invoke<PokerSession>(method, (listedCode ?? code).trim().toUpperCase(), name.trim());
             void saveDisplayName(name);
+            showPhotoOnSeat(connection.current);
             credentials.current = { code: session.snapshot.code, token: session.token };
             savePokerSession(credentials.current);
             version.current = session.snapshot.version;

@@ -74,16 +74,16 @@ public class AccountTests
         var user = SignedIn(UserId.ToString());
 
         var first = await AccountEndpoints.Get(user, store, CancellationToken.None);
-        Assert.That(((Ok<Profile>)first.Result).Value, Is.EqualTo(Profile.Empty));
+        Assert.That(((Ok<ProfileView>)first.Result).Value, Is.EqualTo(new ProfileView("", new ProfileSettings(), null)));
 
         var saved = await AccountEndpoints.Put(user, store, """{"displayName":"Ани","settings":{"avatar":"owl"}}""", CancellationToken.None);
-        Assert.That(saved.Result, Is.TypeOf<Ok<Profile>>());
-        var again = (Ok<Profile>)(await AccountEndpoints.Get(user, store, CancellationToken.None)).Result;
+        Assert.That(saved.Result, Is.TypeOf<Ok<ProfileView>>());
+        var again = (Ok<ProfileView>)(await AccountEndpoints.Get(user, store, CancellationToken.None)).Result;
         Assert.That(again.Value!.DisplayName, Is.EqualTo("Ани"));
         Assert.That(again.Value.Settings.Avatar, Is.EqualTo("owl"));
 
-        var other = (Ok<Profile>)(await AccountEndpoints.Get(SignedIn(Guid.NewGuid().ToString()), store, CancellationToken.None)).Result;
-        Assert.That(other.Value, Is.EqualTo(Profile.Empty));
+        var other = (Ok<ProfileView>)(await AccountEndpoints.Get(SignedIn(Guid.NewGuid().ToString()), store, CancellationToken.None)).Result;
+        Assert.That(other.Value!.DisplayName, Is.Empty);
     }
 
     [Test]

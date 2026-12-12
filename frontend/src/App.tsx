@@ -4,13 +4,14 @@ import GameDashboard from "./components/GameDashboard";
 import PokerApp from "./PokerApp";
 import BeloteRules from "./components/rules/BeloteRules";
 import PokerRules from "./components/rules/PokerRules";
+import ProfilePage from "./components/ProfilePage";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
 import { hashRoute } from "./services/invite";
 import { useSettings } from "./services/settings";
 import { applyTheme } from "./services/theme";
 
-type GameRoute = "dashboard" | "belote" | "poker" | "belote/rules" | "poker/rules";
+type GameRoute = "dashboard" | "belote" | "poker" | "belote/rules" | "poker/rules" | "profile";
 
 function currentRoute(): GameRoute {
     const route = hashRoute(window.location.hash);
@@ -19,6 +20,7 @@ function currentRoute(): GameRoute {
     // Each game keeps its own rules; the old shared link opens the Belote rules.
     if (route === "#/belote/rules" || route === "#/rules") return "belote/rules";
     if (route === "#/poker/rules") return "poker/rules";
+    if (route === "#/profile") return "profile";
     return "dashboard";
 }
 
@@ -54,5 +56,6 @@ export default function App() {
     if (route === "poker") return <PokerApp onHome={() => navigate("dashboard")} />;
     if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
     if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
+    if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;
     return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} />;
 }

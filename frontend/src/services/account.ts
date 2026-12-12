@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { authErrorText, parseAccountConfig } from "./accountText.ts";
+import { apiBase } from "./apiBase.ts";
+import { authErrorText, minPasswordLength, parseAccountConfig } from "./accountText.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 
 // Optional accounts. Supabase Auth signs players in; our API keeps their profile (name and table
@@ -12,11 +13,12 @@ export interface AccountState {
     status: AccountStatus;
     email: string | null;
     displayName: string;
+    /** The profile photo's address on our API, or null. */
+    photo: string | null;
 }
 
-const api = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 const listeners = new Set<() => void>();
-let state: AccountState = { status: "loading", email: null, displayName: "" };
+let state: AccountState = { status: "loading", email: null, displayName: "", photo: null };
 let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -42,7 +44,7 @@ async function start() {
     if (started) return;
     started = true;
     try {
-        const response = await fetch(`${api}/api/config`);
+        const response = await fetch(`${apiBase}/api/config`);
         const config = response.ok ? parseAccountConfig(await response.json()) : null;
         if (!config) { setState({ status: "off" }); return; }
         // Guests on a site without accounts never download the Supabase client.
@@ -64,21 +66,21 @@ async function applySession(event: string, session: Session | null) {
     if (!session) {
         accessToken = null;
         clearTimeout(saveTimer);
-        setState({ status: "guest", email: null, displayName: "" });
+        setState({ status: "guest", email: null, displayName: "", photo: null });
         return;
     }
     const firstLoad = accessToken === null || event === "SIGNED_IN";
     accessToken = session.access_token;
     if (!firstLoad) return; // A token refresh needs no new profile.
     try {
-        const profile = await request<{ displayName: string; settings: unknown }>("GET");
+        const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
         const displayName = profile.displayName || pendingName;
         pendingName = "";
         if (isBlankRemote(profile.settings) || displayName !== profile.displayName) {
             if (!isBlankRemote(profile.settings)) updateSettings(mergeSettings(getSettings(), profile.settings));
             await saveNow(displayName);
         } else updateSettings(mergeSettings(getSettings(), profile.settings));
-        setState({ status: "signedIn", email: session.user.email ?? null, displayName });
+        setState({ status: "signedIn", email: session.user.email ?? null, displayName, photo: profile.photo ?? null });
     } catch {
         // The profile could not load (for example the database is waking up); stay signed in with local settings.
         setState({ status: "signedIn", email: session.user.email ?? null });
@@ -86,7 +88,7 @@ async function applySession(event: string, session: Session | null) {
 }
 
 async function request<T>(method: "GET" | "PUT", body?: unknown): Promise<T> {
-    const response = await fetch(`${api}/api/profile`, {
+    const response = await fetch(`${apiBase}/api/profile`, {
         method,
         headers: { Authorization: `Bearer ${accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined
@@ -141,4 +143,60 @@ export async function saveDisplayName(name: string): Promise<boolean> {
     } catch {
         return false;
     }
+}
+
+/** The current sign-in token, for the game hubs to show the player's photo on their seat. Null for guests. */
+export function getAccessToken(): string | null {
+    return state.status === "signedIn" ? accessToken : null;
+}
+
+/** Uploads an already-prepared square photo. Returns an error message, or null on success. */
+export async function uploadPhoto(photo: Blob): Promise<string | null> {
+    if (!accessToken) return "Влезте в профила си.";
+    try {
+        const response = await fetch(`${apiBase}/api/profile/photo`, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": photo.type || "application/octet-stream" },
+            body: photo
+        });
+        if (response.status === 413) return "Снимката е твърде голяма.";
+        if (!response.ok) return "Снимката не можа да се запази. Опитайте с друга.";
+        const { photo: address } = await response.json() as { photo: string };
+        setState({ photo: address });
+        return null;
+    } catch {
+        return authErrorText({ name: "TypeError" });
+    }
+}
+
+export async function removePhoto(): Promise<string | null> {
+    if (!accessToken) return "Влезте в профила си.";
+    try {
+        const response = await fetch(`${apiBase}/api/profile/photo`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!response.ok) return "Снимката не можа да се премахне.";
+        setState({ photo: null });
+        return null;
+    } catch {
+        return authErrorText({ name: "TypeError" });
+    }
+}
+
+/** Checks the current password with Supabase, then sets the new one. Returns an error message, or null on success. */
+export async function changePassword(current: string, next: string): Promise<string | null> {
+    if (!client || !state.email) return "Влезте в профила си.";
+    if (next.length < minPasswordLength) return `Новата парола трябва да е поне ${minPasswordLength} знака.`;
+    if (next === current) return "Новата парола трябва да е различна от сегашната.";
+    const check = await client.auth.signInWithPassword({ email: state.email, password: current });
+    if (check.error) return check.error.code === "invalid_credentials" ? "Сегашната парола е грешна." : authErrorText(check.error);
+    const { error } = await client.auth.updateUser({ password: next });
+    if (!error) return null;
+    if (error.code === "same_password") return "Новата парола трябва да е различна от сегашната.";
+    if (error.code === "reauthentication_needed") return "Влезте отново и опитайте пак.";
+    return authErrorText(error);
+}
+
+/** Asks a game hub to show this player's profile photo on their seat. Guests skip it, and failures are ignored. */
+export function showPhotoOnSeat(hub: { invoke: (method: string, ...args: unknown[]) => Promise<unknown> } | null | undefined): void {
+    const token = getAccessToken();
+    if (hub && token) void hub.invoke("ShowPhoto", token).catch(() => undefined);
 }

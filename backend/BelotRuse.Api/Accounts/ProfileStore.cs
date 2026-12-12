@@ -10,6 +10,16 @@ public interface IProfileStore
     Task<Profile> GetOrCreate(Guid userId, CancellationToken cancellation);
 
     Task Save(Guid userId, Profile profile, CancellationToken cancellation);
+
+    /// <summary>The current photo's version, or null when the player has none.</summary>
+    Task<long?> PhotoVersion(Guid userId, CancellationToken cancellation);
+
+    Task<StoredPhoto?> GetPhoto(Guid userId, CancellationToken cancellation);
+
+    /// <summary>Stores the photo and returns its new version.</summary>
+    Task<long> SavePhoto(Guid userId, byte[] data, string contentType, CancellationToken cancellation);
+
+    Task DeletePhoto(Guid userId, CancellationToken cancellation);
 }
 
 public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileStore
@@ -39,6 +49,44 @@ public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileSt
         await command.ExecuteNonQueryAsync(cancellation);
     }
 
+    public async Task<long?> PhotoVersion(Guid userId, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand(
+            "select (extract(epoch from updated_at) * 1000)::bigint from public.avatars where user_id = $1");
+        command.Parameters.Add(new() { Value = userId });
+        return await command.ExecuteScalarAsync(cancellation) is long version ? version : null;
+    }
+
+    public async Task<StoredPhoto?> GetPhoto(Guid userId, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand(
+            "select image, content_type, (extract(epoch from updated_at) * 1000)::bigint from public.avatars where user_id = $1");
+        command.Parameters.Add(new() { Value = userId });
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        if (!await reader.ReadAsync(cancellation)) return null;
+        return new StoredPhoto(reader.GetFieldValue<byte[]>(0), reader.GetString(1), reader.GetInt64(2));
+    }
+
+    public async Task<long> SavePhoto(Guid userId, byte[] data, string contentType, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand("""
+            insert into public.avatars (user_id, image, content_type) values ($1, $2, $3)
+            on conflict (user_id) do update set image = excluded.image, content_type = excluded.content_type, updated_at = now()
+            returning (extract(epoch from updated_at) * 1000)::bigint
+            """);
+        command.Parameters.Add(new() { Value = userId });
+        command.Parameters.Add(new() { Value = data });
+        command.Parameters.Add(new() { Value = contentType });
+        return (long)(await command.ExecuteScalarAsync(cancellation))!;
+    }
+
+    public async Task DeletePhoto(Guid userId, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand("delete from public.avatars where user_id = $1");
+        command.Parameters.Add(new() { Value = userId });
+        await command.ExecuteNonQueryAsync(cancellation);
+    }
+
     // Rows written by an older version may hold keys this one no longer knows; drop them instead of failing.
     private static ProfileSettings Deserialize(string json)
     {
@@ -51,6 +99,27 @@ public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileSt
 public sealed class InMemoryProfileStore : IProfileStore
 {
     private readonly ConcurrentDictionary<Guid, Profile> _profiles = new();
+    private readonly ConcurrentDictionary<Guid, StoredPhoto> _photos = new();
+    private long _clock;
+
+    public Task<long?> PhotoVersion(Guid userId, CancellationToken cancellation) =>
+        Task.FromResult(_photos.TryGetValue(userId, out var photo) ? photo.Version : (long?)null);
+
+    public Task<StoredPhoto?> GetPhoto(Guid userId, CancellationToken cancellation) =>
+        Task.FromResult(_photos.GetValueOrDefault(userId));
+
+    public Task<long> SavePhoto(Guid userId, byte[] data, string contentType, CancellationToken cancellation)
+    {
+        var version = Interlocked.Increment(ref _clock);
+        _photos[userId] = new StoredPhoto(data, contentType, version);
+        return Task.FromResult(version);
+    }
+
+    public Task DeletePhoto(Guid userId, CancellationToken cancellation)
+    {
+        _photos.TryRemove(userId, out _);
+        return Task.CompletedTask;
+    }
 
     public Task<Profile> GetOrCreate(Guid userId, CancellationToken cancellation) =>
         Task.FromResult(_profiles.GetOrAdd(userId, Profile.Empty));

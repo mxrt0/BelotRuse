@@ -1,6 +1,6 @@
 
 import AccountButton from "./components/AccountButton";
-import { saveDisplayName, useAccount } from "./services/account";
+import { saveDisplayName, showPhotoOnSeat, useAccount } from "./services/account";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     HubConnection,
@@ -316,6 +316,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
 
                 if (!disposed) {
                     applySnapshot(snapshot);
+                    showPhotoOnSeat(connection);
                 }
                 return true;
             } catch (err) {
@@ -467,6 +468,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
             );
 
             void saveDisplayName(displayName);
+            showPhotoOnSeat(connectionRef.current);
             saveSession({
                 roomCode: session.room.code,
                 reconnectToken: session.reconnectToken
@@ -507,6 +509,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
             );
 
             void saveDisplayName(displayName);
+            showPhotoOnSeat(connectionRef.current);
             saveSession({
                 roomCode: session.room.code,
                 reconnectToken: session.reconnectToken

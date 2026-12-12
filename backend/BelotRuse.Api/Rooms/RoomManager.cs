@@ -251,6 +251,22 @@ public sealed class RoomManager
         }
     }
 
+    /// <summary>Shows (or clears) the photo on the caller's seat. The hub passes only addresses it built itself.</summary>
+    public RoomSnapshot SetPhoto(string connectionId, string? photo)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            var players = _rooms[code];
+            var index = players.FindIndex(player => player.ConnectionId == connectionId);
+            if (players[index].Photo == photo) return GetSnapshotInternal(code);
+            players[index] = players[index] with { Photo = photo };
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
     public RoomSnapshot SetBotLevel(string connectionId, string seat, string level)
     {
         if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
@@ -1633,7 +1649,8 @@ public sealed class RoomManager
                 IsBot = player.IsBot,
                 BotLevel = player.IsBot ? player.BotLevel.ToString() : null,
                 Avatar = player.IsBot ? Appearance.BotAvatar : player.Avatar ?? Appearance.DefaultAvatar(player.Seat),
-                Color = player.Color ?? Appearance.DefaultColor(player.Seat)
+                Color = player.Color ?? Appearance.DefaultColor(player.Seat),
+                Photo = player.IsBot ? null : player.Photo
             })
             .ToArray();
 

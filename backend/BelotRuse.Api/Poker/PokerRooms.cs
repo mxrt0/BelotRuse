@@ -12,6 +12,7 @@ public sealed record PokerPlayerView(int Seat, string Name, bool IsHost, bool Co
     public IReadOnlyList<PokerCardView> BestHand { get; init; } = [];
     public IReadOnlyList<PokerCardView> CombinationCards { get; init; } = [];
     public bool IsBot { get; init; }
+    public string? Photo { get; init; }
 }
 public sealed record PokerSnapshot(long Version, string Code, int YourSeat, string Phase,
     int StartingChips, int SmallBlind, int BigBlind, IReadOnlyList<PokerPlayerView> Players,
@@ -38,6 +39,8 @@ internal sealed class PokerMember(int seat, string name, string connectionId)
     public bool Left { get; set; }
     public DateTimeOffset? DisconnectedAt { get; set; }
     public bool IsBot { get; init; }
+    // Set by the server from a signed-in player's account; never from what the client sends.
+    public string? Photo { get; set; }
 }
 
 internal sealed class PokerRoom(string code)
@@ -184,6 +187,22 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             room.StartingChips = startingChips;
             room.SmallBlind = smallBlind;
             Changed(room);
+            return room.Code;
+        }
+    }
+
+    /// <summary>Shows (or clears) the photo on the caller's seat. The hub passes only addresses it built itself.</summary>
+    public string SetPhoto(string connection, string? photo)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            var member = room.Members.Single(member => member.ConnectionId == connection && !member.Left);
+            if (member.Photo != photo)
+            {
+                member.Photo = photo;
+                Changed(room);
+            }
             return room.Code;
         }
     }
@@ -485,7 +504,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             {
                 BestHand = cardsVisible ? player?.BestHand.Select(Card).ToArray() ?? [] : [],
                 CombinationCards = cardsVisible ? player?.CombinationCards.Select(Card).ToArray() ?? [] : [],
-                IsBot = member.IsBot
+                IsBot = member.IsBot,
+                Photo = member.IsBot ? null : member.Photo
             };
         }).ToArray();
         return new PokerSnapshot(room.Version, room.Code, viewer.Seat, game?.Phase ?? "Lobby",

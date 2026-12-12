@@ -8,6 +8,8 @@ export interface RoomPlayerInfo {
     botLevel?: "Easy" | "Normal" | null;
     avatar?: string;
     color?: string;
+    /** A signed-in player's profile photo address (set by the server), or null. */
+    photo?: string | null;
     displayName: string;
     seat: string;
     isHost: boolean;

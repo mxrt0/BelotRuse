@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { saveDisplayName, signOut, useAccount } from "../services/account";
+import { signOut, useAccount } from "../services/account";
 import { defaultLook } from "../services/appearance";
 import { useSettings } from "../services/settings";
 import AccountDialog from "./AccountDialog";
@@ -12,8 +12,6 @@ export default function AccountButton({ className = "" }: { className?: string }
     const settings = useSettings();
     const [dialog, setDialog] = useState<"signIn" | "signUp" | null>(null);
     const [menu, setMenu] = useState(false);
-    const [name, setName] = useState("");
-    const [saved, setSaved] = useState(false);
     const root = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -50,32 +48,21 @@ export default function AccountButton({ className = "" }: { className?: string }
         // The caller's className positions the button (usually absolute); without one it stays relative for the menu.
         <div ref={root} className={className || "relative"}>
             <button type="button" aria-haspopup="true" aria-expanded={menu} aria-label={`Профил: ${shownName}`}
-                onClick={() => { setMenu(open => !open); setName(account.displayName); setSaved(false); }}
+                onClick={() => setMenu(open => !open)}
                 className={`${pill} p-1 sm:max-w-44 sm:pr-3`}>
-                <span className="size-7 shrink-0"><PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} className="rounded-full" /></span>
+                <span className="size-7 shrink-0"><PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full" /></span>
                 <span className="hidden truncate sm:inline">{shownName}</span>
             </button>
             {menu && <div role="dialog" aria-label="Профил"
                 className="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[#466052] bg-[#0b1812] p-3 text-left text-sm text-[#d6e0d9] shadow-xl">
                 <p className="truncate font-semibold text-[#f6f4eb]">{shownName}</p>
                 <p className="truncate text-xs text-[#b5c2b9]">{account.email}</p>
-                <form className="mt-3" onSubmit={event => {
-                    event.preventDefault();
-                    void saveDisplayName(name).then(ok => setSaved(ok));
-                }}>
-                    <label className="block text-xs text-[#b5c2b9]">Име в играта
-                        <span className="mt-1 flex gap-2">
-                            <input maxLength={24} value={name} autoComplete="nickname" onChange={event => { setName(event.target.value); setSaved(false); }}
-                                className="min-h-9 min-w-0 flex-1 rounded-lg border border-[#466052] bg-[#11201b] px-2.5 text-sm text-[#f6f4eb] outline-none focus:border-[#e5be78]" />
-                            <button type="submit" disabled={!name.trim() || name.trim() === account.displayName}
-                                className="cursor-pointer rounded-lg border border-[#e5be78]/50 px-3 text-xs font-semibold text-[#e5be78] disabled:cursor-default disabled:opacity-40">
-                                {saved ? "✓" : "Запази"}
-                            </button>
-                        </span>
-                    </label>
-                </form>
+                <a href="#/profile" onClick={() => setMenu(false)}
+                    className="mt-3 flex min-h-9 w-full items-center justify-center rounded-lg bg-[#e5be78] text-sm font-semibold text-[#17241d] hover:bg-[#f0cd8b]">
+                    Профил и настройки
+                </a>
                 <button type="button" onClick={() => { setMenu(false); void signOut(); }}
-                    className="mt-3 min-h-9 w-full cursor-pointer rounded-lg border border-white/15 text-sm hover:bg-white/5">Изход</button>
+                    className="mt-2 min-h-9 w-full cursor-pointer rounded-lg border border-white/15 text-sm hover:bg-white/5">Изход</button>
             </div>}
         </div>
     );

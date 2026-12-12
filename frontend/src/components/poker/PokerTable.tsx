@@ -1,3 +1,4 @@
+import { photoSource } from "../../services/apiBase";
 import { useEffect, useState } from "react";
 import type { PokerSnapshot } from "../../types/poker";
 import PokerCard from "./PokerCard";
@@ -159,7 +160,9 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                             {player.lastAction && <span className={`absolute bottom-full mb-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase shadow-md sm:text-xs ${active ? "border-[#e5be78] bg-[#e5be78] text-[#17241d]" : "border-[#e5be78]/40 bg-[#262420] text-[#f1d39a]"}`}>{actionLabels[player.lastAction] ?? player.lastAction}</span>}
                             <div aria-label={active ? `${player.name} е на ход` : undefined}
                                 className={`relative grid size-8 place-items-center rounded-full border text-sm font-semibold sm:size-10 ${active || results && player.won > 0 ? "border-[#e5be78] bg-[#3b5246] text-[#f1d39a] ring-2 ring-[#e5be78]/40 shadow-[0_0_18px_#e5be7840]" : "border-white/30 bg-[#3a3a38] text-[#e2d8d2]"} ${player.folded || !player.connected ? "opacity-50" : ""}`}>
-                                {player.name.slice(0, 1).toLocaleUpperCase("en-US")}
+                                {photoSource(player.photo)
+                                    ? <img src={photoSource(player.photo)} alt="" draggable={false} loading="lazy" className="absolute inset-0 h-full w-full rounded-full object-cover" />
+                                    : player.name.slice(0, 1).toLocaleUpperCase("en-US")}
                                 {player.seat === state.dealerSeat && <span aria-label="Дилър" className="absolute -bottom-1 -right-2 grid size-4 place-items-center rounded-full bg-[#f5ead7] text-[9px] font-bold text-[#352730]">D</span>}
                             </div>
                             <span className="mt-0.5 w-full truncate text-center text-[11px] font-medium sm:text-xs">{own ? "Вие" : player.name}</span>

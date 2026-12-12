@@ -31,7 +31,7 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                         onClick={() => isYou ? onEditAppearance() : void onChooseSeat(seat)}
                         className={`flex min-h-32 w-full min-w-0 flex-col items-center justify-center gap-2 rounded-lg border px-2 py-3 text-center transition disabled:cursor-default ${isYou ? "cursor-pointer border-gold-500/70 bg-gold-500/10 hover:bg-gold-500/15" : "cursor-pointer border-felt-700 bg-felt-900 hover:border-gold-500/60 hover:bg-felt-800 disabled:opacity-50"}`}>
                         {player ? <>
-                            <span className="size-10"><PlayerAvatar avatar={player.avatar} color={player.color} /></span>
+                            <span className="size-10"><PlayerAvatar avatar={player.avatar} color={player.color} photo={player.photo} /></span>
                             <span className="w-full truncate text-sm font-semibold">{player.displayName}</span>
                             <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие" : player.isBot ? `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}` : "Размени ↔"}</span>
                         </> : <>
