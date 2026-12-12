@@ -76,18 +76,22 @@ if (accounts.Enabled)
     builder.Services.AddSingleton(NpgsqlDataSource.Create(accounts.ConnectionString!));
     builder.Services.AddSingleton<IProfileStore, PostgresProfileStore>();
     builder.Services.AddHostedService<DatabaseMigrator>();
+    // One cache of Supabase's signing keys, shared by HTTP requests and the game hubs.
+    var signingKeys = new ConfigurationManager<OpenIdConnectConfiguration>(
+        accounts.JwksUrl, new SupabaseKeys(), new HttpDocumentRetriever { RequireHttps = true });
+    builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(signingKeys);
+    builder.Services.AddSingleton<AccountTokens>();
+    builder.Services.AddSingleton<IPlayerPhotos, AccountPlayerPhotos>();
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
-        options.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
-            accounts.JwksUrl, new SupabaseKeys(), new HttpDocumentRetriever { RequireHttps = true });
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidIssuer = accounts.Issuer,
-            ValidAudience = "authenticated",
-            NameClaimType = "sub"
-        };
+        options.ConfigurationManager = signingKeys;
+        options.TokenValidationParameters = AccountTokens.Parameters(accounts);
     });
+}
+else
+{
+    builder.Services.AddSingleton<IPlayerPhotos, NoPlayerPhotos>();
 }
 
 var app = builder.Build();

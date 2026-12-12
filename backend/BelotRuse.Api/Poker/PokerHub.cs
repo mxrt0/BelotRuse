@@ -1,10 +1,18 @@
+using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Rooms;
 using Microsoft.AspNetCore.SignalR;
 
 namespace BelotRuse.Api.Poker;
 
-public sealed class PokerHub(PokerRooms rooms) : Hub
+public sealed class PokerHub(PokerRooms rooms, IPlayerPhotos photos) : Hub
 {
+    /// <summary>A signed-in player sends their access token after joining; the server shows their profile photo on the seat.</summary>
+    public async Task ShowPhoto(string? accessToken)
+    {
+        var photo = await photos.PhotoFor(accessToken);
+        await Execute(() => rooms.SetPhoto(Context.ConnectionId, photo));
+    }
+
     public Task<PokerSession> CreateRoom(string name) => Connect(() => rooms.Create(Context.ConnectionId, name));
     public Task<PokerSession> JoinRoom(string code, string name) => Connect(() => rooms.Join(Context.ConnectionId, code, name));
     public Task<PokerSession> RejoinRoom(string code, string token) => Connect(() => rooms.Rejoin(Context.ConnectionId, code, token));

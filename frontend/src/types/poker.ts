@@ -17,6 +17,8 @@ export interface PokerPlayer {
     bestHand: CardDto[];
     combinationCards: CardDto[];
     isBot: boolean;
+    /** A signed-in player's profile photo address (set by the server), or null. */
+    photo?: string | null;
 }
 
 export interface PokerSnapshot {
