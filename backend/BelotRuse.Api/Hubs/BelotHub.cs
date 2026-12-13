@@ -7,12 +7,12 @@ namespace BelotRuse.Api.Hubs;
 public sealed class BelotHub : Hub
 {
     private readonly RoomManager _rooms;
-    private readonly IPlayerPhotos _photos;
+    private readonly IPlayerAccounts _accounts;
 
-    public BelotHub(RoomManager rooms, IPlayerPhotos photos)
+    public BelotHub(RoomManager rooms, IPlayerAccounts accounts)
     {
         _rooms = rooms;
-        _photos = photos;
+        _accounts = accounts;
     }
 
     public async Task<RoomSession> CreateRoom(string displayName)
@@ -132,9 +132,9 @@ public sealed class BelotHub : Hub
     /// <summary>A signed-in player sends their access token after joining; the server shows their profile photo on the seat.</summary>
     public async Task ShowPhoto(string? accessToken)
     {
-        var photo = await _photos.PhotoFor(accessToken);
+        var account = await _accounts.Identify(accessToken);
         RoomSnapshot room;
-        try { room = _rooms.SetPhoto(Context.ConnectionId, photo); }
+        try { room = _rooms.SetAccount(Context.ConnectionId, account); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         { throw new HubException(error.Message); }
         await PublishRoomChanged(room.Code);
