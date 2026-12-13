@@ -1,5 +1,6 @@
 using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Hubs;
+using BelotRuse.Api.Monitoring;
 using BelotRuse.Api.Poker;
 using BelotRuse.Api.Rooms;
 using BelotRuse.Game.Announcements;
@@ -17,6 +18,22 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Optional error reports and visit counts; both stay off without their settings.
+var monitoring = MonitoringOptions.From(builder.Configuration);
+builder.Services.AddSingleton(monitoring);
+if (monitoring.ServerErrors)
+{
+    builder.WebHost.UseSentry(options =>
+    {
+        options.Dsn = monitoring.SentryDsn;
+        // Player names, IP addresses and request bodies stay out of the reports.
+        options.SendDefaultPii = false;
+        options.MaxRequestBodySize = Sentry.Extensibility.RequestSize.None;
+        options.TracesSampleRate = 0;
+        options.Environment = builder.Environment.EnvironmentName;
+    });
+}
 
 // ASP.NET Core
 builder.Services.AddControllers();
@@ -112,15 +129,11 @@ if (app.Configuration.GetValue("Hosting:HttpsRedirect", true))
     app.UseHttpsRedirection();
 if (!app.Environment.IsDevelopment())
 {
-    var supabaseOrigin = accounts.Enabled ? " " + accounts.Origin : "";
     app.Use(async (context, next) =>
     {
         var host = context.Request.Host.ToUriComponent();
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        context.Response.Headers.ContentSecurityPolicy =
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-            $"img-src 'self' data:; connect-src 'self' ws://{host} wss://{host}{supabaseOrigin}; " +
-            "base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
+        context.Response.Headers.ContentSecurityPolicy = SecurityHeaders.ContentSecurityPolicy(host, accounts, monitoring);
         context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         await next();
     });
@@ -135,7 +148,7 @@ if (accounts.Enabled) app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapAccounts(accounts);
+app.MapAccounts(accounts, monitoring);
 
 app.MapHub<BelotHub>("/hubs/belot");
 app.MapHub<PokerHub>("/hubs/poker");

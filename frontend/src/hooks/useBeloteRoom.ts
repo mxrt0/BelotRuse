@@ -11,6 +11,7 @@ import { localizedError } from "../services/localization";
 import { isSessionRejected, retryDelay } from "../services/connection";
 import { playAnnouncementSound, playBidSound, preloadVoiceClips, unlockAudio } from "../services/sound";
 import { apiBase } from "../services/apiBase";
+import { track } from "../services/monitoring";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 export type LobbyMethod = "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetListing";
@@ -205,6 +206,7 @@ export function useBeloteRoom() {
             roomCodeRef.current = session.room.code;
             versionRef.current = -1;
             setQueue(null);
+            track("quick_match_found", { bots: session.room.players.filter(player => player.isBot).length });
             void syncRoom();
         });
 
@@ -313,6 +315,7 @@ export function useBeloteRoom() {
 
     const createRoom = (name: string, listing: { isPublic: boolean; name: string }) => perform(async () => {
         takeSeat(await invoke<RoomSession>("CreateRoom", name), name);
+        track("room_created", { game: "belote" });
         // Rooms are created private; list it straight away if the creator asked for a public room.
         if (listing.isPublic) {
             try { await invoke("SetListing", true, listing.name.trim() || null); }
@@ -332,6 +335,7 @@ export function useBeloteRoom() {
             saveSession({ roomCode: snapshot.room.code, reconnectToken: "", spectator: true });
             roomCodeRef.current = snapshot.room.code;
             applySnapshot(snapshot);
+            track("spectate_started", { game: "belote" });
         } catch (err) {
             roomCodeRef.current = null;
             throw err;
@@ -347,6 +351,7 @@ export function useBeloteRoom() {
         quickNameRef.current = name;
         const status = await invoke<QuickQueueStatus>("FindMatch", name);
         setQueue({ ...status, receivedAt: performance.now() });
+        track("quick_match_started");
     });
 
     const cancelMatch = () => perform(async () => {

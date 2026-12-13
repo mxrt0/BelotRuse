@@ -4,6 +4,7 @@ import { leaderboardMinimumGames, winRate } from "../services/stats";
 import type { GameKind, LeaderboardEntry } from "../services/stats";
 import PlayerAvatar from "./PlayerAvatar";
 import SiteFooter from "./ui/SiteFooter";
+import { track } from "../services/monitoring";
 
 const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }];
 const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
@@ -36,6 +37,7 @@ export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
     const [game, setGame] = useState<GameKind>("belote");
     const [loaded, setLoaded] = useState<{ game: GameKind; entries: LeaderboardEntry[] | null }>();
     const entries = loaded?.game === game ? loaded.entries : undefined;
+    useEffect(() => { track("leaderboard_viewed"); }, []);
 
     useEffect(() => { window.scrollTo(0, 0); }, []);
     useEffect(() => {

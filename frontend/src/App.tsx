@@ -15,6 +15,7 @@ import { routeFor } from "./services/routes";
 import type { Route } from "./services/routes";
 import { useSettings } from "./services/settings";
 import { applyTheme } from "./services/theme";
+import { track, trackPage } from "./services/monitoring";
 
 const currentRoute = () => routeFor(window.location.hash);
 
@@ -41,6 +42,11 @@ export default function App() {
         window.addEventListener("hashchange", onHashChange);
         return () => window.removeEventListener("hashchange", onHashChange);
     }, []);
+
+    useEffect(() => {
+        trackPage();
+        if (route === "belote" || route === "poker") track("game_opened", { game: route });
+    }, [route]);
 
     function navigate(destination: Route) {
         window.location.hash = destination === "dashboard" ? "/" : `/${destination}`;

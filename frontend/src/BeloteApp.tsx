@@ -15,6 +15,7 @@ import { useAccount } from "./services/account";
 import { inviteCode, wantsQuickMatch } from "./services/invite";
 import { useSettings } from "./services/settings";
 import { usePublicRooms } from "./services/usePublicRooms";
+import { track } from "./services/monitoring";
 
 function BeloteApp({ onHome }: { onHome: () => void }) {
     const belote = useBeloteRoom();
@@ -57,6 +58,15 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     const game = roomState?.game;
     const isHost = me?.isHost ?? false;
     const name = displayName.trim();
+
+    // Count each finished match once, from the seat of a player who played it.
+    const finished = !spectating && room && roomState?.matchScore?.matchWinner ? `${room.code}:${roomState.dealHistory?.length ?? 0}` : "";
+    const counted = useRef("");
+    useEffect(() => {
+        if (!finished || counted.current === finished) return;
+        counted.current = finished;
+        track("match_finished", { game: "belote", bots: !!room?.players.some(player => player.isBot), quick: !!room?.isQuick });
+    }, [finished, room]);
     const { findMatch } = belote;
     useEffect(() => {
         // Only a saved name starts it straight away; otherwise the first typed letter would.
