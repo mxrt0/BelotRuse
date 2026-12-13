@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
 import { authErrorText, minPasswordLength, parseAccountConfig } from "./accountText.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
-import type { PlayerStats } from "./stats.ts";
+import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
 
 // Optional accounts. Supabase Auth signs players in; our API keeps their profile (name and table
 // settings). When the server reports accounts as off, nothing here loads and the site stays guest-only.
@@ -202,6 +202,17 @@ export async function loadStats(): Promise<PlayerStats | null> {
     try {
         const response = await fetch(`${apiBase}/api/profile/stats`, { headers: { Authorization: `Bearer ${accessToken}` } });
         return response.ok ? await response.json() as PlayerStats : null;
+    } catch {
+        return null;
+    }
+}
+
+/** The public ranking for one game; signed-in players get their own row marked. Null on failure. */
+export async function loadLeaderboard(game: GameKind): Promise<LeaderboardEntry[] | null> {
+    try {
+        const response = await fetch(`${apiBase}/api/leaderboard?game=${game}`,
+            { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
+        return response.ok ? await response.json() as LeaderboardEntry[] : null;
     } catch {
         return null;
     }

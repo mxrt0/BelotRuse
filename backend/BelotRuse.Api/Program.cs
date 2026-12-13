@@ -83,6 +83,7 @@ if (accounts.Enabled)
     builder.Services.AddSingleton<AccountTokens>();
     builder.Services.AddSingleton<IPlayerAccounts, SupabasePlayerAccounts>();
     builder.Services.AddSingleton<IMatchStore, PostgresMatchStore>();
+    builder.Services.AddSingleton<Leaderboard>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());

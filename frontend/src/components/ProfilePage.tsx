@@ -192,6 +192,9 @@ function StatsCard() {
                             );
                         })}
                     </ul>}
+                <a href="#/leaderboard" className="mt-3 flex min-h-11 items-center justify-center rounded-xl text-sm font-medium text-[#e5be78] transition hover:bg-white/5">
+                    Виж класирането →
+                </a>
             </>}
         </Card>
     );

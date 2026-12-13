@@ -32,6 +32,40 @@ public sealed record RecentMatch(string Game, DateTimeOffset FinishedAt, bool Ha
 /// <summary>What GET /api/profile/stats returns. Games with bots appear in Recent but never count in the totals.</summary>
 public sealed record StatsView(MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Recent);
 
+/// <summary>A ranked player as the store returns it; the endpoint turns UserId into IsYou before it leaves the server.</summary>
+public sealed record LeaderboardPlayer(Guid UserId, string Name, string? Avatar, string? Color, long? PhotoVersion, int Played, int Wins);
+public sealed record LeaderboardEntry(int Rank, string Name, string? Avatar, string? Color, string? Photo, int Played, int Wins, bool IsYou);
+
+public static class LeaderboardRules
+{
+    public const int MinimumGames = 5;
+    public const int Size = 20;
+
+    /// <summary>Best win rate first, then most wins, then most games. Equal records share a rank.</summary>
+    public static IReadOnlyList<LeaderboardPlayer> Rank(IEnumerable<LeaderboardPlayer> players) => players
+        .Where(player => player.Played >= MinimumGames)
+        .OrderByDescending(player => (double)player.Wins / player.Played)
+        .ThenByDescending(player => player.Wins)
+        .ThenByDescending(player => player.Played)
+        .ThenBy(player => player.Name, StringComparer.CurrentCulture)
+        .Take(Size)
+        .ToArray();
+
+    public static IReadOnlyList<LeaderboardEntry> View(IReadOnlyList<LeaderboardPlayer> ranked, Guid? viewer)
+    {
+        var entries = new List<LeaderboardEntry>(ranked.Count);
+        for (var index = 0; index < ranked.Count; index++)
+        {
+            var player = ranked[index];
+            var tied = index > 0 && ranked[index - 1].Wins == player.Wins && ranked[index - 1].Played == player.Played;
+            entries.Add(new LeaderboardEntry(tied ? entries[^1].Rank : index + 1, player.Name, player.Avatar, player.Color,
+                player.PhotoVersion is { } version ? PhotoRules.Url(player.UserId, version) : null,
+                player.Played, player.Wins, player.UserId == viewer));
+        }
+        return entries;
+    }
+}
+
 public interface IMatchRecorder
 {
     /// <summary>Queues a finished game. Never blocks and never throws: the rooms call it under their lock.</summary>
@@ -84,6 +118,9 @@ public interface IMatchStore
 {
     Task Save(MatchRecord match, CancellationToken cancellation);
     Task<StatsView> Stats(Guid userId, int recent, CancellationToken cancellation);
+
+    /// <summary>Every signed-in player's totals in one game, counting only games without bots.</summary>
+    Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation);
 }
 
 public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
@@ -165,6 +202,32 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             totals.GetValueOrDefault(MatchRecord.Poker, new(0, 0)), matches);
     }
 
+    public async Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation)
+    {
+        // Players choose their name in the profile; before that, the name they last played under.
+        await using var command = database.CreateCommand($"""
+            select p.user_id,
+                coalesce(nullif(pr.display_name, ''), (array_agg(p.name order by m.finished_at desc))[1]),
+                pr.settings ->> 'avatar', pr.settings ->> 'color',
+                (select (extract(epoch from a.updated_at) * 1000)::bigint from public.avatars a where a.user_id = p.user_id),
+                count(*), count(*) filter (where p.place = 1)
+            from public.match_players p
+                join public.matches m on m.id = p.match_id
+                left join public.profiles pr on pr.user_id = p.user_id
+            where p.user_id is not null and not m.has_bots and m.game = $1
+            group by p.user_id, pr.display_name, pr.settings
+            having count(*) >= {LeaderboardRules.MinimumGames}
+            """);
+        command.Parameters.Add(new() { Value = game });
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        var players = new List<LeaderboardPlayer>();
+        while (await reader.ReadAsync(cancellation))
+            players.Add(new LeaderboardPlayer(reader.GetGuid(0), reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetInt64(4), (int)reader.GetInt64(5), (int)reader.GetInt64(6)));
+        return players;
+    }
+
     private sealed record Summary(int[]? Scores);
 }
 
@@ -198,4 +261,32 @@ public sealed class InMemoryMatchStore : IMatchStore
                 .Select(seat => new RecentPlayer(seat.Name, seat.Team, seat.Place, seat.IsBot, seat.Seat == item.Seat.Seat)).ToArray()));
         return Task.FromResult(new StatsView(Totals(MatchRecord.Belote), Totals(MatchRecord.Poker), latest.ToArray()));
     }
+
+    public Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation)
+    {
+        var seats = _matches.Where(item => item.Match.Game == game && !item.Match.HasBots)
+            .SelectMany(item => item.Match.Seats.Where(seat => seat.UserId is not null));
+        IReadOnlyList<LeaderboardPlayer> players = seats.GroupBy(seat => seat.UserId!.Value)
+            .Select(group => new LeaderboardPlayer(group.Key, group.Last().Name, null, null, null, group.Count(), group.Count(seat => seat.Place == 1)))
+            .ToArray();
+        return Task.FromResult(players);
+    }
+}
+
+/// <summary>Keeps each game's ranking for a minute, so a busy page never hammers the database.</summary>
+public sealed class Leaderboard(IMatchStore store, TimeProvider time)
+{
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
+    private readonly ConcurrentDictionary<string, (DateTimeOffset At, Task<IReadOnlyList<LeaderboardPlayer>> Ranking)> _cache = new();
+
+    public async Task<IReadOnlyList<LeaderboardEntry>> Get(string game, Guid? viewer, CancellationToken cancellation)
+    {
+        var now = time.GetUtcNow();
+        var cached = _cache.AddOrUpdate(game, _ => (now, Load(game)),
+            (_, old) => now - old.At < Lifetime && !old.Ranking.IsFaulted ? old : (now, Load(game)));
+        return LeaderboardRules.View(await cached.Ranking.WaitAsync(cancellation), viewer);
+    }
+
+    private async Task<IReadOnlyList<LeaderboardPlayer>> Load(string game) =>
+        LeaderboardRules.Rank(await store.Totals(game, CancellationToken.None));
 }
