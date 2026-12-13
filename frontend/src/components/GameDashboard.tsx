@@ -22,6 +22,32 @@ function PokerChipStack({ color, className }: { color: string; className: string
     </svg>;
 }
 
+const features = [
+    { icon: "♣", title: "Без сваляне", text: "Играе се направо в браузъра — на телефон, таблет или компютър." },
+    { icon: "♦", title: "Частна маса с линк", text: "Пращаш код или линк. Масата се вижда само от поканените, освен ако не я обявиш." },
+    { icon: "♥", title: "Ботове на три нива", text: "Липсва четвърти? Ботът сяда на мястото и вижда само своите карти, точно като човек." },
+    { icon: "♠", title: "Гледане на игри", text: "Влез като зрител на масата на приятели, без да заемаш място." },
+    { icon: "★", title: "Статистика и класиране", text: "С профил пазиш историята си, процента победи и мястото си в класирането." },
+    { icon: "◆", title: "И Тексас Холдем", text: "Покер турнир с чипове за забавление, за когато ви се играе нещо друго." }
+];
+
+const steps = [
+    { title: "Въведи име", text: "Без регистрация. Профил е нужен само за статистика и класиране." },
+    { title: "Седни на маса", text: "„Бърза игра“ те слага при други играчи, а „Игра с приятели“ прави ваша маса." },
+    { title: "Покани и раздавай", text: "Прати линка. Празните места можеш да попълниш с ботове." }
+];
+
+const questions = [
+    { q: "Безплатно ли е?", a: "Да. Няма такси, абонамент или залози с истински пари." },
+    { q: "Трябва ли ми профил?", a: "Не. Играеш като гост. Профилът пази снимка, настройки, статистика и място в класирането." },
+    { q: "Работи ли на телефон?", a: "Да, във всеки съвременен браузър. Можеш да добавиш сайта към началния екран като приложение." },
+    { q: "Какво значи „по русенски“?", a: "Обявяването и точките се броят така, както се играе в Русе. Всичко е описано в правилата.", link: { href: "#/belote/rules", text: "Виж правилата" } },
+    { q: "Какво става, ако връзката прекъсне?", a: "Приложението се свързва отново само и те връща на мястото ти на масата." }
+];
+
+const primaryCta = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gold-500 px-6 text-base font-bold text-felt-950 shadow-[0_8px_24px_#e5be7833] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
+const secondaryCta = "inline-flex min-h-12 items-center justify-center rounded-xl border border-gold-500/60 px-6 text-base font-semibold text-gold-400 transition hover:border-gold-400 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
+
 export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
     onChooseBelote: () => void;
     onChoosePoker: () => void;
@@ -43,8 +69,24 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                     <span className="mr-3 text-3xl text-[#e5be78]" aria-hidden="true">♠</span>
                     <span className="text-2xl font-bold tracking-tight">Belot<span className="text-[#e5be78]">Ruse</span></span>
                 </header>
-                <section aria-labelledby="games-title" className="pb-10 pt-10 sm:pb-16 sm:pt-16">
-                    <h1 id="games-title" className="mb-7 text-3xl font-semibold tracking-tight sm:mb-10 sm:text-4xl">Избери игра</h1>
+                <section aria-labelledby="hero-title" className="pb-12 pt-12 text-center sm:pb-16 sm:pt-20">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-400">Безплатно · без сваляне<span className="hidden sm:inline"> · на телефон и компютър</span></p>
+                    <h1 id="hero-title" className="mx-auto mt-4 max-w-3xl text-balance text-4xl font-bold leading-[1.1] tracking-tight sm:text-6xl">
+                        Белот онлайн с приятели <span className="text-gold-500">— по русенски</span>
+                    </h1>
+                    <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-7 text-soft sm:text-lg">
+                        Направи маса, прати линк и раздавайте след минута. Или натисни „Бърза игра“ и седни с други играчи — ботовете попълват празните места.
+                    </p>
+                    <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+                        <a href="#/belote?quick" className={primaryCta}>
+                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>
+                            Бърза игра
+                        </a>
+                        <a href="#/belote" className={secondaryCta}>Игра с приятели</a>
+                    </div>
+                </section>
+                <section aria-labelledby="games-title" className="pb-10 sm:pb-16">
+                    <h2 id="games-title" className="mb-7 text-2xl font-semibold tracking-tight sm:mb-10 sm:text-3xl">Избери игра</h2>
                     <div className="grid gap-5 sm:grid-cols-[1.25fr_1fr] sm:gap-6">
                         <button type="button" onClick={onChooseBelote}
                             aria-label="Играй белот"
@@ -96,6 +138,46 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                                 </span>
                             </div>
                         </button>
+                    </div>
+                </section>
+                <section aria-labelledby="features-title" className="border-t border-line/60 py-12 sm:py-16">
+                    <h2 id="features-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">Защо BelotRuse</h2>
+                    <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {features.map(feature => <li key={feature.title} className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-5">
+                            <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-gold-500/10 text-xl text-gold-500">{feature.icon}</span>
+                            <h3 className="mt-4 font-semibold">{feature.title}</h3>
+                            <p className="mt-1.5 text-sm leading-6 text-soft">{feature.text}</p>
+                        </li>)}
+                    </ul>
+                </section>
+                <section aria-labelledby="steps-title" className="border-t border-line/60 py-12 sm:py-16">
+                    <h2 id="steps-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">Как се играе</h2>
+                    <ol className="mt-8 grid gap-6 sm:grid-cols-3">
+                        {steps.map((step, index) => <li key={step.title} className="flex gap-4 sm:block">
+                            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full border border-gold-500/50 font-bold text-gold-400">{index + 1}</span>
+                            <div>
+                                <h3 className="font-semibold sm:mt-4">{step.title}</h3>
+                                <p className="mt-1.5 text-sm leading-6 text-soft">{step.text}</p>
+                            </div>
+                        </li>)}
+                    </ol>
+                </section>
+                <section aria-labelledby="faq-title" className="border-t border-line/60 py-12 sm:py-16">
+                    <h2 id="faq-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">Често задавани въпроси</h2>
+                    <div className="mt-8 divide-y divide-line/60 rounded-2xl border border-white/[0.07] bg-white/[0.02]">
+                        {questions.map(item => <details key={item.q} className="group px-5">
+                            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
+                                {item.q}
+                                <span aria-hidden="true" className="text-xl text-gold-500 transition-transform group-open:rotate-45">+</span>
+                            </summary>
+                            <p className="pb-5 text-sm leading-6 text-soft">
+                                {item.a}
+                                {item.link && <> <a href={item.link.href} className="text-gold-400 underline underline-offset-4">{item.link.text}</a></>}
+                            </p>
+                        </details>)}
+                    </div>
+                    <div className="mt-10 text-center">
+                        <a href="#/belote?quick" className={primaryCta}>Започни игра</a>
                     </div>
                 </section>
                 <SiteFooter />

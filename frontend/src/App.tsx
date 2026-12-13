@@ -16,6 +16,8 @@ import type { Route } from "./services/routes";
 import { useSettings } from "./services/settings";
 import { applyTheme } from "./services/theme";
 import { track, trackPage } from "./services/monitoring";
+import ServerWakeup from "./components/ui/ServerWakeup";
+import { wakeServer } from "./services/wakeup";
 
 const currentRoute = () => routeFor(window.location.hash);
 
@@ -43,6 +45,9 @@ export default function App() {
         return () => window.removeEventListener("hashchange", onHashChange);
     }, []);
 
+    // Start waking the free-tier API while the player reads the home page.
+    useEffect(() => { void wakeServer(); }, []);
+
     useEffect(() => {
         trackPage();
         if (route === "belote" || route === "poker") track("game_opened", { game: route });
@@ -52,8 +57,8 @@ export default function App() {
         window.location.hash = destination === "dashboard" ? "/" : `/${destination}`;
     }
 
-    if (route === "belote") return <BeloteApp onHome={() => navigate("dashboard")} />;
-    if (route === "poker") return <PokerApp onHome={() => navigate("dashboard")} />;
+    if (route === "belote") return <ServerWakeup><BeloteApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
+    if (route === "poker") return <ServerWakeup><PokerApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
     if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
     if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
     if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;

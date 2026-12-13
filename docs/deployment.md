@@ -118,3 +118,34 @@ User secrets load only in the Development environment, for example
 
 A free Supabase project pauses after about a week without activity. Sign-in
 then fails until you resume it from the Supabase dashboard; games keep working.
+
+## Static frontend (instant first load)
+
+On the free plan the API sleeps, and a sleeping service also delays the page
+it serves. The Blueprint therefore adds a second, free **static site**,
+`belotruse-web`, which serves the frontend from Render's CDN and never sleeps.
+The page opens at once. When a player opens a game while the API is asleep,
+they see "Събуждаме сървъра…" until it answers. The home page starts waking the
+API in the background as soon as it loads.
+
+1. Sync the Blueprint (Render → Blueprints → BelotRuse → **Manual sync**). Render
+   asks for the new values:
+   - `belotruse-web` → `VITE_API_URL`: the API's address, for example
+     `https://belotruse.onrender.com`, with no trailing slash.
+   - `belotruse-web` → `VITE_SITE_URL`: the static site's own address, for
+     example `https://belotruse-web.onrender.com` or your domain.
+   - `belotruse` → `Cors__AllowedOrigins__0`: the same address as `VITE_SITE_URL`.
+2. Deploy the API first, then the static site (both deploy manually).
+3. Open the static site's address, check that the home page loads at once, and
+   play a deal.
+4. Share the static site's address from now on. The API's own address keeps
+   working too, which is how the Docker smoke tests run.
+
+`VITE_*` values are baked in at build time, so after you change one, redeploy
+the static site. If you add a custom domain, put it in both `VITE_SITE_URL` and
+`Cors__AllowedOrigins__0`, then redeploy both services.
+
+The static site sends its own security headers (see `render.yaml`). Its
+Content-Security-Policy allows any `https:`/`wss:` connection, because the API,
+Supabase and Sentry are on other hosts. Scripts are still limited to the site
+itself and Umami Cloud.

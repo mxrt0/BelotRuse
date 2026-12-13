@@ -190,3 +190,17 @@ select:focus-visible {
 }
 .quick-seat-pulse { animation: quick-seat-pulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .quick-seat-pulse { animation: none; } }
+
+/* Fills over about a minute, the longest the free server takes to wake. */
+.wake-progress {
+  width: 4%;
+  animation: wake-progress 55s cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+}
+
+@keyframes wake-progress {
+  to { width: 96%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wake-progress { animation: none; width: 50%; }
+}
