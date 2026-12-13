@@ -5,7 +5,7 @@ import type { PublicRoom } from "../../services/publicRooms";
 import { ghostButton, panel, primaryButton, secondaryButton, textField } from "../ui/styles";
 
 /** The Belote start screen: your name, then create a room, pick a public one, or join or watch by code. */
-export default function EntryScreen({ name, onName, invitedCode, publicRooms, disabled, busy, onError, onCreate, onJoin, onWatch, onHome }: {
+export default function EntryScreen({ name, onName, invitedCode, publicRooms, disabled, busy, onError, onQuickMatch, onCreate, onJoin, onWatch, onHome }: {
     name: string;
     onName: (name: string) => void;
     invitedCode: string | null;
@@ -13,6 +13,7 @@ export default function EntryScreen({ name, onName, invitedCode, publicRooms, di
     disabled: boolean;
     busy: boolean;
     onError: (message: string) => void;
+    onQuickMatch: () => void;
     onCreate: (listing: { isPublic: boolean; name: string }) => void;
     onJoin: (code: string) => void;
     onWatch: (code: string) => void;
@@ -49,10 +50,16 @@ export default function EntryScreen({ name, onName, invitedCode, publicRooms, di
             <input id="display-name" autoFocus={!!invitedCode} maxLength={24} value={name} autoComplete="nickname"
                 onChange={event => onName(event.target.value)} placeholder="Въведете име" className={`${textField} mb-5`} />
 
+            <button type="button" disabled={disabled} onClick={() => hasName ? onQuickMatch() : onError("Въведете име.")}
+                className={`${primaryButton} w-full`}>
+                {busy ? "Изчакайте…" : "Бърза игра"}
+            </button>
+            <p className="mt-2 text-center text-xs text-muted">Сядаш с други играчи, а празните места заемат ботове.</p>
+
             <button type="button" disabled={disabled}
                 onClick={() => hasName ? onCreate({ isPublic: createPublic, name: roomName }) : onError("Въведете име.")}
-                className={`${primaryButton} w-full`}>
-                {busy ? "Изчакайте…" : "Създай стая"}
+                className={`${secondaryButton} mt-5 w-full`}>
+                Създай стая с приятели
             </button>
             <NewRoomVisibility isPublic={createPublic} name={roomName} onToggle={setCreatePublic} onName={setRoomName} />
 

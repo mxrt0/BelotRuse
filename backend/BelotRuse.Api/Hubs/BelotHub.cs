@@ -130,6 +130,21 @@ public sealed class BelotHub : Hub
     public IReadOnlyList<PublicRoomView> ListPublicRooms() => _rooms.ListPublicRooms();
 
     /// <summary>A signed-in player sends their access token after joining; the server shows their profile photo on the seat.</summary>
+    public async Task<QuickQueueStatus> FindMatch(string displayName)
+    {
+        QuickQueueStatus status;
+        try { status = _rooms.FindMatch(Context.ConnectionId, displayName); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await QuickMatchMessages.SendQueue(Clients, _rooms);
+        return status;
+    }
+
+    public async Task CancelMatch()
+    {
+        if (_rooms.CancelMatch(Context.ConnectionId)) await QuickMatchMessages.SendQueue(Clients, _rooms);
+    }
+
     public async Task ShowPhoto(string? accessToken)
     {
         var account = await _accounts.Identify(accessToken);
@@ -290,6 +305,7 @@ public sealed class BelotHub : Hub
     Exception? exception)
     {
         await StopSpectating();
+        await CancelMatch();
         var room = _rooms.Disconnect(Context.ConnectionId);
 
         if (room is not null)

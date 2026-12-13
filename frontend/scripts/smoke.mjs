@@ -115,6 +115,23 @@ try {
     assert.notEqual(nextDeal.game.dealerSeat, result.game.dealerSeat);
     assert.equal(nextDeal.completedTricks.length, 0);
     assert.deepEqual(nextDeal.matchScore, result.matchScore);
+    // Four people looking for a quick match are seated together and their game starts at once.
+    const seekers = await Promise.all(["Quick A", "Quick B", "Quick C", "Quick D"].map(async name => {
+        const connection = client();
+        const found = new Promise(resolve => connection.on("MatchFound", resolve));
+        await connection.start();
+        const status = await connection.invoke("FindMatch", name);
+        assert.ok(status.waiting >= 1);
+        return { connection, found };
+    }));
+    const sessions = await Promise.all(seekers.map(({ found }) => Promise.race([found, delay(5000).then(() => null)])));
+    assert.ok(sessions.every(Boolean), "Every quick-match seeker should be seated");
+    assert.equal(new Set(sessions.map(found => found.room.code)).size, 1);
+    assert.equal(new Set(sessions.map(found => found.reconnectToken)).size, 4);
+    const quickTable = await seekers[2].connection.invoke("SyncRoom");
+    assert.equal(quickTable.room.isQuick, true);
+    assert.equal(quickTable.game.phase, "Cutting");
+    for (const { connection } of seekers) await connection.invoke("LeaveRoom");
     const noisy = client();
     await noisy.start();
     await noisy.invoke("CreateRoom", "Rate limit check");
@@ -123,7 +140,7 @@ try {
     await noisy.invoke("LeaveRoom");
     assert.equal((await host.invoke("SyncRoom")).room.code, session.room.code);
     await host.invoke("LeaveRoom");
-    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, bidding history, scoring, next-deal, and request-budget smoke checks.");
+    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, bidding history, scoring, next-deal, and request-budget smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }
