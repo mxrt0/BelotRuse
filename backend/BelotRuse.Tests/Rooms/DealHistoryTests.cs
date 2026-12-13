@@ -40,6 +40,7 @@ public sealed class DealHistoryTests
         var snapshot = _rooms.SyncRoom("host");
         if (snapshot.Game!.Phase == "Scoring")
         {
+            Assert.That(snapshot.Game.NextDealAtUtc, Is.Not.Null, "The match is already over, so no further deal follows.");
             _clock.Now = snapshot.Game.NextDealAtUtc!.Value;
             _rooms.ProcessExpiredActions();
         }
@@ -57,7 +58,8 @@ public sealed class DealHistoryTests
     [Test]
     public void EachScoredDealAddsALineThatMatchesTheScoreboard()
     {
-        Create();
+        // A high target keeps a lucky first deal (big contra or four aces) from ending the match.
+        Create(new RuseScoringOptions { WinningScore = 100_000 });
         Assert.That(_rooms.SyncRoom("host").DealHistory, Is.Empty);
 
         var first = PlayDeal();
