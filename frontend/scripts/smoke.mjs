@@ -67,6 +67,18 @@ try {
     assert.equal(before.game.phase, "Playing");
     assert.equal(before.game.currentPlayerSeat, firstBidder);
     assert.equal(before.game.yourHand.length, 8);
+    // A spectator follows the same table but never receives a hand or any action.
+    const watcher = client();
+    await watcher.start();
+    const watched = await watcher.invoke("Spectate", session.room.code);
+    assert.equal(watched.isSpectator, true);
+    assert.equal(watched.game.phase, "Playing");
+    assert.deepEqual(watched.game.yourHand, []);
+    assert.equal(watched.legalActions, null);
+    assert.equal((await host.invoke("SyncRoom")).room.spectatorCount, 1);
+    await assert.rejects(() => watcher.invoke("SendReaction", "Smile"));
+    await watcher.invoke("LeaveRoom");
+    assert.equal((await host.invoke("SyncRoom")).room.spectatorCount, 0);
     const west = players.get("West");
     // Each seat receives its own credentials from its join response.
     const restored = client();
@@ -111,7 +123,7 @@ try {
     await noisy.invoke("LeaveRoom");
     assert.equal((await host.invoke("SyncRoom")).room.code, session.room.code);
     await host.invoke("LeaveRoom");
-    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, bidding history, scoring, next-deal, and request-budget smoke checks.");
+    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, bidding history, scoring, next-deal, and request-budget smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }
