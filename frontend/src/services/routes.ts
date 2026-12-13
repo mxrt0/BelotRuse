@@ -1,0 +1,23 @@
+import { hashRoute } from "./invite.ts";
+
+export type Route = "dashboard" | "belote" | "poker" | "belote/rules" | "poker/rules" | "profile" | "leaderboard"
+    | "privacy" | "terms" | "cookies";
+
+const routes: Record<string, Route> = {
+    "#/belote": "belote",
+    "#/poker": "poker",
+    "#/belote/rules": "belote/rules",
+    // Each game keeps its own rules; the old shared link opens the Belote rules.
+    "#/rules": "belote/rules",
+    "#/poker/rules": "poker/rules",
+    "#/profile": "profile",
+    "#/leaderboard": "leaderboard",
+    "#/privacy": "privacy",
+    "#/terms": "terms",
+    "#/cookies": "cookies"
+};
+
+/** The page for a location hash such as "#/belote?room=ABC234". Anything unknown opens the home page. */
+export function routeFor(hash: string): Route {
+    return routes[hashRoute(hash)] ?? "dashboard";
+}

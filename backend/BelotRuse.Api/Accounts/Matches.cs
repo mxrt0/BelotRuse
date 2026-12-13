@@ -121,10 +121,20 @@ public interface IMatchStore
 
     /// <summary>Every signed-in player's totals in one game, counting only games without bots.</summary>
     Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation);
+
+    /// <summary>Unlinks a deleted account from its games. Opponents keep their history, under the name only.</summary>
+    Task Forget(Guid userId, CancellationToken cancellation);
 }
 
 public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
 {
+    public async Task Forget(Guid userId, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand("update public.match_players set user_id = null where user_id = $1");
+        command.Parameters.Add(new() { Value = userId });
+        await command.ExecuteNonQueryAsync(cancellation);
+    }
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task Save(MatchRecord match, CancellationToken cancellation)
@@ -237,6 +247,15 @@ public sealed class InMemoryMatchStore : IMatchStore
     private readonly ConcurrentQueue<(MatchRecord Match, DateTimeOffset FinishedAt)> _matches = new();
 
     public IReadOnlyList<MatchRecord> Saved => _matches.Select(item => item.Match).ToArray();
+
+    public Task Forget(Guid userId, CancellationToken cancellation)
+    {
+        var kept = _matches.ToArray();
+        _matches.Clear();
+        foreach (var (match, finishedAt) in kept)
+            _matches.Enqueue((match with { Seats = match.Seats.Select(seat => seat.UserId == userId ? seat with { UserId = null } : seat).ToArray() }, finishedAt));
+        return Task.CompletedTask;
+    }
 
     public Task Save(MatchRecord match, CancellationToken cancellation)
     {

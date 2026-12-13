@@ -20,6 +20,9 @@ public interface IProfileStore
     Task<long> SavePhoto(Guid userId, byte[] data, string contentType, CancellationToken cancellation);
 
     Task DeletePhoto(Guid userId, CancellationToken cancellation);
+
+    /// <summary>Deletes the sign-in account itself; its profile and photo go with it.</summary>
+    Task DeleteAccount(Guid userId, CancellationToken cancellation);
 }
 
 public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileStore
@@ -87,6 +90,14 @@ public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileSt
         await command.ExecuteNonQueryAsync(cancellation);
     }
 
+    public async Task DeleteAccount(Guid userId, CancellationToken cancellation)
+    {
+        // Profiles and avatars reference auth.users with "on delete cascade"; match_players with "set null".
+        await using var command = database.CreateCommand("delete from auth.users where id = $1");
+        command.Parameters.Add(new() { Value = userId });
+        await command.ExecuteNonQueryAsync(cancellation);
+    }
+
     // Rows written by an older version may hold keys this one no longer knows; drop them instead of failing.
     private static ProfileSettings Deserialize(string json)
     {
@@ -123,6 +134,15 @@ public sealed class InMemoryProfileStore : IProfileStore
 
     public Task<Profile> GetOrCreate(Guid userId, CancellationToken cancellation) =>
         Task.FromResult(_profiles.GetOrAdd(userId, Profile.Empty));
+
+    public bool Has(Guid userId) => _profiles.ContainsKey(userId) || _photos.ContainsKey(userId);
+
+    public Task DeleteAccount(Guid userId, CancellationToken cancellation)
+    {
+        _profiles.TryRemove(userId, out _);
+        _photos.TryRemove(userId, out _);
+        return Task.CompletedTask;
+    }
 
     public Task Save(Guid userId, Profile profile, CancellationToken cancellation)
     {

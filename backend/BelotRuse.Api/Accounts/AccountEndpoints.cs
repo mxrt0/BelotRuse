@@ -11,6 +11,10 @@ public sealed record ProfileView(string DisplayName, ProfileSettings Settings, s
 
 public sealed record PhotoView(string? Photo);
 
+/// <summary>Everything we keep about a player, for "Изтегли моите данни" (GDPR access and portability).</summary>
+public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, string DisplayName, ProfileSettings Settings,
+    bool HasPhoto, MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Matches);
+
 public static class AccountEndpoints
 {
     public static void MapAccounts(this WebApplication app, AccountsOptions options)
@@ -38,6 +42,10 @@ public static class AccountEndpoints
                     : await PutPhoto(user, store, body, cancel);
             });
             profile.MapGet("/stats", (ClaimsPrincipal user, IMatchStore matches, CancellationToken cancel) => Stats(user, matches, cancel));
+            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel) =>
+                Export(user, store, matches, time, cancel));
+            profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, CancellationToken cancel) =>
+                DeleteAccount(user, store, matches, cancel));
             profile.MapDelete("/photo", (ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) => DeletePhoto(user, store, cancel));
             // Photos are public, like the names shown at the table; anyone in a room can load them.
             api.MapGet("/avatars/{userId:guid}", (Guid userId, HttpContext context, IProfileStore store, CancellationToken cancel) =>
@@ -85,6 +93,31 @@ public static class AccountEndpoints
     }
 
     public const int RecentMatches = 10;
+    public const int ExportedMatches = 10_000;
+
+    public static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> Export(
+        ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel)
+    {
+        if (UserId(user) is not { } id) return TypedResults.Unauthorized();
+        var profile = await store.GetOrCreate(id, cancel);
+        var stats = await matches.Stats(id, ExportedMatches, cancel);
+        var export = new AccountExport(time.GetUtcNow(), id, profile.DisplayName, profile.Settings,
+            await store.PhotoVersion(id, cancel) is not null, stats.Belote, stats.Poker, stats.Recent);
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJson);
+        return TypedResults.File(json, "application/json", "belotruse-data.json");
+    }
+
+    private static readonly System.Text.Json.JsonSerializerOptions ExportJson = new(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    /// <summary>Deletes the account for good: unlinks its games, then removes the sign-in, profile and photo.</summary>
+    public static async Task<Results<NoContent, UnauthorizedHttpResult>> DeleteAccount(
+        ClaimsPrincipal user, IProfileStore store, IMatchStore matches, CancellationToken cancel)
+    {
+        if (UserId(user) is not { } id) return TypedResults.Unauthorized();
+        await matches.Forget(id, cancel);
+        await store.DeleteAccount(id, cancel);
+        return TypedResults.NoContent();
+    }
 
     /// <summary>Public. Empty when accounts are off; a signed-in caller's own row is marked.</summary>
     public static async Task<Results<Ok<IReadOnlyList<LeaderboardEntry>>, BadRequest<string>>> Leaderboard(

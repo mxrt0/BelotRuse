@@ -1,0 +1,20 @@
+// The details the legal pages need. Fill these in before launch: the operator is whoever runs the site
+// (a person or a company) and answers privacy requests.
+export const legal = {
+    operatorName: "[Име на оператора или фирмата]",
+    contactEmail: "[имейл за контакт]",
+    // Where Supabase keeps the database (Supabase dashboard → Project Settings → General → Region).
+    databaseRegion: "[регион на базата данни, напр. ЕС (Франкфурт)]",
+    updated: "13 декември 2026 г."
+} as const;
+
+export type LegalPage = "privacy" | "terms" | "cookies";
+
+export const legalPages: readonly { id: LegalPage; title: string; href: string }[] = [
+    { id: "privacy", title: "Поверителност", href: "#/privacy" },
+    { id: "terms", title: "Условия за ползване", href: "#/terms" },
+    { id: "cookies", title: "Бисквитки и съхранение", href: "#/cookies" }
+];
+
+/** True while a placeholder above is still unfilled. */
+export const legalDetailsMissing = Object.values(legal).some(value => value.startsWith("["));
