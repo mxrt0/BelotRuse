@@ -11,6 +11,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
     <PackageReference Include="Npgsql" Version="11.0.0" />
+    <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
   </ItemGroup>
 
   <ItemGroup>

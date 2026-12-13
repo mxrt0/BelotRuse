@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
+import { loadConfig } from "./config.ts";
+import { track } from "./monitoring.ts";
 import { authErrorText, minPasswordLength, parseAccountConfig } from "./accountText.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
@@ -45,8 +47,7 @@ async function start() {
     if (started) return;
     started = true;
     try {
-        const response = await fetch(`${apiBase}/api/config`);
-        const config = response.ok ? parseAccountConfig(await response.json()) : null;
+        const config = parseAccountConfig(await loadConfig());
         if (!config) { setState({ status: "off" }); return; }
         // Guests on a site without accounts never download the Supabase client.
         const { createClient } = await import("@supabase/supabase-js");
@@ -125,6 +126,7 @@ export async function signUp(email: string, password: string, displayName: strin
     if (error) { pendingName = ""; return { ok: false, error: authErrorText(error) }; }
     // With email confirmation off, sign-up returns a session straight away.
     if (!data.session) return { ok: false, error: authErrorText({ code: "email_not_confirmed" }) };
+    track("signed_up");
     return { ok: true };
 }
 

@@ -1,10 +1,17 @@
 using System.Security.Claims;
 using System.Text;
+using BelotRuse.Api.Monitoring;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace BelotRuse.Api.Accounts;
 
-public sealed record ClientConfig(bool Accounts, string? SupabaseUrl, string? PublishableKey);
+/// <summary>What the browser needs to start: accounts (Supabase), error reports (Sentry) and visit counts (Umami).</summary>
+public sealed record ClientConfig(bool Accounts, string? SupabaseUrl, string? PublishableKey)
+{
+    public string? SentryDsn { get; init; }
+    public string? UmamiWebsiteId { get; init; }
+    public string? UmamiScriptUrl { get; init; }
+}
 
 /// <summary>What GET and PUT /api/profile return: the saved profile plus the photo address, if any.</summary>
 public sealed record ProfileView(string DisplayName, ProfileSettings Settings, string? Photo);
@@ -17,10 +24,10 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
 
 public static class AccountEndpoints
 {
-    public static void MapAccounts(this WebApplication app, AccountsOptions options)
+    public static void MapAccounts(this WebApplication app, AccountsOptions options, MonitoringOptions monitoring)
     {
         var api = app.MapGroup("/api");
-        api.MapGet("/config", () => Config(options));
+        api.MapGet("/config", () => Config(options, monitoring));
         api.MapGet("/leaderboard", (string? game, ClaimsPrincipal user, IServiceProvider services, CancellationToken cancel) =>
             Leaderboard(game, user, services.GetService<Leaderboard>(), cancel));
         if (options.Enabled)
@@ -55,9 +62,14 @@ public static class AccountEndpoints
         api.MapFallback(() => TypedResults.NotFound());
     }
 
-    public static Ok<ClientConfig> Config(AccountsOptions options) => TypedResults.Ok(options.Enabled
+    public static Ok<ClientConfig> Config(AccountsOptions options, MonitoringOptions? monitoring = null) => TypedResults.Ok((options.Enabled
         ? new ClientConfig(true, options.Origin, options.PublishableKey)
-        : new ClientConfig(false, null, null));
+        : new ClientConfig(false, null, null)) with
+        {
+            SentryDsn = monitoring?.BrowserDsn,
+            UmamiWebsiteId = monitoring?.Analytics == true ? monitoring.UmamiWebsiteId : null,
+            UmamiScriptUrl = monitoring?.Analytics == true ? monitoring.UmamiScriptUrl : null
+        });
 
     public static async Task<Results<Ok<ProfileView>, UnauthorizedHttpResult>> Get(ClaimsPrincipal user, IProfileStore store, CancellationToken cancel)
     {

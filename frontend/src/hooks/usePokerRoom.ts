@@ -6,6 +6,7 @@ import { retryDelay } from "../services/connection";
 import { saveDisplayName, showPhotoOnSeat } from "../services/account";
 import { pokerErrorText } from "../services/pokerText";
 import { apiBase } from "../services/apiBase";
+import { track } from "../services/monitoring";
 
 function errorMessage(error: unknown) {
     const text = error instanceof Error ? error.message : String(error);
@@ -121,6 +122,7 @@ export function usePokerRoom() {
             savePokerSession(credentials.current);
             version.current = session.snapshot.version;
             setState(session.snapshot);
+            if (method === "CreateRoom") track("room_created", { game: "poker" });
             // Rooms are created private; list it straight away if the creator asked for a public room.
             if (listing?.isPublic) {
                 try { await hub.invoke("SetListing", true, listing.name.trim() || null); }
@@ -137,6 +139,7 @@ export function usePokerRoom() {
             savePokerSession(credentials.current);
             version.current = snapshot.version;
             setState(snapshot);
+            track("spectate_started", { game: "poker" });
         });
     }
 

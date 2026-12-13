@@ -14,6 +14,7 @@ import { useCopyFeedback } from "./hooks/useCopyFeedback";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
 import { startTitleAlert, unlockAudio } from "./services/sound";
+import { track } from "./services/monitoring";
 
 export default function PokerApp({ onHome }: { onHome: () => void }) {
     const poker = usePokerRoom();
@@ -35,6 +36,12 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
         playPokerSounds(pokerSoundEvents(heard.current, state));
         heard.current = state;
     }, [state]);
+    const finished = state?.phase === "Complete" && !state.isSpectator ? state.code : "";
+    useEffect(() => {
+        if (finished) track("match_finished", { game: "poker", bots: !!state?.players.some(player => player.isBot) });
+        // Once per finished tournament; the player list is read at that moment.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [finished]);
     const yourTurn = !!state && state.actorSeat === state.yourSeat && state.phase !== "Results" && state.phase !== "Complete" && state.phase !== "Lobby";
     useEffect(() => yourTurn ? startTitleAlert() : undefined, [yourTurn]);
     useEffect(() => {
