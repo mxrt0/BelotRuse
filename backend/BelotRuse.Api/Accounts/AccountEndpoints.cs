@@ -17,6 +17,8 @@ public static class AccountEndpoints
     {
         var api = app.MapGroup("/api");
         api.MapGet("/config", () => Config(options));
+        api.MapGet("/leaderboard", (string? game, ClaimsPrincipal user, IServiceProvider services, CancellationToken cancel) =>
+            Leaderboard(game, user, services.GetService<Leaderboard>(), cancel));
         if (options.Enabled)
         {
             var profile = api.MapGroup("/profile").RequireAuthorization();
@@ -83,6 +85,15 @@ public static class AccountEndpoints
     }
 
     public const int RecentMatches = 10;
+
+    /// <summary>Public. Empty when accounts are off; a signed-in caller's own row is marked.</summary>
+    public static async Task<Results<Ok<IReadOnlyList<LeaderboardEntry>>, BadRequest<string>>> Leaderboard(
+        string? game, ClaimsPrincipal user, Leaderboard? leaderboard, CancellationToken cancel)
+    {
+        if (game is not (MatchRecord.Belote or MatchRecord.Poker)) return TypedResults.BadRequest("Unknown game.");
+        if (leaderboard is null) return TypedResults.Ok<IReadOnlyList<LeaderboardEntry>>([]);
+        return TypedResults.Ok(await leaderboard.Get(game, UserId(user), cancel));
+    }
 
     public static async Task<Results<Ok<StatsView>, UnauthorizedHttpResult>> Stats(ClaimsPrincipal user, IMatchStore matches, CancellationToken cancel)
     {

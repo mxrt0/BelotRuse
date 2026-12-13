@@ -10,6 +10,13 @@ export interface RecentMatch {
     players: RecentPlayer[];
 }
 export interface PlayerStats { belote: MatchStats; poker: MatchStats; recent: RecentMatch[] }
+export type GameKind = RecentMatch["game"];
+// Mirrors LeaderboardEntry. The server ranks only players with enough games without bots.
+export interface LeaderboardEntry {
+    rank: number; name: string; avatar: string | null; color: string | null; photo: string | null;
+    played: number; wins: number; isYou: boolean;
+}
+export const leaderboardMinimumGames = 5;
 
 /** Whole-percent win rate, or null before the first counted game. */
 export function winRate({ played, wins }: MatchStats): number | null {

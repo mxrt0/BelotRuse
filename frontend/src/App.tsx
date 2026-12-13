@@ -5,13 +5,14 @@ import PokerApp from "./PokerApp";
 import BeloteRules from "./components/rules/BeloteRules";
 import PokerRules from "./components/rules/PokerRules";
 import ProfilePage from "./components/ProfilePage";
+import LeaderboardPage from "./components/LeaderboardPage";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
 import { hashRoute } from "./services/invite";
 import { useSettings } from "./services/settings";
 import { applyTheme } from "./services/theme";
 
-type GameRoute = "dashboard" | "belote" | "poker" | "belote/rules" | "poker/rules" | "profile";
+type GameRoute = "dashboard" | "belote" | "poker" | "belote/rules" | "poker/rules" | "profile" | "leaderboard";
 
 function currentRoute(): GameRoute {
     const route = hashRoute(window.location.hash);
@@ -21,6 +22,7 @@ function currentRoute(): GameRoute {
     if (route === "#/belote/rules" || route === "#/rules") return "belote/rules";
     if (route === "#/poker/rules") return "poker/rules";
     if (route === "#/profile") return "profile";
+    if (route === "#/leaderboard") return "leaderboard";
     return "dashboard";
 }
 
@@ -57,5 +59,6 @@ export default function App() {
     if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
     if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
     if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;
+    if (route === "leaderboard") return <LeaderboardPage onBack={() => window.history.length > 1 ? window.history.back() : navigate("dashboard")} />;
     return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} />;
 }
