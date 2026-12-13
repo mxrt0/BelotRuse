@@ -1,10 +1,10 @@
 // The details the legal pages need. Fill these in before launch: the operator is whoever runs the site
 // (a person or a company) and answers privacy requests.
 export const legal = {
-    operatorName: "[Име на оператора или фирмата]",
-    contactEmail: "[имейл за контакт]",
-    // Where Supabase keeps the database (Supabase dashboard → Project Settings → General → Region).
-    databaseRegion: "[регион на базата данни, напр. ЕС (Франкфурт)]",
+    operatorName: "Мартин Терзиев",
+    contactEmail: "contact@martinterziev.dev",
+    // Where Supabase keeps the database (Supabase dashboard → Project Settings → General → Region). It is shown in brackets, so no brackets here.
+    databaseRegion: "ЕС, Франкфурт",
     updated: "13 декември 2026 г."
 } as const;
 
