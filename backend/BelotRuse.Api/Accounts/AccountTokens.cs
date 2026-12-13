@@ -28,32 +28,36 @@ public sealed class AccountTokens(AccountsOptions options, IConfigurationManager
     }
 }
 
-/// <summary>Finds the photo to show on a signed-in player's seat.</summary>
-public interface IPlayerPhotos
+/// <summary>A signed-in player as the server sees them: their account and the photo for their seat.</summary>
+public sealed record PlayerAccount(Guid UserId, string? Photo);
+
+/// <summary>Identifies the player behind an access token that a game hub receives.</summary>
+public interface IPlayerAccounts
 {
-    /// <summary>The photo address for the token's player, or null for guests, players without a photo, or any failure.</summary>
-    Task<string?> PhotoFor(string? accessToken);
+    /// <summary>The token's account, or null for guests and on any failure.</summary>
+    Task<PlayerAccount?> Identify(string? accessToken);
 }
 
 /// <summary>Used when accounts are off: every player is a guest.</summary>
-public sealed class NoPlayerPhotos : IPlayerPhotos
+public sealed class NoPlayerAccounts : IPlayerAccounts
 {
-    public Task<string?> PhotoFor(string? accessToken) => Task.FromResult<string?>(null);
+    public Task<PlayerAccount?> Identify(string? accessToken) => Task.FromResult<PlayerAccount?>(null);
 }
 
-public sealed class AccountPlayerPhotos(AccountTokens tokens, IProfileStore store, ILogger<AccountPlayerPhotos> logger) : IPlayerPhotos
+public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore store, ILogger<SupabasePlayerAccounts> logger) : IPlayerAccounts
 {
-    public async Task<string?> PhotoFor(string? accessToken)
+    public async Task<PlayerAccount?> Identify(string? accessToken)
     {
         try
         {
             if (await tokens.UserId(accessToken) is not { } id) return null;
-            return await store.PhotoVersion(id, CancellationToken.None) is { } version ? PhotoRules.Url(id, version) : null;
+            var version = await store.PhotoVersion(id, CancellationToken.None);
+            return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null);
         }
         catch (Exception error)
         {
-            // A photo is never worth breaking a game over.
-            logger.LogWarning(error, "Could not look up a player's photo.");
+            // An account lookup is never worth breaking a game over.
+            logger.LogWarning(error, "Could not identify a signed-in player.");
             return null;
         }
     }

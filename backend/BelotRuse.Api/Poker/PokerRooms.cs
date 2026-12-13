@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Rooms;
 using BelotRuse.Game.Poker;
 
@@ -41,6 +42,8 @@ internal sealed class PokerMember(int seat, string name, string connectionId)
     public bool IsBot { get; init; }
     // Set by the server from a signed-in player's account; never from what the client sends.
     public string? Photo { get; set; }
+    // The signed-in player's account, set alongside Photo. Used only to save results; never sent to clients.
+    public Guid? UserId { get; set; }
 }
 
 internal sealed class PokerRoom(string code)
@@ -64,9 +67,11 @@ internal sealed class PokerRoom(string code)
     public bool IsPublic { get; set; }
     public string? Name { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
+    // Finishing place per seat, filled in as players are knocked out; 1 is the winner.
+    public Dictionary<int, int> Places { get; } = [];
 }
 
-public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle)
+public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle, IMatchRecorder? matches = null)
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, PokerRoom> _rooms = [];
@@ -191,16 +196,17 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         }
     }
 
-    /// <summary>Shows (or clears) the photo on the caller's seat. The hub passes only addresses it built itself.</summary>
-    public string SetPhoto(string connection, string? photo)
+    /// <summary>Links the caller's seat to a signed-in account (photo and results), or back to a guest.</summary>
+    public string SetAccount(string connection, PlayerAccount? account)
     {
         lock (_lock)
         {
             var room = Room(connection);
             var member = room.Members.Single(member => member.ConnectionId == connection && !member.Left);
-            if (member.Photo != photo)
+            member.UserId = account?.UserId;
+            if (member.Photo != account?.Photo)
             {
-                member.Photo = photo;
+                member.Photo = account?.Photo;
                 Changed(room);
             }
             return room.Code;
@@ -253,6 +259,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             room.Game = new PokerGame(room.Members.Select(member => member.Seat), room.StartingChips, room.SmallBlind, room.Variant);
             room.StartedAt = time.GetUtcNow();
             room.StartingPlayers = room.Members.Count;
+            room.Places.Clear();
             StartHand(room);
             Schedule(room);
             Changed(room);
@@ -447,8 +454,28 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private static int BlindCap(PokerRoom room) =>
         room.StartingChips * Math.Max(room.StartingPlayers, room.Members.Count) / 2;
 
-    private void Schedule(PokerRoom room) =>
-        room.Deadline = room.Game?.Phase switch
+    private void Schedule(PokerRoom room)
+    {
+        Settle(room);
+        room.Deadline = Deadline(room);
+    }
+
+    // After each hand, players left without chips (or who left the table) take the worst open place.
+    // Players knocked out in the same hand share it. The last one standing wins and the game is saved once.
+    private void Settle(PokerRoom room)
+    {
+        if (room.Game is not { Phase: "Results" or "Complete" } game || room.Places.ContainsValue(1)) return;
+        var open = room.Members.Where(member => !room.Places.ContainsKey(member.Seat)).ToArray();
+        var alive = open.Where(member => !member.Left && game.Player(member.Seat).Chips > 0).ToArray();
+        foreach (var member in open.Except(alive)) room.Places[member.Seat] = alive.Length + 1;
+        if (game.Phase != "Complete" || alive.Length != 1) return;
+        room.Places[alive[0].Seat] = 1;
+        var seats = room.Members.Select(member => new MatchSeat(member.Seat, member.IsBot ? null : member.UserId,
+            member.Name, member.IsBot, null, room.Places[member.Seat]));
+        matches?.Record(new MatchRecord(MatchRecord.Poker, room.Members.Any(member => member.IsBot), MatchRecord.Distinct(seats)));
+    }
+
+    private DateTimeOffset? Deadline(PokerRoom room) => room.Game?.Phase switch
         {
             "Results" => time.GetUtcNow().AddSeconds(6),
             "Complete" => null,

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
-import { changePassword, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
+import { changePassword, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
 import { minPasswordLength } from "../services/accountText";
 import { defaultLook } from "../services/appearance";
 import { preparePhoto } from "../services/photo";
 import type { PreparedPhoto } from "../services/photo";
 import { useSettings } from "../services/settings";
+import { isWin, matchDetails, resultLabel, scoreLine, shortDate, winRate } from "../services/stats";
+import type { MatchStats, PlayerStats } from "../services/stats";
 import AccountDialog from "./AccountDialog";
 import PlayerAvatar from "./PlayerAvatar";
 import { useToast } from "./Toast";
@@ -24,7 +26,8 @@ const icons = {
     logout: <><path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" /><path d="m12 6.5 3.5 3.5-3.5 3.5M15.5 10H8" /></>,
     eye: <><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2.2" /></>,
     eyeOff: <><path d="M8.2 5.2A7.6 7.6 0 0 1 10 5c4.8 0 7.5 5 7.5 5a12 12 0 0 1-1.9 2.4M5.6 6.6A12.4 12.4 0 0 0 2.5 10s2.7 5 7.5 5a7.4 7.4 0 0 0 3.4-.8" /><path d="m3 3 14 14" /></>,
-    back: <path d="M12.5 4.5 7 10l5.5 5.5" />
+    back: <path d="M12.5 4.5 7 10l5.5 5.5" />,
+    chart: <path d="M4 16V9m4 7V4m4 12v-5m4 5V7" />
 };
 
 function Icon({ name, className = "size-[18px]" }: { name: keyof typeof icons; className?: string }) {
@@ -138,6 +141,62 @@ function NameCard({ notify }: { notify: Notify }) {
     );
 }
 
+function Tile({ title, stats }: { title: string; stats: MatchStats }) {
+    const rate = winRate(stats);
+    return (
+        <div className="rounded-2xl border border-white/[0.06] bg-black/15 px-4 py-3.5">
+            <p className="text-xs font-medium text-[#a9b8af]">{title}</p>
+            <p className="mt-1 text-[28px] font-semibold leading-none tabular-nums text-[#f6f4eb]">
+                {rate ?? "—"}{rate !== null && <span className="ml-0.5 text-base font-medium text-[#8fa197]">%</span>}
+            </p>
+            <p className="mt-2 text-xs tabular-nums text-[#8fa197]">{stats.wins} победи от {stats.played} {stats.played === 1 ? "игра" : "игри"}</p>
+        </div>
+    );
+}
+
+function StatsCard() {
+    const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
+    useEffect(() => { void loadStats().then(setStats); }, []);
+
+    return (
+        <Card icon="chart" title="Статистика" hint="Процентът брои само игри без ботове.">
+            {stats === undefined && <p className="py-6 text-center text-sm text-[#8fa197]">Зареждане…</p>}
+            {stats === null && <p className="py-6 text-center text-sm text-[#8fa197]">Статистиката не можа да се зареди.</p>}
+            {stats && <>
+                <div className="grid grid-cols-2 gap-2.5">
+                    <Tile title="Белот" stats={stats.belote} />
+                    <Tile title="Покер" stats={stats.poker} />
+                </div>
+                <h3 className="mb-1 mt-6 text-xs font-medium uppercase tracking-wider text-[#6f8178]">Последни игри</h3>
+                {stats.recent.length === 0
+                    ? <p className="py-4 text-sm text-[#8fa197]">Още няма завършени игри. Изиграйте една докрай, докато сте влезли.</p>
+                    : <ul className="divide-y divide-white/[0.05]">
+                        {stats.recent.map((match, index) => {
+                            const score = scoreLine(match);
+                            return (
+                                <li key={index} className="flex items-center gap-3 py-3">
+                                    <span className={`w-[5.25rem] shrink-0 rounded-lg px-2 py-1 text-center text-xs font-semibold ${isWin(match)
+                                        ? "bg-emerald-400/10 text-emerald-300" : "bg-white/[0.05] text-[#a9b8af]"}`}>{resultLabel(match)}</span>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm text-[#f6f4eb]">
+                                            {match.game === "belote" ? "Белот" : "Покер"}
+                                            {score && <span className="ml-2 tabular-nums text-[#a9b8af]">{score}</span>}
+                                        </p>
+                                        <p className="truncate text-xs text-[#8fa197]">{matchDetails(match)}</p>
+                                    </div>
+                                    <div className="shrink-0 text-right">
+                                        <p className="text-xs tabular-nums text-[#8fa197]">{shortDate(match.finishedAt)}</p>
+                                        {match.hasBots && <p className="mt-0.5 text-[11px] text-[#6f8178]">с ботове</p>}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>}
+            </>}
+        </Card>
+    );
+}
+
 function PasswordField({ label, value, onChange, autoComplete, hint }: {
     label: string; value: string; onChange: (value: string) => void; autoComplete: string; hint?: string;
 }) {
@@ -218,6 +277,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                 </div>}
                 {account.status === "signedIn" && <div className="space-y-4">
                     <Identity notify={notify} />
+                    <StatsCard />
                     <NameCard notify={notify} />
                     <PasswordCard notify={notify} />
                     <button type="button" onClick={() => { void signOut(); onBack(); }}

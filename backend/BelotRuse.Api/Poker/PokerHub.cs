@@ -4,13 +4,16 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace BelotRuse.Api.Poker;
 
-public sealed class PokerHub(PokerRooms rooms, IPlayerPhotos photos) : Hub
+public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts) : Hub
 {
-    /// <summary>A signed-in player sends their access token after joining; the server shows their profile photo on the seat.</summary>
+    /// <summary>
+    /// A signed-in player sends their access token after joining. The server links the seat to the account,
+    /// for the photo and the saved results.
+    /// </summary>
     public async Task ShowPhoto(string? accessToken)
     {
-        var photo = await photos.PhotoFor(accessToken);
-        await Execute(() => rooms.SetPhoto(Context.ConnectionId, photo));
+        var account = await accounts.Identify(accessToken);
+        await Execute(() => rooms.SetAccount(Context.ConnectionId, account));
     }
 
     public Task<PokerSession> CreateRoom(string name) => Connect(() => rooms.Create(Context.ConnectionId, name));

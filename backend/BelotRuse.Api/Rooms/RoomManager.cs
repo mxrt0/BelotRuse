@@ -1,3 +1,4 @@
+using BelotRuse.Api.Accounts;
 using BelotRuse.Game.Announcements;
 using BelotRuse.Game.Bots;
 using BelotRuse.Game.Cards;
@@ -51,6 +52,9 @@ public sealed class RoomManager
     private readonly TimeSpan _abandonedRetention;
     private readonly int _maxRooms;
     private readonly BeloteBot _bot = new();
+    private readonly IMatchRecorder _matches;
+    // Rooms whose current match has had a bot at any point; those results never count in the stats.
+    private readonly HashSet<string> _botMatches = [];
 
     public RoomManager(
         DealService dealService,
@@ -62,8 +66,10 @@ public sealed class RoomManager
         RuseScoringOptions scoringOptions,
         TimeProvider? timeProvider = null,
         ActionTimingOptions? timingOptions = null,
-        RoomLifecycleOptions? lifecycleOptions = null)
+        RoomLifecycleOptions? lifecycleOptions = null,
+        IMatchRecorder? matchRecorder = null)
     {
+        _matches = matchRecorder ?? new NoMatchRecorder();
         _dealService = dealService;
         _biddingService = biddingService;
         _trickService = trickService;
@@ -251,8 +257,8 @@ public sealed class RoomManager
         }
     }
 
-    /// <summary>Shows (or clears) the photo on the caller's seat. The hub passes only addresses it built itself.</summary>
-    public RoomSnapshot SetPhoto(string connectionId, string? photo)
+    /// <summary>Links the caller's seat to a signed-in account (photo and results), or back to a guest.</summary>
+    public RoomSnapshot SetAccount(string connectionId, PlayerAccount? account)
     {
         lock (_lock)
         {
@@ -260,8 +266,9 @@ public sealed class RoomManager
                 throw new InvalidOperationException("You are not in a room.");
             var players = _rooms[code];
             var index = players.FindIndex(player => player.ConnectionId == connectionId);
-            if (players[index].Photo == photo) return GetSnapshotInternal(code);
-            players[index] = players[index] with { Photo = photo };
+            var updated = players[index] with { Photo = account?.Photo, UserId = account?.UserId };
+            if (updated == players[index]) return GetSnapshotInternal(code);
+            players[index] = updated;
             IncrementVersion(code);
             return GetSnapshotInternal(code);
         }
@@ -401,6 +408,8 @@ public sealed class RoomManager
                 new MatchScoreboard(_scoringOptions));
             _dealHistory[code] = [];
             _trickWinners.Add(code, []);
+            if (roomPlayers.Any(player => player.IsBot)) _botMatches.Add(code);
+            else _botMatches.Remove(code);
 
             IncrementVersion(code);
 
@@ -788,6 +797,14 @@ public sealed class RoomManager
         return newState;
     }
 
+    private void RecordMatch(string code, TeamId winners, MatchScoreboard scoreboard)
+    {
+        var seats = _rooms[code].Select(player => new MatchSeat((int)player.Seat, player.IsBot ? null : player.UserId,
+            player.DisplayName, player.IsBot, (int)player.Seat.GetTeam(), player.Seat.GetTeam() == winners ? 1 : 2));
+        _matches.Record(new MatchRecord(MatchRecord.Belote, _botMatches.Contains(code), MatchRecord.Distinct(seats),
+            [scoreboard.NorthSouthScore, scoreboard.WestEastScore]));
+    }
+
     private void RecordDeal(string code, GameState state, DealScore score, MatchScoreboard scoreboard)
     {
         var history = _dealHistory[code];
@@ -995,6 +1012,7 @@ public sealed class RoomManager
 
             scoreboard.Apply(dealScore);
             RecordDeal(code, state, dealScore, scoreboard);
+            if (scoreboard.Winner is { } winners) RecordMatch(code, winners, scoreboard);
 
             var declarations = state.AnnouncementClaims
                 .OrderBy(claim => claim.Kind)
@@ -1341,6 +1359,7 @@ public sealed class RoomManager
                 }
 
                 players[leaverIndex] = CreateBot(leaver.Seat);
+                _botMatches.Add(code);
                 RescheduleCurrentTurn(code, game, leaver.Seat, nowBot: true);
                 if (players.Where(player => !player.IsBot).All(player => !player.IsConnected))
                     _abandonedSince.TryAdd(code, _time.GetUtcNow());

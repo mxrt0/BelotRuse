@@ -3,6 +3,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
 import { authErrorText, minPasswordLength, parseAccountConfig } from "./accountText.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
+import type { PlayerStats } from "./stats.ts";
 
 // Optional accounts. Supabase Auth signs players in; our API keeps their profile (name and table
 // settings). When the server reports accounts as off, nothing here loads and the site stays guest-only.
@@ -193,6 +194,17 @@ export async function changePassword(current: string, next: string): Promise<str
     if (error.code === "same_password") return "Новата парола трябва да е различна от сегашната.";
     if (error.code === "reauthentication_needed") return "Влезте отново и опитайте пак.";
     return authErrorText(error);
+}
+
+/** The signed-in player's totals and recent games, or null if they could not be loaded. */
+export async function loadStats(): Promise<PlayerStats | null> {
+    if (!accessToken) return null;
+    try {
+        const response = await fetch(`${apiBase}/api/profile/stats`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        return response.ok ? await response.json() as PlayerStats : null;
+    } catch {
+        return null;
+    }
 }
 
 /** Asks a game hub to show this player's profile photo on their seat. Guests skip it, and failures are ignored. */

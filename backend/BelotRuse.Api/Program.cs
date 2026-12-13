@@ -81,7 +81,11 @@ if (accounts.Enabled)
         accounts.JwksUrl, new SupabaseKeys(), new HttpDocumentRetriever { RequireHttps = true });
     builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(signingKeys);
     builder.Services.AddSingleton<AccountTokens>();
-    builder.Services.AddSingleton<IPlayerPhotos, AccountPlayerPhotos>();
+    builder.Services.AddSingleton<IPlayerAccounts, SupabasePlayerAccounts>();
+    builder.Services.AddSingleton<IMatchStore, PostgresMatchStore>();
+    builder.Services.AddSingleton<QueuedMatchRecorder>();
+    builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
+    builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
@@ -91,7 +95,8 @@ if (accounts.Enabled)
 }
 else
 {
-    builder.Services.AddSingleton<IPlayerPhotos, NoPlayerPhotos>();
+    builder.Services.AddSingleton<IPlayerAccounts, NoPlayerAccounts>();
+    builder.Services.AddSingleton<IMatchRecorder, NoMatchRecorder>();
 }
 
 var app = builder.Build();

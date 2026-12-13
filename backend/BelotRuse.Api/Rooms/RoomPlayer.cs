@@ -18,4 +18,6 @@ public sealed record RoomPlayer(
     public string? Color { get; init; }
     // Set by the server from a signed-in player's account; never from what the client sends.
     public string? Photo { get; init; }
+    // The signed-in player's account, set alongside Photo. Used only to save results; never sent to clients.
+    public Guid? UserId { get; init; }
 }

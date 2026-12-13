@@ -68,7 +68,7 @@ public class PhotoTests
     [Test]
     public async Task GuestsAndBadTokensNeverGetAPhoto()
     {
-        Assert.That(await new NoPlayerPhotos().PhotoFor("anything"), Is.Null);
+        Assert.That(await new NoPlayerAccounts().Identify("anything"), Is.Null);
         var anonymous = await AccountEndpoints.PutPhoto(new ClaimsPrincipal(new ClaimsIdentity()), new InMemoryProfileStore(), Webp, CancellationToken.None);
         Assert.That(anonymous.Result, Is.TypeOf<UnauthorizedHttpResult>());
     }
@@ -86,12 +86,12 @@ public class PhotoTests
         rooms.JoinRoom("guest", code, "Guest");
         rooms.FillWithBots("host");
 
-        var room = rooms.SetPhoto("guest", "/api/avatars/x?v=1");
+        var room = rooms.SetAccount("guest", new PlayerAccount(Guid.NewGuid(), "/api/avatars/x?v=1"));
         Assert.That(room.Players.Single(player => player.DisplayName == "Guest").Photo, Is.EqualTo("/api/avatars/x?v=1"));
         Assert.That(room.Players.Where(player => player.DisplayName != "Guest").Select(player => player.Photo), Is.All.Null);
 
-        Assert.That(rooms.SetPhoto("guest", null).Players.Single(player => player.DisplayName == "Guest").Photo, Is.Null);
-        Assert.Throws<InvalidOperationException>(() => rooms.SetPhoto("stranger", "/api/avatars/y?v=1"));
+        Assert.That(rooms.SetAccount("guest", null).Players.Single(player => player.DisplayName == "Guest").Photo, Is.Null);
+        Assert.Throws<InvalidOperationException>(() => rooms.SetAccount("stranger", new PlayerAccount(Guid.NewGuid(), "/api/avatars/y?v=1")));
     }
 
     [Test]
@@ -102,10 +102,10 @@ public class PhotoTests
         rooms.Join("guest", code, "Guest");
         rooms.FillWithBots("host");
 
-        rooms.SetPhoto("host", "/api/avatars/h?v=7");
+        rooms.SetAccount("host", new PlayerAccount(Guid.NewGuid(), "/api/avatars/h?v=7"));
         var seen = rooms.Sync("guest").Players;
         Assert.That(seen.Single(player => player.Name == "Host").Photo, Is.EqualTo("/api/avatars/h?v=7"));
         Assert.That(seen.Where(player => player.Name != "Host").Select(player => player.Photo), Is.All.Null);
-        Assert.Throws<InvalidOperationException>(() => rooms.SetPhoto("stranger", null));
+        Assert.Throws<InvalidOperationException>(() => rooms.SetAccount("stranger", null));
     }
 }
