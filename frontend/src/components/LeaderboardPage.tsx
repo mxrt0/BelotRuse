@@ -3,6 +3,7 @@ import { loadLeaderboard, useAccount } from "../services/account";
 import { leaderboardMinimumGames, winRate } from "../services/stats";
 import type { GameKind, LeaderboardEntry } from "../services/stats";
 import PlayerAvatar from "./PlayerAvatar";
+import SiteFooter from "./ui/SiteFooter";
 
 const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }];
 const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
@@ -82,6 +83,7 @@ export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
                         {entries.map(entry => <Row key={`${entry.rank}-${entry.name}-${entry.played}`} entry={entry} />)}
                     </ol>}
                 </section>
+                <SiteFooter />
             </div>
         </main>
     );

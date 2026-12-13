@@ -8,23 +8,15 @@ import ProfilePage from "./components/ProfilePage";
 import LeaderboardPage from "./components/LeaderboardPage";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
-import { hashRoute } from "./services/invite";
+import PrivacyPolicy from "./components/legal/PrivacyPolicy";
+import TermsOfUse from "./components/legal/TermsOfUse";
+import CookiePolicy from "./components/legal/CookiePolicy";
+import { routeFor } from "./services/routes";
+import type { Route } from "./services/routes";
 import { useSettings } from "./services/settings";
 import { applyTheme } from "./services/theme";
 
-type GameRoute = "dashboard" | "belote" | "poker" | "belote/rules" | "poker/rules" | "profile" | "leaderboard";
-
-function currentRoute(): GameRoute {
-    const route = hashRoute(window.location.hash);
-    if (route === "#/belote") return "belote";
-    if (route === "#/poker") return "poker";
-    // Each game keeps its own rules; the old shared link opens the Belote rules.
-    if (route === "#/belote/rules" || route === "#/rules") return "belote/rules";
-    if (route === "#/poker/rules") return "poker/rules";
-    if (route === "#/profile") return "profile";
-    if (route === "#/leaderboard") return "leaderboard";
-    return "dashboard";
-}
+const currentRoute = () => routeFor(window.location.hash);
 
 export default function App() {
     const { felt, cardBack } = useSettings();
@@ -32,7 +24,7 @@ export default function App() {
         applyTheme(felt, cardBack);
     }, [felt, cardBack]);
 
-    const [route, setRoute] = useState<GameRoute>(() => {
+    const [route, setRoute] = useState<Route>(() => {
         if (!window.location.hash && loadPokerSession()) return "poker";
         if (!window.location.hash && loadSession()) return "belote";
         return currentRoute();
@@ -50,7 +42,7 @@ export default function App() {
         return () => window.removeEventListener("hashchange", onHashChange);
     }, []);
 
-    function navigate(destination: GameRoute) {
+    function navigate(destination: Route) {
         window.location.hash = destination === "dashboard" ? "/" : `/${destination}`;
     }
 
@@ -59,6 +51,10 @@ export default function App() {
     if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
     if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
     if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;
-    if (route === "leaderboard") return <LeaderboardPage onBack={() => window.history.length > 1 ? window.history.back() : navigate("dashboard")} />;
+    const back = () => window.history.length > 1 ? window.history.back() : navigate("dashboard");
+    if (route === "leaderboard") return <LeaderboardPage onBack={back} />;
+    if (route === "privacy") return <PrivacyPolicy onBack={back} />;
+    if (route === "terms") return <TermsOfUse onBack={back} />;
+    if (route === "cookies") return <CookiePolicy onBack={back} />;
     return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} />;
 }

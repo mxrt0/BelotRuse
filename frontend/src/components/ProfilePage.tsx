@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
-import { changePassword, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
+import { changePassword, deleteAccount, downloadMyData, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
+import SiteFooter from "./ui/SiteFooter";
 import { minPasswordLength } from "../services/accountText";
 import { defaultLook } from "../services/appearance";
 import { preparePhoto } from "../services/photo";
@@ -27,7 +28,8 @@ const icons = {
     eye: <><path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2.2" /></>,
     eyeOff: <><path d="M8.2 5.2A7.6 7.6 0 0 1 10 5c4.8 0 7.5 5 7.5 5a12 12 0 0 1-1.9 2.4M5.6 6.6A12.4 12.4 0 0 0 2.5 10s2.7 5 7.5 5a7.4 7.4 0 0 0 3.4-.8" /><path d="m3 3 14 14" /></>,
     back: <path d="M12.5 4.5 7 10l5.5 5.5" />,
-    chart: <path d="M4 16V9m4 7V4m4 12v-5m4 5V7" />
+    chart: <path d="M4 16V9m4 7V4m4 12v-5m4 5V7" />,
+    shield: <><path d="M10 2.5 4 5v4.5c0 3.7 2.6 6.6 6 8 3.4-1.4 6-4.3 6-8V5Z" /><path d="m7.5 10 1.8 1.8 3.4-3.6" /></>
 };
 
 function Icon({ name, className = "size-[18px]" }: { name: keyof typeof icons; className?: string }) {
@@ -251,6 +253,57 @@ function PasswordCard({ notify }: { notify: Notify }) {
     );
 }
 
+const confirmWord = "ИЗТРИЙ";
+
+function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void }) {
+    const [busy, setBusy] = useState(false);
+    const [confirming, setConfirming] = useState(false);
+    const [typed, setTyped] = useState("");
+
+    async function download() {
+        setBusy(true);
+        const ok = await downloadMyData();
+        setBusy(false);
+        if (!ok) notify("error", "Данните не бяха изтеглени. Опитайте отново.");
+    }
+
+    async function remove() {
+        setBusy(true);
+        const error = await deleteAccount();
+        setBusy(false);
+        if (error) { notify("error", error); return; }
+        onDeleted();
+    }
+
+    return (
+        <Card icon="shield" title="Данни и профил" hint="Какво пазим и как, пише в Политиката за поверителност.">
+            <div className="space-y-3">
+                <button type="button" disabled={busy} onClick={() => void download()}
+                    className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-white/10 text-sm font-medium text-[#f6f4eb] transition hover:bg-white/5 disabled:opacity-40">
+                    Изтегли моите данни
+                </button>
+                {!confirming ? <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={`${quiet} w-full text-red-300 hover:text-red-200`}>
+                    Изтрий профила
+                </button> : <div className="rounded-2xl border border-red-400/25 bg-red-500/[0.06] p-4">
+                    <p className="text-sm leading-6 text-red-100">
+                        Профилът, снимката, настройките и статистиката ви ще бъдат изтрити завинаги. В историята на другите играчи игрите остават само с името, с което сте играли.
+                    </p>
+                    <label className="mt-3 block text-xs text-[#c9d4cd]">Напишете <strong className="text-red-200">{confirmWord}</strong>, за да потвърдите
+                        <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" className={`${field} mt-2`} />
+                    </label>
+                    <div className="mt-3 flex gap-2">
+                        <button type="button" disabled={busy} onClick={() => { setConfirming(false); setTyped(""); }} className={`${quiet} flex-1`}>Откажи</button>
+                        <button type="button" disabled={busy || typed.trim().toUpperCase() !== confirmWord} onClick={() => void remove()}
+                            className="min-h-11 flex-1 cursor-pointer rounded-xl bg-red-500/80 px-4 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-default disabled:opacity-40">
+                            {busy ? "Момент…" : "Изтрий завинаги"}
+                        </button>
+                    </div>
+                </div>}
+            </div>
+        </Card>
+    );
+}
+
 export default function ProfilePage({ onBack }: { onBack: () => void }) {
     const account = useAccount();
     const [dialog, setDialog] = useState(false);
@@ -283,12 +336,14 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <StatsCard />
                     <NameCard notify={notify} />
                     <PasswordCard notify={notify} />
+                    <DataCard notify={notify} onDeleted={onBack} />
                     <button type="button" onClick={() => { void signOut(); onBack(); }}
                         className="mt-2 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-red-400/25 bg-red-500/[0.07] text-sm font-semibold text-red-300 transition hover:border-red-400/40 hover:bg-red-500/[0.14] hover:text-red-200">
                         <Icon name="logout" />
                         Изход
                     </button>
                 </div>}
+                <SiteFooter />
             </div>
             {toast}
         </main>

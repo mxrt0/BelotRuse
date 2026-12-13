@@ -71,6 +71,9 @@ export default function AccountDialog({ initialMode = "signIn", onClose }: { ini
                     {mode === "signUp" && <label className="block text-sm text-[#b5c2b9]">Име в играта
                         <input maxLength={24} autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} className={input} />
                     </label>}
+                    {mode === "signUp" && <p className="text-xs leading-5 text-[#b5c2b9]">
+                        Създавайки профил, приемате <a href="#/terms" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Условията за ползване</a> и <a href="#/privacy" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Политиката за поверителност</a>.
+                    </p>}
                     {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}
                     <button type="submit" disabled={busy}
                         className="min-h-11 w-full cursor-pointer rounded-xl bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-wait disabled:opacity-60">

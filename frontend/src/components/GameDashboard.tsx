@@ -1,6 +1,7 @@
 import { useAccount } from "../services/account";
 import AccountButton from "./AccountButton";
 import PlayingCard from "./PlayingCard";
+import SiteFooter from "./ui/SiteFooter";
 
 const displayHand = [
     { suit: "Clubs", rank: "Jack" },
@@ -97,6 +98,7 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                         </button>
                     </div>
                 </section>
+                <SiteFooter />
             </div>
         </main>
     );

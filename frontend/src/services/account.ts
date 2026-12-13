@@ -196,6 +196,37 @@ export async function changePassword(current: string, next: string): Promise<str
     return authErrorText(error);
 }
 
+/** Downloads everything the server keeps about the signed-in player as a JSON file. Returns false on failure. */
+export async function downloadMyData(): Promise<boolean> {
+    if (!accessToken) return false;
+    try {
+        const response = await fetch(`${apiBase}/api/profile/export`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!response.ok) return false;
+        const url = URL.createObjectURL(await response.blob());
+        const link = Object.assign(document.createElement("a"), { href: url, download: "belotruse-data.json" });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Deletes the account for good, then signs out on this device. Returns an error message, or null on success. */
+export async function deleteAccount(): Promise<string | null> {
+    if (!accessToken) return "Влезте в профила си.";
+    try {
+        const response = await fetch(`${apiBase}/api/profile`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!response.ok) return "Профилът не беше изтрит. Опитайте отново.";
+    } catch {
+        return "Няма връзка със сървъра.";
+    }
+    clearTimeout(saveTimer);
+    // The account no longer exists, so only this device's session is left to clear.
+    await client?.auth.signOut({ scope: "local" });
+    return null;
+}
+
 /** The signed-in player's totals and recent games, or null if they could not be loaded. */
 export async function loadStats(): Promise<PlayerStats | null> {
     if (!accessToken) return null;
