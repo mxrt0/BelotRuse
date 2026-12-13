@@ -2,6 +2,7 @@ import type { RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { isSuitContract } from "../services/callouts";
 import { gameNames } from "../services/localization";
+import { teamLabels } from "../services/teams";
 
 const symbols: Record<string, string> = {
     NoTrump: "БК", AllTrump: "ВК"
@@ -13,6 +14,7 @@ export default function MatchScorePanel({ state, beforeDealResult }: {
 }) {
     const bid = state.bidding;
     const us = state.yourSeat === "North" || state.yourSeat === "South";
+    const [ours, theirs] = teamLabels(state.isSpectator);
     const score = state.matchScore;
     const deal = beforeDealResult ? state.lastDealScore : null;
     const northSouth = (score?.northSouthScore ?? 0) - (deal?.northSouthDelta ?? 0) -
@@ -30,8 +32,8 @@ export default function MatchScorePanel({ state, beforeDealResult }: {
     return (
         <section aria-label="Резултат и договор" className="overflow-hidden rounded-md border border-[#a2b8b0]/70 bg-[#17313d]/95 text-[#f0f4ee] shadow-lg backdrop-blur-sm">
             <dl className="grid grid-cols-2 py-1.5 text-center text-xs font-semibold sm:py-2 sm:text-sm">
-                <div><dt className="uppercase text-[#c4d3d8]">Ние</dt><dd className="text-xl tabular-nums sm:text-2xl">{us ? northSouth : westEast}</dd></div>
-                <div><dt className="uppercase text-[#c4d3d8]">Вие</dt><dd className="text-xl tabular-nums sm:text-2xl">{us ? westEast : northSouth}</dd></div>
+                <div><dt className="uppercase text-[#c4d3d8]">{ours}</dt><dd className="text-xl tabular-nums sm:text-2xl">{us ? northSouth : westEast}</dd></div>
+                <div><dt className="uppercase text-[#c4d3d8]">{theirs}</dt><dd className="text-xl tabular-nums sm:text-2xl">{us ? westEast : northSouth}</dd></div>
             </dl>
             {contract ? <>
                 <div className="flex items-center justify-between gap-2 bg-[#e5be78] px-2 py-1 text-[#17241d]" title={`${multiplier > 1 ? `${multiplier}× ` : ""}${gameNames[contract]} · ${name(owner)}`}>

@@ -107,9 +107,12 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                 const saved = credentials.current;
                 if (saved) {
                     try {
-                        const restored = await hub.invoke<PokerSession>("RejoinRoom", saved.code, saved.token);
-                        accept(restored.snapshot);
-                        showPhotoOnSeat(hub);
+                        if (saved.spectator) accept(await hub.invoke<PokerSnapshot>("Spectate", saved.code));
+                        else {
+                            const restored = await hub.invoke<PokerSession>("RejoinRoom", saved.code, saved.token);
+                            accept(restored.snapshot);
+                            showPhotoOnSeat(hub);
+                        }
                     } catch (failure) {
                         if (/Poker room not found|Invalid poker session/.test(errorMessage(failure))) {
                             credentials.current = null;
@@ -174,6 +177,17 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
             }
         });
     }
+    async function watch(listedCode?: string) {
+        const target = (listedCode ?? code).trim().toUpperCase();
+        if (!target) { setError("Въведете код на стаята."); return; }
+        await run(async () => {
+            const snapshot = await connection.current!.invoke<PokerSnapshot>("Spectate", target);
+            credentials.current = { code: snapshot.code, token: "", spectator: true };
+            savePokerSession(credentials.current);
+            version.current = snapshot.version;
+            setState(snapshot);
+        });
+    }
     const getConnection = useCallback(() => connection.current, []);
     const publicRooms = usePublicRooms(getConnection, !state && !restoring && connected);
     const you = state?.players.find(player => player.seat === state.yourSeat);
@@ -206,11 +220,16 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                         <button type="button" disabled={disabled} onClick={() => void enter("CreateRoom")} className={`${button} mt-4 w-full`}>Създай стая</button>
                         <NewRoomVisibility isPublic={createPublic} name={createName} onToggle={setCreatePublic} onName={setCreateName} />
                         <div className="my-6 h-px bg-[#29463b]" />
-                        <PublicRooms rooms={publicRooms} hasName={!!name.trim()} busy={disabled} onJoin={listed => void enter("JoinRoom", listed)} />
+                        <PublicRooms rooms={publicRooms} hasName={!!name.trim()} busy={disabled} onJoin={listed => void enter("JoinRoom", listed)}
+                            onWatch={listed => void watch(listed)} />
                         <div className="my-6 h-px bg-[#29463b]" />
                         <label className="block text-sm">Код на стаята<input maxLength={6} value={code} onChange={event => setCode(event.target.value.toUpperCase())} className={`${input} font-mono uppercase tracking-widest`} /></label>
-                        <button type="button" disabled={disabled || code.length !== 6} onClick={() => void enter("JoinRoom")}
-                            className={`${button} mt-4 w-full border border-[#466052] bg-[#233b2e] text-[#f6f4eb] hover:bg-[#31503d]`}>Влез в стаята</button>
+                        <div className="mt-4 flex gap-2">
+                            <button type="button" disabled={disabled || code.length !== 6} onClick={() => void enter("JoinRoom")}
+                                className={`${button} flex-1 border border-[#466052] bg-[#233b2e] text-[#f6f4eb] hover:bg-[#31503d]`}>Влез в стаята</button>
+                            <button type="button" disabled={disabled || code.length !== 6} onClick={() => void watch()} title="Гледай играта, без да заемаш място"
+                                className="min-h-11 cursor-pointer rounded-lg border border-[#466052] px-4 py-2.5 font-semibold text-[#d6e0d9] transition hover:border-[#e5be78]/60 hover:text-white disabled:cursor-default disabled:opacity-40">Гледай</button>
+                        </div>
                         <a href="#/poker/rules" className="mt-8 block text-center text-sm text-[#b5c2b9] underline decoration-[#466052] underline-offset-4 transition hover:text-[#e5be78] hover:decoration-[#e5be78]">
                             Не си сигурен в правилата? Научи ги тук
                         </a>
@@ -220,6 +239,13 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                         <div className="flex items-center gap-2">
                             <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="cursor-pointer font-mono text-sm tracking-widest text-[#b5c2b9]">{state.code}</button>
                             {!!copied && <span key={copied} role="status" className="copy-feedback text-xs text-[#e5be78]">Копирано ✓</span>}
+                            {state.isSpectator && <span className="rounded-full bg-[#e5be78]/15 px-2 py-0.5 text-xs font-semibold text-[#f5d99c]">Зрител</span>}
+                            {!!state.spectatorCount && <span title={`Зрители: ${state.spectatorCount}`} aria-label={`Зрители: ${state.spectatorCount}`}
+                                className="flex items-center gap-1 text-xs tabular-nums text-[#b5c2b9]">
+                                <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2.2" />
+                                </svg>{state.spectatorCount}
+                            </span>}
                             {host && state.phase !== "Lobby" && <button type="button" disabled={disabled}
                                 onClick={() => void run(async () => { await connection.current!.invoke("SetListing", !state.isPublic, state.roomName); })}
                                 aria-label={state.isPublic ? "Публична стая. Направи я частна" : "Частна стая. Направи я публична"}
@@ -230,7 +256,8 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                         </div>
                         <div className="flex items-center gap-1">
                         <SettingsMenu game="poker" />
-                        <button type="button" disabled={disabled} aria-label="Напусни стаята" title="Напусни стаята"
+                        <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
+                            title={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
                             onClick={() => void run(async () => {
                                 await connection.current!.invoke("LeaveRoom");
                                 credentials.current = null;
@@ -302,7 +329,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                             {host ? <button type="button" disabled={disabled || state.players.length < 2 || state.players.some(player => !player.connected) ||
                                 Number(settings.chips) !== state.startingChips || Number(settings.blind) !== state.smallBlind}
                                 onClick={() => void run(async () => { await connection.current!.invoke("StartGame"); })} className={`${button} mt-3 w-full`}>Започни играта</button>
-                                : <p className="mt-5 text-center text-sm text-[#b5c2b9]">Изчакваме домакина</p>}
+                                : <p className="mt-5 text-center text-sm text-[#b5c2b9]">{state.isSpectator ? "Гледате като зрител. Масата ще се покаже, щом играта започне." : "Изчакваме домакина"}</p>}
                             <RoomListing isPublic={state.isPublic} roomName={state.roomName} isHost={!!host} busy={disabled}
                                 hostName={state.players.find(player => player.isHost)?.name ?? ""}
                                 onChange={(isPublic, roomName) => void run(async () => { await connection.current!.invoke("SetListing", isPublic, roomName); })} />

@@ -21,6 +21,7 @@ public sealed record RoomSnapshot(
     public int TurnSeconds { get; init; }
     public bool IsPublic { get; init; }
     public string? RoomName { get; init; }
+    public int SpectatorCount { get; init; }
 }
 
 internal sealed record RoomListing(bool IsPublic, string? Name, DateTimeOffset CreatedAt);

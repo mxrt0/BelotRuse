@@ -55,6 +55,9 @@ public sealed class RoomManager
     private readonly IMatchRecorder _matches;
     // Rooms whose current match has had a bot at any point; those results never count in the stats.
     private readonly HashSet<string> _botMatches = [];
+    // Spectators watch a room without a seat (connection → room code). They never receive a hand.
+    private readonly Dictionary<string, string> _spectators = [];
+    public const int MaxSpectators = 8;
 
     public RoomManager(
         DealService dealService,
@@ -1402,148 +1405,189 @@ public sealed class RoomManager
         }
     }
 
+    /// <summary>Starts watching a room, in the lobby or mid-game. Spectators can't act and never see a hand.</summary>
+    public RoomSyncSnapshot Spectate(string connectionId, string code)
+    {
+        code = NormalizeCode(code);
+        lock (_lock)
+        {
+            EnsureNotInRoom(connectionId);
+            if (!_rooms.ContainsKey(code))
+                throw new InvalidOperationException("Room not found.");
+            if (_spectators.Values.Count(watched => watched == code) >= MaxSpectators)
+                throw new InvalidOperationException("This room has too many spectators.");
+            _spectators.Add(connectionId, code);
+            IncrementVersion(code);
+            return SyncInternal(code, null);
+        }
+    }
+
+    /// <summary>Stops watching. Returns the room's code if the caller was a spectator and the room still exists.</summary>
+    public string? StopSpectating(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_spectators.Remove(connectionId, out var code) || !_rooms.ContainsKey(code)) return null;
+            IncrementVersion(code);
+            return code;
+        }
+    }
+
     public RoomSyncSnapshot SyncRoom(string connectionId)
     {
         lock (_lock)
         {
+            if (_spectators.TryGetValue(connectionId, out var watched))
+            {
+                if (_rooms.ContainsKey(watched)) return SyncInternal(watched, null);
+                _spectators.Remove(connectionId);
+                throw new InvalidOperationException("Room not found.");
+            }
+
             if (!_connectionRooms.TryGetValue(connectionId, out var code))
             {
                 throw new InvalidOperationException(
                     "You are not in a room.");
             }
 
-            var lobby = GetSnapshotInternal(code);
+            return SyncInternal(code, _rooms[code].Single(p => p.ConnectionId == connectionId));
+        }
+    }
 
-            var player = _rooms[code].Single(
-                p => p.ConnectionId == connectionId);
+    // A null player is a spectator: they get South's view of the table, minus South's hand and actions.
+    private RoomSyncSnapshot SyncInternal(string code, RoomPlayer? player)
+    {
+        var lobby = GetSnapshotInternal(code);
+        var spectator = player is null;
+        var seat = player?.Seat ?? PlayerSeat.South;
 
-            if (!_games.TryGetValue(code, out var state))
-            {
-
-                return new RoomSyncSnapshot(
-                    Version: _roomVersions[code],
-                    YourSeat: player.Seat.ToString(),
-                    Room: lobby,
-                    Game: null,
-                    Bidding: null,
-                    CurrentTrick: null,
-                    CompletedTricks: [],
-                    Announcements: [],
-                    MatchScore: null,
-                    LastDealScore: null,
-                    LegalActions: null);
-            }
-
-            var seat = player.Seat;
-
-            var legalCards = _trickService.GetLegalCards(state, seat);
-            var playableCards = legalCards
-                .Select(card => new CardDto(
-                    card.Suit.ToString(),
-                    card.Rank.ToString()))
-                .ToArray();
-
-            var availableBids = _biddingService
-                .GetAvailableBids(state, seat);
-
-            var availableAnnouncements = _announcementService
-                .GetAvailableAnnouncements(state, seat)
-                .Select(item => new AvailableAnnouncementDto(
-                    Kind: item.Kind.ToString(),
-                    Suit: item.Suit?.ToString(),
-                    StartingRank: item.StartingRank?.ToString(),
-                    Rank: item.Rank?.ToString(),
-                    Points: item.Points,
-                    Cards: item.Cards
-                        .Select(card => new CardDto(
-                            card.Suit.ToString(),
-                            card.Rank.ToString()))
-                        .ToArray()))
-                .ToArray();
-
-            var legalActions = new LegalActionsSnapshot(
-                PlayableCards: playableCards,
-                AvailableBidActions: availableBids.Actions,
-                AvailableContracts: availableBids.Contracts,
-                AvailableAnnouncements: availableAnnouncements,
-                CanDropRemaining: _rooms[code].All(p => p.IsConnected) &&
-                    _dropCardsService.CanDrop(state, player.Seat))
-            {
-                BeloteCards = legalCards.Where(card => _announcementService.CanDeclareBelote(state, seat, card))
-                    .Select(card => new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray()
-            };
-
-            var privateGame = CreateGameSnapshot(
-                code,
-                state,
-                player.Seat);
-
-            var bidding = CreateBiddingSnapshot(
-                code,
-                state);
-
-            TrickSnapshot? currentTrick = null;
-
-            if (state.CurrentTrick is { } trick)
-            {
-                currentTrick = CreateTrickSnapshot(trick.Plays);
-            }
-
-            var winners = _trickWinners[code];
-
-            var completedTricks = state.CompletedTricks
-                .Select((trick, index) =>
-                    CreateTrickSnapshot(
-                        trick.Plays,
-                        winners[index]))
-                .ToArray();
-
-            var announcements = state.AnnouncementClaims
-                .Select(claim => new AnnouncementUpdate(
-                    RoomCode: code,
-                    Seat: claim.Seat.ToString(),
-                    Kind: claim.Kind.ToString(),
-                    Cards: claim.Cards
-                        .Select(card => new CardDto(
-                            card.Suit.ToString(),
-                            card.Rank.ToString()))
-                        .ToArray(),
-                    Points: claim.Points))
-                .ToArray();
-
-            var matchScore = CreateMatchScoreSnapshot(
-                _scoreboards[code]);
-
-            _lastDealScores.TryGetValue(
-                code,
-                out var lastDeal);
-
-            if (state.CompletedTricks.Count != winners.Count)
-            {
-                throw new InvalidOperationException(
-                    "Completed trick history is inconsistent.");
-            }
+        if (!_games.TryGetValue(code, out var state))
+        {
 
             return new RoomSyncSnapshot(
                 Version: _roomVersions[code],
-                YourSeat: player.Seat.ToString(),
+                YourSeat: seat.ToString(),
                 Room: lobby,
-                Game: privateGame,
-                Bidding: bidding,
-                CurrentTrick: currentTrick,
-                CompletedTricks: completedTricks,
-                Announcements: announcements,
-                MatchScore: matchScore,
-                LastDealScore: lastDeal.Score,
-                LegalActions: legalActions)
-            {
-                DealAnnouncements = lastDeal.Announcements ?? [],
-                DealHistory = _dealHistory.TryGetValue(code, out var history) ? history.ToArray() : [],
-                DropReveal = state.Phase == GamePhase.Scoring &&
-                    _dropReveals.TryGetValue(code, out var reveal) && privateGame.ServerTimeUtc < reveal.EndsAtUtc
-                    ? reveal : null
-            };
+                Game: null,
+                Bidding: null,
+                CurrentTrick: null,
+                CompletedTricks: [],
+                Announcements: [],
+                MatchScore: null,
+                LastDealScore: null,
+                LegalActions: null)
+            { IsSpectator = spectator };
         }
+
+        var legalCards = _trickService.GetLegalCards(state, seat);
+        var playableCards = legalCards
+            .Select(card => new CardDto(
+                card.Suit.ToString(),
+                card.Rank.ToString()))
+            .ToArray();
+
+        var availableBids = _biddingService
+            .GetAvailableBids(state, seat);
+
+        var availableAnnouncements = _announcementService
+            .GetAvailableAnnouncements(state, seat)
+            .Select(item => new AvailableAnnouncementDto(
+                Kind: item.Kind.ToString(),
+                Suit: item.Suit?.ToString(),
+                StartingRank: item.StartingRank?.ToString(),
+                Rank: item.Rank?.ToString(),
+                Points: item.Points,
+                Cards: item.Cards
+                    .Select(card => new CardDto(
+                        card.Suit.ToString(),
+                        card.Rank.ToString()))
+                    .ToArray()))
+            .ToArray();
+
+        var legalActions = new LegalActionsSnapshot(
+            PlayableCards: playableCards,
+            AvailableBidActions: availableBids.Actions,
+            AvailableContracts: availableBids.Contracts,
+            AvailableAnnouncements: availableAnnouncements,
+            CanDropRemaining: _rooms[code].All(p => p.IsConnected) &&
+                _dropCardsService.CanDrop(state, seat))
+        {
+            BeloteCards = legalCards.Where(card => _announcementService.CanDeclareBelote(state, seat, card))
+                .Select(card => new CardDto(card.Suit.ToString(), card.Rank.ToString())).ToArray()
+        };
+
+        var privateGame = CreateGameSnapshot(
+            code,
+            state,
+            seat);
+        if (spectator) privateGame = privateGame with { YourHand = [] };
+
+        var bidding = CreateBiddingSnapshot(
+            code,
+            state);
+
+        TrickSnapshot? currentTrick = null;
+
+        if (state.CurrentTrick is { } trick)
+        {
+            currentTrick = CreateTrickSnapshot(trick.Plays);
+        }
+
+        var winners = _trickWinners[code];
+
+        var completedTricks = state.CompletedTricks
+            .Select((trick, index) =>
+                CreateTrickSnapshot(
+                    trick.Plays,
+                    winners[index]))
+            .ToArray();
+
+        var announcements = state.AnnouncementClaims
+            .Select(claim => new AnnouncementUpdate(
+                RoomCode: code,
+                Seat: claim.Seat.ToString(),
+                Kind: claim.Kind.ToString(),
+                Cards: claim.Cards
+                    .Select(card => new CardDto(
+                        card.Suit.ToString(),
+                        card.Rank.ToString()))
+                    .ToArray(),
+                Points: claim.Points))
+            .ToArray();
+
+        var matchScore = CreateMatchScoreSnapshot(
+            _scoreboards[code]);
+
+        _lastDealScores.TryGetValue(
+            code,
+            out var lastDeal);
+
+        if (state.CompletedTricks.Count != winners.Count)
+        {
+            throw new InvalidOperationException(
+                "Completed trick history is inconsistent.");
+        }
+
+        return new RoomSyncSnapshot(
+            Version: _roomVersions[code],
+            YourSeat: seat.ToString(),
+            Room: lobby,
+            Game: privateGame,
+            Bidding: bidding,
+            CurrentTrick: currentTrick,
+            CompletedTricks: completedTricks,
+            Announcements: announcements,
+            MatchScore: matchScore,
+            LastDealScore: lastDeal.Score,
+            LegalActions: spectator ? null : legalActions)
+        {
+            IsSpectator = spectator,
+            DealAnnouncements = lastDeal.Announcements ?? [],
+            DealHistory = _dealHistory.TryGetValue(code, out var history) ? history.ToArray() : [],
+            DropReveal = state.Phase == GamePhase.Scoring &&
+                _dropReveals.TryGetValue(code, out var reveal) && privateGame.ServerTimeUtc < reveal.EndsAtUtc
+                ? reveal : null
+        };
     }
 
     private static DealAnnouncement CreateDealAnnouncement(
@@ -1682,7 +1726,8 @@ public sealed class RoomManager
         {
             TurnSeconds = TurnSecondsFor(code),
             IsPublic = _listings.TryGetValue(code, out var listing) && listing.IsPublic,
-            RoomName = listing?.Name
+            RoomName = listing?.Name,
+            SpectatorCount = _spectators.Values.Count(watched => watched == code)
         };
     }
 
@@ -1737,6 +1782,9 @@ public sealed class RoomManager
             throw new InvalidOperationException(
                 "You are already in a room.");
         }
+        // Taking a seat ends any watching; a closed room leaves only a stale entry behind.
+        if (_spectators.Remove(connectionId, out var watched) && _rooms.ContainsKey(watched))
+            IncrementVersion(watched);
     }
 
     private static string ValidateName(string? displayName)

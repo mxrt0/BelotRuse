@@ -27,6 +27,9 @@ public sealed record PokerSnapshot(long Version, string Code, int YourSeat, stri
     public bool IsPublic { get; init; }
     public string? RoomName { get; init; }
     public string Variant { get; init; } = nameof(PokerVariant.Holdem);
+    // Spectators get YourSeat -1, so only showdown cards are ever shown to them.
+    public bool IsSpectator { get; init; }
+    public int SpectatorCount { get; init; }
 }
 public sealed record PokerSession(string Token, PokerSnapshot Snapshot);
 
@@ -69,6 +72,8 @@ internal sealed class PokerRoom(string code)
     public DateTimeOffset CreatedAt { get; init; }
     // Finishing place per seat, filled in as players are knocked out; 1 is the winner.
     public Dictionary<int, int> Places { get; } = [];
+    // Viewers without a seat, by connection. Their seat is -1, which matches no player.
+    public Dictionary<string, PokerMember> Spectators { get; } = [];
 }
 
 public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle, IMatchRecorder? matches = null)
@@ -76,6 +81,9 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private readonly Lock _lock = new();
     private readonly Dictionary<string, PokerRoom> _rooms = [];
     private readonly Dictionary<string, PokerRoom> _connections = [];
+    private readonly Dictionary<string, PokerRoom> _watching = [];
+    public const int MaxSpectators = 8;
+    private const int SpectatorSeat = -1;
     private static readonly string[] Ranks = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
     private static readonly string[] Suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
     private static readonly string[] BotNames = ["Bot Ace", "Bot King", "Bot Queen", "Bot Jack", "Bot Ten", "Bot Nine"];
@@ -151,10 +159,46 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         }
     }
 
+    /// <summary>Watches a room without a seat, in the lobby or mid-game.</summary>
+    public PokerSnapshot Spectate(string connection, string code)
+    {
+        lock (_lock)
+        {
+            EnsureUnseated(connection);
+            if (!_rooms.TryGetValue(code?.Trim().ToUpperInvariant() ?? "", out var room))
+                throw new InvalidOperationException("Poker room not found.");
+            if (room.Spectators.Count >= MaxSpectators) throw new InvalidOperationException("This room has too many spectators.");
+            var viewer = new PokerMember(SpectatorSeat, "", connection);
+            room.Spectators.Add(connection, viewer);
+            _watching.Add(connection, room);
+            room.Version++;
+            return Snapshot(room, viewer);
+        }
+    }
+
+    /// <summary>Stops watching. Returns the room's code if the caller was a spectator and the room still exists.</summary>
+    public string? StopSpectating(string connection)
+    {
+        lock (_lock)
+        {
+            if (!_watching.Remove(connection, out var room)) return null;
+            room.Spectators.Remove(connection);
+            if (!_rooms.ContainsKey(room.Code)) return null;
+            room.Version++;
+            return room.Code;
+        }
+    }
+
     public PokerSnapshot Sync(string connection)
     {
         lock (_lock)
         {
+            if (_watching.TryGetValue(connection, out var watched))
+            {
+                if (_rooms.ContainsKey(watched.Code)) return Snapshot(watched, watched.Spectators[connection]);
+                _watching.Remove(connection);
+                throw new InvalidOperationException("Poker room not found.");
+            }
             var room = Room(connection);
             return Snapshot(room, Member(room, connection));
         }
@@ -426,7 +470,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     {
         lock (_lock)
             return _rooms.TryGetValue(code, out var room)
-                ? room.Members.Where(member => !member.IsBot && member.Connected).Select(member => (member.ConnectionId, Snapshot(room, member))).ToArray()
+                ? room.Members.Where(member => !member.IsBot && member.Connected).Concat(room.Spectators.Values)
+                    .Select(member => (member.ConnectionId, Snapshot(room, member))).ToArray()
                 : [];
     }
 
@@ -506,6 +551,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private void EnsureUnseated(string connection)
     {
         if (_connections.ContainsKey(connection)) throw new InvalidOperationException("You are already in a poker room.");
+        // Taking a seat ends any watching.
+        if (_watching.Remove(connection, out var watched)) watched.Spectators.Remove(connection);
     }
     private static string ValidateName(string name)
     {
@@ -547,6 +594,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             IsPublic = room.IsPublic,
             Variant = room.Variant.ToString(),
             RoomName = room.Name,
+            IsSpectator = viewer.Seat == SpectatorSeat,
+            SpectatorCount = room.Spectators.Count,
             NextSmallBlind = Math.Min((game?.SmallBlind ?? room.SmallBlind) * 2, BlindCap(room)),
             NextBlindUtc = game is not null && game.Phase != "Complete" && game.SmallBlind < BlindCap(room) &&
                 room.HeadsUpSince is { } headsUp

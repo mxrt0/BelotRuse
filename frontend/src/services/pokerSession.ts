@@ -1,6 +1,8 @@
 export interface PokerCredentials {
     code: string;
     token: string;
+    /** Spectators have no seat to reclaim; they watch the room again after a reload. */
+    spectator?: boolean;
 }
 
 let current: PokerCredentials | null = null;
@@ -13,8 +15,10 @@ export function loadPokerSession(): PokerCredentials | null {
         const parsed: unknown = JSON.parse(value);
         if (typeof parsed !== "object" || parsed === null ||
             !("code" in parsed) || typeof parsed.code !== "string" || !parsed.code ||
-            !("token" in parsed) || typeof parsed.token !== "string" || !parsed.token) return null;
-        current = { code: parsed.code, token: parsed.token };
+            !("token" in parsed) || typeof parsed.token !== "string") return null;
+        const spectator = "spectator" in parsed && parsed.spectator === true;
+        if (!spectator && !parsed.token) return null;
+        current = { code: parsed.code, token: parsed.token, ...(spectator ? { spectator } : {}) };
         return current;
     } catch { return current; }
 }

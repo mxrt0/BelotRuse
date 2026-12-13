@@ -23,6 +23,7 @@ export interface RoomSnapshot {
     turnSeconds: number;
     isPublic: boolean;
     roomName: string | null;
+    spectatorCount?: number;
 }
 
 export interface RoomSession {
@@ -162,6 +163,8 @@ export interface RoomSyncSnapshot {
     matchScore: MatchScoreSnapshot | null;
     lastDealScore: DealScore | null;
     legalActions: LegalActionsSnapshot | null;
+    /** Spectators see the table from South's side, with no hand and no actions. */
+    isSpectator?: boolean;
 }
 
 export interface RoomChanged {

@@ -1,6 +1,8 @@
 export interface SavedSession {
     roomCode: string;
     reconnectToken: string;
+    /** Spectators have no seat to reclaim; they watch the room again after a reload. */
+    spectator?: boolean;
 }
 
 const STORAGE_KEY = "belotruse_session";
@@ -40,15 +42,17 @@ export function loadSession(): SavedSession | null {
             !("reconnectToken" in parsed) ||
             typeof parsed.roomCode !== "string" ||
             typeof parsed.reconnectToken !== "string" ||
-            !parsed.roomCode.trim() ||
-            !parsed.reconnectToken.trim()
+            !parsed.roomCode.trim()
         ) {
             return null;
         }
+        const spectator = "spectator" in parsed && parsed.spectator === true;
+        if (!spectator && !parsed.reconnectToken.trim()) return null;
 
-        const session = {
+        const session: SavedSession = {
             roomCode: parsed.roomCode,
-            reconnectToken: parsed.reconnectToken
+            reconnectToken: parsed.reconnectToken,
+            ...(spectator ? { spectator } : {})
         };
         saveSession(session);
         return session;

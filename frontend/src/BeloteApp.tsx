@@ -57,6 +57,16 @@ function getErrorMessage(error: unknown): string {
     return localizedError(error);
 }
 
+function WatcherCount({ count }: { count: number }) {
+    return <span title={`Зрители: ${count}`} aria-label={`Зрители: ${count}`}
+        className="flex items-center gap-1 text-xs tabular-nums text-muted">
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5Z" /><circle cx="10" cy="10" r="2.2" />
+        </svg>
+        {count}
+    </span>;
+}
+
 function BeloteApp({ onHome }: { onHome: () => void }) {
     const connectionRef = useRef<HubConnection | null>(null);
     const roomCodeRef = useRef<string | null>(null);
@@ -307,8 +317,9 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
             versionRef.current = -1;
 
             try {
-                const snapshot =
-                    await connection.invoke<RoomSyncSnapshot>(
+                const snapshot = saved.spectator
+                    ? await connection.invoke<RoomSyncSnapshot>("Spectate", saved.roomCode)
+                    : await connection.invoke<RoomSyncSnapshot>(
                         "RejoinRoom",
                         saved.roomCode,
                         saved.reconnectToken
@@ -316,7 +327,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
 
                 if (!disposed) {
                     applySnapshot(snapshot);
-                    showPhotoOnSeat(connection);
+                    if (!saved.spectator) showPhotoOnSeat(connection);
                 }
                 return true;
             } catch (err) {
@@ -526,6 +537,29 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         }
     };
 
+    const spectate = async (listedCode?: string) => {
+        const code = (listedCode ?? roomCodeInput).trim().toUpperCase();
+        if (!code) {
+            setError("Въведете код на стаята.");
+            return;
+        }
+        setBusy(true);
+        setError(null);
+        try {
+            roomCodeRef.current = code;
+            versionRef.current = -1;
+            const snapshot = await invoke<RoomSyncSnapshot>("Spectate", code);
+            saveSession({ roomCode: snapshot.room.code, reconnectToken: "", spectator: true });
+            roomCodeRef.current = snapshot.room.code;
+            applySnapshot(snapshot);
+        } catch (err) {
+            roomCodeRef.current = null;
+            setError(getErrorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
     const lobbyAction = async (method: "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetListing", ...args: unknown[]) => {
         if (busy || status !== "connected") return;
         setBusy(true);
@@ -678,15 +712,12 @@ const dropRemaining = async (): Promise<void> => {
     const room = roomState?.room;
     const getConnection = useCallback(() => connectionRef.current, []);
     const publicRooms = usePublicRooms(getConnection, !room && status === "connected");
-    const me = room?.players.find(player => player.seat === roomState?.yourSeat);
+    const spectating = !!roomState?.isSpectator;
+    const me = spectating ? undefined : room?.players.find(player => player.seat === roomState?.yourSeat);
     const game = roomState?.game;
     // Identify the host by the seat in the server snapshot.
-    const isLobbyHost =
-    room?.players.some(
-        player =>
-            player.isHost &&
-            player.seat === roomState?.yourSeat
-    ) ?? false;
+    const isLobbyHost = me?.isHost ?? false;
+    const watchers = room?.spectatorCount ?? 0;
 
     const canStart =
         room !== undefined &&
@@ -777,7 +808,7 @@ return (
 
                         <div className="my-7 h-px bg-felt-700" />
                         <PublicRooms rooms={publicRooms} hasName={!!displayName.trim()} busy={busy || status !== "connected"}
-                            onJoin={code => void joinRoom(code)} />
+                            onJoin={code => void joinRoom(code)} onWatch={code => void spectate(code)} />
 
                         <div className="my-7 flex items-center gap-4">
                             <div className="h-px flex-1 bg-felt-700" />
@@ -807,14 +838,21 @@ return (
                             className="mb-5 w-full rounded-lg border border-felt-700 bg-felt-900 px-4 py-3 font-mono tracking-[0.2em] text-slate-100 uppercase outline-none transition placeholder:text-slate-500 focus:border-gold-500"
                         />
 
-                        <button
-                            type="button"
-                            disabled={busy || status !== "connected"}
-                            onClick={() => void joinRoom()}
-                            className="w-full cursor-pointer rounded-lg border border-felt-700 bg-[#2a3d32] px-5 py-3.5 font-semibold text-slate-100 transition hover:bg-[#3b5444] disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            Влез в стаята
-                        </button>
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                disabled={busy || status !== "connected"}
+                                onClick={() => void joinRoom()}
+                                className="flex-1 cursor-pointer rounded-lg border border-felt-700 bg-[#2a3d32] px-5 py-3.5 font-semibold text-slate-100 transition hover:bg-[#3b5444] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                Влез в стаята
+                            </button>
+                            <button type="button" disabled={busy || status !== "connected"} onClick={() => void spectate()}
+                                title="Гледай играта, без да заемаш място"
+                                className="cursor-pointer rounded-lg border border-felt-700 px-5 py-3.5 font-semibold text-slate-200 transition hover:border-gold-500/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
+                                Гледай
+                            </button>
+                        </div>
                     </div>
                     <a href="#/belote/rules" className="mt-6 text-sm text-muted underline decoration-felt-700 underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
                         Не си сигурен в правилата? Научи ги тук
@@ -833,6 +871,8 @@ return (
                                     {room.code}
                                 </button>
                                 {copyFeedback.code === room.code && <span key={copyFeedback.count} role="status" className="copy-feedback text-xs text-[#f5d99c]">Копирано ✓</span>}
+                                {spectating && <span className="rounded-full bg-[#e5be78]/15 px-2 py-0.5 text-xs font-semibold text-[#f5d99c]">Зрител</span>}
+                                {watchers > 0 && <WatcherCount count={watchers} />}
                                 {isLobbyHost && <button type="button" disabled={busy || status !== "connected"}
                                     onClick={() => void lobbyAction("SetListing", !room.isPublic, room.roomName)}
                                     aria-label={room.isPublic ? "Публична стая. Направи я частна" : "Частна стая. Направи я публична"}
@@ -875,11 +915,11 @@ return (
                                 disabled={
                                     busy || status !== "connected"
                                 }
-                                aria-label={game ? "Напусни играта (бот ще заеме мястото ви)" : "Напусни стаята"}
-                                title={game ? "Напусни играта (бот ще заеме мястото ви)" : "Напусни стаята"}
+                                aria-label={spectating ? "Спри да гледаш" : game ? "Напусни играта (бот ще заеме мястото ви)" : "Напусни стаята"}
+                                title={spectating ? "Спри да гледаш" : game ? "Напусни играта (бот ще заеме мястото ви)" : "Напусни стаята"}
                                 className={`cursor-pointer rounded-lg text-red-300 transition hover:bg-red-950/80 disabled:cursor-not-allowed disabled:opacity-50 ${game ? "flex size-9 items-center justify-center" : "flex-1 border border-red-900/50 bg-red-950/40 px-5 py-3 text-sm font-semibold sm:flex-none"}`}
                             >
-                                {game ? <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg> : "Напусни стаята"}
+                                {game ? <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg> : spectating ? "Спри да гледаш" : "Напусни стаята"}
                             </button>
 
 
@@ -914,13 +954,20 @@ return (
                 Стая
             </h2>
 
-            <span className="rounded-full bg-felt-700 px-3 py-1 text-xs text-muted">
-                {room.players.length}/4 играчи
+            <span className="flex items-center gap-2">
+                {watchers > 0 && <WatcherCount count={watchers} />}
+                <span className="rounded-full bg-felt-700 px-3 py-1 text-xs text-muted">
+                    {room.players.length}/4 играчи
+                </span>
             </span>
         </div>
 
-        <LobbyTeams room={room} yourSeat={roomState!.yourSeat}
-            busy={busy || status !== "connected"} isHost={isLobbyHost}
+        {spectating && <p className="mb-5 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
+            Гледате като зрител. Масата ще се покаже, щом играта започне.
+        </p>}
+
+        <LobbyTeams room={room} yourSeat={spectating ? "" : roomState!.yourSeat}
+            busy={spectating || busy || status !== "connected"} isHost={isLobbyHost}
             onChooseSeat={seat => lobbyAction("ChooseSeat", seat)}
             onSetBot={(seat, enabled) => lobbyAction("SetBot", seat, enabled)}
             onSetBotLevel={(seat, level) => lobbyAction("SetBotLevel", seat, level)}
@@ -942,14 +989,14 @@ return (
             busy={busy || status !== "connected"}
             onChange={(isPublic, name) => void lobbyAction("SetListing", isPublic, name)} />
 
-        <button
+        {!spectating && <button
             type="button"
             disabled={!canStart}
             onClick={startGame}
             className="mt-7 w-full cursor-pointer rounded-xl bg-gold-500 px-6 py-3.5 font-bold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40"
         >
             Започни игра
-        </button>
+        </button>}
     </section>
 )}
                 </section>
