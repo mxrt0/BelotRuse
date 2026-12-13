@@ -194,6 +194,27 @@ public sealed class BelotHub : Hub
         }
     }
 
+    /// <summary>Watches a room without a seat. Group messages are public, so spectators can share the room's group.</summary>
+    public async Task<RoomSyncSnapshot> Spectate(string roomCode)
+    {
+        RoomSyncSnapshot snapshot;
+        try { snapshot = _rooms.Spectate(Context.ConnectionId, roomCode); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { throw new HubException(ex.Message); }
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, snapshot.Room.Code);
+        await PublishRoomChanged(snapshot.Room.Code);
+        return snapshot;
+    }
+
+    private async Task<bool> StopSpectating()
+    {
+        if (_rooms.StopSpectating(Context.ConnectionId) is not { } code) return false;
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, code);
+        await PublishRoomChanged(code);
+        return true;
+    }
+
     public async Task<RoomSyncSnapshot> RejoinRoom(
     string roomCode,
     string reconnectToken)
@@ -237,6 +258,7 @@ public sealed class BelotHub : Hub
 
     public async Task LeaveRoom()
     {
+        if (await StopSpectating()) return;
         var result = _rooms.LeaveRoom(Context.ConnectionId);
 
         if (result is null)
@@ -267,6 +289,7 @@ public sealed class BelotHub : Hub
     public override async Task OnDisconnectedAsync(
     Exception? exception)
     {
+        await StopSpectating();
         var room = _rooms.Disconnect(Context.ConnectionId);
 
         if (room is not null)

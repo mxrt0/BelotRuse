@@ -3,6 +3,7 @@ import type { DealRecord, RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { isSuitContract } from "../services/callouts";
 import { gameNames } from "../services/localization";
+import { teamLabels } from "../services/teams";
 
 const shortContract: Record<string, string> = { NoTrump: "БК", AllTrump: "ВК" };
 
@@ -42,6 +43,7 @@ export default function ScoreSheet({ state, hideLatest, onClose }: {
 }) {
     const closeButton = useRef<HTMLButtonElement>(null);
     const us = state.yourSeat === "North" || state.yourSeat === "South";
+    const labels = teamLabels(state.isSpectator);
     const all = state.dealHistory ?? [];
     const lines = hideLatest ? all.slice(0, -1) : all;
     const latest = lines.at(-1);
@@ -86,8 +88,8 @@ export default function ScoreSheet({ state, hideLatest, onClose }: {
                             <tr>
                                 <th scope="col" className="w-10 px-3 py-2 text-left font-semibold">№</th>
                                 <th scope="col" className="px-2 py-2 text-left font-semibold">Обява</th>
-                                <th scope="col" className="px-3 py-2 text-right font-semibold">Ние</th>
-                                <th scope="col" className="px-3 py-2 text-right font-semibold">Вие</th>
+                                <th scope="col" className="px-3 py-2 text-right font-semibold">{labels[0]}</th>
+                                <th scope="col" className="px-3 py-2 text-right font-semibold">{labels[1]}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-felt-700">

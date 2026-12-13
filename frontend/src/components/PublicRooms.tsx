@@ -1,11 +1,13 @@
 import { joinBlocker, roomTitle, seatsLabel, type PublicRoom } from "../services/publicRooms";
 
 // The live list of public rooms on a game's entry screen. Private rooms never appear here.
-export default function PublicRooms({ rooms, hasName, busy, onJoin }: {
+export default function PublicRooms({ rooms, hasName, busy, onJoin, onWatch }: {
     rooms: PublicRoom[] | null;
     hasName: boolean;
     busy: boolean;
     onJoin: (code: string) => void;
+    /** Games in progress can be watched without a name or a seat. */
+    onWatch?: (code: string) => void;
 }) {
     return (
         <section aria-labelledby="public-rooms-heading" className="text-left">
@@ -31,12 +33,17 @@ export default function PublicRooms({ rooms, hasName, busy, onJoin }: {
                                             </span>
                                         </p>
                                     </div>
-                                    <button type="button" disabled={busy || blocker !== null} title={blocker ?? undefined}
+                                    {room.inGame && onWatch && <button type="button" disabled={busy} aria-label={`Гледай ${title}`}
+                                        onClick={() => onWatch(room.code)}
+                                        className="min-h-10 shrink-0 cursor-pointer rounded-lg border border-white/15 px-3 text-sm font-semibold text-slate-200 transition hover:border-[#e5be78]/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-40">
+                                        Гледай
+                                    </button>}
+                                    {(!room.inGame || !onWatch || room.joinable) && <button type="button" disabled={busy || blocker !== null} title={blocker ?? undefined}
                                         aria-label={blocker ? `${title}: ${blocker}` : `Влез в ${title}`}
                                         onClick={() => onJoin(room.code)}
                                         className="min-h-10 shrink-0 cursor-pointer rounded-lg bg-[#e5be78] px-4 text-sm font-bold text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-40">
                                         Влез
-                                    </button>
+                                    </button>}
                                 </li>
                             );
                         })}

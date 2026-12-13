@@ -107,14 +107,16 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
     const results = state.phase === "Results" || state.phase === "Complete";
     const ante = state.variant === "Ante";
     const yourTurn = state.actorSeat === state.yourSeat && !results;
-    const you = state.players.find(player => player.seat === state.yourSeat)!;
+    // Spectators (seat -1) have no seat of their own; they see the table from seat 0.
+    const you = state.players.find(player => player.seat === state.yourSeat);
+    const anchor = state.yourSeat < 0 ? 0 : state.yourSeat;
     const winners = state.players.filter(player => player.won > 0);
     const focusedWinner = winners.find(player => player.seat === selectedWinner) ?? winners[0];
     const winningCards = results ? focusedWinner?.bestHand ?? [] : [];
     const isWinningCard = (card: { rank: string; suit: string }) => winningCards.some(best => best.rank === card.rank && best.suit === card.suit);
     const makesCombination = (card: { rank: string; suit: string }) => focusedWinner?.combinationCards.some(best => best.rank === card.rank && best.suit === card.suit);
     const seatedPlayers = [...state.players].sort((left, right) =>
-        (left.seat - state.yourSeat + 6) % 6 - (right.seat - state.yourSeat + 6) % 6);
+        (left.seat - anchor + 6) % 6 - (right.seat - anchor + 6) % 6);
 
     return (
         <>
@@ -196,7 +198,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                 </div>}
                 {state.phase === "Results" ? <p className="mt-1 text-xs text-[#b5c2b9]">Следваща ръка…</p>
                     : <><p className="mt-2 font-semibold text-[#e5be78]">{state.players.find(player => player.chips > 0)?.name ?? ""} печели играта</p>
-                        {you.isHost && <button type="button" disabled={disabled} onClick={() => void onReturn()}
+                        {you?.isHost && <button type="button" disabled={disabled} onClick={() => void onReturn()}
                             className="mt-3 min-h-11 cursor-pointer rounded-lg bg-[#e5be78] px-5 py-2 text-sm font-semibold text-[#17241d] disabled:opacity-40">Нова игра</button>}</>}
             </section> : yourTurn && <PokerActions key={`${state.handNumber}:${state.phase}:${state.actorSeat}:${state.minimumRaiseTo}:${state.maximumRaiseTo}:${state.toCall}`}
                 state={state} disabled={disabled} onAct={onAct} />}

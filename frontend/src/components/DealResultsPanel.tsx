@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cardRankLabels, gameNames } from "../services/localization";
 import type { DealAnnouncement, RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
+import { teamLabels } from "../services/teams";
 
 const suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
 const outcomes = ["Изкарана", "Вътре", "Виси"];
@@ -61,7 +62,8 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
     const deltas = [deal.northSouthDelta, deal.westEastDelta];
     const penalties = [deal.northSouthKertikPenalty, deal.westEastKertikPenalty];
     const contract = state.bidding?.contract;
-    const host = state.room.players.some(player => player.seat === state.yourSeat && player.isHost);
+    const host = !state.isSpectator && state.room.players.some(player => player.seat === state.yourSeat && player.isHost);
+    const labels = teamLabels(state.isSpectator);
     const winner = state.matchScore?.matchWinner;
     const wonMatch = winner === (us === 0 ? "NorthSouth" : "WestEast");
     const complete = breakdown.every(value => value != null);
@@ -104,15 +106,15 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
                     </span>
                 )}
                 {deal.contractMultiplier > 1 && <span className="text-[#f4bf62]">{deal.contractMultiplier}×</span>}
-                {contract ? gameNames[contract] : "Раздаване"} ({deal.contractTeam === us ? "Ние" : "Вие"})
+                {contract ? gameNames[contract] : "Раздаване"} ({labels[deal.contractTeam === us ? 0 : 1]})
             </h2>
 
             <table className="w-full table-fixed text-[clamp(0.72rem,3.2vw,0.875rem)] text-[#f6f4eb] sm:text-base">
                 <thead>
                     <tr className="text-[#f4bf62]">
                         <th className="w-[34%]"><span className="sr-only">Точки</span></th>
-                        <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">Ние</th>
-                        <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">Вие</th>
+                        <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">{labels[0]}</th>
+                        <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">{labels[1]}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -149,7 +151,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
 
             {winner ? (
                 <footer className="space-y-2 px-3 py-3 text-center">
-                    <p role="status" className="font-semibold text-[#e5be78]">{wonMatch ? "Ние печелим" : "Вие печелите"}</p>
+                    <p role="status" className="font-semibold text-[#e5be78]">{state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Ние печелим" : "Вие печелите"}</p>
                     {host && (
                         <button type="button" disabled={busy} onClick={() => void onReturnToLobby()}
                             className="rounded-lg bg-[#e5be78] px-5 py-2 font-bold text-[#17241d] transition hover:bg-[#f5d99c] disabled:opacity-40">

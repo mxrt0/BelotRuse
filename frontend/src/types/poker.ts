@@ -34,6 +34,9 @@ export interface PokerSnapshot {
     nextSmallBlind: number;
     isPublic: boolean;
     roomName: string | null;
+    /** Spectators have yourSeat -1 and see hole cards only at showdown. */
+    isSpectator?: boolean;
+    spectatorCount?: number;
     variant: "Holdem" | "Ante";
     players: PokerPlayer[];
     board: CardDto[];

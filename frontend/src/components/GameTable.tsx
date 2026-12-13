@@ -269,7 +269,8 @@ export default function GameTable({
     const scoring = game.phase === "Scoring";
     const cutting = game.phase === "Cutting";
 
-    const yourTurn = game.currentPlayerSeat === state.yourSeat;
+    const spectating = !!state.isSpectator;
+    const yourTurn = !spectating && game.currentPlayerSeat === state.yourSeat;
     const canChooseCard = playing && yourTurn && game.yourHand.length > 1;
     const playableKeys = new Set(
         legal?.playableCards.map(keyOf) ?? []
@@ -379,7 +380,7 @@ export default function GameTable({
     return (
         <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] shadow-2xl sm:rounded-3xl">
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
-            {!scoring && !pendingCard && <TableReactionMenu key={game.phase + (bidding && yourTurn ? "-bid" : "")}
+            {!scoring && !pendingCard && !spectating && <TableReactionMenu key={game.phase + (bidding && yourTurn ? "-bid" : "")}
                 disabled={reactionsDisabled} cutting={cutting} choosingBid={bidding && yourTurn}
                 clearingDropButton={showDropButton} onSend={onReaction} />}
             <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
@@ -435,7 +436,7 @@ export default function GameTable({
                     </div>
 
                     {!cutting && <div className="sm:px-5">
-                        <div aria-label="Вашите карти" data-hand-target={positions.bottom}
+                        <div aria-label={spectating ? undefined : "Вашите карти"} data-hand-target={spectating ? undefined : positions.bottom}
                             className="relative @container h-[90px] translate-y-3 [--card-height:102px] [--card-width:68px] [--fan-clearance:128px] sm:h-[132px] sm:translate-y-9 sm:[--card-height:135px] sm:[--card-width:92px] sm:[--fan-clearance:174px]">
                             {showDropButton && <button type="button" aria-label="Свали картите"
                                 disabled={!canAct || !!pendingCard} onClick={() => void onDropRemaining()}
@@ -468,8 +469,9 @@ export default function GameTable({
                     </div>}
                     <div className="relative z-10 flex justify-center pb-2 sm:pb-1">
                         <div className="relative">
-                            <Player seat={positions.bottom} state={state} callout={speech(positions.bottom)} bubblePosition="above" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0} />
-                            {!cutting && <button type="button" disabled={!!dealBatch} onClick={() => updateSettings({ ascending: !ascending })}
+                            <Player seat={positions.bottom} state={state} callout={speech(positions.bottom)} bubblePosition="above" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
+                                hand={spectating ? <OpponentHand seat={positions.bottom} count={counts[positions.bottom] ?? 0} position="bottom" batch={dealBatch} /> : undefined} />
+                            {!cutting && !spectating && <button type="button" disabled={!!dealBatch} onClick={() => updateSettings({ ascending: !ascending })}
                                 aria-label={ascending ? "Подреди в низходящ ред" : "Подреди във възходящ ред"}
                                 className="absolute left-full top-1/2 ml-2 mt-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border border-[#f5d99c] bg-[#e5be78] text-[#17241d] shadow-md hover:bg-[#f5d99c] active:bg-[#d6ad62] disabled:cursor-default disabled:opacity-60">
                                 <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 ${ascending ? "scale-y-[-1]" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

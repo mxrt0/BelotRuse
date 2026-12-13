@@ -18,6 +18,8 @@ public sealed record RoomSyncSnapshot(
     public DropReveal? DropReveal { get; init; }
     public IReadOnlyList<DealAnnouncement> DealAnnouncements { get; init; } = [];
     public IReadOnlyList<DealRecord> DealHistory { get; init; } = [];
+    // Spectators see the table from South's side with no hand and no actions.
+    public bool IsSpectator { get; init; }
 }
 
 public sealed record DealAnnouncement(int Team, bool IsBelote, int Points, IReadOnlyList<CardDto> Cards, bool IsCanceled);

@@ -2,6 +2,7 @@
 const messages: Record<string, string> = {
     "The server is full.": "Сървърът е пълен. Опитайте по-късно.",
     "Poker room not found.": "Няма покер стая с този код.",
+    "This room has too many spectators.": "Стаята вече има твърде много зрители.",
     "Invalid poker session.": "Сесията изтече. Влезте отново в стаята.",
     "The game has already started.": "Играта вече е започнала.",
     "The room is full.": "Стаята е пълна.",

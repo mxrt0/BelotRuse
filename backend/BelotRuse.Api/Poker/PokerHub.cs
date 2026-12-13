@@ -18,6 +18,14 @@ public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts) : Hub
 
     public Task<PokerSession> CreateRoom(string name) => Connect(() => rooms.Create(Context.ConnectionId, name));
     public Task<PokerSession> JoinRoom(string code, string name) => Connect(() => rooms.Join(Context.ConnectionId, code, name));
+    public async Task<PokerSnapshot> Spectate(string code)
+    {
+        PokerSnapshot snapshot;
+        try { snapshot = rooms.Spectate(Context.ConnectionId, code); }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
+        await Publish(snapshot.Code);
+        return snapshot;
+    }
     public Task<PokerSession> RejoinRoom(string code, string token) => Connect(() => rooms.Rejoin(Context.ConnectionId, code, token));
     public PokerSnapshot SyncRoom()
     {
@@ -38,11 +46,17 @@ public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts) : Hub
     public Task ReturnToLobby() => Execute(() => rooms.ReturnToLobby(Context.ConnectionId));
     public async Task LeaveRoom()
     {
+        if (rooms.StopSpectating(Context.ConnectionId) is { } watched)
+        {
+            await Publish(watched);
+            return;
+        }
         var code = rooms.Disconnect(Context.ConnectionId, leave: true);
         if (code is not null) await Publish(code);
     }
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        if (rooms.StopSpectating(Context.ConnectionId) is { } watched) await Publish(watched);
         var code = rooms.Disconnect(Context.ConnectionId);
         if (code is not null) await Publish(code);
         await base.OnDisconnectedAsync(exception);
