@@ -152,10 +152,10 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
             {winner ? (
                 <footer className="space-y-2 px-3 py-3 text-center">
                     <p role="status" className="font-semibold text-[#e5be78]">{state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Ние печелим" : "Вие печелите"}</p>
-                    {host && (
+                    {(state.room.isQuick ? !state.isSpectator : host) && (
                         <button type="button" disabled={busy} onClick={() => void onReturnToLobby()}
                             className="rounded-lg bg-[#e5be78] px-5 py-2 font-bold text-[#17241d] transition hover:bg-[#f5d99c] disabled:opacity-40">
-                            Играй отново
+                            {state.room.isQuick ? "Нова бърза игра" : "Играй отново"}
                         </button>
                     )}
                 </footer>

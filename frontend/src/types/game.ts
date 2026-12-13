@@ -24,6 +24,14 @@ export interface RoomSnapshot {
     isPublic: boolean;
     roomName: string | null;
     spectatorCount?: number;
+    isQuick?: boolean;
+}
+
+/** While looking for a quick match: how many are waiting and when bots fill the empty seats. */
+export interface QuickQueueStatus {
+    waiting: number;
+    botsAtUtc: string;
+    serverTimeUtc: string;
 }
 
 export interface RoomSession {

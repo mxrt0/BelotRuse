@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AccountButton from "./components/AccountButton";
 import AvatarPicker from "./components/AvatarPicker";
 import GameTable from "./components/GameTable";
@@ -7,11 +7,12 @@ import ScoreSheet from "./components/ScoreSheet";
 import EntryScreen from "./components/belote/EntryScreen";
 import LobbyScreen from "./components/belote/LobbyScreen";
 import RoomBar from "./components/belote/RoomBar";
+import QuickMatchSearch from "./components/belote/QuickMatchSearch";
 import Brand from "./components/ui/Brand";
 import ErrorBanner from "./components/ui/ErrorBanner";
 import { useBeloteRoom } from "./hooks/useBeloteRoom";
 import { useAccount } from "./services/account";
-import { inviteCode } from "./services/invite";
+import { inviteCode, wantsQuickMatch } from "./services/invite";
 import { useSettings } from "./services/settings";
 import { usePublicRooms } from "./services/usePublicRooms";
 
@@ -36,6 +37,8 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         if (account.displayName && !displayName.trim()) setDisplayName(account.displayName);
     }
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
+    // "#/belote?quick" (the home page's quick-match button) starts searching at once for signed-in players.
+    const quickPending = useRef(wantsQuickMatch(window.location.hash));
 
     // Send the chosen look whenever we are in a room: after creating, joining or rejoining, and on each change.
     const { avatar, color } = useSettings();
@@ -54,6 +57,13 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     const game = roomState?.game;
     const isHost = me?.isHost ?? false;
     const name = displayName.trim();
+    const { findMatch } = belote;
+    useEffect(() => {
+        // Only a saved name starts it straight away; otherwise the first typed letter would.
+        if (!quickPending.current || !connected || !name || name !== account.displayName || room || belote.queue) return;
+        quickPending.current = false;
+        void findMatch(name);
+    }, [connected, name, account.displayName, room, belote.queue, findMatch]);
 
     return (
         <main className={`${game ? "fixed inset-x-0 top-0 h-dvh overflow-clip" : "min-h-screen"} bg-felt-950 text-ink selection:bg-amber-400/30`}>
@@ -67,9 +77,12 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
 
                 <ErrorBanner message={error} onClose={() => setError(null)} />
 
-                {!room ? (
+                {!room && belote.queue ? (
+                    <QuickMatchSearch queue={belote.queue} busy={busy} onCancel={() => void belote.cancelMatch()} />
+                ) : !room ? (
                     <EntryScreen name={displayName} onName={setDisplayName} invitedCode={invitedCode}
                         publicRooms={publicRooms} disabled={disabled} busy={busy} onError={setError} onHome={onHome}
+                        onQuickMatch={() => void belote.findMatch(name)}
                         onCreate={listing => void belote.createRoom(name, listing)}
                         onJoin={code => void belote.joinRoom(code, name)}
                         onWatch={code => void belote.spectate(code)} />
@@ -88,7 +101,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                                     busy={disabled}
                                     onBid={belote.submitBid}
                                     onPlayCard={belote.playCard}
-                                    onReturnToLobby={belote.returnToLobby}
+                                    onReturnToLobby={room.isQuick ? () => belote.playQuickAgain(name || me?.displayName || "") : belote.returnToLobby}
                                     onDropRemaining={belote.dropRemaining}
                                     onCutDeck={belote.cutDeck}
                                     onReaction={belote.sendReaction}

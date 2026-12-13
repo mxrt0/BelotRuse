@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 
 namespace BelotRuse.Api.Rooms;
 
-public sealed class RoomManager
+public sealed partial class RoomManager
 {
     private const int MaxPlayers = 4;
     private const int DealResultsSeconds = 5;
@@ -82,7 +82,7 @@ public sealed class RoomManager
         _dropCardsService = dropCardsService;
         _time = timeProvider ?? TimeProvider.System;
         _timing = timingOptions ?? new ActionTimingOptions();
-        if (_timing.CutSeconds <= 0 || _timing.TurnSeconds <= 0)
+        if (_timing.CutSeconds <= 0 || _timing.TurnSeconds <= 0 || _timing.QuickMatchSeconds <= 0)
             throw new ArgumentOutOfRangeException(nameof(timingOptions));
         var lifecycle = lifecycleOptions ?? new RoomLifecycleOptions();
         if (lifecycle.AbandonedMinutes <= 0 || lifecycle.MaxRooms <= 0)
@@ -104,13 +104,7 @@ public sealed class RoomManager
             if (_rooms.Count >= _maxRooms)
                 throw new InvalidOperationException("The server has reached its room limit. Try again later.");
 
-            string code;
-
-            do
-            {
-                code = GenerateRoomCode();
-            }
-            while (_rooms.ContainsKey(code));
+            var code = NewRoomCodeLocked();
 
             _rooms[code] =
             [
@@ -391,32 +385,7 @@ public sealed class RoomManager
                     "This room already has a game in progress.");
             }
 
-            var gamePlayers = roomPlayers
-                .Select(player => new GamePlayer(
-                    Guid.NewGuid(),
-                    player.DisplayName,
-                    player.Seat))
-                .ToArray();
-
-            var dealerSeat = requester.Seat;
-
-            var state = _dealService.CreateInitialDeal(
-                gamePlayers,
-                dealerSeat, requireCut: true);
-
-            _games.Add(code, state);
-            SetActionDeadline(code, state);
-            _scoreboards.Add(
-                code,
-                new MatchScoreboard(_scoringOptions));
-            _dealHistory[code] = [];
-            _trickWinners.Add(code, []);
-            if (roomPlayers.Any(player => player.IsBot)) _botMatches.Add(code);
-            else _botMatches.Remove(code);
-
-            IncrementVersion(code);
-
-            return CreatePrivateSnapshots(code, state);
+            return StartGameLocked(code, requester.Seat);
         }
     }
 
@@ -430,6 +399,8 @@ public sealed class RoomManager
                 throw new InvalidOperationException("You are not in a room.");
             if (!_rooms[code].Single(player => player.ConnectionId == connectionId).IsHost)
                 throw new InvalidOperationException("Only the host can change who can find the room.");
+            if (_quickRooms.Contains(code))
+                throw new InvalidOperationException("Quick match tables can't be listed.");
             var created = _listings.TryGetValue(code, out var listing) ? listing.CreatedAt : _time.GetUtcNow();
             _listings[code] = new RoomListing(isPublic, name, created);
             IncrementVersion(code);
@@ -544,6 +515,34 @@ public sealed class RoomManager
         return CreatePrivateSnapshots(code, state);
     }
 
+    private IReadOnlyDictionary<string, GameSnapshot> StartGameLocked(string code, PlayerSeat dealerSeat)
+    {
+        var gamePlayers = _rooms[code]
+            .Select(player => new GamePlayer(
+                Guid.NewGuid(),
+                player.DisplayName,
+                player.Seat))
+            .ToArray();
+
+        var state = _dealService.CreateInitialDeal(
+            gamePlayers,
+            dealerSeat, requireCut: true);
+
+        _games.Add(code, state);
+        SetActionDeadline(code, state);
+        _scoreboards.Add(
+            code,
+            new MatchScoreboard(_scoringOptions));
+        _dealHistory[code] = [];
+        _trickWinners.Add(code, []);
+        if (_rooms[code].Any(player => player.IsBot)) _botMatches.Add(code);
+        else _botMatches.Remove(code);
+
+        IncrementVersion(code);
+
+        return CreatePrivateSnapshots(code, state);
+    }
+
     public IReadOnlyList<TimedRoomUpdate> ProcessExpiredActions()
     {
         lock (_lock)
@@ -555,6 +554,7 @@ public sealed class RoomManager
                 _rooms.Remove(code);
                 _turnSeconds.Remove(code);
                 _listings.Remove(code);
+                _quickRooms.Remove(code);
                 _games.Remove(code);
                 _scoreboards.Remove(code);
                 _dealHistory.Remove(code);
@@ -1355,6 +1355,7 @@ public sealed class RoomManager
                     _rooms.Remove(code);
                     _turnSeconds.Remove(code);
                     _listings.Remove(code);
+                    _quickRooms.Remove(code);
                     _roomVersions.Remove(code);
                     _abandonedSince.Remove(code);
                     _trickWinners.Remove(code);
@@ -1388,6 +1389,7 @@ public sealed class RoomManager
                 _rooms.Remove(code);
                 _turnSeconds.Remove(code);
                 _listings.Remove(code);
+                _quickRooms.Remove(code);
                 _roomVersions.Remove(code);
                 _abandonedSince.Remove(code);
                 return (code, null);
@@ -1727,7 +1729,8 @@ public sealed class RoomManager
             TurnSeconds = TurnSecondsFor(code),
             IsPublic = _listings.TryGetValue(code, out var listing) && listing.IsPublic,
             RoomName = listing?.Name,
-            SpectatorCount = _spectators.Values.Count(watched => watched == code)
+            SpectatorCount = _spectators.Values.Count(watched => watched == code),
+            IsQuick = _quickRooms.Contains(code)
         };
     }
 
@@ -1775,6 +1778,14 @@ public sealed class RoomManager
         }
     }
 
+    private string NewRoomCodeLocked()
+    {
+        string code;
+        do code = GenerateRoomCode();
+        while (_rooms.ContainsKey(code));
+        return code;
+    }
+
     private void EnsureNotInRoom(string connectionId)
     {
         if (_connectionRooms.ContainsKey(connectionId))
@@ -1782,7 +1793,8 @@ public sealed class RoomManager
             throw new InvalidOperationException(
                 "You are already in a room.");
         }
-        // Taking a seat ends any watching; a closed room leaves only a stale entry behind.
+        // Taking a seat ends any watching or waiting; a closed room leaves only a stale entry behind.
+        _quickQueue.RemoveAll(entry => entry.ConnectionId == connectionId);
         if (_spectators.Remove(connectionId, out var watched) && _rooms.ContainsKey(watched))
             IncrementVersion(watched);
     }

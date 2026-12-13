@@ -15,6 +15,13 @@ public sealed class ActionTimerService(RoomManager rooms, IHubContext<BelotHub> 
             {
                 try
                 {
+                    var matches = rooms.ProcessQuickMatches();
+                    foreach (var match in matches)
+                    {
+                        await QuickMatchMessages.SendFound(hub.Clients, hub.Groups, match, stoppingToken);
+                        await hub.Clients.Group(match.RoomCode).SendAsync("RoomChanged", rooms.GetRoomChange(match.RoomCode), stoppingToken);
+                    }
+                    if (matches.Count > 0) await QuickMatchMessages.SendQueue(hub.Clients, rooms, stoppingToken);
                     foreach (var update in rooms.ProcessExpiredActions())
                     {
                         if (update.Callout is { } callout)

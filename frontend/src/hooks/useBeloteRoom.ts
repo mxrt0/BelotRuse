@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import type {
-    AvailableAnnouncement, CardDto, PlayerCallout, RoomChanged, RoomSession, RoomSyncSnapshot, VisibleCallout
+    AvailableAnnouncement, CardDto, PlayerCallout, QuickQueueStatus, RoomChanged, RoomSession, RoomSyncSnapshot, VisibleCallout
 } from "../types/game";
 import { clearSession, loadSession, saveSession } from "../services/session";
 import { saveDisplayName, showPhotoOnSeat } from "../services/account";
@@ -37,6 +37,9 @@ export function useBeloteRoom() {
     const [callouts, setCallouts] = useState<VisibleCallout[]>([]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // Set while looking for a quick match; receivedAt lets the countdown run on the local clock.
+    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number }) | null>(null);
+    const quickNameRef = useRef("");
 
     useEffect(() => () => {
         if (redealTimerRef.current !== null) window.clearTimeout(redealTimerRef.current);
@@ -191,6 +194,20 @@ export function useBeloteRoom() {
             }
         };
 
+        connection.on("QueueChanged", (status: QuickQueueStatus) => {
+            if (!disposed) setQueue(current => current && { ...status, receivedAt: performance.now() });
+        });
+        connection.on("MatchFound", (session: RoomSession) => {
+            if (disposed) return;
+            void saveDisplayName(quickNameRef.current);
+            showPhotoOnSeat(connection);
+            saveSession({ roomCode: session.room.code, reconnectToken: session.reconnectToken });
+            roomCodeRef.current = session.room.code;
+            versionRef.current = -1;
+            setQueue(null);
+            void syncRoom();
+        });
+
         connection.on("RoomChanged", (update: RoomChanged) => {
             if (update.roomCode === roomCodeRef.current && update.version > versionRef.current) void syncRoom();
         });
@@ -201,6 +218,8 @@ export function useBeloteRoom() {
         });
         connection.onreconnecting(() => {
             setCallouts([]);
+            // The server drops a lost connection from the queue.
+            setQueue(null);
             if (!disposed) setStatus("reconnecting");
         });
         connection.onreconnected(async () => {
@@ -324,10 +343,30 @@ export function useBeloteRoom() {
         forgetRoom();
     });
 
+    const findMatch = (name: string) => perform(async () => {
+        quickNameRef.current = name;
+        const status = await invoke<QuickQueueStatus>("FindMatch", name);
+        setQueue({ ...status, receivedAt: performance.now() });
+    });
+
+    const cancelMatch = () => perform(async () => {
+        await invoke("CancelMatch");
+        setQueue(null);
+    });
+
+    /** At the end of a quick match: leave the table and look for the next one under the same name. */
+    const playQuickAgain = (name: string) => perform(async () => {
+        await invoke("LeaveRoom");
+        forgetRoom();
+        quickNameRef.current = name;
+        const status = await invoke<QuickQueueStatus>("FindMatch", name);
+        setQueue({ ...status, receivedAt: performance.now() });
+    }).then(() => undefined);
+
     return {
         status, roomState, error, setError, busy, callouts, resultsVisible, setResultsVisible,
         getConnection,
-        createRoom, joinRoom, spectate, leaveRoom,
+        createRoom, joinRoom, spectate, leaveRoom, queue, findMatch, cancelMatch, playQuickAgain,
         lobbyAction: (method: LobbyMethod, ...args: unknown[]) =>
             perform(() => invoke(method, ...args), { syncOnError: true, needsConnection: true }).then(() => undefined),
         startGame: () => perform(() => invoke("StartGame")),

@@ -65,7 +65,7 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
             {copy.copied === room.code && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-400">Копирано ✓</span>}
             {spectating && <SpectatorChip />}
             <WatcherCount count={watchers} />
-            {isHost && <button type="button" disabled={disabled} onClick={onToggleListing}
+            {isHost && !room.isQuick && <button type="button" disabled={disabled} onClick={onToggleListing}
                 aria-label={room.isPublic ? "Публична стая. Направи я частна" : "Частна стая. Направи я публична"}
                 title={room.isPublic ? "Публична: вижда се в списъка" : "Частна: само с код или покана"}
                 className="grid size-8 cursor-pointer place-items-center rounded text-sm hover:bg-white/5 disabled:opacity-40">

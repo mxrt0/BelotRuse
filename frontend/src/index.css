@@ -182,3 +182,11 @@ select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     .toast-in { animation: none; }
 }
+
+/* Empty seats breathe while a quick match is being found. */
+@keyframes quick-seat-pulse {
+    0%, 100% { opacity: .45; }
+    50% { opacity: 1; }
+}
+.quick-seat-pulse { animation: quick-seat-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .quick-seat-pulse { animation: none; } }
