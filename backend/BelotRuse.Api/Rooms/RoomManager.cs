@@ -254,7 +254,6 @@ public sealed partial class RoomManager
         }
     }
 
-    /// <summary>Links the caller's seat to a signed-in account (photo and results), or back to a guest.</summary>
     /// <summary>Where a signed-in player is sitting right now, for their friends' list; null when not at a Belote table.</summary>
     public TableSeat? FindAccount(Guid userId)
     {
@@ -267,6 +266,7 @@ public sealed partial class RoomManager
         }
     }
 
+    /// <summary>Links the caller's seat to a signed-in account (photo and results), or back to a guest.</summary>
     public RoomSnapshot SetAccount(string connectionId, PlayerAccount? account)
     {
         lock (_lock)

@@ -136,10 +136,17 @@ export function startSocial() {
     void refreshFriends();
     // Seats change without the social hub hearing about it, so statuses are refreshed while the tab is open.
     pollTimer = window.setInterval(() => { if (document.visibilityState === "visible") void refreshPresence(); }, 20_000);
+    // A tab coming back into view refreshes at once instead of showing statuses up to a poll old.
+    document.addEventListener("visibilitychange", onVisible);
+}
+
+function onVisible() {
+    if (document.visibilityState === "visible") void refreshPresence();
 }
 
 export function stopSocial() {
     window.clearInterval(pollTimer);
+    document.removeEventListener("visibilitychange", onVisible);
     const hub = connection;
     connection = null;
     state = empty;
