@@ -263,7 +263,7 @@ public sealed partial class RoomManager
                 throw new InvalidOperationException("You are not in a room.");
             var players = _rooms[code];
             var index = players.FindIndex(player => player.ConnectionId == connectionId);
-            var updated = players[index] with { Photo = account?.Photo, UserId = account?.UserId };
+            var updated = players[index] with { Photo = account?.Photo, UserId = account?.UserId, Rating = account?.BeloteRating };
             if (updated == players[index]) return GetSnapshotInternal(code);
             players[index] = updated;
             IncrementVersion(code);
@@ -1715,7 +1715,8 @@ public sealed partial class RoomManager
                 BotLevel = player.IsBot ? player.BotLevel.ToString() : null,
                 Avatar = player.IsBot ? Appearance.BotAvatar : player.Avatar ?? Appearance.DefaultAvatar(player.Seat),
                 Color = player.Color ?? Appearance.DefaultColor(player.Seat),
-                Photo = player.IsBot ? null : player.Photo
+                Photo = player.IsBot ? null : player.Photo,
+                Rating = player.IsBot ? null : player.Rating
             })
             .ToArray();
 

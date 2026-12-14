@@ -90,6 +90,10 @@ public class PhotoTests
         Assert.That(room.Players.Single(player => player.DisplayName == "Guest").Photo, Is.EqualTo("/api/avatars/x?v=1"));
         Assert.That(room.Players.Where(player => player.DisplayName != "Guest").Select(player => player.Photo), Is.All.Null);
 
+        var rated = rooms.SetAccount("guest", new PlayerAccount(Guid.NewGuid(), null, 1234));
+        Assert.That(rated.Players.Single(player => player.DisplayName == "Guest").Rating, Is.EqualTo(1234), "the rank badge needs the rating");
+        Assert.That(rated.Players.Where(player => player.DisplayName != "Guest").Select(player => player.Rating), Is.All.Null);
+
         Assert.That(rooms.SetAccount("guest", null).Players.Single(player => player.DisplayName == "Guest").Photo, Is.Null);
         Assert.Throws<InvalidOperationException>(() => rooms.SetAccount("stranger", new PlayerAccount(Guid.NewGuid(), "/api/avatars/y?v=1")));
     }

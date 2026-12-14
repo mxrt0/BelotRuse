@@ -4,6 +4,7 @@ import { leaderboardMinimumGames, winRate } from "../services/stats";
 import type { GameKind, LeaderboardEntry } from "../services/stats";
 import PlayerAvatar from "./PlayerAvatar";
 import SiteFooter from "./ui/SiteFooter";
+import RankBadge from "./ui/RankBadge";
 import { track } from "../services/monitoring";
 
 const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }];
@@ -23,11 +24,19 @@ function Row({ entry }: { entry: LeaderboardEntry }) {
                 <span className="block truncate text-sm font-medium text-[#f6f4eb]">
                     {entry.name}{entry.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(вие)</span>}
                 </span>
-                <span className="block text-xs tabular-nums text-[#8fa197]">{entry.wins} победи · {entry.played} игри</span>
+                <span className="flex items-center gap-1.5 text-xs tabular-nums text-[#8fa197]">
+                    {entry.rating != null && <RankBadge rating={entry.rating} />}
+                    <span className="truncate">{entry.rating != null ? `${entry.played} игри` : `${entry.wins} победи · ${entry.played} игри`}</span>
+                </span>
             </span>
-            <span className="shrink-0 text-lg font-semibold tabular-nums text-[#f6f4eb]">
-                {winRate(entry)}<span className="ml-0.5 text-xs font-medium text-[#8fa197]">%</span>
-            </span>
+            {entry.rating != null
+                ? <span className="shrink-0 text-right">
+                    <span className="block text-lg font-semibold leading-6 tabular-nums text-[#f6f4eb]">{entry.rating}</span>
+                    <span className="block text-[11px] tabular-nums text-[#8fa197]">{winRate(entry)}% победи</span>
+                </span>
+                : <span className="shrink-0 text-lg font-semibold tabular-nums text-[#f6f4eb]">
+                    {winRate(entry)}<span className="ml-0.5 text-xs font-medium text-[#8fa197]">%</span>
+                </span>}
         </li>
     );
 }
@@ -61,6 +70,7 @@ export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Класиране</h1>
                 <p className="mt-1.5 text-center text-xs text-[#8fa197]">
                     Влизат играчи с профил и поне {leaderboardMinimumGames} игри без ботове.
+                    {game === "belote" && " Белотът се подрежда по рейтинг."}
                 </p>
 
                 <div role="tablist" aria-label="Игра" className="mx-auto mt-6 grid max-w-64 grid-cols-2 rounded-xl bg-black/25 p-1">
