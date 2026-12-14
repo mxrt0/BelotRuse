@@ -20,7 +20,12 @@ public sealed record PhotoView(string? Photo);
 
 /// <summary>Everything we keep about a player, for "Изтегли моите данни" (GDPR access and portability).</summary>
 public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, string DisplayName, ProfileSettings Settings,
-    bool HasPhoto, MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Matches);
+    bool HasPhoto, MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Matches)
+{
+    public PlayerRating? BeloteRating { get; init; }
+    public string? FriendCode { get; init; }
+    public IReadOnlyList<string> Friends { get; init; } = [];
+}
 
 public static class AccountEndpoints
 {
@@ -49,10 +54,11 @@ public static class AccountEndpoints
                     : await PutPhoto(user, store, body, cancel);
             });
             profile.MapGet("/stats", (ClaimsPrincipal user, IMatchStore matches, CancellationToken cancel) => Stats(user, matches, cancel));
-            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel) =>
-                Export(user, store, matches, time, cancel));
+            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, CancellationToken cancel) =>
+                Export(user, store, matches, time, cancel, friends));
             profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, CancellationToken cancel) =>
                 DeleteAccount(user, store, matches, cancel));
+            FriendEndpoints.Map(api);
             profile.MapDelete("/photo", (ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) => DeletePhoto(user, store, cancel));
             // Photos are public, like the names shown at the table; anyone in a room can load them.
             api.MapGet("/avatars/{userId:guid}", (Guid userId, HttpContext context, IProfileStore store, CancellationToken cancel) =>
@@ -108,13 +114,19 @@ public static class AccountEndpoints
     public const int ExportedMatches = 10_000;
 
     public static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> Export(
-        ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel)
+        ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel, IFriendStore? friends = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var profile = await store.GetOrCreate(id, cancel);
         var stats = await matches.Stats(id, ExportedMatches, cancel);
+        var social = friends is null ? null : await friends.List(id, cancel);
         var export = new AccountExport(time.GetUtcNow(), id, profile.DisplayName, profile.Settings,
-            await store.PhotoVersion(id, cancel) is not null, stats.Belote, stats.Poker, stats.Recent);
+            await store.PhotoVersion(id, cancel) is not null, stats.Belote, stats.Poker, stats.Recent)
+        {
+            BeloteRating = stats.BeloteRating,
+            FriendCode = social?.Code,
+            Friends = social?.Friends.Select(friend => friend.Name).ToArray() ?? []
+        };
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJson);
         return TypedResults.File(json, "application/json", "belotruse-data.json");
     }

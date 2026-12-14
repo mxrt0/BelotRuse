@@ -26,4 +26,11 @@ public sealed record RoomSnapshot(
     public bool IsQuick { get; init; }
 }
 
+/// <summary>A signed-in player's seat, as their friends may see it: the game, the room code to join or watch, and the seat's public name and photo.</summary>
+public sealed record TableSeat(string Game, string RoomCode, string Name, string? Photo, bool Started, bool Quick = false)
+{
+    public const string Belote = "belote";
+    public const string Poker = "poker";
+}
+
 internal sealed record RoomListing(bool IsPublic, string? Name, DateTimeOffset CreatedAt);

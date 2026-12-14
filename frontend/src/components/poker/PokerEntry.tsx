@@ -5,8 +5,9 @@ import type { PublicRoom } from "../../services/publicRooms";
 import { pokerButton, pokerInput } from "./pokerStyles";
 
 /** The poker start screen: your name, then create a room, pick a public one, or join or watch by code. */
-export default function PokerEntry({ name, onName, publicRooms, disabled, onError, onCreate, onJoin, onWatch }: {
+export default function PokerEntry({ name, onName, invitedCode = null, publicRooms, disabled, onError, onCreate, onJoin, onWatch }: {
     name: string;
+    invitedCode?: string | null;
     onName: (name: string) => void;
     publicRooms: PublicRoom[] | null;
     disabled: boolean;
@@ -15,7 +16,7 @@ export default function PokerEntry({ name, onName, publicRooms, disabled, onErro
     onJoin: (code: string) => void;
     onWatch: (code: string) => void;
 }) {
-    const [code, setCode] = useState("");
+    const [code, setCode] = useState(invitedCode ?? "");
     const [createPublic, setCreatePublic] = useState(false);
     const [roomName, setRoomName] = useState("");
     const needName = (action: () => void) => name.trim() ? action() : onError("Въведете име.");

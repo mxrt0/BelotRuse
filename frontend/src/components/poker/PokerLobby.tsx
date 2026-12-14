@@ -1,5 +1,6 @@
 import { useState } from "react";
 import RoomListing from "../RoomListing";
+import InviteFriendsButton from "../InviteFriendsButton";
 import VariantInfo from "./VariantInfo";
 import { pokerButton, pokerInput } from "./pokerStyles";
 import type { PokerSnapshot } from "../../types/poker";
@@ -45,6 +46,7 @@ export default function PokerLobby({ state, host, disabled, send }: {
                 </li>;
             })}
         </ul>
+        {state.yourSeat >= 0 && state.players.length < 6 && <div className="mb-4 flex justify-center"><InviteFriendsButton /></div>}
         {host && <p className="mb-3 text-center text-xs text-soft">Ботове могат да заемат всяко свободно място.</p>}
         {host && state.players.length < 6 && <button type="button" disabled={disabled} onClick={() => void send("FillWithBots")}
             className="mb-6 min-h-11 w-full cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-500 transition hover:bg-gold-500/10 disabled:opacity-40">

@@ -15,6 +15,8 @@ import { usePublicRooms } from "./services/usePublicRooms";
 import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
 import { startTitleAlert, unlockAudio } from "./services/sound";
 import { track } from "./services/monitoring";
+import { inviteCode, wantsAutoJoin, watchCode } from "./services/invite";
+import { loadPokerSession } from "./services/pokerSession";
 
 export default function PokerApp({ onHome }: { onHome: () => void }) {
     const poker = usePokerRoom();
@@ -28,6 +30,19 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
         if (account.displayName && !name.trim()) setName(account.displayName);
     }
     const copy = useCopyFeedback();
+    const [invitedCode] = useState(() => inviteCode(window.location.hash));
+    // A friend's invite ("&join") or "Гледай" ("?watch=") acts once, unless a saved room is being restored.
+    const tablePending = useRef(loadPokerSession() ? null : watchCode(window.location.hash)
+        ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
+        : wantsAutoJoin(window.location.hash) && invitedCode ? { mode: "join" as const, code: invitedCode } : null);
+    const { enter, watch } = poker;
+    useEffect(() => {
+        const pending = tablePending.current;
+        if (!pending || !connected || state || restoring) return;
+        if (pending.mode === "join" && !name.trim()) return;
+        tablePending.current = null;
+        void (pending.mode === "watch" ? watch(pending.code) : enter("JoinRoom", name.trim(), pending.code));
+    }, [connected, name, state, restoring, enter, watch]);
 
     // Table sounds come from comparing each snapshot with the one before it.
     const heard = useRef<PokerSnapshot | null>(null);
@@ -77,7 +92,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                 </div>}
                 {!connected && <p role="status" className="py-2 text-center text-sm text-gold-500">Свързване…</p>}
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p> : (
-                    <PokerEntry name={name} onName={setName} publicRooms={publicRooms} disabled={disabled} onError={setError}
+                    <PokerEntry name={name} onName={setName} invitedCode={invitedCode} publicRooms={publicRooms} disabled={disabled} onError={setError}
                         onCreate={listing => void poker.enter("CreateRoom", name.trim(), "", listing)}
                         onJoin={code => void poker.enter("JoinRoom", name.trim(), code)}
                         onWatch={code => void poker.watch(code)} />

@@ -1,4 +1,5 @@
 import LobbyTeams from "../LobbyTeams";
+import InviteFriendsButton from "../InviteFriendsButton";
 import TurnTimerPicker from "../TurnTimerPicker";
 import RoomListing from "../RoomListing";
 import WatcherCount from "../ui/WatcherCount";
@@ -44,6 +45,7 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
             onClick={() => void onAction("FillWithBots")} className={`${goldOutlineButton} mt-4 w-full`}>
             Запълни с ботове
         </button>}
+        {!spectating && room.players.length < 4 && !room.isQuick && <div className="mt-3 flex justify-center"><InviteFriendsButton /></div>}
 
         <TurnTimerPicker seconds={room.turnSeconds} isHost={isHost} busy={disabled}
             onChange={seconds => void onAction("SetTurnTimer", seconds)} />

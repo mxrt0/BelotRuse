@@ -14,9 +14,11 @@ export default function PlayerAvatar({ avatar, color, photo, active = false, cla
     const tint = colorHex(color);
     const art = avatars.find(item => item.id === avatar);
     const ring = active ? "border-amber-300 ring-2 ring-amber-300/30" : "border-white/25";
+    // A caller's own rounding (e.g. rounded-full in lists) replaces the default corner.
+    const shape = /(^|\s)rounded-/.test(className) ? "" : "rounded-md";
     return (
         <span aria-hidden="true"
-            className={`relative grid h-full w-full place-items-center overflow-hidden rounded-md border shadow-sm aspect-square [container-type:inline-size] ${ring} ${className}`}
+            className={`relative grid h-full w-full place-items-center overflow-hidden border shadow-sm aspect-square [container-type:inline-size] ${shape} ${ring} ${className}`}
             style={{ background: `radial-gradient(circle at 50% 35%, ${tint}66, ${tint}26 70%), #1d3b33` }}>
             {photoSource(photo)
                 ? <img src={photoSource(photo)} alt="" draggable={false} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />

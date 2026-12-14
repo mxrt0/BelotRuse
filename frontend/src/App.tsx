@@ -6,6 +6,8 @@ import BeloteRules from "./components/rules/BeloteRules";
 import PokerRules from "./components/rules/PokerRules";
 import ProfilePage from "./components/ProfilePage";
 import LeaderboardPage from "./components/LeaderboardPage";
+import FriendsPage from "./components/FriendsPage";
+import SocialLayer from "./components/SocialLayer";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
 import PrivacyPolicy from "./components/legal/PrivacyPolicy";
@@ -57,15 +59,20 @@ export default function App() {
         window.location.hash = destination === "dashboard" ? "/" : `/${destination}`;
     }
 
-    if (route === "belote") return <ServerWakeup><BeloteApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
-    if (route === "poker") return <ServerWakeup><PokerApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
-    if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
-    if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
-    if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;
-    const back = () => window.history.length > 1 ? window.history.back() : navigate("dashboard");
-    if (route === "leaderboard") return <LeaderboardPage onBack={back} />;
-    if (route === "privacy") return <PrivacyPolicy onBack={back} />;
-    if (route === "terms") return <TermsOfUse onBack={back} />;
-    if (route === "cookies") return <CookiePolicy onBack={back} />;
-    return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} />;
+    return <>{page()}<SocialLayer /></>;
+
+    function page() {
+        if (route === "belote") return <ServerWakeup><BeloteApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
+        if (route === "poker") return <ServerWakeup><PokerApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
+        if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
+        if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
+        if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;
+        const back = () => window.history.length > 1 ? window.history.back() : navigate("dashboard");
+        if (route === "leaderboard") return <LeaderboardPage onBack={back} />;
+        if (route === "friends") return <FriendsPage onBack={back} />;
+        if (route === "privacy") return <PrivacyPolicy onBack={back} />;
+        if (route === "terms") return <TermsOfUse onBack={back} />;
+        if (route === "cookies") return <CookiePolicy onBack={back} />;
+        return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} />;
+    }
 }
