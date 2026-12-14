@@ -92,6 +92,7 @@ public sealed partial class RoomManager
         _rooms[code] = players;
         _roomVersions.Add(code, 1);
         _turnSeconds.Remove(code);
+        _ruleSets.Remove(code);
         _listings[code] = new RoomListing(false, null, _time.GetUtcNow());
         _quickRooms.Add(code);
         foreach (var entry in group) _connectionRooms.Add(entry.ConnectionId, code);

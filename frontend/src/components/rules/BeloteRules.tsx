@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 import SuitIcon from "../SuitIcon";
 import RulesLayout from "./RulesLayout";
 import { Example, Fact, Fan, Prose, Table } from "./RulesParts";
+import { noTrumpCapotPoints, ruleSetScoring } from "../../services/ruleSets";
 
 // Every number here mirrors the game engine (CardPointValues, CardRules, PlayRules,
-// BiddingService, AnnouncementService, RuseScoringOptions and RuseScoringRules).
+// BiddingService, AnnouncementService, RuseScoringOptions and RuseScoringRules). The Classic
+// differences come from services/ruleSets.ts, which a test checks against RuleSets.cs.
 
 const sections = [
     { id: "goal", title: "Цел и отбори" },
@@ -14,6 +16,7 @@ const sections = [
     { id: "play", title: "Игра на ръцете" },
     { id: "declarations", title: "Анонси и белот" },
     { id: "scoring", title: "Точкуване" },
+    { id: "classic", title: "Класически правила — разлики" },
     { id: "table", title: "Сваляне, време и ботове" }
 ] as const;
 
@@ -152,6 +155,26 @@ function content(id: SectionId): ReactNode {
                 При 106 : 106 общо 212 → 21 точки. Защитата записва <strong>10</strong>, а <strong>11</strong> висят до следващото решаващо раздаване.
             </Example>
         </Prose>;
+        case "classic": {
+            const ruse = ruleSetScoring.ruse;
+            const classic = ruleSetScoring.classic;
+            const minus = (value: number) => value ? `−${value}` : "няма";
+            return <Prose>
+                <p>Домакинът избира правилата в стаята, преди играта да започне: <strong>русенски</strong> или <strong>класически</strong>. Обявяването, играта на ръцете, анонсите извън Без коз, закръглянето, висящите точки и целта от 151 са еднакви. Бързата игра е винаги по русенски правила.</p>
+                <Table head={["", "Русенски", "Класически"]} rows={[
+                    ["Кертик при вътре", minus(ruse.failedKertik), minus(classic.failedKertik)],
+                    ["Кертик при вътре в Без коз", minus(ruse.failedNoTrumpKertik), minus(classic.failedNoTrumpKertik)],
+                    ["Кертик при контра / реконтра", "×2 / ×4", "няма"],
+                    ["Допълнителен кертик при капо", minus(ruse.capotKertik), minus(classic.capotKertik)],
+                    ["Капо в Без коз", `+${ruse.noTrumpCapotBonus} (${noTrumpCapotPoints("ruse")} : 0)`, `+${classic.noTrumpCapotBonus} (${noTrumpCapotPoints("classic")} : 0)`],
+                    ["Четири аса в Без коз", `+${ruse.fourAcesNoTrump}`, "не се броят"]
+                ]} />
+                <p>С класическите правила в Без коз няма никакви анонси. Отборът без нито една ръка пак не записва нищо.</p>
+                <Example title="Пример: обявена спатия вътре, класически">
+                    Обявилите събират 70, противникът — 92. Противникът записва (70 + 92) ÷ 10 = <strong>16</strong>, а обявилите — <strong>0</strong>.
+                </Example>
+            </Prose>;
+        }
         case "table": return <Prose>
             <p><strong>Сваляне.</strong> Ако в началото на ръка (след първата) е сигурно, че ще вземеш всички останали ръце, при какъвто и да е ход на другите, можеш да натиснеш <strong>„Свали!“</strong>. Картите на всички се показват за 4 секунди и раздаването се довършва. Не може, докато някой държи необявен белот.</p>
             <p><strong>Време.</strong> За цепене има 15 секунди. Времето за ход избира домакинът в стаята. Ако времето изтече, се пасува или се играе първата позволена карта.</p>
@@ -162,5 +185,5 @@ function content(id: SectionId): ReactNode {
 
 export default function BeloteRules({ onBack }: { onBack: () => void }) {
     return <RulesLayout sections={sections} render={content} onBack={onBack} backLabel="Белот" playHref="#/belote"
-        title="Белот по правилата на Русе" intro="Всичко, по което играта брои точките — от обявяването до последната ръка." />;
+        title="Правила на белота" intro="Всичко, по което играта брои точките — от обявяването до последната ръка. Описани са русенските правила; класическите се различават само в точкуването." />;
 }

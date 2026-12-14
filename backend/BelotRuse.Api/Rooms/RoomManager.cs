@@ -23,6 +23,8 @@ public sealed partial class RoomManager
     private readonly Dictionary<string, string> _connectionRooms = [];
     private readonly Dictionary<string, long> _roomVersions = [];
     private readonly Dictionary<string, int> _turnSeconds = [];
+    // Rooms the host switched to Classic rules; every other room plays Ruse rules.
+    private readonly Dictionary<string, BeloteRuleSet> _ruleSets = [];
     // Rooms start private (unlisted); the host can list them in the public browser.
     private readonly Dictionary<string, RoomListing> _listings = [];
 
@@ -35,6 +37,7 @@ public sealed partial class RoomManager
     private readonly AnnouncementService _announcementService;
     private readonly DropCardsService _dropCardsService;
     private readonly RuseScoringOptions _scoringOptions;
+    private readonly ScoringService _classicScoring;
 
     private readonly Dictionary<string, MatchScoreboard> _scoreboards = [];
     private readonly Dictionary<string, List<DealRecord>> _dealHistory = [];
@@ -79,6 +82,8 @@ public sealed partial class RoomManager
         _scoringService = scoringService;
         _announcementService = announcementService;
         _scoringOptions = scoringOptions;
+        _classicScoring = new ScoringService(
+            new RuseScoringRules(RuleSets.Options(BeloteRuleSet.Classic)), announcementService);
         _dropCardsService = dropCardsService;
         _time = timeProvider ?? TimeProvider.System;
         _timing = timingOptions ?? new ActionTimingOptions();
@@ -118,6 +123,7 @@ public sealed partial class RoomManager
 
             _roomVersions.Add(code, 1);
             _turnSeconds.Remove(code);
+            _ruleSets.Remove(code);
             _listings[code] = new RoomListing(false, null, _time.GetUtcNow());
             _connectionRooms.Add(connectionId, code);
 
@@ -436,7 +442,7 @@ public sealed partial class RoomManager
                 // The same rules JoinRoom applies: a free seat or a bot to replace, and only a bot once playing.
                 var joinable = inGame ? bots > 0 : players.Count < MaxPlayers || bots > 0;
                 rooms.Add((new PublicRoomView(code, listing.Name, host.DisplayName, players.Count - bots, bots,
-                    MaxPlayers, inGame, joinable), listing.CreatedAt));
+                    MaxPlayers, inGame, joinable) { RuleSet = RuleSets.Name(RuleSetFor(code)) }, listing.CreatedAt));
             }
             return RoomNames.Order(rooms);
         }
@@ -444,6 +450,38 @@ public sealed partial class RoomManager
 
     private int TurnSecondsFor(string code) =>
         _turnSeconds.TryGetValue(code, out var seconds) ? seconds : _timing.TurnSeconds;
+
+    private BeloteRuleSet RuleSetFor(string code) =>
+        _ruleSets.TryGetValue(code, out var ruleSet) ? ruleSet : BeloteRuleSet.Ruse;
+
+    // Ruse rooms use the configured services; Classic rooms use the fixed Classic preset.
+    private ScoringService ScoringFor(GameState state) =>
+        state.RuleSet == BeloteRuleSet.Classic ? _classicScoring : _scoringService;
+
+    private RuseScoringOptions OptionsFor(BeloteRuleSet ruleSet) =>
+        ruleSet == BeloteRuleSet.Classic ? RuleSets.Options(ruleSet) : _scoringOptions;
+
+    public RoomSnapshot SetRuleSet(string connectionId, string ruleSet)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            if (!_rooms[code].Single(player => player.ConnectionId == connectionId).IsHost)
+                throw new InvalidOperationException("Само домакинът може да избира правилата.");
+            if (_games.ContainsKey(code))
+                throw new InvalidOperationException("Правилата се избират преди началото на играта.");
+            if (_quickRooms.Contains(code))
+                throw new InvalidOperationException("Бързата игра е по русенски правила.");
+            if (!RuleSets.TryParse(ruleSet, out var chosen))
+                throw new InvalidOperationException("Невалидни правила.");
+
+            if (chosen == BeloteRuleSet.Ruse) _ruleSets.Remove(code);
+            else _ruleSets[code] = chosen;
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
 
     public RoomSnapshot SetTurnTimer(string connectionId, int seconds)
     {
@@ -538,13 +576,13 @@ public sealed partial class RoomManager
 
         var state = _dealService.CreateInitialDeal(
             gamePlayers,
-            dealerSeat, requireCut: true);
+            dealerSeat, requireCut: true, ruleSet: RuleSetFor(code));
 
         _games.Add(code, state);
         SetActionDeadline(code, state);
         _scoreboards.Add(
             code,
-            new MatchScoreboard(_scoringOptions));
+            new MatchScoreboard(OptionsFor(RuleSetFor(code))));
         _dealHistory[code] = [];
         _trickWinners.Add(code, []);
         if (_rooms[code].Any(player => player.IsBot)) _botMatches.Add(code);
@@ -565,6 +603,7 @@ public sealed partial class RoomManager
                 if (_time.GetUtcNow() - since < _abandonedRetention) continue;
                 _rooms.Remove(code);
                 _turnSeconds.Remove(code);
+                _ruleSets.Remove(code);
                 _listings.Remove(code);
                 _quickRooms.Remove(code);
                 _games.Remove(code);
@@ -801,7 +840,7 @@ public sealed partial class RoomManager
     {
         var nextDealer = oldState.DealerSeat.NextCounterClockwise();
         var newState = _dealService.CreateInitialDeal(
-            oldState.Players.ToArray(), nextDealer, requireCut: true);
+            oldState.Players.ToArray(), nextDealer, requireCut: true, ruleSet: oldState.RuleSet);
 
         _games[code] = newState;
         SetActionDeadline(code, newState);
@@ -817,7 +856,7 @@ public sealed partial class RoomManager
         var seats = _rooms[code].Select(player => new MatchSeat((int)player.Seat, player.IsBot ? null : player.UserId,
             player.DisplayName, player.IsBot, (int)player.Seat.GetTeam(), player.Seat.GetTeam() == winners ? 1 : 2));
         _matches.Record(new MatchRecord(MatchRecord.Belote, _botMatches.Contains(code), MatchRecord.Distinct(seats),
-            [scoreboard.NorthSouthScore, scoreboard.WestEastScore]));
+            [scoreboard.NorthSouthScore, scoreboard.WestEastScore]) { RuleSet = RuleSets.Name(RuleSetFor(code)) });
     }
 
     private void RecordDeal(string code, GameState state, DealScore score, MatchScoreboard scoreboard)
@@ -1020,7 +1059,7 @@ public sealed partial class RoomManager
         if (result.DealCompleted)
         {
             var bonuses = _announcementService.GetScoringBonuses(state);
-            dealScore = _scoringService.Score(state, bonuses);
+            dealScore = ScoringFor(state).Score(state, bonuses);
 
             if (dealScore.Outcome != ContractOutcome.Hanging)
                 dealScore = dealScore with { HangingPointsAwarded = scoreboard.PendingHangingPoints };
@@ -1172,7 +1211,7 @@ public sealed partial class RoomManager
 
                     updatedState = _dealService.CreateInitialDeal(
                         state.Players.ToArray(),
-                        nextDealer, requireCut: true);
+                        nextDealer, requireCut: true, ruleSet: state.RuleSet);
 
                     _games[code] = updatedState;
                     _trickWinners[code].Clear();
@@ -1366,6 +1405,7 @@ public sealed partial class RoomManager
                     _deadlines.Remove(code);
                     _rooms.Remove(code);
                     _turnSeconds.Remove(code);
+                    _ruleSets.Remove(code);
                     _listings.Remove(code);
                     _quickRooms.Remove(code);
                     _roomVersions.Remove(code);
@@ -1400,6 +1440,7 @@ public sealed partial class RoomManager
             {
                 _rooms.Remove(code);
                 _turnSeconds.Remove(code);
+                _ruleSets.Remove(code);
                 _listings.Remove(code);
                 _quickRooms.Remove(code);
                 _roomVersions.Remove(code);
@@ -1743,7 +1784,8 @@ public sealed partial class RoomManager
             IsPublic = _listings.TryGetValue(code, out var listing) && listing.IsPublic,
             RoomName = listing?.Name,
             SpectatorCount = _spectators.Values.Count(watched => watched == code),
-            IsQuick = _quickRooms.Contains(code)
+            IsQuick = _quickRooms.Contains(code),
+            RuleSet = RuleSets.Name(RuleSetFor(code))
         };
     }
 

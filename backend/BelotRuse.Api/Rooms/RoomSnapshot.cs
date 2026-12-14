@@ -24,6 +24,8 @@ public sealed record RoomSnapshot(
     public string? RoomName { get; init; }
     public int SpectatorCount { get; init; }
     public bool IsQuick { get; init; }
+    /// <summary>"ruse" or "classic"; chosen by the host in the lobby.</summary>
+    public string RuleSet { get; init; } = "ruse";
 }
 
 /// <summary>A signed-in player's seat, as their friends may see it: the game, the room code to join or watch, and the seat's public name and photo.</summary>

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { DealRecord, RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
+import { ClassicChip } from "./RuleSetPicker";
+import { ruleSetOf } from "../services/ruleSets";
 import { isSuitContract } from "../services/callouts";
 import { gameNames } from "../services/localization";
 import { teamLabels } from "../services/teams";
@@ -75,7 +77,7 @@ export default function ScoreSheet({ state, hideLatest, onClose }: {
                 className="score-sheet-enter relative flex max-h-[85dvh] w-full flex-col rounded-t-2xl border border-felt-700 bg-felt-800 text-[#f6f4eb] shadow-2xl sm:max-h-none sm:w-[400px] sm:rounded-none sm:rounded-l-2xl">
                 <header className="flex items-center justify-between gap-3 border-b border-felt-700 px-5 py-4">
                     <div>
-                        <h2 id="score-sheet-title" className="text-lg font-semibold">Тефтер</h2>
+                        <h2 id="score-sheet-title" className="flex items-center gap-2 text-lg font-semibold">Тефтер{ruleSetOf(state.room) === "classic" && <ClassicChip />}</h2>
                         <p className="text-xs text-muted">{lines.length ? `${lines.length} ${lines.length === 1 ? "раздаване" : "раздавания"}` : "Още няма изиграни раздавания"}</p>
                     </div>
                     <button ref={closeButton} type="button" onClick={onClose} aria-label="Затвори"

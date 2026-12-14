@@ -12,6 +12,9 @@ public sealed record RuseScoringOptions
 
     public int FourAcesNoTrumpBonus { get; init; } = 400;
 
+    // Whether four aces may be declared in No Trump at all (Ruse only).
+    public bool FourAcesInNoTrump { get; init; } = true;
+
     // Penalty for a failed contract.
     public int FailedContractKertik { get; init; } = 10;
     public int FailedNoTrumpKertik { get; init; } = 20;

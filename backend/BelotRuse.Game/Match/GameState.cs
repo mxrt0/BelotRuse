@@ -1,6 +1,7 @@
 using BelotRuse.Game.Cards;
 using BelotRuse.Game.Tricks;
 using BelotRuse.Game.Announcements;
+using BelotRuse.Game.Scoring;
 
 namespace BelotRuse.Game.Match;
 
@@ -57,6 +58,9 @@ public sealed class GameState
 
     public int UndealtCardCount => _undealtCards.Count;
 
+    /// <summary>The table's rule set; decides whether four aces count in No Trump.</summary>
+    public BeloteRuleSet RuleSet { get; internal set; }
+
     internal GameState(
         IEnumerable<GamePlayer> players,
         PlayerSeat dealerSeat,
@@ -100,7 +104,8 @@ public sealed class GameState
             ContractMultiplier = ContractMultiplier,
             ContraSeat = ContraSeat,
             RecontraSeat = RecontraSeat,
-            ConsecutivePasses = ConsecutivePasses
+            ConsecutivePasses = ConsecutivePasses,
+            RuleSet = RuleSet
         };
 
         // Archived tricks and announcement records are never mutated by play.
