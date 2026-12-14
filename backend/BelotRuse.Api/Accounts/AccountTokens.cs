@@ -29,7 +29,8 @@ public sealed class AccountTokens(AccountsOptions options, IConfigurationManager
 }
 
 /// <summary>A signed-in player as the server sees them: their account and the photo for their seat.</summary>
-public sealed record PlayerAccount(Guid UserId, string? Photo);
+/// <summary>A signed-in player as the rooms see them. BeloteRating is public (it's on the leaderboard); UserId never leaves the server.</summary>
+public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating = null);
 
 /// <summary>Identifies the player behind an access token that a game hub receives.</summary>
 public interface IPlayerAccounts
@@ -44,7 +45,7 @@ public sealed class NoPlayerAccounts : IPlayerAccounts
     public Task<PlayerAccount?> Identify(string? accessToken) => Task.FromResult<PlayerAccount?>(null);
 }
 
-public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore store, ILogger<SupabasePlayerAccounts> logger) : IPlayerAccounts
+public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore store, IMatchStore matches, ILogger<SupabasePlayerAccounts> logger) : IPlayerAccounts
 {
     public async Task<PlayerAccount?> Identify(string? accessToken)
     {
@@ -52,7 +53,8 @@ public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore s
         {
             if (await tokens.UserId(accessToken) is not { } id) return null;
             var version = await store.PhotoVersion(id, CancellationToken.None);
-            return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null);
+            var rating = await matches.Rating(id, MatchRecord.Belote, CancellationToken.None);
+            return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null, rating?.Rating);
         }
         catch (Exception error)
         {

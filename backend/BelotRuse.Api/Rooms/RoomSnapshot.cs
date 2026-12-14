@@ -11,6 +11,7 @@ public sealed record RoomPlayerInfo(
     public string Avatar { get; init; } = "";
     public string Color { get; init; } = "";
     public string? Photo { get; init; }
+    public int? Rating { get; init; }
 }
 
 public sealed record RoomSnapshot(

@@ -28,23 +28,39 @@ public sealed record MatchRecord(string Game, bool HasBots, IReadOnlyList<MatchS
 public sealed record MatchStats(int Played, int Wins);
 public sealed record RecentPlayer(string Name, int? Team, int Place, bool IsBot, bool IsYou);
 public sealed record RecentMatch(string Game, DateTimeOffset FinishedAt, bool HasBots, int Place,
-    IReadOnlyList<int>? Scores, IReadOnlyList<RecentPlayer> Players);
+    IReadOnlyList<int>? Scores, IReadOnlyList<RecentPlayer> Players)
+{
+    /// <summary>How much this match moved the player's Belote rating; null when it wasn't rated.</summary>
+    public int? RatingChange { get; init; }
+}
 /// <summary>What GET /api/profile/stats returns. Games with bots appear in Recent but never count in the totals.</summary>
-public sealed record StatsView(MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Recent);
+public sealed record StatsView(MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Recent)
+{
+    /// <summary>Null until the player's first rated Belote match.</summary>
+    public PlayerRating? BeloteRating { get; init; }
+}
 
 /// <summary>A ranked player as the store returns it; the endpoint turns UserId into IsYou before it leaves the server.</summary>
-public sealed record LeaderboardPlayer(Guid UserId, string Name, string? Avatar, string? Color, long? PhotoVersion, int Played, int Wins);
-public sealed record LeaderboardEntry(int Rank, string Name, string? Avatar, string? Color, string? Photo, int Played, int Wins, bool IsYou);
+public sealed record LeaderboardPlayer(Guid UserId, string Name, string? Avatar, string? Color, long? PhotoVersion, int Played, int Wins,
+    int? Rating = null);
+public sealed record LeaderboardEntry(int Rank, string Name, string? Avatar, string? Color, string? Photo, int Played, int Wins, bool IsYou)
+{
+    public int? Rating { get; init; }
+}
 
 public static class LeaderboardRules
 {
     public const int MinimumGames = 5;
     public const int Size = 20;
 
-    /// <summary>Best win rate first, then most wins, then most games. Equal records share a rank.</summary>
-    public static IReadOnlyList<LeaderboardPlayer> Rank(IEnumerable<LeaderboardPlayer> players) => players
+    /// <summary>
+    /// Belote: highest rating first. Poker: best win rate first. Then most wins, then most games.
+    /// Equal records share a rank.
+    /// </summary>
+    public static IReadOnlyList<LeaderboardPlayer> Rank(IEnumerable<LeaderboardPlayer> players, bool byRating = false) => players
         .Where(player => player.Played >= MinimumGames)
-        .OrderByDescending(player => (double)player.Wins / player.Played)
+        .OrderByDescending(player => byRating ? player.Rating ?? RatingRules.Start : 0)
+        .ThenByDescending(player => (double)player.Wins / player.Played)
         .ThenByDescending(player => player.Wins)
         .ThenByDescending(player => player.Played)
         .ThenBy(player => player.Name, StringComparer.CurrentCulture)
@@ -57,10 +73,11 @@ public static class LeaderboardRules
         for (var index = 0; index < ranked.Count; index++)
         {
             var player = ranked[index];
-            var tied = index > 0 && ranked[index - 1].Wins == player.Wins && ranked[index - 1].Played == player.Played;
+            var previous = index > 0 ? ranked[index - 1] : null;
+            var tied = previous is not null && previous.Wins == player.Wins && previous.Played == player.Played && previous.Rating == player.Rating;
             entries.Add(new LeaderboardEntry(tied ? entries[^1].Rank : index + 1, player.Name, player.Avatar, player.Color,
                 player.PhotoVersion is { } version ? PhotoRules.Url(player.UserId, version) : null,
-                player.Played, player.Wins, player.UserId == viewer));
+                player.Played, player.Wins, player.UserId == viewer) { Rating = player.Rating });
         }
         return entries;
     }
@@ -124,6 +141,9 @@ public interface IMatchStore
 
     /// <summary>Unlinks a deleted account from its games. Opponents keep their history, under the name only.</summary>
     Task Forget(Guid userId, CancellationToken cancellation);
+
+    /// <summary>The player's rating in one game, or null before their first rated match.</summary>
+    Task<PlayerRating?> Rating(Guid userId, string game, CancellationToken cancellation);
 }
 
 public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
@@ -153,10 +173,12 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
         };
         var id = (long)(await insert.ExecuteScalarAsync(cancellation))!;
 
+        var changes = await ApplyRatings(match, connection, transaction, cancellation);
+
         await using var batch = new NpgsqlBatch(connection, transaction);
         foreach (var seat in match.Seats)
             batch.BatchCommands.Add(new NpgsqlBatchCommand(
-                "insert into public.match_players (match_id, seat, user_id, name, is_bot, team, place) values ($1, $2, $3, $4, $5, $6, $7)")
+                "insert into public.match_players (match_id, seat, user_id, name, is_bot, team, place, rating_change) values ($1, $2, $3, $4, $5, $6, $7, $8)")
             {
                 Parameters =
                 {
@@ -166,11 +188,56 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
                     new() { Value = seat.Name },
                     new() { Value = seat.IsBot },
                     new() { Value = seat.Team is { } team ? (short)team : DBNull.Value },
-                    new() { Value = (short)seat.Place }
+                    new() { Value = (short)seat.Place },
+                    new() { Value = seat.UserId is { } user && changes.TryGetValue(user, out var change) ? (short)change : DBNull.Value }
                 }
             });
         await batch.ExecuteNonQueryAsync(cancellation);
         await transaction.CommitAsync(cancellation);
+    }
+
+    // Matches are saved one at a time (QueuedMatchRecorder), and the rows are locked anyway.
+    private static async Task<IReadOnlyDictionary<Guid, int>> ApplyRatings(MatchRecord match, NpgsqlConnection connection,
+        NpgsqlTransaction transaction, CancellationToken cancellation)
+    {
+        if (!RatingRules.Counts(match)) return new Dictionary<Guid, int>();
+        var users = match.Seats.Where(seat => seat.UserId is not null).Select(seat => seat.UserId!.Value).ToArray();
+        var current = new Dictionary<Guid, PlayerRating>();
+        await using (var select = new NpgsqlCommand(
+            "select user_id, rating, peak, games from public.ratings where game = $1 and user_id = any($2) for update", connection, transaction)
+            { Parameters = { new() { Value = match.Game }, new() { Value = users } } })
+        await using (var reader = await select.ExecuteReaderAsync(cancellation))
+            while (await reader.ReadAsync(cancellation))
+                current[reader.GetGuid(0)] = new PlayerRating(reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3));
+
+        var changes = RatingRules.Changes(match, current);
+        await using var batch = new NpgsqlBatch(connection, transaction);
+        foreach (var (user, change) in changes)
+        {
+            var after = RatingRules.Apply(current.GetValueOrDefault(user), change);
+            batch.BatchCommands.Add(new NpgsqlBatchCommand("""
+                insert into public.ratings (user_id, game, rating, peak, games, updated_at) values ($1, $2, $3, $4, $5, now())
+                on conflict (user_id, game) do update set rating = excluded.rating, peak = excluded.peak, games = excluded.games, updated_at = now()
+                """)
+            {
+                Parameters =
+                {
+                    new() { Value = user }, new() { Value = match.Game }, new() { Value = after.Rating },
+                    new() { Value = after.Peak }, new() { Value = after.Games }
+                }
+            });
+        }
+        if (batch.BatchCommands.Count > 0) await batch.ExecuteNonQueryAsync(cancellation);
+        return changes;
+    }
+
+    public async Task<PlayerRating?> Rating(Guid userId, string game, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand("select rating, peak, games from public.ratings where user_id = $1 and game = $2");
+        command.Parameters.Add(new() { Value = userId });
+        command.Parameters.Add(new() { Value = game });
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        return await reader.ReadAsync(cancellation) ? new PlayerRating(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2)) : null;
     }
 
     public async Task<StatsView> Stats(Guid userId, int recent, CancellationToken cancellation)
@@ -183,7 +250,7 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             group by m.game
             """) { Parameters = { new() { Value = userId } } });
         batch.BatchCommands.Add(new NpgsqlBatchCommand("""
-            select m.game, m.finished_at, m.has_bots, p.place, m.summary::text,
+            select m.game, m.finished_at, m.has_bots, p.place, m.summary::text, p.rating_change,
                 (select json_agg(json_build_object('name', o.name, 'team', o.team, 'place', o.place, 'isBot', o.is_bot,
                         'isYou', o.seat = p.seat) order by o.place, o.seat)
                  from public.match_players o where o.match_id = m.id)::text
@@ -192,6 +259,9 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             order by m.finished_at desc
             limit $2
             """) { Parameters = { new() { Value = userId }, new() { Value = recent } } });
+        batch.BatchCommands.Add(new NpgsqlBatchCommand(
+            "select rating, peak, games from public.ratings where user_id = $1 and game = 'belote'")
+            { Parameters = { new() { Value = userId } } });
 
         await using var reader = await batch.ExecuteReaderAsync(cancellation);
         var totals = new Dictionary<string, MatchStats>();
@@ -205,11 +275,16 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             var summary = JsonSerializer.Deserialize<Summary>(reader.GetString(4), Json);
             matches.Add(new RecentMatch(reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetBoolean(2),
                 reader.GetInt16(3), summary?.Scores,
-                JsonSerializer.Deserialize<RecentPlayer[]>(reader.GetString(5), Json) ?? []));
+                JsonSerializer.Deserialize<RecentPlayer[]>(reader.GetString(6), Json) ?? [])
+            { RatingChange = reader.IsDBNull(5) ? null : reader.GetInt16(5) });
         }
 
+        await reader.NextResultAsync(cancellation);
+        PlayerRating? rating = await reader.ReadAsync(cancellation)
+            ? new PlayerRating(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2)) : null;
+
         return new StatsView(totals.GetValueOrDefault(MatchRecord.Belote, new(0, 0)),
-            totals.GetValueOrDefault(MatchRecord.Poker, new(0, 0)), matches);
+            totals.GetValueOrDefault(MatchRecord.Poker, new(0, 0)), matches) { BeloteRating = rating };
     }
 
     public async Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation)
@@ -220,12 +295,13 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
                 coalesce(nullif(pr.display_name, ''), (array_agg(p.name order by m.finished_at desc))[1]),
                 pr.settings ->> 'avatar', pr.settings ->> 'color',
                 (select (extract(epoch from a.updated_at) * 1000)::bigint from public.avatars a where a.user_id = p.user_id),
-                count(*), count(*) filter (where p.place = 1)
+                count(*), count(*) filter (where p.place = 1), r.rating
             from public.match_players p
                 join public.matches m on m.id = p.match_id
                 left join public.profiles pr on pr.user_id = p.user_id
+                left join public.ratings r on r.user_id = p.user_id and r.game = m.game
             where p.user_id is not null and not m.has_bots and m.game = $1
-            group by p.user_id, pr.display_name, pr.settings
+            group by p.user_id, pr.display_name, pr.settings, r.rating
             having count(*) >= {LeaderboardRules.MinimumGames}
             """);
         command.Parameters.Add(new() { Value = game });
@@ -234,7 +310,8 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
         while (await reader.ReadAsync(cancellation))
             players.Add(new LeaderboardPlayer(reader.GetGuid(0), reader.GetString(1),
                 reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
-                reader.IsDBNull(4) ? null : reader.GetInt64(4), (int)reader.GetInt64(5), (int)reader.GetInt64(6)));
+                reader.IsDBNull(4) ? null : reader.GetInt64(4), (int)reader.GetInt64(5), (int)reader.GetInt64(6),
+                reader.IsDBNull(7) ? null : reader.GetInt32(7)));
         return players;
     }
 
@@ -244,7 +321,11 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
 /// <summary>Keeps finished games in memory. Used by tests.</summary>
 public sealed class InMemoryMatchStore : IMatchStore
 {
-    private readonly ConcurrentQueue<(MatchRecord Match, DateTimeOffset FinishedAt)> _matches = new();
+    private readonly ConcurrentQueue<(MatchRecord Match, DateTimeOffset FinishedAt, IReadOnlyDictionary<Guid, int> Changes)> _matches = new();
+    private readonly ConcurrentDictionary<(Guid, string), PlayerRating> _ratings = new();
+
+    public Task<PlayerRating?> Rating(Guid userId, string game, CancellationToken cancellation) =>
+        Task.FromResult(_ratings.TryGetValue((userId, game), out var rating) ? rating : null);
 
     public IReadOnlyList<MatchRecord> Saved => _matches.Select(item => item.Match).ToArray();
 
@@ -252,21 +333,30 @@ public sealed class InMemoryMatchStore : IMatchStore
     {
         var kept = _matches.ToArray();
         _matches.Clear();
-        foreach (var (match, finishedAt) in kept)
-            _matches.Enqueue((match with { Seats = match.Seats.Select(seat => seat.UserId == userId ? seat with { UserId = null } : seat).ToArray() }, finishedAt));
+        foreach (var (match, finishedAt, changes) in kept)
+            _matches.Enqueue((match with { Seats = match.Seats.Select(seat => seat.UserId == userId ? seat with { UserId = null } : seat).ToArray() },
+                finishedAt, changes));
+        foreach (var key in _ratings.Keys.Where(key => key.Item1 == userId)) _ratings.TryRemove(key, out _);
         return Task.CompletedTask;
     }
 
     public Task Save(MatchRecord match, CancellationToken cancellation)
     {
-        _matches.Enqueue((match, DateTimeOffset.UtcNow));
+        var current = match.Seats.Where(seat => seat.UserId is not null)
+            .Select(seat => (Id: seat.UserId!.Value, Rating: _ratings.GetValueOrDefault((seat.UserId!.Value, match.Game))))
+            .Where(item => item.Rating is not null)
+            .ToDictionary(item => item.Id, item => item.Rating!);
+        var changes = RatingRules.Changes(match, current);
+        foreach (var (user, change) in changes)
+            _ratings[(user, match.Game)] = RatingRules.Apply(current.GetValueOrDefault(user), change);
+        _matches.Enqueue((match, DateTimeOffset.UtcNow, changes));
         return Task.CompletedTask;
     }
 
     public Task<StatsView> Stats(Guid userId, int recent, CancellationToken cancellation)
     {
         var mine = _matches
-            .Select(item => (item.Match, item.FinishedAt, Seat: item.Match.Seats.FirstOrDefault(seat => seat.UserId == userId)))
+            .Select(item => (item.Match, item.FinishedAt, item.Changes, Seat: item.Match.Seats.FirstOrDefault(seat => seat.UserId == userId)))
             .Where(item => item.Seat is not null)
             .ToArray();
         MatchStats Totals(string game)
@@ -277,8 +367,10 @@ public sealed class InMemoryMatchStore : IMatchStore
         var latest = mine.Reverse().Take(recent).Select(item => new RecentMatch(item.Match.Game, item.FinishedAt, item.Match.HasBots,
             item.Seat!.Place, item.Match.Scores,
             item.Match.Seats.OrderBy(seat => seat.Place).ThenBy(seat => seat.Seat)
-                .Select(seat => new RecentPlayer(seat.Name, seat.Team, seat.Place, seat.IsBot, seat.Seat == item.Seat.Seat)).ToArray()));
-        return Task.FromResult(new StatsView(Totals(MatchRecord.Belote), Totals(MatchRecord.Poker), latest.ToArray()));
+                .Select(seat => new RecentPlayer(seat.Name, seat.Team, seat.Place, seat.IsBot, seat.Seat == item.Seat.Seat)).ToArray())
+            { RatingChange = item.Changes.TryGetValue(userId, out var change) ? change : null });
+        return Task.FromResult(new StatsView(Totals(MatchRecord.Belote), Totals(MatchRecord.Poker), latest.ToArray())
+            { BeloteRating = _ratings.GetValueOrDefault((userId, MatchRecord.Belote)) });
     }
 
     public Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation)
@@ -286,7 +378,8 @@ public sealed class InMemoryMatchStore : IMatchStore
         var seats = _matches.Where(item => item.Match.Game == game && !item.Match.HasBots)
             .SelectMany(item => item.Match.Seats.Where(seat => seat.UserId is not null));
         IReadOnlyList<LeaderboardPlayer> players = seats.GroupBy(seat => seat.UserId!.Value)
-            .Select(group => new LeaderboardPlayer(group.Key, group.Last().Name, null, null, null, group.Count(), group.Count(seat => seat.Place == 1)))
+            .Select(group => new LeaderboardPlayer(group.Key, group.Last().Name, null, null, null, group.Count(), group.Count(seat => seat.Place == 1),
+                _ratings.GetValueOrDefault((group.Key, game))?.Rating))
             .ToArray();
         return Task.FromResult(players);
     }
@@ -307,5 +400,5 @@ public sealed class Leaderboard(IMatchStore store, TimeProvider time)
     }
 
     private async Task<IReadOnlyList<LeaderboardPlayer>> Load(string game) =>
-        LeaderboardRules.Rank(await store.Totals(game, CancellationToken.None));
+        LeaderboardRules.Rank(await store.Totals(game, CancellationToken.None), byRating: game == MatchRecord.Belote);
 }

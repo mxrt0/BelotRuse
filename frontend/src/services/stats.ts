@@ -8,13 +8,18 @@ export interface RecentMatch {
     place: number;
     scores: number[] | null;
     players: RecentPlayer[];
+    /** How much this match moved the Belote rating; null when it wasn't rated. */
+    ratingChange?: number | null;
 }
-export interface PlayerStats { belote: MatchStats; poker: MatchStats; recent: RecentMatch[] }
+export interface PlayerRating { rating: number; peak: number; games: number }
+export interface PlayerStats { belote: MatchStats; poker: MatchStats; recent: RecentMatch[]; beloteRating?: PlayerRating | null }
 export type GameKind = RecentMatch["game"];
 // Mirrors LeaderboardEntry. The server ranks only players with enough games without bots.
 export interface LeaderboardEntry {
     rank: number; name: string; avatar: string | null; color: string | null; photo: string | null;
     played: number; wins: number; isYou: boolean;
+    /** Belote only: the player's rating, which orders the Belote board. */
+    rating?: number | null;
 }
 export const leaderboardMinimumGames = 5;
 

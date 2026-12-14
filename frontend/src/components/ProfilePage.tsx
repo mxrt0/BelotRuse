@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { changePassword, deleteAccount, downloadMyData, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
 import SiteFooter from "./ui/SiteFooter";
+import RankBadge from "./ui/RankBadge";
+import { nextRank, rankFor, ratingChangeLabel } from "../services/ranks";
+import type { PlayerRating } from "../services/stats";
 import { minPasswordLength } from "../services/accountText";
 import { defaultLook } from "../services/appearance";
 import { preparePhoto } from "../services/photo";
@@ -156,6 +159,36 @@ function Tile({ title, stats }: { title: string; stats: MatchStats }) {
     );
 }
 
+function RatingPanel({ rating }: { rating: PlayerRating | null | undefined }) {
+    if (!rating) {
+        return <div className="mb-4 rounded-2xl border border-dashed border-white/10 px-4 py-4 text-center">
+            <p className="text-sm font-medium text-[#f6f4eb]">Рейтинг на белот</p>
+            <p className="mt-1 text-xs leading-5 text-[#8fa197]">Изиграйте мач без ботове, докато сте влезли, и ще получите рейтинг и ранг.</p>
+        </div>;
+    }
+    const next = nextRank(rating.rating);
+    return <div className="mb-4 rounded-2xl bg-gradient-to-br from-[#e5be78]/[0.12] to-transparent p-4 ring-1 ring-[#e5be78]/20">
+        <div className="flex items-center justify-between gap-3">
+            <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-[#a9b8af]">Рейтинг на белот</p>
+                <p className="mt-1 text-3xl font-bold tabular-nums leading-none text-[#f6f4eb]">{rating.rating}</p>
+            </div>
+            <div className="text-right">
+                <RankBadge rating={rating.rating} />
+                <p className="mt-1.5 text-xs tabular-nums text-[#8fa197]">Връх {rating.peak} · {rating.games} {rating.games === 1 ? "мач" : "мача"}</p>
+            </div>
+        </div>
+        {next && <div className="mt-4">
+            <div className="h-1.5 overflow-hidden rounded-full bg-black/30" role="progressbar" aria-label={`До ${next.rank.name}`}
+                aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(next.progress * 100)}>
+                <div className="h-full rounded-full bg-[#e5be78] transition-[width] duration-700" style={{ width: `${Math.max(4, next.progress * 100)}%` }} />
+            </div>
+            <p className="mt-1.5 text-xs text-[#8fa197]">Още <span className="tabular-nums text-[#c9d4cd]">{next.missing}</span> до {next.rank.name}</p>
+        </div>}
+        {!next && <p className="mt-3 text-xs text-[#e5be78]">Най-високият ранг — {rankFor(rating.rating).name}.</p>}
+    </div>;
+}
+
 function StatsCard() {
     const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
     useEffect(() => { void loadStats().then(setStats); }, []);
@@ -165,6 +198,7 @@ function StatsCard() {
             {stats === undefined && <p className="py-6 text-center text-sm text-[#8fa197]">Зареждане…</p>}
             {stats === null && <p className="py-6 text-center text-sm text-[#8fa197]">Статистиката не можа да се зареди.</p>}
             {stats && <>
+                <RatingPanel rating={stats.beloteRating} />
                 <div className="grid grid-cols-2 gap-2.5">
                     <Tile title="Белот" stats={stats.belote} />
                     <Tile title="Покер" stats={stats.poker} />
@@ -187,6 +221,8 @@ function StatsCard() {
                                         <p className="truncate text-xs text-[#8fa197]">{matchDetails(match)}</p>
                                     </div>
                                     <div className="shrink-0 text-right">
+                                        {match.ratingChange != null && <p className={`text-xs font-semibold tabular-nums ${match.ratingChange >= 0
+                                            ? "text-emerald-300" : "text-red-300"}`}>{ratingChangeLabel(match.ratingChange)}</p>}
                                         <p className="text-xs tabular-nums text-[#8fa197]">{shortDate(match.finishedAt)}</p>
                                         {match.hasBots && <p className="mt-0.5 text-[11px] text-[#6f8178]">с ботове</p>}
                                     </div>

@@ -20,4 +20,6 @@ public sealed record RoomPlayer(
     public string? Photo { get; init; }
     // The signed-in player's account, set alongside Photo. Used only to save results; never sent to clients.
     public Guid? UserId { get; init; }
+    // The signed-in player's Belote rating when they joined, shown as a rank badge. Null for guests and new players.
+    public int? Rating { get; init; }
 }

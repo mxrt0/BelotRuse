@@ -10,6 +10,8 @@ export interface RoomPlayerInfo {
     color?: string;
     /** A signed-in player's profile photo address (set by the server), or null. */
     photo?: string | null;
+    /** A signed-in player's Belote rating (public, shown as a rank badge), or null for guests and new players. */
+    rating?: number | null;
     displayName: string;
     seat: string;
     isHost: boolean;
