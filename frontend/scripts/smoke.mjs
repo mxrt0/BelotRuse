@@ -42,8 +42,13 @@ try {
     await host.invoke("SetListing", true, "Smoke table");
     assert.deepEqual(await listed(), {
         code: session.room.code, name: "Smoke table", hostName: "Smoke North",
-        humans: 1, bots: 0, maxPlayers: 4, inGame: false, joinable: true
+        humans: 1, bots: 0, maxPlayers: 4, inGame: false, joinable: true, ruleSet: "ruse"
     });
+    // The host picks the rules in the lobby; the listing shows them. The rest of the run plays Ruse rules.
+    await host.invoke("SetRuleSet", "classic");
+    assert.equal((await listed()).ruleSet, "classic");
+    await host.invoke("SetRuleSet", "ruse");
+    assert.equal((await host.invoke("SyncRoom")).room.ruleSet, "ruse");
     for (const seat of ["West", "South", "East"]) {
         const connection = client();
         await connection.start();

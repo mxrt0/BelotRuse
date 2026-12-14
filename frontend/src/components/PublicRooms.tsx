@@ -1,4 +1,5 @@
 import { joinBlocker, roomTitle, seatsLabel, type PublicRoom } from "../services/publicRooms";
+import { ClassicChip } from "./RuleSetPicker";
 
 // The live list of public rooms on a game's entry screen. Private rooms never appear here.
 export default function PublicRooms({ rooms, hasName, busy, onJoin, onWatch }: {
@@ -31,6 +32,7 @@ export default function PublicRooms({ rooms, hasName, busy, onJoin, onWatch }: {
                                             <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${room.inGame ? "bg-[#e5be78]/15 text-[#f5d99c]" : "bg-emerald-400/15 text-emerald-300"}`}>
                                                 {room.inGame ? "В игра" : "В лоби"}
                                             </span>
+                                            {room.ruleSet === "classic" && <ClassicChip />}
                                         </p>
                                     </div>
                                     {room.inGame && onWatch && <button type="button" disabled={busy} aria-label={`Гледай ${title}`}

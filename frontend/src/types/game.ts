@@ -1,3 +1,5 @@
+import type { RuleSet } from "../services/ruleSets";
+
 export interface CardDto {
     suit: string;
     rank: string;
@@ -27,6 +29,8 @@ export interface RoomSnapshot {
     roomName: string | null;
     spectatorCount?: number;
     isQuick?: boolean;
+    /** "ruse" or "classic"; absent from older servers, which only played Ruse rules. */
+    ruleSet?: RuleSet;
 }
 
 /** While looking for a quick match: how many are waiting and when bots fill the empty seats. */

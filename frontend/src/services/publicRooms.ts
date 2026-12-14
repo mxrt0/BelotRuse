@@ -1,3 +1,5 @@
+import type { RuleSet } from "./ruleSets";
+
 // A public room as the server lists it (BelotRuse.Api.Rooms.PublicRoomView).
 export interface PublicRoom {
     code: string;
@@ -8,6 +10,8 @@ export interface PublicRoom {
     maxPlayers: number;
     inGame: boolean;
     joinable: boolean;
+    /** Belote only; null or absent means Ruse rules. */
+    ruleSet?: RuleSet | null;
 }
 
 export const roomNameLimit = 30;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace BelotRuse.Api.Rooms;
 
@@ -12,7 +13,12 @@ public sealed record PublicRoomView(
     int Bots,
     int MaxPlayers,
     bool InGame,
-    bool Joinable);
+    bool Joinable)
+{
+    /// <summary>"ruse" or "classic" for Belote rooms; left out for poker.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RuleSet { get; init; }
+}
 
 public static class RoomNames
 {

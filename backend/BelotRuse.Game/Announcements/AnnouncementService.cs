@@ -80,7 +80,7 @@ public sealed class AnnouncementService
         Rank rank)
     {
         // In No Trump only four aces may be declared (Ruse rule: worth 400 at scoring).
-        EnsureDeclarationWindow(state, seat, fourAces: rank == Rank.Ace);
+        EnsureDeclarationWindow(state, seat, fourAces: rank == Rank.Ace && FourAcesCount(state));
 
         if (rank is Rank.Seven or Rank.Eight)
         {
@@ -321,7 +321,7 @@ public sealed class AnnouncementService
         // Four-of-a-kind combinations.
         foreach (var rank in Enum.GetValues<Rank>())
         {
-            if (rank is Rank.Seven or Rank.Eight || noTrump && rank != Rank.Ace)
+            if (rank is Rank.Seven or Rank.Eight || noTrump && (rank != Rank.Ace || !FourAcesCount(state)))
             {
                 continue;
             }
@@ -418,6 +418,10 @@ public sealed class AnnouncementService
 
         return bonuses;
     }
+
+    // Four aces in No Trump are a Ruse rule; Classic tables have no declarations in No Trump.
+    private static bool FourAcesCount(GameState state) =>
+        RuleSets.Options(state.RuleSet).FourAcesInNoTrump;
 
     private static int FourOfAKindPoints(Rank rank, ContractType contract) => rank switch
     {

@@ -1,13 +1,15 @@
 import LobbyTeams from "../LobbyTeams";
 import InviteFriendsButton from "../InviteFriendsButton";
 import TurnTimerPicker from "../TurnTimerPicker";
+import RuleSetPicker from "../RuleSetPicker";
+import { ruleSetOf } from "../../services/ruleSets";
 import RoomListing from "../RoomListing";
 import WatcherCount from "../ui/WatcherCount";
 import { goldOutlineButton, panel, primaryButton } from "../ui/styles";
 import type { RoomSnapshot } from "../../types/game";
 import type { LobbyMethod } from "../../hooks/useBeloteRoom";
 
-/** The room before the game: seats and teams, bots, turn timer, listing, and the host's start button. */
+/** The room before the game: seats and teams, bots, rules, turn timer, listing, and the host's start button. */
 export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabled, canStart, onAction, onStart, onEditAppearance }: {
     room: RoomSnapshot;
     yourSeat: string;
@@ -46,6 +48,9 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
             Запълни с ботове
         </button>}
         {!spectating && room.players.length < 4 && !room.isQuick && <div className="mt-3 flex justify-center"><InviteFriendsButton /></div>}
+
+        {!room.isQuick && <RuleSetPicker ruleSet={ruleSetOf(room)} isHost={isHost} busy={disabled}
+            onChange={ruleSet => void onAction("SetRuleSet", ruleSet)} />}
 
         <TurnTimerPicker seconds={room.turnSeconds} isHost={isHost} busy={disabled}
             onChange={seconds => void onAction("SetTurnTimer", seconds)} />

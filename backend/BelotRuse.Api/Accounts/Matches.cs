@@ -14,6 +14,9 @@ public sealed record MatchRecord(string Game, bool HasBots, IReadOnlyList<MatchS
     public const string Belote = "belote";
     public const string Poker = "poker";
 
+    /// <summary>Belote only: "ruse" or "classic", kept in the match summary.</summary>
+    public string? RuleSet { get; init; }
+
     /// <summary>Only games with a signed-in player are worth saving.</summary>
     public bool HasAccounts => Seats.Any(seat => seat.UserId is not null);
 
@@ -168,7 +171,7 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             {
                 new() { Value = match.Game },
                 new() { Value = match.HasBots },
-                new() { Value = JsonSerializer.Serialize(new { scores = match.Scores }, Json) }
+                new() { Value = JsonSerializer.Serialize(new { scores = match.Scores, ruleSet = match.RuleSet }, Json) }
             }
         };
         var id = (long)(await insert.ExecuteScalarAsync(cancellation))!;

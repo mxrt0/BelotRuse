@@ -1,5 +1,6 @@
 using BelotRuse.Game.Cards;
 using BelotRuse.Game.Match;
+using BelotRuse.Game.Scoring;
 
 namespace BelotRuse.Game.Services;
 
@@ -8,7 +9,8 @@ public sealed class DealService
     public GameState CreateInitialDeal(
         IEnumerable<GamePlayer> players,
         PlayerSeat dealerSeat,
-        bool requireCut = false)
+        bool requireCut = false,
+        BeloteRuleSet ruleSet = BeloteRuleSet.Ruse)
     {
         ArgumentNullException.ThrowIfNull(players);
 
@@ -50,7 +52,10 @@ public sealed class DealService
         var state = new GameState(
             playerList,
             dealerSeat,
-            DeckFactory.CreateShuffledDeck());
+            DeckFactory.CreateShuffledDeck())
+        {
+            RuleSet = ruleSet
+        };
 
         if (requireCut)
         {
