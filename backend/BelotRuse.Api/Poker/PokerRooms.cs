@@ -98,6 +98,18 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     // The same unambiguous alphabet as Belote codes: about a billion codes, so private rooms stay hard to guess.
     private const string CodeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+    /// <summary>Where a signed-in player is sitting right now, for their friends' list; null when not at a poker table.</summary>
+    public TableSeat? FindAccount(Guid userId)
+    {
+        lock (_lock)
+        {
+            foreach (var room in _rooms.Values)
+                if (room.Members.FirstOrDefault(member => member.UserId == userId && !member.IsBot && !member.Left && member.Connected) is { } member)
+                    return new TableSeat(TableSeat.Poker, room.Code, member.Name, member.Photo, room.Game is not null);
+            return null;
+        }
+    }
+
     public PokerSession Create(string connection, string name)
     {
         lock (_lock)

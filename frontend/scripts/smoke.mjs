@@ -142,7 +142,14 @@ try {
     await noisy.invoke("LeaveRoom");
     assert.equal((await host.invoke("SyncRoom")).room.code, session.room.code);
     await host.invoke("LeaveRoom");
-    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, bidding history, scoring, next-deal, and request-budget smoke checks.");
+    // Without accounts the friends hub starts but greets nobody.
+    const social = new HubConnectionBuilder().withUrl(`${base}/hubs/social`).configureLogging(LogLevel.Warning).build();
+    connections.push(social);
+    await social.start();
+    assert.equal(await social.invoke("Hello", "not-a-token"), false);
+    assert.deepEqual(await social.invoke("Statuses"), []);
+    assert.equal(await social.invoke("Invite", "00000000-0000-4000-8000-000000000001"), "notSignedIn");
+    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

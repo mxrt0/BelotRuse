@@ -1,0 +1,155 @@
+import { useSyncExternalStore } from "react";
+import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
+import { apiBase } from "./apiBase.ts";
+import { getAccessToken } from "./account.ts";
+import { playTurnChime, vibrate } from "./sound.ts";
+import type { FriendPresence, FriendRequestResult, FriendsData, InviteResult, TableInvite } from "./friends.ts";
+
+// Friends for signed-in players: the list comes from /api/friends, online status and invites from the
+// social hub. Nothing here runs for guests or when the site has no accounts.
+
+export interface SocialState {
+    ready: boolean;
+    data: FriendsData | null;
+    /** False until the first list loads; null data then means it failed. */
+    loaded: boolean;
+    presence: Record<string, FriendPresence>;
+    invites: TableInvite[];
+}
+
+const empty: SocialState = { ready: false, data: null, loaded: false, presence: {}, invites: [] };
+let state: SocialState = empty;
+const listeners = new Set<() => void>();
+let connection: HubConnection | null = null;
+let pollTimer: number | undefined;
+
+function setState(change: Partial<SocialState>) {
+    state = { ...state, ...change };
+    listeners.forEach(listener => listener());
+}
+
+export function useSocial(): SocialState {
+    return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => state, () => state);
+}
+
+async function api<T>(method: string, path = "", body?: unknown): Promise<{ status: number; data: T | null }> {
+    const token = getAccessToken();
+    if (!token) return { status: 401, data: null };
+    const response = await fetch(`${apiBase}/api/friends${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+    });
+    const text = response.status === 204 ? "" : await response.text();
+    try { return { status: response.status, data: text ? JSON.parse(text) as T : null }; }
+    catch { return { status: response.status, data: null }; }
+}
+
+export async function refreshFriends(): Promise<void> {
+    try {
+        const { status, data } = await api<FriendsData>("GET");
+        setState({ data: status === 200 ? data : state.data, loaded: true });
+    } catch {
+        setState({ loaded: true });
+    }
+}
+
+async function refreshPresence(): Promise<void> {
+    if (connection?.state !== HubConnectionState.Connected) return;
+    try {
+        const statuses = await connection.invoke<FriendPresence[]>("Statuses");
+        setState({ presence: Object.fromEntries(statuses.map(status => [status.id, status])) });
+    } catch { /* The next poll tries again. */ }
+}
+
+/** Sends a friend request by code or to someone you played with. Returns the outcome, or null when the server could not be reached. */
+export async function requestFriend(target: { code: string } | { userId: string }): Promise<FriendRequestResult | null> {
+    try {
+        const { data } = await api<{ result: FriendRequestResult }>("POST", "", target);
+        void refreshFriends();
+        return data?.result ?? null;
+    } catch {
+        return null;
+    }
+}
+
+export async function acceptFriend(id: string): Promise<boolean> {
+    try {
+        const { status } = await api("POST", `/${id}/accept`);
+        await refreshFriends();
+        void refreshPresence();
+        return status === 204;
+    } catch {
+        return false;
+    }
+}
+
+/** Removes a friend, declines their request or cancels yours. */
+export async function removeFriend(id: string): Promise<boolean> {
+    try {
+        const { status } = await api("DELETE", `/${id}`);
+        await refreshFriends();
+        return status === 204;
+    } catch {
+        return false;
+    }
+}
+
+export async function inviteFriend(id: string): Promise<InviteResult | null> {
+    if (connection?.state !== HubConnectionState.Connected) return null;
+    try { return await connection.invoke<InviteResult>("Invite", id); }
+    catch { return null; }
+}
+
+export function dismissInvite(invite: TableInvite) {
+    setState({ invites: state.invites.filter(item => item !== invite) });
+}
+
+/** Connects once a player is signed in. Safe to call repeatedly. */
+export function startSocial() {
+    if (connection) return;
+    const hub = new HubConnectionBuilder()
+        .withUrl(`${apiBase}/hubs/social`)
+        .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+        .configureLogging(LogLevel.Warning)
+        .build();
+    connection = hub;
+    hub.on("PresenceChanged", (presence: FriendPresence) => setState({ presence: { ...state.presence, [presence.id]: presence } }));
+    hub.on("FriendsChanged", () => { void refreshFriends(); void refreshPresence(); });
+    hub.on("Invited", (invite: TableInvite) => {
+        // One card per friend: a repeated invite replaces the older one.
+        setState({ invites: [...state.invites.filter(item => item.fromId !== invite.fromId), invite].slice(-3) });
+        playTurnChime();
+        vibrate([60, 40, 60]);
+    });
+    const hello = async () => {
+        const ready = await hub.invoke<boolean>("Hello", getAccessToken());
+        if (connection !== hub) return;
+        setState({ ready });
+        if (ready) { void refreshPresence(); void refreshFriends(); }
+    };
+    hub.onreconnected(() => void hello().catch(() => undefined));
+    hub.onreconnecting(() => setState({ ready: false }));
+    void hub.start().then(hello).catch(() => {
+        if (connection === hub) setState({ ready: false });
+    });
+    void refreshFriends();
+    // Seats change without the social hub hearing about it, so statuses are refreshed while the tab is open.
+    pollTimer = window.setInterval(() => { if (document.visibilityState === "visible") void refreshPresence(); }, 20_000);
+    // A tab coming back into view refreshes at once instead of showing statuses up to a poll old.
+    document.addEventListener("visibilitychange", onVisible);
+}
+
+function onVisible() {
+    if (document.visibilityState === "visible") void refreshPresence();
+}
+
+export function stopSocial() {
+    window.clearInterval(pollTimer);
+    document.removeEventListener("visibilitychange", onVisible);
+    const hub = connection;
+    connection = null;
+    state = empty;
+    listeners.forEach(listener => listener());
+    void hub?.stop();
+}

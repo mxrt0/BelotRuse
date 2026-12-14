@@ -1,0 +1,50 @@
+import { useEffect } from "react";
+import { useAccount } from "../services/account";
+import { dismissInvite, startSocial, stopSocial, useSocial } from "../services/social";
+import { tableHash } from "../services/invite";
+import PlayerAvatar from "./PlayerAvatar";
+
+const gameNames = { belote: "белот", poker: "покер" } as const;
+
+/** Keeps the social connection open for signed-in players on every page and shows incoming table invites. */
+export default function SocialLayer() {
+    const account = useAccount();
+    const social = useSocial();
+    const signedIn = account.status === "signedIn";
+
+    useEffect(() => {
+        if (!signedIn) return;
+        startSocial();
+        return stopSocial;
+    }, [signedIn]);
+
+    if (!signedIn || social.invites.length === 0) return null;
+    return (
+        <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-[85] flex flex-col items-center gap-2 px-3">
+            {social.invites.map(invite => {
+                // The invite carries only the seat's photo; the sender is a friend, so their avatar and colour come from the friends list.
+                const friend = social.data?.friends.find(person => person.id === invite.fromId);
+                return (
+                <div key={`${invite.fromId}:${invite.roomCode}`} role="status"
+                    className="invite-in pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-[22px] border border-[#e5be78]/30 bg-[#16241e]/95 p-2.5 pr-2 shadow-[0_16px_48px_#000000a0] backdrop-blur-md">
+                    <span className="size-11 shrink-0">
+                        <PlayerAvatar photo={invite.photo ?? friend?.photo} avatar={friend?.avatar ?? undefined} color={friend?.color ?? undefined} className="rounded-full" />
+                    </span>
+                    <p className="min-w-0 flex-1 text-sm leading-5">
+                        <span className="block truncate font-semibold text-[#f6f4eb]">{invite.fromName}</span>
+                        <span className="block text-[#a9b8af]">те кани на {gameNames[invite.game]}</span>
+                    </p>
+                    <a href={tableHash(invite.game, invite.roomCode, "join")} onClick={() => dismissInvite(invite)}
+                        className="flex min-h-10 items-center rounded-full bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b]">
+                        Влез
+                    </a>
+                    <button type="button" aria-label="Откажи поканата" onClick={() => dismissInvite(invite)}
+                        className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-[#8fa197] transition hover:bg-white/10 hover:text-white">
+                        <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 5 10 10M15 5 5 15" /></svg>
+                    </button>
+                </div>
+                );
+            })}
+        </div>
+    );
+}

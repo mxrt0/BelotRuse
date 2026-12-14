@@ -22,3 +22,22 @@ export function wantsQuickMatch(hash: string): boolean {
     const query = hash.split("?")[1];
     return !!query && new URLSearchParams(query).has("quick");
 }
+
+// "#/belote?watch=ABC234" opens the room as a spectator (the friends page's "Гледай").
+export function watchCode(hash: string): string | null {
+    const query = hash.split("?")[1];
+    if (!query) return null;
+    const code = new URLSearchParams(query).get("watch")?.trim().toUpperCase() ?? "";
+    return codePattern.test(code) ? code : null;
+}
+
+// "#/belote?room=ABC234&join" joins at once with the saved name (an accepted friend invite).
+export function wantsAutoJoin(hash: string): boolean {
+    const query = hash.split("?")[1];
+    return !!query && new URLSearchParams(query).has("join");
+}
+
+/** The hash that joins or watches a friend's table. */
+export function tableHash(game: "belote" | "poker", code: string, mode: "join" | "watch"): string {
+    return mode === "watch" ? `#/${game}?watch=${encodeURIComponent(code)}` : `#/${game}?room=${encodeURIComponent(code)}&join`;
+}

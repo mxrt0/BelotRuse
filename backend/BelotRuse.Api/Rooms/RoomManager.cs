@@ -254,6 +254,18 @@ public sealed partial class RoomManager
         }
     }
 
+    /// <summary>Where a signed-in player is sitting right now, for their friends' list; null when not at a Belote table.</summary>
+    public TableSeat? FindAccount(Guid userId)
+    {
+        lock (_lock)
+        {
+            foreach (var (code, players) in _rooms)
+                if (players.FirstOrDefault(player => player.UserId == userId && !player.IsBot && player.IsConnected) is { } player)
+                    return new TableSeat(TableSeat.Belote, code, player.DisplayName, player.Photo, _games.ContainsKey(code), _quickRooms.Contains(code));
+            return null;
+        }
+    }
+
     /// <summary>Links the caller's seat to a signed-in account (photo and results), or back to a guest.</summary>
     public RoomSnapshot SetAccount(string connectionId, PlayerAccount? account)
     {

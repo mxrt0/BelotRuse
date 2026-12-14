@@ -1,7 +1,7 @@
 import { hashRoute } from "./invite.ts";
 
 export type Route = "dashboard" | "belote" | "poker" | "belote/rules" | "poker/rules" | "profile" | "leaderboard"
-    | "privacy" | "terms" | "cookies";
+    | "friends" | "privacy" | "terms" | "cookies";
 
 const routes: Record<string, Route> = {
     "#/belote": "belote",
@@ -12,6 +12,7 @@ const routes: Record<string, Route> = {
     "#/poker/rules": "poker/rules",
     "#/profile": "profile",
     "#/leaderboard": "leaderboard",
+    "#/friends": "friends",
     "#/privacy": "privacy",
     "#/terms": "terms",
     "#/cookies": "cookies"

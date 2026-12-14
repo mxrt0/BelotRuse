@@ -28,7 +28,6 @@ public sealed class AccountTokens(AccountsOptions options, IConfigurationManager
     }
 }
 
-/// <summary>A signed-in player as the server sees them: their account and the photo for their seat.</summary>
 /// <summary>A signed-in player as the rooms see them. BeloteRating is public (it's on the leaderboard); UserId never leaves the server.</summary>
 public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating = null);
 

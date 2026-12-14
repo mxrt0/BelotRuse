@@ -12,7 +12,8 @@ import Brand from "./components/ui/Brand";
 import ErrorBanner from "./components/ui/ErrorBanner";
 import { useBeloteRoom } from "./hooks/useBeloteRoom";
 import { useAccount } from "./services/account";
-import { inviteCode, wantsQuickMatch } from "./services/invite";
+import { inviteCode, wantsAutoJoin, wantsQuickMatch, watchCode } from "./services/invite";
+import { loadSession } from "./services/session";
 import { useSettings } from "./services/settings";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { track } from "./services/monitoring";
@@ -40,6 +41,10 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
     // "#/belote?quick" (the home page's quick-match button) starts searching at once for signed-in players.
     const quickPending = useRef(wantsQuickMatch(window.location.hash));
+    // A friend's invite ("&join") or "Гледай" ("?watch=") acts once, unless a saved room is being restored.
+    const tablePending = useRef(loadSession() ? null : watchCode(window.location.hash)
+        ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
+        : wantsAutoJoin(window.location.hash) && invitedCode ? { mode: "join" as const, code: invitedCode } : null);
 
     // Send the chosen look whenever we are in a room: after creating, joining or rejoining, and on each change.
     const { avatar, color } = useSettings();
@@ -67,7 +72,14 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         counted.current = finished;
         track("match_finished", { game: "belote", bots: !!room?.players.some(player => player.isBot), quick: !!room?.isQuick });
     }, [finished, room]);
-    const { findMatch } = belote;
+    const { findMatch, joinRoom, spectate } = belote;
+    useEffect(() => {
+        const pending = tablePending.current;
+        if (!pending || !connected || room || belote.queue) return;
+        if (pending.mode === "join" && !name) return;
+        tablePending.current = null;
+        void (pending.mode === "watch" ? spectate(pending.code) : joinRoom(pending.code, name));
+    }, [connected, name, room, belote.queue, joinRoom, spectate]);
     useEffect(() => {
         // Only a saved name starts it straight away; otherwise the first typed letter would.
         if (!quickPending.current || !connected || !name || name !== account.displayName || room || belote.queue) return;

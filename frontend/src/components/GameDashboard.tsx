@@ -1,5 +1,6 @@
 import { useAccount } from "../services/account";
 import AccountButton from "./AccountButton";
+import FriendsLink from "./FriendsLink";
 import PlayingCard from "./PlayingCard";
 import SiteFooter from "./ui/SiteFooter";
 
@@ -58,16 +59,19 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
             <div className="relative mx-auto max-w-5xl">
                 <header className="relative flex h-20 items-center justify-center border-b border-[#29463b]">
-                    {account.status !== "off" && account.status !== "loading" && <a href="#/leaderboard" aria-label="Класиране" title="Класиране"
-                        className="absolute left-0 flex min-h-10 items-center gap-2 rounded-full border border-white/10 px-3 text-sm font-medium text-[#c9d4cd] transition hover:border-[#e5be78]/50 hover:text-[#f6f4eb]">
+                    {account.status !== "off" && account.status !== "loading" && <div className="absolute left-0 flex items-center gap-1.5 sm:gap-2">
+                    <a href="#/leaderboard" aria-label="Класиране" title="Класиране"
+                        className="flex min-h-10 items-center gap-2 rounded-full border border-white/10 px-2.5 text-sm sm:px-3 font-medium text-[#c9d4cd] transition hover:border-[#e5be78]/50 hover:text-[#f6f4eb]">
                         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-[18px] text-[#e5be78]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M6 3.5h8v4a4 4 0 0 1-8 0Zm0 1.5H3.5v1A2.5 2.5 0 0 0 6 8.5M14 5h2.5v1A2.5 2.5 0 0 1 14 8.5M10 11.5V14m-3 2.5h6M8 14h4v2.5H8Z" />
                         </svg>
                         <span className="hidden sm:inline">Класиране</span>
-                    </a>}
+                    </a>
+                    <FriendsLink />
+                    </div>}
                     <AccountButton className="absolute right-0" />
-                    <span className="mr-3 text-3xl text-[#e5be78]" aria-hidden="true">♠</span>
-                    <span className="text-2xl font-bold tracking-tight">Belot<span className="text-[#e5be78]">Ruse</span></span>
+                    <span className="mr-3 hidden text-3xl text-[#e5be78] min-[400px]:inline" aria-hidden="true">♠</span>
+                    <span className="text-xl font-bold tracking-tight min-[400px]:text-2xl">Belot<span className="text-[#e5be78]">Ruse</span></span>
                 </header>
                 <section aria-labelledby="hero-title" className="pb-12 pt-12 text-center sm:pb-16 sm:pt-20">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-400">Безплатно · без сваляне<span className="hidden sm:inline"> · на телефон и компютър</span></p>

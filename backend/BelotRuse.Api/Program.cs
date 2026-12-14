@@ -3,6 +3,7 @@ using BelotRuse.Api.Hubs;
 using BelotRuse.Api.Monitoring;
 using BelotRuse.Api.Poker;
 using BelotRuse.Api.Rooms;
+using BelotRuse.Api.Social;
 using BelotRuse.Game.Announcements;
 using BelotRuse.Game.Rules;
 using BelotRuse.Game.Scoring;
@@ -83,6 +84,7 @@ builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").G
 builder.Services.AddSingleton(builder.Configuration.GetSection("RoomLifecycle").Get<RoomLifecycleOptions>() ?? new RoomLifecycleOptions());
 builder.Services.AddHostedService<ActionTimerService>();
 builder.Services.AddSingleton<PokerRooms>();
+builder.Services.AddSingleton<Presence>();
 builder.Services.AddHostedService<PokerTimerService>();
 
 // Optional accounts: Supabase Auth issues the tokens, our Postgres tables hold the data.
@@ -101,6 +103,8 @@ if (accounts.Enabled)
     builder.Services.AddSingleton<IPlayerAccounts, SupabasePlayerAccounts>();
     builder.Services.AddSingleton<IMatchStore, PostgresMatchStore>();
     builder.Services.AddSingleton<Leaderboard>();
+    builder.Services.AddSingleton<IFriendStore, PostgresFriendStore>();
+    builder.Services.AddSingleton<SocialNotifier>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());
@@ -152,6 +156,7 @@ app.MapAccounts(accounts, monitoring);
 
 app.MapHub<BelotHub>("/hubs/belot");
 app.MapHub<PokerHub>("/hubs/poker");
+app.MapHub<SocialHub>(SocialHub.Path);
 app.MapHealthChecks("/health");
 app.MapFallbackToFile("index.html");
 
