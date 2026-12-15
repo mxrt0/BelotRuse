@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import SuitIcon from "../SuitIcon";
 import RulesLayout from "./RulesLayout";
+import { rulesPages } from "../../services/rulesPages";
 import { Example, Fact, Fan, Prose, Table } from "./RulesParts";
 import { noTrumpCapotPoints, ruleSetScoring } from "../../services/ruleSets";
 
@@ -183,7 +184,9 @@ function content(id: SectionId): ReactNode {
     }
 }
 
-export default function BeloteRules({ onBack }: { onBack: () => void }) {
-    return <RulesLayout sections={sections} render={content} onBack={onBack} backLabel="Белот" playHref="#/belote"
+
+export default function BeloteRules({ onBack, staticPage }: { onBack?: () => void; staticPage?: boolean }) {
+    return <RulesLayout sections={sections} render={content} onBack={onBack} staticPage={staticPage} backLabel="Белот"
+        playLabel="Играй белот онлайн" playHref="/#/belote" pageHref={rulesPages.belote.path}
         title="Правила на белота" intro="Всичко, по което играта брои точките — от обявяването до последната ръка. Описани са русенските правила; класическите се различават само в точкуването." />;
 }

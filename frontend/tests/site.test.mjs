@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { siteFiles, siteOrigin, siteTags } from "../scripts/site.ts";
+import { siteFiles, siteOrigin, siteTags, staticPageHtml } from "../scripts/site.ts";
 
 test("without a site address the build adds no absolute links and no sitemap", () => {
     assert.deepEqual(siteTags(undefined), []);
@@ -20,4 +20,24 @@ test("a site address becomes the canonical link, share image and sitemap", () =>
     const files = siteFiles("https://belotruse.example");
     assert.match(files["robots.txt"], /Sitemap: https:\/\/belotruse\.example\/sitemap\.xml/);
     assert.match(files["sitemap.xml"], /<loc>https:\/\/belotruse\.example\/<\/loc>/);
+});
+
+test("the sitemap lists the pre-rendered pages after the home page", () => {
+    const sitemap = siteFiles("https://belotruse.example", ["/pravila/belot/", "/pravila/poker/"])["sitemap.xml"];
+    const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+    assert.deepEqual(locations, ["https://belotruse.example/", "https://belotruse.example/pravila/belot/", "https://belotruse.example/pravila/poker/"]);
+});
+
+test("a static page gets its own title, description and canonical link, the app's CSS and no app JavaScript", () => {
+    const index = '<head><script type="module" src="/assets/index-1.js"></script><link rel="stylesheet" crossorigin href="/assets/index-1.css"></head>';
+    const page = { path: "/pravila/belot/", title: "Правила \"белот\"", description: "Всичко <важно>" };
+    const html = staticPageHtml(index, page, "<main>body</main>", "https://belotruse.example");
+    assert.match(html, /<html lang="bg">/);
+    assert.match(html, /<title>Правила &quot;белот&quot;<\/title>/);
+    assert.match(html, /<meta name="description" content="Всичко &lt;важно>" \/>/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/belotruse\.example\/pravila\/belot\/" \/>/);
+    assert.match(html, /<link rel="stylesheet" crossorigin href="\/assets\/index-1\.css">/);
+    assert.match(html, /<div id="root"><main>body<\/main><\/div>/);
+    assert.doesNotMatch(html, /<script/);
+    assert.doesNotMatch(staticPageHtml(index, page, "", ""), /canonical|og:url|og:image/);
 });

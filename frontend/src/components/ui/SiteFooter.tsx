@@ -1,12 +1,14 @@
 import { legalPages } from "../../services/legal";
+import { rulesPages } from "../../services/rulesPages";
 
 const links = [
-    { href: "#/belote/rules", title: "Правила на белота" },
-    { href: "#/poker/rules", title: "Правила на покера" },
+    { href: rulesPages.belote.path, title: "Правила на белота" },
+    { href: rulesPages.poker.path, title: "Правила на покера" },
     { href: "#/leaderboard", title: "Класиране" },
     ...legalPages
 ];
 
+// The rules links go to the pre-rendered pages, which search engines can follow and index.
 /** Links at the bottom of the home, profile, leaderboard and legal pages. */
 export default function SiteFooter() {
     return <footer className="mt-12 border-t border-felt-700 py-8 text-sm text-muted">

@@ -142,6 +142,18 @@ if (!app.Environment.IsDevelopment())
         await next();
     });
 }
+// The pre-rendered rules pages live in folders (/pravila/belot/index.html). Without the trailing slash
+// the SPA fallback would answer, so send those addresses to the folder.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "";
+    if (path.StartsWith("/pravila/", StringComparison.Ordinal) && !path.EndsWith('/') && !Path.HasExtension(path))
+    {
+        context.Response.Redirect($"{path}/{context.Request.QueryString}", permanent: true);
+        return;
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
