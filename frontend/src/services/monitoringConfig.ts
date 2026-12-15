@@ -27,5 +27,5 @@ export function pagePath(hash: string): string {
 /** Product events. Their data never holds names, codes or anything else that identifies a player. */
 export type AnalyticsEvent =
     | "game_opened" | "room_created" | "quick_match_started" | "quick_match_found" | "match_finished"
-    | "spectate_started" | "signed_up" | "leaderboard_viewed"
+    | "spectate_started" | "signed_up" | "google_sign_in" | "leaderboard_viewed"
     | "friend_code_shared" | "friend_requested" | "friend_added" | "friend_invite_sent";

@@ -1,20 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { signIn, signUp } from "../services/account";
+import { sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
 import { minPasswordLength, validEmail } from "../services/accountText";
 
-type Mode = "signIn" | "signUp";
+export type AccountDialogMode = "signIn" | "signUp" | "forgot";
+type Mode = AccountDialogMode;
 
 const input = "mt-1.5 min-h-11 w-full rounded-lg border border-[#466052] bg-[#0b1812] px-3 text-[#f6f4eb] outline-none transition focus:border-[#e5be78]";
+const link = "cursor-pointer font-semibold text-[#e5be78] underline-offset-4 hover:underline";
 
-// Sign-in / sign-up form. It opens only when the player taps "Вход"; guests can always close it.
+const titles: Record<Mode, string> = { signIn: "Вход в профила", signUp: "Нов профил", forgot: "Забравена парола" };
+const subtitles: Record<Mode, string> = {
+    signIn: "Името и настройките ви ще ви следват на всяко устройство.",
+    signUp: "Името и настройките ви ще ви следват на всяко устройство.",
+    forgot: "Ще ви изпратим линк, с който да зададете нова парола."
+};
+
+function GoogleMark() {
+    return (
+        <svg viewBox="0 0 48 48" aria-hidden="true" className="size-5 shrink-0">
+            <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+            <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+            <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+        </svg>
+    );
+}
+
+// Sign-in / sign-up / forgotten-password form. It opens only when the player asks; guests can always close it.
 export default function AccountDialog({ initialMode = "signIn", onClose }: { initialMode?: Mode; onClose: () => void }) {
+    const account = useAccount();
     const [mode, setMode] = useState<Mode>(initialMode);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [name, setName] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [sent, setSent] = useState(false);
     const emailInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -27,11 +49,22 @@ export default function AccountDialog({ initialMode = "signIn", onClose }: { ini
     function switchMode(next: Mode) {
         setMode(next);
         setError(null);
+        setSent(false);
+        setTimeout(() => emailInput.current?.focus(), 0);
     }
 
     async function submit(event: FormEvent) {
         event.preventDefault();
         if (!validEmail(email)) { setError("Въведете валиден имейл."); return; }
+        if (mode === "forgot") {
+            setBusy(true);
+            setError(null);
+            const result = await sendPasswordReset(email);
+            setBusy(false);
+            if (result.ok) setSent(true);
+            else setError(result.error);
+            return;
+        }
         if (mode === "signUp" && password.length < minPasswordLength) { setError(`Паролата трябва да е поне ${minPasswordLength} знака.`); return; }
         if (mode === "signUp" && !name.trim()) { setError("Въведете име."); return; }
         if (!password) { setError("Въведете парола."); return; }
@@ -43,6 +76,13 @@ export default function AccountDialog({ initialMode = "signIn", onClose }: { ini
         else setError(result.error);
     }
 
+    async function google() {
+        setBusy(true);
+        setError(null);
+        // On success the page leaves for Google, so the button stays busy.
+        const result = await signInWithGoogle();
+        if (!result.ok) { setBusy(false); setError(result.error); }
+    }
 
     return (
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
@@ -52,22 +92,41 @@ export default function AccountDialog({ initialMode = "signIn", onClose }: { ini
                 className="score-sheet-enter relative w-full max-w-sm rounded-t-2xl border border-[#29463b] bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <div>
-                        <h2 id="account-title" className="text-lg font-semibold">{mode === "signIn" ? "Вход в профила" : "Нов профил"}</h2>
-                        <p className="mt-0.5 text-xs text-[#b5c2b9]">Името и настройките ви ще ви следват на всяко устройство.</p>
+                        <h2 id="account-title" className="text-lg font-semibold">{titles[mode]}</h2>
+                        <p className="mt-0.5 text-xs text-[#b5c2b9]">{subtitles[mode]}</p>
                     </div>
                     <button type="button" aria-label="Затвори" onClick={onClose}
                         className="-mr-2 -mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-[#b5c2b9] hover:bg-white/10">×</button>
                 </div>
-                <form noValidate onSubmit={event => void submit(event)} className="space-y-3">
+
+                {mode !== "forgot" && account.google && <>
+                    <button type="button" disabled={busy} onClick={() => void google()}
+                        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-[#466052] bg-[#f6f4eb] px-4 text-sm font-semibold text-[#1f2a24] transition hover:bg-white disabled:cursor-wait disabled:opacity-60">
+                        <GoogleMark />Продължи с Google
+                    </button>
+                    <div className="my-4 flex items-center gap-3 text-xs text-[#8fa197]" aria-hidden="true">
+                        <span className="h-px flex-1 bg-[#29463b]" />или с имейл<span className="h-px flex-1 bg-[#29463b]" />
+                    </div>
+                </>}
+
+                {mode === "forgot" && sent ? <div role="status" className="space-y-3">
+                    <p className="rounded-lg border border-[#e5be78]/30 bg-[#e5be78]/[0.08] px-3 py-3 text-sm leading-6 text-[#f6f4eb]">
+                        Ако <strong className="font-semibold">{email.trim()}</strong> има профил, ще получите имейл с линк. Отворете го в този браузър, за да зададете нова парола.
+                    </p>
+                    <p className="text-xs text-[#b5c2b9]">Не виждате имейла? Проверете папката за спам.</p>
+                </div> : <form noValidate onSubmit={event => void submit(event)} className="space-y-3">
                     <label className="block text-sm text-[#b5c2b9]">Имейл
                         <input ref={emailInput} type="email" inputMode="email" autoComplete="email" value={email}
                             onChange={event => setEmail(event.target.value)} className={input} />
                     </label>
-                    <label className="block text-sm text-[#b5c2b9]">Парола
+                    {mode !== "forgot" && <label className="block text-sm text-[#b5c2b9]">
+                        <span className="flex items-baseline justify-between gap-3">Парола
+                            {mode === "signIn" && <button type="button" onClick={() => switchMode("forgot")} className={`${link} text-xs font-medium`}>Забравена парола?</button>}
+                        </span>
                         <input type="password" autoComplete={mode === "signIn" ? "current-password" : "new-password"} value={password}
                             onChange={event => setPassword(event.target.value)} className={input} />
                         {mode === "signUp" && <span className="mt-1 block text-xs">Поне {minPasswordLength} знака.</span>}
-                    </label>
+                    </label>}
                     {mode === "signUp" && <label className="block text-sm text-[#b5c2b9]">Име в играта
                         <input maxLength={24} autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} className={input} />
                     </label>}
@@ -77,19 +136,21 @@ export default function AccountDialog({ initialMode = "signIn", onClose }: { ini
                     {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}
                     <button type="submit" disabled={busy}
                         className="min-h-11 w-full cursor-pointer rounded-xl bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-wait disabled:opacity-60">
-                        {busy ? "Момент…" : mode === "signIn" ? "Влез" : "Създай профил"}
+                        {busy ? "Момент…" : mode === "signIn" ? "Влез" : mode === "signUp" ? "Създай профил" : "Изпрати линк"}
                     </button>
-                </form>
+                </form>}
+
                 <p className="mt-4 text-center text-sm text-[#b5c2b9]">
-                    {mode === "signIn" ? "Нямате профил? " : "Вече имате профил? "}
-                    <button type="button" onClick={() => switchMode(mode === "signIn" ? "signUp" : "signIn")}
-                        className="cursor-pointer font-semibold text-[#e5be78] underline-offset-4 hover:underline">
-                        {mode === "signIn" ? "Регистрирайте се" : "Влезте"}
-                    </button>
+                    {mode === "forgot" ? <button type="button" onClick={() => switchMode("signIn")} className={link}>Назад към вход</button> : <>
+                        {mode === "signIn" ? "Нямате профил? " : "Вече имате профил? "}
+                        <button type="button" onClick={() => switchMode(mode === "signIn" ? "signUp" : "signIn")} className={link}>
+                            {mode === "signIn" ? "Регистрирайте се" : "Влезте"}
+                        </button>
+                    </>}
                 </p>
-                <button type="button" onClick={onClose} className="mx-auto mt-2 block cursor-pointer text-sm text-[#b5c2b9] underline-offset-4 hover:text-[#f6f4eb] hover:underline">
+                {mode !== "forgot" && <button type="button" onClick={onClose} className="mx-auto mt-2 block cursor-pointer text-sm text-[#b5c2b9] underline-offset-4 hover:text-[#f6f4eb] hover:underline">
                     Продължи като гост
-                </button>
+                </button>}
             </section>
         </div>
     );

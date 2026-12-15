@@ -180,6 +180,7 @@ deploy once.
    | `match_finished` | A game ends (`game`, `bots`, `quick`) |
    | `spectate_started` | Someone starts watching a table |
    | `signed_up` | A new account is created |
+   | `google_sign_in` | Someone leaves for Google sign-in |
    | `leaderboard_viewed` | Someone opens the leaderboard |
 
    Room codes, names and emails are never sent.
