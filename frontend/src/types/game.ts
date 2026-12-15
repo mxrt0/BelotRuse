@@ -5,9 +5,12 @@ export interface CardDto {
     rank: string;
 }
 
+/** Mirrors BelotRuse.Game.Bots.BotLevel. */
+export type BotLevel = "Easy" | "Normal" | "Hard";
+
 export interface RoomPlayerInfo {
     isBot?: boolean;
-    botLevel?: "Easy" | "Normal" | null;
+    botLevel?: BotLevel | null;
     avatar?: string;
     color?: string;
     /** A signed-in player's profile photo address (set by the server), or null. */
