@@ -3,16 +3,23 @@ import type { ReactNode } from "react";
 
 export interface RulesSection<Id extends string> { id: Id; title: string }
 
-export default function RulesLayout<Id extends string>({ sections, render, title, intro, backLabel, playHref, onBack }: {
+// In the app the sections fold and the nav scrolls. With staticPage (the pre-rendered /pravila/... pages,
+// served without app JavaScript) everything is open and the nav uses plain anchor links.
+export default function RulesLayout<Id extends string>({ sections, render, title, intro, backLabel, playLabel, playHref, pageHref, onBack, staticPage = false }: {
     sections: readonly RulesSection<Id>[];
     render: (id: Id) => ReactNode;
     title: string;
     intro: string;
     backLabel: string;
+    /** The call to action on the static page, e.g. "Играй белот онлайн". */
+    playLabel: string;
     playHref: string;
-    onBack: () => void;
+    /** The pre-rendered page with the same rules, linked from the app. */
+    pageHref: string;
+    onBack?: () => void;
+    staticPage?: boolean;
 }) {
-    const [wide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
+    const [wide] = useState(() => staticPage || window.matchMedia("(min-width: 1024px)").matches);
     const [open, setOpen] = useState<Set<Id>>(() => new Set(wide ? sections.map(section => section.id) : [sections[0].id]));
     const [active, setActive] = useState<Id>(sections[0].id);
     const refs = useRef(new Map<Id, HTMLElement>());
@@ -52,10 +59,9 @@ export default function RulesLayout<Id extends string>({ sections, render, title
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
             <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
                 <header className="flex h-20 items-center justify-between border-b border-felt-700">
-                    <button type="button" onClick={onBack}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted transition hover:bg-white/5 hover:text-white">
-                        <span aria-hidden="true">←</span> {backLabel}
-                    </button>
+                    {staticPage
+                        ? <a href="/" className={backClass}><span aria-hidden="true">←</span> Начало</a>
+                        : <button type="button" onClick={onBack} className={backClass}><span aria-hidden="true">←</span> {backLabel}</button>}
                     <span className="text-xl font-bold tracking-tight">Belot<span className="text-gold-500">Ruse</span></span>
                     <a href={playHref} className="rounded-lg bg-gold-500 px-3 py-2 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">Играй</a>
                 </header>
@@ -64,16 +70,19 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                     <p className="text-sm font-semibold uppercase tracking-[0.2em] text-gold-500">Научи правилата</p>
                     <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
                     <p className="mt-3 max-w-2xl text-muted">{intro}</p>
+                    {staticPage
+                        ? <a href={playHref} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-gold-500 px-5 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">{playLabel}</a>
+                        : <a href={pageHref} className="mt-3 inline-block text-sm text-gold-400 underline-offset-4 hover:underline">Отвори като отделна страница</a>}
                 </div>
 
                 <nav aria-label="Раздели" className="sticky top-0 z-10 -mx-4 mb-6 overflow-x-auto border-b border-felt-700 bg-felt-950/95 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
                     <ul className="flex gap-1.5">
                         {sections.map(section => (
                             <li key={section.id}>
-                                <button type="button" onClick={() => show(section.id)} aria-current={active === section.id ? "true" : undefined}
-                                    className="cursor-pointer whitespace-nowrap rounded-full border border-felt-700 px-3 py-1.5 text-xs font-medium text-muted transition aria-[current]:border-gold-500 aria-[current]:bg-gold-500/15 aria-[current]:text-gold-400">
+                                <NavLink staticPage={staticPage} id={section.id} current={active === section.id} onShow={show}
+                                    className="block cursor-pointer whitespace-nowrap rounded-full border border-felt-700 px-3 py-1.5 text-xs font-medium text-muted transition aria-[current]:border-gold-500 aria-[current]:bg-gold-500/15 aria-[current]:text-gold-400">
                                     {section.title}
-                                </button>
+                                </NavLink>
                             </li>
                         ))}
                     </ul>
@@ -84,10 +93,10 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                         <ol className="sticky top-6 space-y-1 border-l border-felt-700">
                             {sections.map((section, index) => (
                                 <li key={section.id}>
-                                    <button type="button" onClick={() => show(section.id)} aria-current={active === section.id ? "true" : undefined}
+                                    <NavLink staticPage={staticPage} id={section.id} current={active === section.id} onShow={show}
                                         className="-ml-px flex w-full cursor-pointer items-baseline gap-3 border-l-2 border-transparent py-1.5 pl-4 text-left text-sm text-muted transition hover:text-white aria-[current]:border-gold-500 aria-[current]:text-gold-400">
                                         <span className="w-4 text-xs tabular-nums opacity-60">{index + 1}</span>{section.title}
-                                    </button>
+                                    </NavLink>
                                 </li>
                             ))}
                         </ol>
@@ -101,13 +110,17 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                                     ref={element => { if (element) refs.current.set(section.id, element); else refs.current.delete(section.id); }}
                                     className="scroll-mt-16 rounded-2xl border border-felt-700 bg-felt-800/80 shadow-xl shadow-black/10 lg:scroll-mt-6">
                                     <h2 id={`rules-${section.id}-title`}>
-                                        <button type="button" onClick={() => toggle(section.id)} aria-expanded={expanded}
-                                            aria-controls={`rules-${section.id}-body`}
-                                            className="flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-left sm:px-7 sm:py-5">
-                                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gold-500/15 text-sm font-bold tabular-nums text-gold-400">{index + 1}</span>
-                                            <span className="flex-1 text-lg font-semibold sm:text-xl">{section.title}</span>
-                                            <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 text-muted transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-                                        </button>
+                                        {staticPage
+                                            ? <span className="flex w-full items-center gap-4 px-5 py-4 sm:px-7 sm:py-5">
+                                                <SectionNumber index={index} /><span className="flex-1 text-lg font-semibold sm:text-xl">{section.title}</span>
+                                            </span>
+                                            : <button type="button" onClick={() => toggle(section.id)} aria-expanded={expanded}
+                                                aria-controls={`rules-${section.id}-body`}
+                                                className="flex w-full cursor-pointer items-center gap-4 px-5 py-4 text-left sm:px-7 sm:py-5">
+                                                <SectionNumber index={index} />
+                                                <span className="flex-1 text-lg font-semibold sm:text-xl">{section.title}</span>
+                                                <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 text-muted transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                                            </button>}
                                     </h2>
                                     {expanded && <div id={`rules-${section.id}-body`} className="px-5 pb-6 sm:px-7 sm:pb-7 sm:pl-[4.75rem]">
                                         {render(section.id)}
@@ -120,4 +133,17 @@ export default function RulesLayout<Id extends string>({ sections, render, title
             </div>
         </main>
     );
+}
+
+const backClass = "inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted transition hover:bg-white/5 hover:text-white";
+
+function SectionNumber({ index }: { index: number }) {
+    return <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gold-500/15 text-sm font-bold tabular-nums text-gold-400">{index + 1}</span>;
+}
+
+function NavLink<Id extends string>({ staticPage, id, current, onShow, className, children }: {
+    staticPage: boolean; id: Id; current: boolean; onShow: (id: Id) => void; className: string; children: ReactNode;
+}) {
+    if (staticPage) return <a href={`#rules-${id}`} className={className}>{children}</a>;
+    return <button type="button" onClick={() => onShow(id)} aria-current={current ? "true" : undefined} className={className}>{children}</button>;
 }

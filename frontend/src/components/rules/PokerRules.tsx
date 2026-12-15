@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import PokerCard from "../poker/PokerCard";
 import RulesLayout from "./RulesLayout";
+import { rulesPages } from "../../services/rulesPages";
 import { Example, Fact, Prose, Table } from "./RulesParts";
 
 // Every rule here mirrors the poker engine (PokerGame, PokerHandEvaluator) and PokerRooms.
@@ -161,7 +162,9 @@ function content(id: SectionId): ReactNode {
     }
 }
 
-export default function PokerRules({ onBack }: { onBack: () => void }) {
-    return <RulesLayout sections={sections} render={content} onBack={onBack} backLabel="Покер" playHref="#/poker"
+
+export default function PokerRules({ onBack, staticPage }: { onBack?: () => void; staticPage?: boolean }) {
+    return <RulesLayout sections={sections} render={content} onBack={onBack} staticPage={staticPage} backLabel="Покер"
+        playLabel="Играй покер онлайн" playHref="/#/poker" pageHref={rulesPages.poker.path}
         title="Покер: Texas Hold’em" intro="Правилата, по които играе масата — от blinds и входа до разделянето на пота." />;
 }

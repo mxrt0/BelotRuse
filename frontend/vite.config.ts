@@ -1,18 +1,48 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { createServer, defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
-import { siteFiles, siteTags } from './scripts/site.ts'
+import { siteFiles, siteTags, staticPageHtml } from './scripts/site.ts'
+import { rulesPages } from './src/services/rulesPages.ts'
+import type { RulesGame } from './src/services/rulesPages.ts'
 
 // Canonical address, share image and sitemap need the public URL, which only the
 // deployment knows (VITE_SITE_URL). Without it the build simply leaves them out.
+// After the bundle is written, the rules screens are rendered to plain HTML pages
+// (/pravila/belot/, /pravila/poker/) that search engines can index.
 function siteMeta(site: string): Plugin {
+  let root = process.cwd()
+  let outDir = 'dist'
   return {
     name: 'belotruse-site-meta',
+    configResolved(config) {
+      root = config.root
+      outDir = path.resolve(config.root, config.build.outDir)
+    },
     transformIndexHtml: () => siteTags(site).map(attrs => ({ tag: attrs.rel ? 'link' : 'meta', attrs, injectTo: 'head' as const })),
     generateBundle() {
-      for (const [fileName, source] of Object.entries(siteFiles(site)))
+      for (const [fileName, source] of Object.entries(siteFiles(site, Object.values(rulesPages).map(page => page.path))))
         this.emitFile({ type: 'asset', fileName, source })
+    },
+    async closeBundle() {
+      if (this.environment && this.environment.name !== 'client') return
+      const server = await createServer({
+        root, configFile: false, plugins: [react()], logLevel: 'error', appType: 'custom',
+        server: { middlewareMode: true, hmr: false, ws: false },
+      })
+      try {
+        const { renderRules } = await server.ssrLoadModule('/src/prerender.tsx') as { renderRules: (game: RulesGame) => string }
+        const indexHtml = await readFile(path.join(outDir, 'index.html'), 'utf8')
+        for (const [game, page] of Object.entries(rulesPages) as [RulesGame, typeof rulesPages[RulesGame]][]) {
+          const folder = path.join(outDir, ...page.path.split('/').filter(Boolean))
+          await mkdir(folder, { recursive: true })
+          await writeFile(path.join(folder, 'index.html'), staticPageHtml(indexHtml, page, renderRules(game), site))
+        }
+      } finally {
+        await server.close()
+      }
     },
   }
 }

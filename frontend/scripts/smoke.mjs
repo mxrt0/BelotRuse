@@ -25,6 +25,14 @@ try {
     // Without Sentry or Umami settings the page may only load scripts from itself.
     if (!process.env.SMOKE_EXPECT_ACCOUNTS) assert.match(page.headers.get("content-security-policy") ?? "", /script-src 'self';/);
     assert.match(await page.text(), /BelotRuse/);
+    // The pre-rendered rules pages are plain HTML; the address without a slash is sent to the folder.
+    const rules = await fetch(`${base}/pravila/belot`, { signal: AbortSignal.timeout(10000) });
+    assert.equal(rules.status, 200);
+    assert.match(rules.url, /\/pravila\/belot\/$/);
+    const rulesHtml = await rules.text();
+    assert.match(rulesHtml, /<title>Правила на белот/);
+    assert.doesNotMatch(rulesHtml, /<script/);
+    assert.equal((await fetch(`${base}/pravila/poker/`, { signal: AbortSignal.timeout(10000) })).status, 200);
 
     const players = new Map();
     const tokens = new Map();
