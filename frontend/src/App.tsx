@@ -8,6 +8,7 @@ import ProfilePage from "./components/ProfilePage";
 import LeaderboardPage from "./components/LeaderboardPage";
 import FriendsPage from "./components/FriendsPage";
 import SocialLayer from "./components/SocialLayer";
+import AuthPrompt from "./components/AuthPrompt";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
 import PrivacyPolicy from "./components/legal/PrivacyPolicy";
@@ -59,7 +60,7 @@ export default function App() {
         window.location.hash = destination === "dashboard" ? "/" : `/${destination}`;
     }
 
-    return <>{page()}<SocialLayer /></>;
+    return <>{page()}<SocialLayer /><AuthPrompt /></>;
 
     function page() {
         if (route === "belote") return <ServerWakeup><BeloteApp onHome={() => navigate("dashboard")} /></ServerWakeup>;

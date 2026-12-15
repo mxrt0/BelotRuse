@@ -371,7 +371,9 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <Identity notify={notify} />
                     <StatsCard />
                     <NameCard notify={notify} />
-                    <PasswordCard notify={notify} />
+                    {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
+                        <p className="text-sm leading-6 text-[#a9b8af]">Влизате с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ви в Google.</p>
+                    </Card>}
                     <DataCard notify={notify} onDeleted={onBack} />
                     <button type="button" onClick={() => { void signOut(); onBack(); }}
                         className="mt-2 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-red-400/25 bg-red-500/[0.07] text-sm font-semibold text-red-300 transition hover:border-red-400/40 hover:bg-red-500/[0.14] hover:text-red-200">

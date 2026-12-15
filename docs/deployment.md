@@ -116,6 +116,37 @@ dotnet user-secrets set "ConnectionStrings:Accounts" "<Session pooler string>" -
 User secrets load only in the Development environment, for example
 `dotnet run --project backend/BelotRuse.Api --launch-profile http`.
 
+### Redirect URLs, password reset and Google sign-in
+
+Reset links and Google sign-in send the player back to the site with
+`?code=…` (Supabase's PKCE flow). Supabase only redirects to addresses it
+knows:
+
+1. **Authentication → URL Configuration:** set **Site URL** to the address
+   players use (`https://belotruse-web.onrender.com`) and add these
+   **Redirect URLs**: `https://belotruse-web.onrender.com/**`,
+   `https://belotruse.onrender.com/**` and `http://localhost:5173/**`.
+2. **Password reset ("Забравена парола?")** sends an email, so it needs the
+   custom SMTP from step 2 above (Authentication → Emails → SMTP Settings).
+   Supabase's built-in mailer only delivers to the project's own team. Edit
+   the **Reset Password** template to Bulgarian if you like; keep
+   `{{ .ConfirmationURL }}` as the link. The link only works in the browser
+   that asked for it.
+3. **Google sign-in** (optional; the button appears only once it is on):
+   - In Google Cloud Console → APIs & Services, configure the OAuth consent
+     screen (External, app name BelotRuse, your contact email) and publish it.
+   - Credentials → Create credentials → OAuth client ID → **Web application**.
+     Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`
+     (Supabase shows the exact address on its Google provider page).
+   - In Supabase → Authentication → Sign In / Providers → **Google**, turn it
+     on and paste the client ID and secret.
+
+   The site reads `https://<ref>.supabase.co/auth/v1/settings` to decide
+   whether to show the button. A new Google account takes its display name
+   from the Google profile; its photo is not imported. With
+   "Allow automatic linking" on (the default), Google and email sign-in with
+   the same verified address reach the same account.
+
 A free Supabase project pauses after about a week without activity. Sign-in
 then fails until you resume it from the Supabase dashboard; games keep working.
 

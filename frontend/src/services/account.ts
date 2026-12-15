@@ -4,6 +4,7 @@ import { apiBase } from "./apiBase.ts";
 import { loadConfig } from "./config.ts";
 import { track } from "./monitoring.ts";
 import { authErrorText, minPasswordLength, parseAccountConfig } from "./accountText.ts";
+import { authReturnUrl, cleanAuthUrl, hasPasswordLogin, nameFromProfile, readAuthRedirect } from "./authRedirect.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
 
@@ -12,16 +13,24 @@ import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
 
 export type AccountStatus = "loading" | "off" | "guest" | "signedIn";
 
+/** What to show after a sign-in or reset link brings the player back: the new-password form, or why the link failed. */
+export type AuthPrompt = "none" | "newPassword" | "resetFailed" | "signInFailed";
+
 export interface AccountState {
     status: AccountStatus;
     email: string | null;
     displayName: string;
     /** The profile photo's address on our API, or null. */
     photo: string | null;
+    /** False for accounts that only sign in with Google: they have no password to change. */
+    passwordLogin: boolean;
+    /** Google sign-in is turned on in Supabase. */
+    google: boolean;
+    prompt: AuthPrompt;
 }
 
 const listeners = new Set<() => void>();
-let state: AccountState = { status: "loading", email: null, displayName: "", photo: null };
+let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none" };
 let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,16 +60,39 @@ async function start() {
         if (!config) { setState({ status: "off" }); return; }
         // Guests on a site without accounts never download the Supabase client.
         const { createClient } = await import("@supabase/supabase-js");
+        const redirect = readAuthRedirect(window.location.href);
+        const hadCode = new URL(window.location.href).searchParams.has("code");
+        // PKCE: reset and Google links come back with ?code=… in the query, which leaves the hash routes alone.
         client = createClient(config.supabaseUrl, config.publishableKey, {
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "belotruse.auth" }
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce", storageKey: "belotruse.auth" }
         });
         setState({ status: "guest" });
         client.auth.onAuthStateChange((event, session) => {
             // Supabase warns against awaiting its own calls inside this callback, so defer the work.
             setTimeout(() => void applySession(event, session), 0);
         });
+        void loadProviders(config.supabaseUrl, config.publishableKey);
+        // getSession waits for the client to finish reading the link. A successful exchange removes the code;
+        // one that is still there was opened in another browser (the verifier lives in this one) or had expired.
+        await client.auth.getSession();
+        const failed = redirect.failed || (hadCode && new URL(window.location.href).searchParams.has("code"));
+        if (failed) setState({ prompt: redirect.reset ? "resetFailed" : "signInFailed" });
+        const clean = cleanAuthUrl(window.location.href);
+        if (clean) window.history.replaceState(window.history.state, "", clean);
     } catch {
         setState({ status: "off" });
+    }
+}
+
+/** Asks Supabase which sign-in methods are on, so the Google button only shows once it works. */
+async function loadProviders(url: string, key: string) {
+    try {
+        const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+        if (!response.ok) return;
+        const settings = await response.json() as { external?: { google?: boolean } };
+        setState({ google: settings.external?.google === true });
+    } catch {
+        // Without the answer the site simply offers email sign-in.
     }
 }
 
@@ -68,15 +100,19 @@ async function applySession(event: string, session: Session | null) {
     if (!session) {
         accessToken = null;
         clearTimeout(saveTimer);
-        setState({ status: "guest", email: null, displayName: "", photo: null });
+        // The first event for a guest is INITIAL_SESSION, which must not hide a "link failed" prompt.
+        setState({ status: "guest", email: null, displayName: "", photo: null, passwordLogin: true, ...(event === "SIGNED_OUT" ? { prompt: "none" as const } : {}) });
         return;
     }
+    if (event === "PASSWORD_RECOVERY") setState({ prompt: "newPassword" });
     const firstLoad = accessToken === null || event === "SIGNED_IN";
     accessToken = session.access_token;
+    if (event === "USER_UPDATED" || firstLoad) setState({ passwordLogin: hasPasswordLogin(session.user.app_metadata) });
     if (!firstLoad) return; // A token refresh needs no new profile.
     try {
         const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
-        const displayName = profile.displayName || pendingName;
+        // A new Google account starts with the name on the Google profile.
+        const displayName = profile.displayName || pendingName || nameFromProfile(session.user.user_metadata);
         pendingName = "";
         if (isBlankRemote(profile.settings) || displayName !== profile.displayName) {
             if (!isBlankRemote(profile.settings)) updateSettings(mergeSettings(getSettings(), profile.settings));
@@ -128,6 +164,37 @@ export async function signUp(email: string, password: string, displayName: strin
     if (!data.session) return { ok: false, error: authErrorText({ code: "email_not_confirmed" }) };
     track("signed_up");
     return { ok: true };
+}
+
+/** Leaves for Google's sign-in page; Supabase brings the player back to the site's root. */
+export async function signInWithGoogle(): Promise<AccountResult> {
+    if (!client) return { ok: false, error: authErrorText(null) };
+    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authReturnUrl(window.location.origin) } });
+    if (error) return { ok: false, error: authErrorText(error) };
+    track("google_sign_in");
+    return { ok: true };
+}
+
+/** Emails a reset link. Succeeds for unknown addresses too, so the form never reveals who has an account. */
+export async function sendPasswordReset(email: string): Promise<AccountResult> {
+    if (!client) return { ok: false, error: authErrorText(null) };
+    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: authReturnUrl(window.location.origin, true) });
+    if (error && error.code !== "user_not_found") return { ok: false, error: authErrorText(error) };
+    return { ok: true };
+}
+
+/** Sets the password after a reset link signed the player in. Returns an error message, or null on success. */
+export async function setNewPassword(next: string): Promise<string | null> {
+    if (!client || state.status !== "signedIn") return "Линкът за смяна на паролата е изтекъл. Поискайте нов.";
+    if (next.length < minPasswordLength) return `Паролата трябва да е поне ${minPasswordLength} знака.`;
+    const { error } = await client.auth.updateUser({ password: next });
+    if (!error) { setState({ prompt: "none" }); return null; }
+    if (error.code === "same_password") return "Новата парола трябва да е различна от старата.";
+    return authErrorText(error);
+}
+
+export function closeAuthPrompt(): void {
+    setState({ prompt: "none" });
 }
 
 export async function signOut(): Promise<void> {
