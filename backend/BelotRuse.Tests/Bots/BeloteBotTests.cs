@@ -94,14 +94,14 @@ public sealed class BeloteBotTests
     }
 
     [Test]
-    public void SamePublicObservationProducesTheSameChoiceRegardlessOfHiddenHands()
+    public void SamePublicObservationProducesTheSameChoiceRegardlessOfHiddenHands([Values] BotLevel level)
     {
         var game = CreateGame(ContractType.AllTrump, 99);
         BotObservation Observe() => new(PlayerSeat.North, game.GetPlayer(PlayerSeat.North).Hand.ToArray(),
             game.Players.ToDictionary(player => player.Seat, player => player.Hand.Count),
             game.Contract!.Value, PlayerSeat.North, null, [], []);
         var legal = new PlayRules().GetLegalCards(game, PlayerSeat.North);
-        var first = _bot.ChooseCard(Observe(), legal, seed: 7);
+        var first = _bot.ChooseCard(Observe(), legal, seed: 7, level: level);
         var west = game.GetPlayer(PlayerSeat.West);
         var east = game.GetPlayer(PlayerSeat.East);
         var westCards = west.Hand.ToArray();
@@ -110,7 +110,7 @@ public sealed class BeloteBotTests
         east.ClearHand();
         foreach (var card in eastCards) west.AddCard(card);
         foreach (var card in westCards) east.AddCard(card);
-        Assert.That(_bot.ChooseCard(Observe(), legal, seed: 7), Is.EqualTo(first));
+        Assert.That(_bot.ChooseCard(Observe(), legal, seed: 7, level: level), Is.EqualTo(first));
     }
 
     [Test]

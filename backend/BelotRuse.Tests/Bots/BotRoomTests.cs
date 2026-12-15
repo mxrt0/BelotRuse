@@ -62,13 +62,15 @@ public sealed class BotRoomTests
             .Select(player => player.BotLevel), Is.All.Null);
 
         Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("guest", bot.Seat, "Easy"));
-        Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("host", bot.Seat, "Hard"));
+        Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("host", bot.Seat, "Expert"));
         Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("host", "North", "Easy"));
         Assert.Throws<ArgumentException>(() => manager.SetBotLevel("host", "Nowhere", "Easy"));
 
         var updated = manager.SetBotLevel("host", bot.Seat, "Easy");
         Assert.That(updated.Players.Single(player => player.Seat == bot.Seat).BotLevel, Is.EqualTo("Easy"));
         Assert.That(updated.Players.Count(player => player.BotLevel == "Easy"), Is.EqualTo(1));
+        Assert.That(manager.SetBotLevel("host", bot.Seat, "Hard").Players.Single(player => player.Seat == bot.Seat).BotLevel, Is.EqualTo("Hard"));
+        manager.SetBotLevel("host", bot.Seat, "Easy");
 
         manager.StartGame("host");
         Assert.Throws<InvalidOperationException>(() => manager.SetBotLevel("host", bot.Seat, "Normal"));

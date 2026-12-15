@@ -22,8 +22,7 @@ export function siteTags(value: string | undefined): Record<string, string>[] {
   ]
 }
 
-/** robots.txt always; sitemap.xml only when the address is known. Pages are hash routes, so the home page is the one entry. */
-/** Extra addresses for the sitemap, such as the pre-rendered rules pages. */
+/** robots.txt always; sitemap.xml only when the address is known. The app's pages are hash routes, so the sitemap lists the home page and the pre-rendered pages passed in. */
 export function siteFiles(value: string | undefined, pages: readonly string[] = []): Record<string, string> {
   const site = siteOrigin(value)
   const files: Record<string, string> = {

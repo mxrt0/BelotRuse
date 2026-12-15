@@ -10,6 +10,15 @@ public sealed class DealService
         IEnumerable<GamePlayer> players,
         PlayerSeat dealerSeat,
         bool requireCut = false,
+        BeloteRuleSet ruleSet = BeloteRuleSet.Ruse) =>
+        CreateInitialDeal(players, dealerSeat, DeckFactory.CreateShuffledDeck(), requireCut, ruleSet);
+
+    // A fixed deck, so tests (for example bot-strength matches) can replay the same cards.
+    internal GameState CreateInitialDeal(
+        IEnumerable<GamePlayer> players,
+        PlayerSeat dealerSeat,
+        IEnumerable<Card> deck,
+        bool requireCut = false,
         BeloteRuleSet ruleSet = BeloteRuleSet.Ruse)
     {
         ArgumentNullException.ThrowIfNull(players);
@@ -52,7 +61,7 @@ public sealed class DealService
         var state = new GameState(
             playerList,
             dealerSeat,
-            DeckFactory.CreateShuffledDeck())
+            deck)
         {
             RuleSet = ruleSet
         };

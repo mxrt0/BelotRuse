@@ -1,4 +1,4 @@
-import type { RoomSnapshot } from "../types/game";
+import type { BotLevel, RoomSnapshot } from "../types/game";
 import PlayerAvatar from "./PlayerAvatar";
 
 const teams = [
@@ -6,7 +6,15 @@ const teams = [
     { label: "Отбор 2", seats: ["West", "East"] }
 ];
 
-const levelNames: Record<string, string> = { Easy: "Лесен", Normal: "Нормален" };
+const levelNames: Record<BotLevel, string> = { Easy: "Лесен", Normal: "Нормален", Hard: "Труден" };
+
+// The level button cycles Лесен → Нормален → Труден → Лесен.
+const nextLevel: Record<BotLevel, BotLevel> = { Easy: "Normal", Normal: "Hard", Hard: "Easy" };
+const levelStyles: Record<BotLevel, string> = {
+    Easy: "bg-white/5 text-slate-300 hover:bg-white/10",
+    Normal: "bg-gold-500/15 text-gold-400 hover:bg-gold-500/25",
+    Hard: "bg-red-500/15 text-red-300 hover:bg-red-500/25"
+};
 
 export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onSetBotLevel, onEditAppearance }: {
     room: RoomSnapshot;
@@ -15,7 +23,7 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
     isHost: boolean;
     onChooseSeat: (seat: string) => Promise<void>;
     onSetBot: (seat: string, enabled: boolean) => Promise<void>;
-    onSetBotLevel: (seat: string, level: "Easy" | "Normal") => Promise<void>;
+    onSetBotLevel: (seat: string, level: BotLevel) => Promise<void>;
     onEditAppearance: () => void;
 }) {
     return <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -48,8 +56,8 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                     {isHost && player?.isBot && <div className="absolute inset-x-0 bottom-0 flex min-h-9 gap-1">
                         <button type="button" disabled={busy}
                             aria-label={`Трудност на ${player.displayName}: ${levelNames[player.botLevel ?? "Normal"]}. Смени`}
-                            onClick={() => void onSetBotLevel(seat, player.botLevel === "Easy" ? "Normal" : "Easy")}
-                            className={`flex-1 cursor-pointer rounded-lg px-1 text-xs font-semibold transition disabled:opacity-40 ${player.botLevel === "Easy" ? "bg-white/5 text-slate-300 hover:bg-white/10" : "bg-gold-500/15 text-gold-400 hover:bg-gold-500/25"}`}>
+                            onClick={() => void onSetBotLevel(seat, nextLevel[player.botLevel ?? "Normal"])}
+                            className={`flex-1 cursor-pointer rounded-lg px-1 text-xs font-semibold transition disabled:opacity-40 ${levelStyles[player.botLevel ?? "Normal"]}`}>
                             {levelNames[player.botLevel ?? "Normal"]}
                         </button>
                         <button type="button" disabled={busy}

@@ -24,13 +24,17 @@ public sealed class BeloteBot
     private const double EasyBidMargin = 4;
     private const double EasyRandomPlayChance = .4;
 
+    // Hard bots bid like Normal ones but look further in play: more sampled layouts per card, each scored
+    // as the real deal is (made or "вътре"). Simulated bidding was tried and lost clearly to the hand-strength rule.
+    internal const int HardPlaySamples = 32;
+
     public BidAction ChooseBid(IReadOnlyList<Card> hand, PlayerSeat seat, ContractType? highest,
         PlayerSeat? highestBidder, IReadOnlyList<string> actions, IReadOnlyList<string> contracts,
         BotLevel level = BotLevel.Normal)
     {
         var partnerCalled = highestBidder?.GetTeam() == seat.GetTeam();
         var margin = level == BotLevel.Easy ? EasyBidMargin : 0;
-        if (highest is { } contract && level == BotLevel.Normal)
+        if (highest is { } contract && level != BotLevel.Easy)
         {
             var power = BidPower(hand, contract);
             if (actions.Contains("Recontra") && power >= Threshold(contract) + 3) return BidAction.Recontra();
@@ -117,9 +121,10 @@ public sealed class BeloteBot
             return random.NextDouble() < EasyRandomPlayChance
                 ? legalCards[random.Next(legalCards.Count)]
                 : PolicyForVisibleCards(observation, legalCards);
+        var hard = level == BotLevel.Hard;
         var totals = new double[legalCards.Count];
         var samples = 0;
-        for (var trial = 0; trial < 24; trial++)
+        for (var trial = 0; trial < (hard ? HardPlaySamples : 24); trial++)
         {
             var position = SamplePosition(observation, random);
             if (position is null) continue;
@@ -134,7 +139,7 @@ public sealed class BeloteBot
                     var card = Policy(game, legal);
                     _tricks.PlayCard(game, game.CurrentPlayerSeat, card);
                 }
-                totals[index] += Evaluate(game, observation.Seat);
+                totals[index] += hard ? EvaluateContract(game, observation.Seat) : Evaluate(game, observation.Seat);
             }
         }
         if (samples == 0) return PolicyForVisibleCards(observation, legalCards);
@@ -248,6 +253,35 @@ public sealed class BeloteBot
         }
         return own - other + (own > other ? 70 : own < other ? -70 : 0) +
             (wonTricks == 8 ? 90 : wonTricks == 0 ? -90 : 0);
+    }
+
+    // Hard bots score a finished simulation the way the deal is really scored: the calling team keeps its
+    // points only with more than the defenders, otherwise everything goes to the defenders ("вътре").
+    private static double EvaluateContract(GameState game, PlayerSeat seat)
+    {
+        var contract = game.Contract!.Value;
+        var callers = game.ContractOwnerSeat!.Value.GetTeam();
+        var points = new Dictionary<TeamId, int> { [TeamId.NorthSouth] = 0, [TeamId.WestEast] = 0 };
+        var tricks = new Dictionary<TeamId, int> { [TeamId.NorthSouth] = 0, [TeamId.WestEast] = 0 };
+        foreach (var trick in game.CompletedTricks)
+        {
+            var team = CardRules.GetWinningPlay(trick, contract).Seat.GetTeam();
+            points[team] += trick.Plays.Sum(play => CardPointValues.GetPoints(play.Card, contract));
+            tricks[team]++;
+        }
+        points[CardRules.GetWinningPlay(game.CompletedTricks[^1], contract).Seat.GetTeam()] += 10;
+        foreach (var bonus in AnnouncementService.ResolveScoringBonuses(contract, game.AnnouncementClaims.ToArray(), []))
+            points[bonus.AwardedToSeat.GetTeam()] += bonus.Points;
+        var defenders = callers == TeamId.NorthSouth ? TeamId.WestEast : TeamId.NorthSouth;
+        foreach (var team in new[] { callers, defenders })
+            if (tricks[team] == 8) points[team] += 90;
+        if (points[callers] <= points[defenders])
+        {
+            points[defenders] += points[callers];
+            points[callers] = 0;
+        }
+        var own = seat.GetTeam();
+        return points[own] - points[own == callers ? defenders : callers];
     }
 
     private static Card Policy(GameState state, IReadOnlyList<Card> legal) =>
