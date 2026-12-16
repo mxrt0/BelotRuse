@@ -1,6 +1,6 @@
 import { joinBlocker, roomTitle, seatsLabel, type PublicRoom } from "../services/publicRooms";
 import { labels } from "../services/uiText";
-import { ClassicChip } from "./RuleSetPicker";
+import { RuleSetChip } from "./RuleSetPicker";
 import { SkeletonRows } from "./ui/Loading";
 
 // The live list of public rooms on a game's entry screen. Private rooms never appear here.
@@ -37,7 +37,7 @@ export default function PublicRooms({ rooms, hasName, busy, onJoin, onWatch }: {
                                                 <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${room.inGame ? "bg-gold-500/15 text-gold-400" : "bg-emerald-400/15 text-emerald-300"}`}>
                                                     {room.inGame ? "В игра" : "В лоби"}
                                                 </span>
-                                                {room.ruleSet === "classic" && <ClassicChip />}
+                                                {room.ruleSet && <RuleSetChip rules={room.ruleSet} />}
                                             </p>
                                         </div>
                                         {room.inGame && onWatch && <button type="button" disabled={busy} aria-label={`${labels.watch} ${title}`}

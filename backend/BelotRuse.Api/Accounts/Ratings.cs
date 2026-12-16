@@ -18,7 +18,7 @@ public static class RatingRules
     public static int K(int games) => games < NewPlayerGames ? NewPlayerK : SettledK;
 
     public static bool Counts(MatchRecord match) =>
-        match.Game == MatchRecord.Belote && !match.HasBots && match.HasAccounts &&
+        match.Game == MatchRecord.Belote && !match.HasBots && match.HasAccounts && match.RuleSet != "custom" &&
         match.Seats.Any(seat => seat.Place == 1) && match.Seats.Any(seat => seat.Place != 1);
 
     /// <summary>Probability that a team rated <paramref name="team"/> beats one rated <paramref name="opponents"/>.</summary>

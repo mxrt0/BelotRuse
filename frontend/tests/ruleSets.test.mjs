@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { noTrumpCapotPoints, ruleSetHint, ruleSetOf, ruleSetScoring } from "../src/services/ruleSets.ts";
+import { capotChoices, houseRuleDefaults, houseRulesOf, noTrumpCapotPoints, ruleSetHint, ruleSetOf, ruleSetScoring, tableRulesOf } from "../src/services/ruleSets.ts";
 
 const scoring = new URL("../../backend/BelotRuse.Game/Scoring/", import.meta.url);
 const defaults = readFileSync(new URL("RuseScoringOptions.cs", scoring), "utf8");
@@ -48,4 +48,24 @@ test("rooms without a rule set play Ruse rules", () => {
     assert.equal(ruleSetOf({}), "ruse");
     assert.equal(ruleSetOf({ ruleSet: null }), "ruse");
     assert.equal(ruleSetOf({ ruleSet: "classic" }), "classic");
+});
+
+test("house-rule defaults match the engine's presets", () => {
+    const record = (name) => {
+        const match = presets.match(new RegExp(`${name} = new\\(Kertik: (true|false), FourAcesInNoTrump: (true|false), NoTrumpCapot: HouseRules\\.(\\w+)\\)`));
+        assert.ok(match, `RuleSets.cs defines ${name}`);
+        const capot = Number(presets.match(new RegExp(`const int ${match[3]} = (\\d+);`))[1]);
+        return { kertik: match[1] === "true", fourAces: match[2] === "true", noTrumpCapot: capot };
+    };
+    assert.deepEqual(houseRuleDefaults.ruse, record("RuseDefaults"));
+    assert.deepEqual(houseRuleDefaults.classic, record("ClassicDefaults"));
+    assert.deepEqual([...capotChoices], [noTrumpCapotPoints("ruse"), noTrumpCapotPoints("classic")]);
+});
+
+test("tables with changed rules are custom; older servers fall back to the preset", () => {
+    assert.equal(tableRulesOf({ ruleSet: "classic" }), "classic");
+    assert.equal(tableRulesOf({ ruleSet: "ruse", isCustomRules: true }), "custom");
+    assert.deepEqual(houseRulesOf({ ruleSet: "classic" }), houseRuleDefaults.classic);
+    const custom = { kertik: false, fourAces: true, noTrumpCapot: 44 };
+    assert.deepEqual(houseRulesOf({ ruleSet: "ruse", houseRules: custom }), custom);
 });

@@ -126,6 +126,15 @@ public sealed class BelotHub : Hub
         await PublishRoomChanged(room.Code);
     }
 
+    public async Task SetHouseRule(string rule, int value)
+    {
+        RoomSnapshot room;
+        try { room = _rooms.SetHouseRule(Context.ConnectionId, rule, value); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
     public async Task SetListing(bool isPublic, string? name)
     {
         RoomSnapshot room;

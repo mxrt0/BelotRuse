@@ -61,6 +61,16 @@ public sealed class GameState
     /// <summary>The table's rule set; decides whether four aces count in No Trump.</summary>
     public BeloteRuleSet RuleSet { get; internal set; }
 
+    /// <summary>The table's house rules; announcements read whether four aces count in No Trump from here.</summary>
+    /// <remarks>Unless set, the rule set's own defaults.</remarks>
+    public HouseRules HouseRules
+    {
+        get => _houseRules ?? RuleSets.Defaults(RuleSet);
+        internal set => _houseRules = value;
+    }
+
+    private HouseRules? _houseRules;
+
     internal GameState(
         IEnumerable<GamePlayer> players,
         PlayerSeat dealerSeat,
@@ -105,7 +115,8 @@ public sealed class GameState
             ContraSeat = ContraSeat,
             RecontraSeat = RecontraSeat,
             ConsecutivePasses = ConsecutivePasses,
-            RuleSet = RuleSet
+            RuleSet = RuleSet,
+            HouseRules = HouseRules
         };
 
         // Archived tricks and announcement records are never mutated by play.

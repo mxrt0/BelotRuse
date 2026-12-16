@@ -1,4 +1,4 @@
-import type { RuleSet } from "./ruleSets";
+import type { TableRules } from "./ruleSets";
 
 // A public room as the server lists it (BelotRuse.Api.Rooms.PublicRoomView).
 export interface PublicRoom {
@@ -11,7 +11,8 @@ export interface PublicRoom {
     inGame: boolean;
     joinable: boolean;
     /** Belote only; null or absent means Ruse rules. */
-    ruleSet?: RuleSet | null;
+    /** "custom" for tables with house rules. */
+    ruleSet?: TableRules | null;
 }
 
 export const roomNameLimit = 30;

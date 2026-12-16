@@ -10,8 +10,50 @@ public enum BeloteRuleSet
     Classic
 }
 
+/// <summary>
+/// The rules a host can switch one by one on top of a preset ("домашни правила").
+/// <paramref name="NoTrumpCapot"/> is the capot's match points in No Trump: 44 (Ruse) or 35 (Classic).
+/// </summary>
+public sealed record HouseRules(bool Kertik, bool FourAcesInNoTrump, int NoTrumpCapot)
+{
+    public const int RuseCapot = 44;
+    public const int ClassicCapot = 35;
+
+    public static bool ValidCapot(int points) => points is RuseCapot or ClassicCapot;
+}
+
 public static class RuleSets
 {
+    private static readonly HouseRules RuseDefaults = new(Kertik: true, FourAcesInNoTrump: true, NoTrumpCapot: HouseRules.RuseCapot);
+    private static readonly HouseRules ClassicDefaults = new(Kertik: false, FourAcesInNoTrump: false, NoTrumpCapot: HouseRules.ClassicCapot);
+
+    /// <summary>The house rules a preset starts from.</summary>
+    public static HouseRules Defaults(BeloteRuleSet ruleSet) => ruleSet == BeloteRuleSet.Classic ? ClassicDefaults : RuseDefaults;
+
+    /// <summary>
+    /// Applies house rules to a set of Ruse options (the configured ones, so appsettings overrides still count).
+    /// Kertik off zeroes every kertik; four aces off removes the No Trump four-aces bonus; a 35 capot is +90 instead of +180.
+    /// </summary>
+    public static RuseScoringOptions Build(HouseRules rules, RuseScoringOptions ruse)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(ruse);
+        var options = ruse;
+        if (!rules.Kertik)
+        {
+            options = options with { FailedContractKertik = 0, FailedNoTrumpKertik = 0, CapotKertik = 0, NoTrumpCapotKertik = 0 };
+        }
+        if (!rules.FourAcesInNoTrump)
+        {
+            options = options with { FourAcesNoTrumpBonus = 0, FourAcesInNoTrump = false };
+        }
+        if (rules.NoTrumpCapot == HouseRules.ClassicCapot)
+        {
+            options = options with { NoTrumpCapotBonus = ClassicOptions.NoTrumpCapotBonus };
+        }
+        return options;
+    }
+
     private static readonly RuseScoringOptions RuseOptions = new();
 
     private static readonly RuseScoringOptions ClassicOptions = new()
