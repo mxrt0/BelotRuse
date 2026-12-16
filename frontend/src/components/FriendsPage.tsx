@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { LoadingBlock } from "./ui/Loading";
 import type { ReactNode } from "react";
 import { useAccount } from "../services/account";
 import { defaultLook } from "../services/appearance";
@@ -60,14 +61,14 @@ export default function FriendsPage({ onBack }: { onBack: () => void }) {
                     </button>}
                 </header>
 
-                {account.status === "loading" && <p className="py-16 text-center text-sm text-[#8fa197]">Зареждане…</p>}
+                {account.status === "loading" && <LoadingBlock className="py-16" />}
                 {account.status === "off" && <Notice title="Приятелите са изключени" text="Този сървър работи без профили, затова няма списък с приятели." />}
                 {account.status === "guest" && <GuestPrompt />}
 
                 {account.status === "signedIn" && <>
                     <CallingCard code={data?.code ?? null} onShare={() => void shareCode(data?.code, showToast)} onCopy={() => void copyCode(data?.code, showToast)} />
 
-                    {!social.loaded && <p className="py-12 text-center text-sm text-[#8fa197]">Зареждане…</p>}
+                    {!social.loaded && <LoadingBlock className="py-12" />}
                     {social.loaded && !data && <Notice title="Приятелите не се заредиха" text="Проверете връзката и опреснете страницата." />}
 
                     {data && <>

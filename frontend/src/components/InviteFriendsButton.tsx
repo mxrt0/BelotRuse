@@ -6,6 +6,7 @@ import type { FriendPerson, InviteResult } from "../services/friends";
 import PlayerAvatar from "./PlayerAvatar";
 import Sheet from "./ui/Sheet";
 import { track } from "../services/monitoring";
+import { LoadingBlock } from "./ui/Loading";
 
 /** "Покани приятел" in a lobby: a sheet of friends, online ones first, each with a one-tap invite. */
 export default function InviteFriendsButton({ className = "" }: { className?: string }) {
@@ -34,7 +35,7 @@ function InviteList() {
     const groups = groupFriends(friends, social.presence);
     const ordered = [...groups.online, ...groups.playing, ...groups.offline];
 
-    if (!social.loaded) return <p className="py-8 text-center text-sm text-[#8fa197]">Зареждане…</p>;
+    if (!social.loaded) return <LoadingBlock className="py-8" />;
     if (friends.length === 0) return (
         <div className="py-6 text-center">
             <p className="text-sm text-[#c9d4cd]">Още нямате приятели в сайта.</p>

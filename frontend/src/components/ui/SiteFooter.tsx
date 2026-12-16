@@ -11,14 +11,14 @@ const links = [
 // The rules links go to the pre-rendered pages, which search engines can follow and index.
 /** Links at the bottom of the home, profile, leaderboard and legal pages. */
 export default function SiteFooter() {
-    return <footer className="mt-12 border-t border-felt-700 py-8 text-sm text-muted">
+    return <footer className="mt-12 border-t border-felt-700/70 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-xs text-muted">
         <nav aria-label="Връзки">
-            <ul className="flex flex-wrap justify-center gap-x-6 gap-y-3">
+            <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
                 {links.map(link => <li key={link.href}>
-                    <a href={link.href} className="underline-offset-4 transition hover:text-gold-400 hover:underline">{link.title}</a>
+                    <a href={link.href} className="inline-flex min-h-6 items-center underline-offset-4 transition hover:text-gold-400 hover:underline">{link.title}</a>
                 </li>)}
             </ul>
         </nav>
-        <p className="mt-5 text-center text-xs text-muted/80">© {new Date().getFullYear()} BelotRuse · Игра за забавление, без истински пари.</p>
+        <p className="mt-4 text-center text-muted/70">© {new Date().getFullYear()} BelotRuse · Игра за забавление, без истински пари.</p>
     </footer>;
 }

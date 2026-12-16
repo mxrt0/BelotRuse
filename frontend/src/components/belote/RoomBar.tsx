@@ -1,10 +1,10 @@
 import SettingsMenu from "../SettingsMenu";
 import SpectatorChip from "../ui/SpectatorChip";
 import WatcherCount from "../ui/WatcherCount";
+import RoomCodeCard from "../ui/RoomCodeCard";
 import { ClassicChip } from "../RuleSetPicker";
 import { ruleSetOf } from "../../services/ruleSets";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
-import { inviteLink } from "../../services/invite";
 import type { RoomSnapshot } from "../../types/game";
 
 const leaveIcon = <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>;
@@ -37,25 +37,6 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
         }
     }
 
-    async function shareInvite() {
-        const url = inviteLink(room.code, window.location);
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: "BelotRuse", text: `Ела да играем белот! Стая ${room.code}`, url });
-                return;
-            } catch (err) {
-                if (err instanceof DOMException && err.name === "AbortError") return;
-            }
-        }
-        try {
-            await navigator.clipboard.writeText(url);
-            copy.mark(`link:${room.code}`);
-        } catch {
-            onError("Връзката не беше копирана. Изпратете кода на стаята.");
-        }
-    }
-
-    const copiedNote = (text: string) => <span key={copy.count} role="status" className="copy-feedback">{text}</span>;
 
     if (inGame) return <div className="flex h-8 shrink-0 items-center justify-between gap-3 sm:mb-1 sm:h-9">
         <div className="flex items-center gap-2">
@@ -90,21 +71,11 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
         </div>
     </div>;
 
-    return <div className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-        <h1 className="font-mono text-4xl font-extrabold tracking-[0.15em] sm:text-5xl">{room.code}</h1>
-        <div className="flex gap-3">
-            <button type="button" onClick={() => void copyCode()}
-                className="flex-1 cursor-pointer rounded-lg border border-felt-700 bg-felt-800 px-5 py-3 text-sm font-semibold transition hover:bg-[#263d30] sm:flex-none">
-                {copy.copied === room.code ? copiedNote("Копирано ✓") : "Копирай кода"}
-            </button>
-            <button type="button" onClick={() => void shareInvite()}
-                className="flex-1 cursor-pointer rounded-lg border border-gold-500/40 bg-gold-500/10 px-5 py-3 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/20 sm:flex-none">
-                {copy.copied === `link:${room.code}` ? copiedNote("Връзката е копирана ✓") : "Покани"}
-            </button>
-            <button type="button" onClick={onLeave} disabled={disabled} aria-label={leaveLabel} title={leaveLabel}
-                className="flex-1 cursor-pointer rounded-lg border border-red-900/50 bg-red-950/40 px-5 py-3 text-sm font-semibold text-red-300 transition hover:bg-red-950/80 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none">
-                {spectating ? "Спри да гледаш" : "Напусни стаята"}
-            </button>
-        </div>
-    </div>;
+    // The code and the invite lead in the lobby; leaving is a small icon after them.
+    return <RoomCodeCard code={room.code} game="belote">
+        <button type="button" onClick={onLeave} disabled={disabled} aria-label={leaveLabel} title={leaveLabel}
+            className="grid min-h-14 w-12 shrink-0 cursor-pointer place-items-center rounded-xl border border-red-900/50 bg-red-950/40 text-red-300 transition hover:bg-red-950/80 disabled:cursor-not-allowed disabled:opacity-50">
+            {leaveIcon}
+        </button>
+    </RoomCodeCard>;
 }

@@ -8,7 +8,7 @@ export default function RuleSetPicker({ ruleSet, isHost, busy, onChange }: {
     onChange: (ruleSet: RuleSet) => void;
 }) {
     return (
-        <fieldset className="mt-6" disabled={!isHost || busy}>
+        <fieldset className="mt-4" disabled={!isHost || busy}>
             <legend className="mb-2 w-full text-center text-sm font-medium text-slate-200">Правила</legend>
             <div role="radiogroup" aria-label="Правила за точките"
                 className="grid grid-cols-2 gap-1 rounded-xl border border-felt-700 bg-felt-900 p-1">

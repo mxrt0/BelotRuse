@@ -16,6 +16,7 @@ import AccountDialog from "./AccountDialog";
 import PlayerAvatar from "./PlayerAvatar";
 import { useToast } from "./Toast";
 import type { ToastTone } from "./Toast";
+import { LoadingBlock } from "./ui/Loading";
 
 type Notify = (tone: ToastTone, text: string) => void;
 
@@ -195,7 +196,7 @@ function StatsCard() {
 
     return (
         <Card icon="chart" title="Статистика" hint="Процентът брои само игри без ботове.">
-            {stats === undefined && <p className="py-6 text-center text-sm text-[#8fa197]">Зареждане…</p>}
+            {stats === undefined && <LoadingBlock className="py-6" />}
             {stats === null && <p className="py-6 text-center text-sm text-[#8fa197]">Статистиката не можа да се зареди.</p>}
             {stats && <>
                 <RatingPanel rating={stats.beloteRating} />
@@ -358,7 +359,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <span className="text-lg font-bold">Belot<span className="text-[#e5be78]">Ruse</span></span>
                 </header>
 
-                {account.status === "loading" && <p className="mt-16 text-center text-sm text-[#8fa197]">Зареждане…</p>}
+                {account.status === "loading" && <LoadingBlock className="mt-16" />}
                 {account.status === "off" && <p className="mt-16 text-center text-sm text-[#8fa197]">Профилите не са включени на този сайт. Можете да играете като гост.</p>}
                 {account.status === "guest" && <div className="mt-10 flex flex-col items-center rounded-3xl border border-white/[0.07] bg-white/[0.03] px-6 py-10 text-center">
                     <span className="grid size-14 place-items-center rounded-2xl bg-[#e5be78]/10 text-[#e5be78]"><Icon name="user" className="size-7" /></span>

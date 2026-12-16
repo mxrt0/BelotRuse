@@ -2,14 +2,16 @@ import LobbyTeams from "../LobbyTeams";
 import InviteFriendsButton from "../InviteFriendsButton";
 import TurnTimerPicker from "../TurnTimerPicker";
 import RuleSetPicker from "../RuleSetPicker";
-import { ruleSetOf } from "../../services/ruleSets";
+import { ruleSetNames, ruleSetOf } from "../../services/ruleSets";
 import RoomListing from "../RoomListing";
+import RoomSettings, { StartHint } from "../ui/RoomSettings";
 import WatcherCount from "../ui/WatcherCount";
-import { goldOutlineButton, panel, primaryButton } from "../ui/styles";
+import { labels } from "../../services/uiText";
+import { panel, primaryButton } from "../ui/styles";
 import type { RoomSnapshot } from "../../types/game";
 import type { LobbyMethod } from "../../hooks/useBeloteRoom";
 
-/** The room before the game: seats and teams, bots, rules, turn timer, listing, and the host's start button. */
+/** The room before the game: seats and bots first, then the collapsed room settings and the host's start button. */
 export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabled, canStart, onAction, onStart, onEditAppearance }: {
     room: RoomSnapshot;
     yourSeat: string;
@@ -21,17 +23,24 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
     onStart: () => void;
     onEditAppearance: () => void;
 }) {
-    return <section className={`${panel} mx-auto max-w-2xl p-6 sm:p-8`}>
-        <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-xl font-bold">Стая</h2>
+    const ruleSet = ruleSetOf(room);
+    const missing = 4 - room.players.length;
+    const summary = [!room.isQuick && ruleSetNames[ruleSet], `${room.turnSeconds} с`, room.isPublic ? "Публична" : "Частна"].filter(Boolean).join(" · ");
+
+    return <section className={`${panel} mx-auto max-w-2xl p-4 sm:p-6`}>
+        <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-soft">Места <span className="tabular-nums text-ink">{room.players.length}/4</span></h2>
             <span className="flex items-center gap-2">
                 <WatcherCount count={room.spectatorCount ?? 0} />
-                <span className="rounded-full bg-felt-700 px-3 py-1 text-xs text-muted">{room.players.length}/4 играчи</span>
+                {isHost && missing > 0 && <button type="button" disabled={disabled} onClick={() => void onAction("FillWithBots")}
+                    className="min-h-9 cursor-pointer rounded-lg px-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:text-gold-300 disabled:opacity-40">
+                    {labels.fillWithBots}
+                </button>}
             </span>
         </div>
 
-        {spectating && <p className="mb-5 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
-            Гледате като зрител. Масата ще се покаже, щом играта започне.
+        {spectating && <p className="mb-3 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-sm text-gold-400">
+            Гледаш като зрител. Масата се показва, щом играта започне.
         </p>}
 
         <LobbyTeams room={room} yourSeat={spectating ? "" : yourSeat}
@@ -41,26 +50,21 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
             onSetBotLevel={(seat, level) => onAction("SetBotLevel", seat, level)}
             onEditAppearance={onEditAppearance} />
 
-        {isHost && <p className="mt-3 text-center text-xs text-muted">Ботовете могат да заемат всяко свободно място.</p>}
+        {!spectating && missing > 0 && !room.isQuick && <div className="mt-3 flex justify-center"><InviteFriendsButton /></div>}
 
-        {isHost && room.players.length < 4 && <button type="button" disabled={disabled}
-            onClick={() => void onAction("FillWithBots")} className={`${goldOutlineButton} mt-4 w-full`}>
-            Запълни с ботове
-        </button>}
-        {!spectating && room.players.length < 4 && !room.isQuick && <div className="mt-3 flex justify-center"><InviteFriendsButton /></div>}
+        <RoomSettings summary={summary}>
+            {!room.isQuick && <RuleSetPicker ruleSet={ruleSet} isHost={isHost} busy={disabled}
+                onChange={value => void onAction("SetRuleSet", value)} />}
+            <TurnTimerPicker seconds={room.turnSeconds} isHost={isHost} busy={disabled}
+                onChange={seconds => void onAction("SetTurnTimer", seconds)} />
+            <RoomListing isPublic={room.isPublic} roomName={room.roomName} isHost={isHost}
+                hostName={room.players.find(player => player.isHost)?.displayName ?? ""}
+                busy={disabled} onChange={(isPublic, name) => void onAction("SetListing", isPublic, name)} />
+        </RoomSettings>
 
-        {!room.isQuick && <RuleSetPicker ruleSet={ruleSetOf(room)} isHost={isHost} busy={disabled}
-            onChange={ruleSet => void onAction("SetRuleSet", ruleSet)} />}
-
-        <TurnTimerPicker seconds={room.turnSeconds} isHost={isHost} busy={disabled}
-            onChange={seconds => void onAction("SetTurnTimer", seconds)} />
-
-        <RoomListing isPublic={room.isPublic} roomName={room.roomName} isHost={isHost}
-            hostName={room.players.find(player => player.isHost)?.displayName ?? ""}
-            busy={disabled} onChange={(isPublic, name) => void onAction("SetListing", isPublic, name)} />
-
-        {!spectating && <button type="button" disabled={!canStart} onClick={onStart} className={`${primaryButton} mt-7 w-full`}>
-            Започни игра
-        </button>}
+        {!spectating && (isHost ? <>
+            <button type="button" disabled={!canStart} onClick={onStart} className={`${primaryButton} mt-4 w-full`}>{labels.startGame}</button>
+            {missing > 0 && <StartHint>Нужни са 4 играчи. Добави бот или покани приятел.</StartHint>}
+        </> : <p className="mt-4 text-center text-sm text-muted">Домакинът започва играта.</p>)}
     </section>;
 }
