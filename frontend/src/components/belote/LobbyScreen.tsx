@@ -2,7 +2,7 @@ import LobbyTeams from "../LobbyTeams";
 import InviteFriendsButton from "../InviteFriendsButton";
 import TurnTimerPicker from "../TurnTimerPicker";
 import RuleSetPicker from "../RuleSetPicker";
-import { ruleSetNames, ruleSetOf } from "../../services/ruleSets";
+import { houseRulesOf, ruleSetOf, tableRulesNames, tableRulesOf } from "../../services/ruleSets";
 import RoomListing from "../RoomListing";
 import RoomSettings, { StartHint } from "../ui/RoomSettings";
 import WatcherCount from "../ui/WatcherCount";
@@ -25,7 +25,7 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
 }) {
     const ruleSet = ruleSetOf(room);
     const missing = 4 - room.players.length;
-    const summary = [!room.isQuick && ruleSetNames[ruleSet], `${room.turnSeconds} с`, room.isPublic ? "Публична" : "Частна"].filter(Boolean).join(" · ");
+    const summary = [!room.isQuick && tableRulesNames[tableRulesOf(room)], `${room.turnSeconds} с`, room.isPublic ? "Публична" : "Частна"].filter(Boolean).join(" · ");
 
     return <section className={`${panel} mx-auto max-w-2xl p-4 sm:p-6`}>
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -53,8 +53,10 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
         {!spectating && missing > 0 && !room.isQuick && <div className="mt-3 flex justify-center"><InviteFriendsButton /></div>}
 
         <RoomSettings summary={summary}>
-            {!room.isQuick && <RuleSetPicker ruleSet={ruleSet} isHost={isHost} busy={disabled}
-                onChange={value => void onAction("SetRuleSet", value)} />}
+            {!room.isQuick && <RuleSetPicker ruleSet={ruleSet} houseRules={houseRulesOf(room)} isCustom={room.isCustomRules ?? false}
+                isHost={isHost} busy={disabled}
+                onChange={value => void onAction("SetRuleSet", value)}
+                onHouseRule={(rule, value) => void onAction("SetHouseRule", rule, value)} />}
             <TurnTimerPicker seconds={room.turnSeconds} isHost={isHost} busy={disabled}
                 onChange={seconds => void onAction("SetTurnTimer", seconds)} />
             <RoomListing isPublic={room.isPublic} roomName={room.roomName} isHost={isHost}

@@ -47,6 +47,9 @@ public sealed class RatingTests
         Assert.That(RatingRules.Counts(Belote(me, null, null, null)), Is.True);
         Assert.That(RatingRules.Counts(Belote(me, null, null, null, hasBots: true)), Is.False);
         Assert.That(RatingRules.Counts(Belote(null, null, null, null)), Is.False);
+        // House-rule tables show in history but are not rated.
+        Assert.That(RatingRules.Counts(Belote(me, null, null, null) with { RuleSet = "custom" }), Is.False);
+        Assert.That(RatingRules.Counts(Belote(me, null, null, null) with { RuleSet = "classic" }), Is.True);
         Assert.That(RatingRules.Counts(new MatchRecord(MatchRecord.Poker, false,
             [new MatchSeat(0, me, "A", false, null, 1), new MatchSeat(1, null, "B", false, null, 2)])), Is.False);
     }

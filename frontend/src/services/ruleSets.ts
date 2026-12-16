@@ -37,3 +37,33 @@ export function ruleSetHint(ruleSet: RuleSet): string {
 export function ruleSetOf(value: { ruleSet?: RuleSet | null } | null | undefined): RuleSet {
     return value?.ruleSet === "classic" ? "classic" : "ruse";
 }
+
+/** The single rules a host can switch on top of a preset. Mirrors HouseRules in RuleSets.cs. */
+export interface HouseRules {
+    kertik: boolean;
+    fourAces: boolean;
+    noTrumpCapot: number;
+}
+
+export type HouseRule = "kertik" | "fourAces" | "capot";
+
+export const capotChoices = [44, 35] as const;
+
+export const houseRuleDefaults: Record<RuleSet, HouseRules> = {
+    ruse: { kertik: true, fourAces: true, noTrumpCapot: 44 },
+    classic: { kertik: false, fourAces: false, noTrumpCapot: 35 },
+};
+
+/** The table's house rules; older servers don't send them, so the preset's defaults stand. */
+export function houseRulesOf(room: { ruleSet?: RuleSet | null; houseRules?: HouseRules | null } | null | undefined): HouseRules {
+    return room?.houseRules ?? houseRuleDefaults[ruleSetOf(room)];
+}
+
+/** What a table plays as one word: its preset, or "custom" once the host changed a single rule. */
+export type TableRules = RuleSet | "custom";
+
+export function tableRulesOf(room: { ruleSet?: RuleSet | null; isCustomRules?: boolean } | null | undefined): TableRules {
+    return room?.isCustomRules ? "custom" : ruleSetOf(room);
+}
+
+export const tableRulesNames: Record<TableRules, string> = { ...ruleSetNames, custom: "Домашни правила" };

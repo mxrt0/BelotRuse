@@ -1,4 +1,4 @@
-import type { RuleSet } from "../services/ruleSets";
+import type { HouseRules, RuleSet } from "../services/ruleSets";
 
 export interface CardDto {
     suit: string;
@@ -34,6 +34,10 @@ export interface RoomSnapshot {
     isQuick?: boolean;
     /** "ruse" or "classic"; absent from older servers, which only played Ruse rules. */
     ruleSet?: RuleSet;
+    /** The single rules the table plays; absent from older servers (the preset's defaults then). */
+    houseRules?: HouseRules;
+    /** True when the host changed a rule away from the preset; such matches are not rated. */
+    isCustomRules?: boolean;
 }
 
 /** While looking for a quick match: how many are waiting and when bots fill the empty seats. */

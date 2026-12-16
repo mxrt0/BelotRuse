@@ -2,8 +2,8 @@ import SettingsMenu from "../SettingsMenu";
 import SpectatorChip from "../ui/SpectatorChip";
 import WatcherCount from "../ui/WatcherCount";
 import RoomCodeCard from "../ui/RoomCodeCard";
-import { ClassicChip } from "../RuleSetPicker";
-import { ruleSetOf } from "../../services/ruleSets";
+import { RuleSetChip } from "../RuleSetPicker";
+import { tableRulesOf } from "../../services/ruleSets";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import type { RoomSnapshot } from "../../types/game";
 
@@ -47,7 +47,7 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
             </button>
             {copy.copied === room.code && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-400">Копирано ✓</span>}
             {spectating && <SpectatorChip />}
-            {ruleSetOf(room) === "classic" && <ClassicChip />}
+            <RuleSetChip rules={tableRulesOf(room)} />
             <WatcherCount count={watchers} />
             {isHost && !room.isQuick && <button type="button" disabled={disabled} onClick={onToggleListing}
                 aria-label={room.isPublic ? "Публична стая. Направи я частна" : "Частна стая. Направи я публична"}

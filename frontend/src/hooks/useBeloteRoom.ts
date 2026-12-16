@@ -14,7 +14,7 @@ import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
-export type LobbyMethod = "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetListing";
+export type LobbyMethod = "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetHouseRule" | "SetListing";
 
 const announcementKinds = ["Sequence", "FourOfAKind", "Belote"];
 

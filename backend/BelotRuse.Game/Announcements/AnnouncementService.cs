@@ -419,9 +419,8 @@ public sealed class AnnouncementService
         return bonuses;
     }
 
-    // Four aces in No Trump are a Ruse rule; Classic tables have no declarations in No Trump.
-    private static bool FourAcesCount(GameState state) =>
-        RuleSets.Options(state.RuleSet).FourAcesInNoTrump;
+    // Four aces in No Trump are a Ruse rule; Classic tables, and house rules that switch it off, have none.
+    private static bool FourAcesCount(GameState state) => state.HouseRules.FourAcesInNoTrump;
 
     private static int FourOfAKindPoints(Rank rank, ContractType contract) => rank switch
     {
