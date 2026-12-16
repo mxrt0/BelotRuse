@@ -1,6 +1,5 @@
 import AccountButton from "../AccountButton";
 import Brand from "./Brand";
-import SiteMenu from "./SiteMenu";
 import { labels } from "../../services/uiText";
 
 /**
@@ -14,9 +13,6 @@ export default function GameHeader({ onHome, account }: { onHome?: () => void; a
             <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5m6-6-6 6 6 6" /></svg>
         </button>}
         <Brand size="sm" />
-        {account && <>
-            <AccountButton className="absolute right-0 max-sm:hidden" />
-            <SiteMenu className="!absolute right-0 sm:hidden" />
-        </>}
+        {account && <AccountButton className="absolute right-0" />}
     </header>;
 }

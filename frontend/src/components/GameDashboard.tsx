@@ -103,8 +103,8 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                         </a>
                         <FriendsLink />
                     </div>}
-                    <AccountButton className="absolute right-0 max-sm:hidden" />
-                    <SiteMenu className="!absolute right-0 sm:hidden" />
+                    <AccountButton className="absolute right-0" />
+                    <SiteMenu className="!absolute left-0 sm:hidden" />
                     <span className="text-xl font-bold tracking-tight sm:text-2xl">
                         <span aria-hidden="true" className="mr-2 text-gold-500">♠</span>Belot<span className="text-gold-500">Ruse</span>
                     </span>
