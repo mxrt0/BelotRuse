@@ -29,7 +29,7 @@ public sealed class AccountTokens(AccountsOptions options, IConfigurationManager
 }
 
 /// <summary>A signed-in player as the rooms see them. BeloteRating is public (it's on the leaderboard); UserId never leaves the server.</summary>
-public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating = null);
+public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating = null, int? SantaseRating = null);
 
 /// <summary>Identifies the player behind an access token that a game hub receives.</summary>
 public interface IPlayerAccounts
@@ -52,8 +52,9 @@ public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore s
         {
             if (await tokens.UserId(accessToken) is not { } id) return null;
             var version = await store.PhotoVersion(id, CancellationToken.None);
-            var rating = await matches.Rating(id, MatchRecord.Belote, CancellationToken.None);
-            return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null, rating?.Rating);
+            var belote = await matches.Rating(id, MatchRecord.Belote, CancellationToken.None);
+            var santase = await matches.Rating(id, MatchRecord.Santase, CancellationToken.None);
+            return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null, belote?.Rating, santase?.Rating);
         }
         catch (Exception error)
         {

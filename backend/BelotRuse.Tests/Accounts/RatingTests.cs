@@ -41,6 +41,19 @@ public sealed class RatingTests
     }
 
     [Test]
+    public void SantasePlayersAreTeamsOfOne()
+    {
+        Guid winner = Guid.NewGuid(), loser = Guid.NewGuid();
+        var match = new MatchRecord(MatchRecord.Santase, false,
+            [new MatchSeat(0, winner, "A", false, null, 1), new MatchSeat(1, loser, "B", false, null, 2)]);
+        var ratings = new Dictionary<Guid, PlayerRating> { [loser] = new(1200, 1200, 20) };
+        var changes = RatingRules.Changes(match, ratings);
+        Assert.That(changes[winner], Is.EqualTo((int)Math.Round(40 * (1 - RatingRules.Expected(1000, 1200)), MidpointRounding.AwayFromZero)));
+        Assert.That(changes[loser], Is.EqualTo(-(int)Math.Round(24 * (1 - RatingRules.Expected(1000, 1200)), MidpointRounding.AwayFromZero)));
+        Assert.That(RatingRules.Counts(match with { HasBots = true }), Is.False);
+    }
+
+    [Test]
     public void OnlyBotFreeBeloteMatchesCount()
     {
         var me = Guid.NewGuid();

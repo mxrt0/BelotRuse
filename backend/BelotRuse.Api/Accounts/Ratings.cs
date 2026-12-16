@@ -1,11 +1,11 @@
 namespace BelotRuse.Api.Accounts;
 
-/// <summary>A player's Belote rating. Games counts rated matches; Peak is the best rating so far.</summary>
+/// <summary>A player's rating in one game. Games counts rated matches; Peak is the best rating so far.</summary>
 public sealed record PlayerRating(int Rating, int Peak, int Games);
 
 /// <summary>
-/// Elo for Belote teams. Only bot-free Belote matches count, the same games that count toward win rates.
-/// A team's strength is the average of its seats; guests count as a new player. Every signed-in player
+/// Elo for Belote teams and Santase players, kept per game. Only bot-free matches count, the same games that count
+/// toward win rates. A team's strength is the average of its seats (in Santase a team is one player); guests count as a new player. Every signed-in player
 /// on a team moves by the same expected-score gap, scaled by their own K (bigger while still new).
 /// </summary>
 public static class RatingRules
@@ -18,7 +18,7 @@ public static class RatingRules
     public static int K(int games) => games < NewPlayerGames ? NewPlayerK : SettledK;
 
     public static bool Counts(MatchRecord match) =>
-        match.Game == MatchRecord.Belote && !match.HasBots && match.HasAccounts && match.RuleSet != "custom" &&
+        match.Game is MatchRecord.Belote or MatchRecord.Santase && !match.HasBots && match.HasAccounts && match.RuleSet != "custom" &&
         match.Seats.Any(seat => seat.Place == 1) && match.Seats.Any(seat => seat.Place != 1);
 
     /// <summary>Probability that a team rated <paramref name="team"/> beats one rated <paramref name="opponents"/>.</summary>

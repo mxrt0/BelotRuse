@@ -1,6 +1,7 @@
 using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Poker;
 using BelotRuse.Api.Rooms;
+using BelotRuse.Api.Santase;
 
 namespace BelotRuse.Api.Social;
 
@@ -22,7 +23,7 @@ public enum InviteResult { Sent, NotSignedIn, NotFriends, FriendOffline, NotSeat
 /// which is why the site runs as a single instance. Seats come from the game rooms, which already know
 /// each signed-in player's account.
 /// </summary>
-public sealed class Presence(RoomManager rooms, PokerRooms poker, TimeProvider time)
+public sealed class Presence(RoomManager rooms, PokerRooms poker, SantaseRooms santase, TimeProvider time)
 {
     public static readonly TimeSpan InviteInterval = TimeSpan.FromSeconds(30);
 
@@ -102,7 +103,7 @@ public sealed class Presence(RoomManager rooms, PokerRooms poker, TimeProvider t
     public IReadOnlyList<FriendPresence> FriendStatuses(Guid userId) =>
         Friends(userId) is { } friends ? friends.Select(Status).ToArray() : [];
 
-    private TableSeat? Seat(Guid userId) => rooms.FindAccount(userId) ?? poker.FindAccount(userId);
+    private TableSeat? Seat(Guid userId) => rooms.FindAccount(userId) ?? poker.FindAccount(userId) ?? santase.FindAccount(userId);
 
     /// <summary>Checks an invite from <paramref name="from"/> to a friend and records it for the rate limit.</summary>
     public (InviteResult Result, TableInvite? Invite) Invite(Guid from, Guid to)

@@ -8,11 +8,12 @@ namespace BelotRuse.Api.Accounts;
 /// <summary>One seat of a finished game. Place 1 wins; in Belote both winners share place 1.</summary>
 public sealed record MatchSeat(int Seat, Guid? UserId, string Name, bool IsBot, int? Team, int Place);
 
-/// <summary>A finished Belote match or poker tournament, built inside the room lock.</summary>
+/// <summary>A finished Belote or Santase match or poker tournament, built inside the room lock.</summary>
 public sealed record MatchRecord(string Game, bool HasBots, IReadOnlyList<MatchSeat> Seats, IReadOnlyList<int>? Scores = null)
 {
     public const string Belote = "belote";
     public const string Poker = "poker";
+    public const string Santase = "santase";
 
     /// <summary>Belote only: "ruse" or "classic", kept in the match summary.</summary>
     public string? RuleSet { get; init; }
@@ -39,8 +40,11 @@ public sealed record RecentMatch(string Game, DateTimeOffset FinishedAt, bool Ha
 /// <summary>What GET /api/profile/stats returns. Games with bots appear in Recent but never count in the totals.</summary>
 public sealed record StatsView(MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Recent)
 {
+    public MatchStats Santase { get; init; } = new(0, 0);
     /// <summary>Null until the player's first rated Belote match.</summary>
     public PlayerRating? BeloteRating { get; init; }
+    /// <summary>Null until the player's first rated Santase match.</summary>
+    public PlayerRating? SantaseRating { get; init; }
 }
 
 /// <summary>A ranked player as the store returns it; the endpoint turns UserId into IsYou before it leaves the server.</summary>
@@ -57,7 +61,7 @@ public static class LeaderboardRules
     public const int Size = 20;
 
     /// <summary>
-    /// Belote: highest rating first. Poker: best win rate first. Then most wins, then most games.
+    /// Belote and Santase: highest rating first. Poker: best win rate first. Then most wins, then most games.
     /// Equal records share a rank.
     /// </summary>
     public static IReadOnlyList<LeaderboardPlayer> Rank(IEnumerable<LeaderboardPlayer> players, bool byRating = false) => players
@@ -263,7 +267,7 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             limit $2
             """) { Parameters = { new() { Value = userId }, new() { Value = recent } } });
         batch.BatchCommands.Add(new NpgsqlBatchCommand(
-            "select rating, peak, games from public.ratings where user_id = $1 and game = 'belote'")
+            "select game, rating, peak, games from public.ratings where user_id = $1")
             { Parameters = { new() { Value = userId } } });
 
         await using var reader = await batch.ExecuteReaderAsync(cancellation);
@@ -283,11 +287,17 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
         }
 
         await reader.NextResultAsync(cancellation);
-        PlayerRating? rating = await reader.ReadAsync(cancellation)
-            ? new PlayerRating(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2)) : null;
+        var ratings = new Dictionary<string, PlayerRating>();
+        while (await reader.ReadAsync(cancellation))
+            ratings[reader.GetString(0)] = new PlayerRating(reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3));
 
         return new StatsView(totals.GetValueOrDefault(MatchRecord.Belote, new(0, 0)),
-            totals.GetValueOrDefault(MatchRecord.Poker, new(0, 0)), matches) { BeloteRating = rating };
+            totals.GetValueOrDefault(MatchRecord.Poker, new(0, 0)), matches)
+        {
+            Santase = totals.GetValueOrDefault(MatchRecord.Santase, new(0, 0)),
+            BeloteRating = ratings.GetValueOrDefault(MatchRecord.Belote),
+            SantaseRating = ratings.GetValueOrDefault(MatchRecord.Santase)
+        };
     }
 
     public async Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation)
@@ -373,7 +383,11 @@ public sealed class InMemoryMatchStore : IMatchStore
                 .Select(seat => new RecentPlayer(seat.Name, seat.Team, seat.Place, seat.IsBot, seat.Seat == item.Seat.Seat)).ToArray())
             { RatingChange = item.Changes.TryGetValue(userId, out var change) ? change : null });
         return Task.FromResult(new StatsView(Totals(MatchRecord.Belote), Totals(MatchRecord.Poker), latest.ToArray())
-            { BeloteRating = _ratings.GetValueOrDefault((userId, MatchRecord.Belote)) });
+        {
+            Santase = Totals(MatchRecord.Santase),
+            BeloteRating = _ratings.GetValueOrDefault((userId, MatchRecord.Belote)),
+            SantaseRating = _ratings.GetValueOrDefault((userId, MatchRecord.Santase))
+        });
     }
 
     public Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation)
@@ -403,5 +417,5 @@ public sealed class Leaderboard(IMatchStore store, TimeProvider time)
     }
 
     private async Task<IReadOnlyList<LeaderboardPlayer>> Load(string game) =>
-        LeaderboardRules.Rank(await store.Totals(game, CancellationToken.None), byRating: game == MatchRecord.Belote);
+        LeaderboardRules.Rank(await store.Totals(game, CancellationToken.None), byRating: game != MatchRecord.Poker);
 }
