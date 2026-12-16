@@ -38,6 +38,11 @@ export function wantsAutoJoin(hash: string): boolean {
 }
 
 /** The hash that joins or watches a friend's table. */
-export function tableHash(game: "belote" | "poker", code: string, mode: "join" | "watch"): string {
+export type TableGame = "belote" | "poker" | "santase";
+
+/** The game name in a sentence such as "Чака на маса за …". */
+export const tableGameNames: Record<TableGame, string> = { belote: "белот", poker: "покер", santase: "сантасе" };
+
+export function tableHash(game: TableGame, code: string, mode: "join" | "watch"): string {
     return mode === "watch" ? `#/${game}?watch=${encodeURIComponent(code)}` : `#/${game}?room=${encodeURIComponent(code)}&join`;
 }

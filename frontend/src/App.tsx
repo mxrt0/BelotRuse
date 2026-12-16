@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import BeloteApp from "./BeloteApp";
 import GameDashboard from "./components/GameDashboard";
 import PokerApp from "./PokerApp";
+import SantaseApp from "./SantaseApp";
 import BeloteRules from "./components/rules/BeloteRules";
 import PokerRules from "./components/rules/PokerRules";
 import ProfilePage from "./components/ProfilePage";
@@ -11,6 +12,7 @@ import SocialLayer from "./components/SocialLayer";
 import AuthPrompt from "./components/AuthPrompt";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
+import { loadSantaseSession } from "./services/santaseSession";
 import PrivacyPolicy from "./components/legal/PrivacyPolicy";
 import TermsOfUse from "./components/legal/TermsOfUse";
 import CookiePolicy from "./components/legal/CookiePolicy";
@@ -32,6 +34,7 @@ export default function App() {
 
     const [route, setRoute] = useState<Route>(() => {
         if (!window.location.hash && loadPokerSession()) return "poker";
+        if (!window.location.hash && loadSantaseSession()) return "santase";
         if (!window.location.hash && loadSession()) return "belote";
         return currentRoute();
     });
@@ -40,6 +43,8 @@ export default function App() {
         // Keep older saved rooms reachable when the app opens at its original URL.
         if (!window.location.hash && loadPokerSession()) {
             window.history.replaceState(null, "", "#/poker");
+        } else if (!window.location.hash && loadSantaseSession()) {
+            window.history.replaceState(null, "", "#/santase");
         } else if (!window.location.hash && loadSession()) {
             window.history.replaceState(null, "", "#/belote");
         }
@@ -53,7 +58,7 @@ export default function App() {
 
     useEffect(() => {
         trackPage();
-        if (route === "belote" || route === "poker") track("game_opened", { game: route });
+        if (route === "belote" || route === "poker" || route === "santase") track("game_opened", { game: route });
     }, [route]);
 
     function navigate(destination: Route) {
@@ -65,6 +70,7 @@ export default function App() {
     function page() {
         if (route === "belote") return <ServerWakeup><BeloteApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
         if (route === "poker") return <ServerWakeup><PokerApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
+        if (route === "santase") return <ServerWakeup><SantaseApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
         if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
         if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
         if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;

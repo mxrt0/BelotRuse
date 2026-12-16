@@ -1,10 +1,9 @@
 import { useEffect } from "react";
 import { useAccount } from "../services/account";
 import { dismissInvite, startSocial, stopSocial, useSocial } from "../services/social";
-import { tableHash } from "../services/invite";
+import { tableGameNames, tableHash } from "../services/invite";
 import PlayerAvatar from "./PlayerAvatar";
 
-const gameNames = { belote: "белот", poker: "покер" } as const;
 
 /** Keeps the social connection open for signed-in players on every page and shows incoming table invites. */
 export default function SocialLayer() {
@@ -32,7 +31,7 @@ export default function SocialLayer() {
                     </span>
                     <p className="min-w-0 flex-1 text-sm leading-5">
                         <span className="block truncate font-semibold text-[#f6f4eb]">{invite.fromName}</span>
-                        <span className="block text-[#a9b8af]">те кани на {gameNames[invite.game]}</span>
+                        <span className="block text-[#a9b8af]">те кани на {tableGameNames[invite.game]}</span>
                     </p>
                     <a href={tableHash(invite.game, invite.roomCode, "join")} onClick={() => dismissInvite(invite)}
                         className="flex min-h-10 items-center rounded-full bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b]">

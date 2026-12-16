@@ -4,11 +4,13 @@ import { ghostButton, panel } from "../ui/styles";
 import { secondsUntilBots } from "../../services/quickMatch";
 
 
-/** Shown while looking for a quick match: four seats filling up, a countdown to bots, and a cancel button. */
-export default function QuickMatchSearch({ queue, busy, onCancel }: {
+/** Shown while looking for a quick match: the seats filling up, a countdown to bots, and a cancel button. */
+export default function QuickMatchSearch({ queue, busy, onCancel, seats = 4 }: {
     queue: QuickQueueStatus & { receivedAt: number };
     busy: boolean;
     onCancel: () => void;
+    /** 4 for Belote, 2 for Santase. */
+    seats?: number;
 }) {
     const [now, setNow] = useState(() => performance.now());
     useEffect(() => {
@@ -16,23 +18,23 @@ export default function QuickMatchSearch({ queue, busy, onCancel }: {
         return () => window.clearInterval(timer);
     }, []);
     const seconds = secondsUntilBots(queue, queue.receivedAt, now);
-    const waiting = Math.min(4, Math.max(1, queue.waiting));
+    const waiting = Math.min(seats, Math.max(1, queue.waiting));
 
     return <section aria-live="polite" className={`${panel} mx-auto mt-10 flex max-w-lg flex-col items-center px-6 py-10 text-center sm:mt-16`}>
         <div className="mb-7 grid grid-cols-2 gap-3" aria-hidden="true">
-            {[0, 1, 2, 3].map(seat => <span key={seat}
+            {Array.from({ length: seats }, (_, seat) => <span key={seat}
                 className={`grid size-14 place-items-center rounded-2xl border text-2xl transition-colors duration-500 ${seat < waiting
                     ? "border-gold-500/60 bg-gold-500/15 text-gold-400"
                     : "quick-seat-pulse border-dashed border-line text-soft"}`}>
                 {seat < waiting ? "♠" : "?"}
             </span>)}
         </div>
-        <h1 className="text-2xl font-semibold">Търсим играчи…</h1>
+        <h1 className="text-2xl font-semibold">{seats === 2 ? "Търсим противник…" : "Търсим играчи…"}</h1>
         <p className="mt-2 text-sm text-muted">
             {queue.waiting <= 1 ? "Засега чакаш само ти" : `${queue.waiting} души чакат`}
         </p>
         <p className="mt-6 text-sm text-gold-400">
-            {seconds > 0 ? `Ботове заемат празните места след ${seconds} сек.` : "Сядаме на масата…"}
+            {seconds > 0 ? seats === 2 ? `Ако никой не дойде, играеш срещу бот след ${seconds} сек.` : `Ботове заемат празните места след ${seconds} сек.` : "Сядаме на масата…"}
         </p>
         <button type="button" disabled={busy} onClick={onCancel} className={`${ghostButton} mt-8`}>Откажи</button>
     </section>;

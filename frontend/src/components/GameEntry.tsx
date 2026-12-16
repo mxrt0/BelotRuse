@@ -13,7 +13,8 @@ import { panel, primaryButton, secondaryButton, textField } from "./ui/styles";
  */
 export default function GameEntry({ title, rulesHref, name, onName, invitedCode, publicRooms, disabled, busy, onQuickMatch, onCreate, onJoin, onWatch }: {
     title: ReactNode;
-    rulesHref: string;
+    /** Left out while a game has no rules page yet. */
+    rulesHref?: string;
     name: string;
     onName: (name: string) => void;
     invitedCode: string | null;
@@ -51,9 +52,9 @@ export default function GameEntry({ title, rulesHref, name, onName, invitedCode,
     return <section className="mx-auto max-w-md py-6 sm:py-10">
         <div className="mb-4 flex items-baseline justify-between gap-3 px-1">
             <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
-            <a href={rulesHref} className="inline-flex min-h-11 items-center text-sm text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
+            {rulesHref && <a href={rulesHref} className="inline-flex min-h-11 items-center text-sm text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
                 {labels.rules}
-            </a>
+            </a>}
         </div>
 
         <div className={`${panel} p-4 shadow-2xl shadow-black/20 sm:p-6`}>
