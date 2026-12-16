@@ -12,7 +12,7 @@ const options: { key: Toggle; label: string; on: string; off: string }[] = [
 ];
 
 // Card sorting only applies to Belote hands, so the poker table leaves it out.
-export default function SettingsMenu({ game = "belote" }: { game?: "belote" | "poker" }) {
+export default function SettingsMenu({ game = "belote" }: { game?: "belote" | "poker" | "santase" }) {
     const settings = useSettings();
     const panelId = useId();
     const root = useRef<HTMLDivElement>(null);

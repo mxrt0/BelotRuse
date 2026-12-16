@@ -1,0 +1,297 @@
+import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
+import type { CardDto, VisibleCallout } from "../../types/game";
+import type { SantasePlayer, SantaseSnapshot } from "../../types/santase";
+import type { TableReaction } from "../../services/callouts";
+import PlayingCard from "../PlayingCard";
+import CardBack from "../CardBack";
+import SuitIcon from "../SuitIcon";
+import PlayerAvatar from "../PlayerAvatar";
+import PlayerSpeechBubble from "../PlayerSpeechBubble";
+import TableReactionMenu from "../TableReactionMenu";
+import { resultText, sameCard, secondsLeft, sortSantaseHand, suitNames } from "../../services/santase";
+import { primaryButton } from "../ui/styles";
+
+const smallCard = "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]";
+const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
+
+/** The Santase table: the opponent on top, you at the bottom, talon and trump on the left, the trick in the middle. */
+export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onQuickAgain, onReaction }: {
+    state: SantaseSnapshot;
+    receivedAt: number;
+    disabled: boolean;
+    bubbles: VisibleCallout[];
+    onAct: (kind: string, suit?: string, rank?: string) => Promise<void>;
+    onNext: () => Promise<void>;
+    onReturn: () => Promise<void>;
+    onQuickAgain: () => Promise<void>;
+    onReaction: (reaction: TableReaction) => Promise<void>;
+}) {
+    const deal = state.deal;
+    // Spectators sit where seat 0 sits.
+    const bottomSeat = state.yourSeat < 0 ? 0 : state.yourSeat;
+    const topSeat = 1 - bottomSeat;
+    const me = state.players.find(player => player.seat === bottomSeat);
+    const opponent = state.players.find(player => player.seat === topSeat);
+    const names: [string, string] = [0, 1].map(seat => state.players.find(player => player.seat === seat)?.name ?? "—") as [string, string];
+    const legal = deal?.legal ?? null;
+    const yourTurn = !!legal && state.phase === "Playing";
+    const hand = deal ? sortSantaseHand(deal.yourHand, deal.trump) : [];
+    const playable = (card: CardDto) => !!legal?.plays.some(play => sameCard(play, card));
+
+    // A finished trick stays in the middle for a moment, so the second card can be seen.
+    const trickKey = deal ? `${state.code}:${deal.dealer}:${state.history.length}:${deal.trickCount}` : "";
+    const [fadedTrick, setFadedTrick] = useState("");
+    useEffect(() => {
+        if (!trickKey) return;
+        const timer = window.setTimeout(() => setFadedTrick(trickKey), 1500);
+        return () => window.clearTimeout(timer);
+    }, [trickKey]);
+    const trick: { seat: number; card: CardDto }[] = deal?.ledCard
+        ? [{ seat: deal.leader, card: deal.ledCard }]
+        : deal?.lastTrick && fadedTrick !== trickKey
+            ? [{ seat: deal.lastTrick.leader, card: deal.lastTrick.lead }, { seat: 1 - deal.lastTrick.leader, card: deal.lastTrick.follow }]
+            : [];
+
+    // A 66 call short of 66 asks once more; the question resets after each trick or change in points.
+    const myPoints = me?.points ?? null;
+    const [confirmDeclare, setConfirmDeclare] = useState(false);
+    const declareKey = `${trickKey}:${myPoints}`;
+    const [confirmKey, setConfirmKey] = useState(declareKey);
+    if (confirmKey !== declareKey) { setConfirmKey(declareKey); setConfirmDeclare(false); }
+    const declare = () => {
+        if (myPoints !== null && myPoints < 66 && !confirmDeclare) { setConfirmDeclare(true); return; }
+        setConfirmDeclare(false);
+        void onAct("Declare");
+    };
+
+    const status = state.phase !== "Playing" || !deal ? null
+        : yourTurn ? deal.announcedMarriage ? `Изиграй дамата или попа на ${suitNames[deal.announcedMarriage]}` : deal.ledCard ? "Твой ход: отговори" : "Твой ход"
+            : `Ход на ${names[deal.toAct]}`;
+
+    return <>
+        <Scoreboard state={state} names={names} bottomSeat={bottomSeat} />
+        <section aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-3xl sm:px-5 sm:pb-20">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
+
+            {/* Opponent */}
+            <div className="flex items-start justify-between gap-2">
+                <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="below" />
+                <div className="flex min-w-0 justify-end pr-1" aria-label={`${opponent?.name ?? "Противник"}: ${opponent?.cardCount ?? 0} карти`}>
+                    {deal && <OpponentCards count={opponent?.cardCount ?? 0} known={state.yourSeat < 0 ? [] : deal.knownOpponentCards} />}
+                </div>
+            </div>
+
+            {/* Talon and trick */}
+            <div className="relative my-3 grid min-h-[170px] grid-cols-[auto_1fr] items-center gap-2 sm:min-h-[210px]">
+                {deal && <Talon state={state} />}
+                <div className="relative flex h-full min-h-[150px] items-center justify-center" aria-live="polite" aria-label="Ръката на масата">
+                    {trick.map(({ seat, card }) => {
+                        const fromTop = seat === topSeat;
+                        return <div key={`${card.suit}-${card.rank}`} className="trick-card-enter absolute"
+                            style={{ "--play-x": "0px", "--play-y": fromTop ? "-90px" : "110px" } as CSSProperties}>
+                            <div style={{ transform: `translate(${fromTop ? -18 : 18}px, ${fromTop ? -22 : 22}px) rotate(${fromTop ? -4 : 5}deg)` }}>
+                                <PlayingCard card={card} />
+                            </div>
+                        </div>;
+                    })}
+                    {!trick.length && status && <p className="rounded-full bg-[var(--felt-label)] px-3 py-1 text-sm font-semibold text-white/90">{status}</p>}
+                </div>
+                {state.phase === "DealOver" && deal?.result && <DealResult state={state} names={names} bottomSeat={bottomSeat} receivedAt={receivedAt} disabled={disabled} onNext={onNext} />}
+                {state.phase === "Complete" && <MatchResult state={state} names={names} bottomSeat={bottomSeat} disabled={disabled} onReturn={onReturn} onQuickAgain={onQuickAgain} />}
+            </div>
+
+            {/* You */}
+            <div>
+                <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                    <PlayerPlate player={me} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="above" showPoints />
+                    {yourTurn && legal && <div role="group" aria-label="Обяви" className="flex flex-wrap justify-end gap-1.5">
+                        {legal.marriages.map(suit => {
+                            const points = suit === deal!.trump ? 40 : 20;
+                            return <button key={suit} type="button" disabled={disabled} onClick={() => void onAct("Marriage", suit)}
+                                aria-label={`Обяви ${points} на ${suitNames[suit]}`}
+                                className={`${actionButton} border-[#e5be78]/60 bg-[#fff9eb] text-[#17241d] hover:bg-white`}>
+                                {points}<SuitIcon suit={suit} colored className="size-4" />
+                            </button>;
+                        })}
+                        {legal.canSwapNine && <button type="button" disabled={disabled} onClick={() => void onAct("SwapNine")}
+                            className={`${actionButton} border-[#e5be78]/50 bg-[var(--felt-panel)] text-[#f5d99c] hover:bg-[var(--felt-panel-hover)]`}>
+                            Смени 9-ката
+                        </button>}
+                        {legal.canClose && <button type="button" disabled={disabled} onClick={() => void onAct("Close")}
+                            title="Затвори тестето: оттук нататък се отговаря на боя и се взема, ако може"
+                            className={`${actionButton} border-[#e5be78]/50 bg-[var(--felt-panel)] text-[#f5d99c] hover:bg-[var(--felt-panel-hover)]`}>
+                            Затвори
+                        </button>}
+                        {legal.canDeclare && <button type="button" disabled={disabled} onClick={declare}
+                            aria-label={confirmDeclare ? `Имаш ${myPoints} точки. Обяви 66 въпреки това` : "Обяви 66"}
+                            className={`${actionButton} ${confirmDeclare ? "border-red-300/60 bg-red-950/70 text-red-100" : "border-gold-400 bg-gold-500 text-felt-950 hover:bg-gold-400"}`}>
+                            {confirmDeclare ? `Само ${myPoints}. Сигурен?` : "66!"}
+                        </button>}
+                    </div>}
+                </div>
+                <div className="flex justify-center" aria-label="Твоите карти">
+                    {state.yourSeat < 0
+                        ? <OpponentCards count={me?.cardCount ?? 0} known={[]} />
+                        : hand.map((card, index) => <div key={`${card.suit}-${card.rank}`} className={index ? "-ml-5 sm:-ml-2" : ""}>
+                            <PlayingCard card={card} playable={yourTurn && playable(card)} disabled={disabled}
+                                onClick={yourTurn ? () => void onAct("Play", card.suit, card.rank) : undefined} />
+                        </div>)}
+                </div>
+            </div>
+
+            <TableReactionMenu disabled={disabled || state.isSpectator || state.phase === "Lobby"} cutting={false} choosingBid={false}
+                clearingDropButton={false} onSend={onReaction} />
+        </section>
+    </>;
+}
+
+/** Match score to 11 above the felt; game points per deal won sit under the names. */
+function Scoreboard({ state, names, bottomSeat }: { state: SantaseSnapshot; names: [string, string]; bottomSeat: number }) {
+    const seats = [bottomSeat, 1 - bottomSeat];
+    const label = (seat: number) => state.yourSeat === seat ? "Ти" : names[seat];
+    return <div className="mx-auto mb-2 flex max-w-3xl items-center justify-between gap-3 px-1 text-sm">
+        <p aria-label={`Резултат: ${label(seats[0])} ${state.score[seats[0]]}, ${label(seats[1])} ${state.score[seats[1]]}`} className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-soft">{label(seats[0])}</span>
+            <span className="text-xl font-bold tabular-nums text-ink">{state.score[seats[0]]}</span>
+            <span className="text-muted">:</span>
+            <span className="text-xl font-bold tabular-nums text-ink">{state.score[seats[1]]}</span>
+            <span className="truncate text-soft">{label(seats[1])}</span>
+        </p>
+        <span className="shrink-0 text-xs text-muted">до {state.winningScore} · раздаване {state.history.length + (state.phase === "Playing" ? 1 : 0)}</span>
+    </div>;
+}
+
+function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints = false }: {
+    player: SantasePlayer | undefined;
+    state: SantaseSnapshot;
+    receivedAt: number;
+    bubbles: VisibleCallout[];
+    bubbleAt: "above" | "below";
+    showPoints?: boolean;
+}) {
+    if (!player) return <div />;
+    const deal = state.deal;
+    const acting = state.phase === "Playing" && deal?.toAct === player.seat;
+    const marriages = deal?.marriages.filter(marriage => marriage.seat === player.seat) ?? [];
+    const said = bubbles.filter(bubble => bubble.seat === String(player.seat));
+    const points = player.points;
+    return <div className="relative flex min-w-0 items-center gap-2">
+        <span className="relative size-11 shrink-0 sm:size-12">
+            <PlayerAvatar photo={player.photo} active={acting} />
+            {said.length > 0 && <PlayerSpeechBubble callouts={said} name={player.name} position={bubbleAt} />}
+        </span>
+        <span className="min-w-0">
+            <span className="flex items-center gap-1.5">
+                <span className="max-w-[9rem] truncate rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white">{player.name}</span>
+                {!player.connected && <span className="text-xs text-red-200">без връзка</span>}
+            </span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-white/75">
+                {deal && <span>{player.tricksWon === 1 ? "1 ръка" : `${player.tricksWon} ръце`}</span>}
+                {showPoints && points !== null && state.phase === "Playing" && <span className="rounded bg-black/25 px-1 font-semibold tabular-nums text-[#f5d99c]" title="Твоите точки в раздаването">{points} т.</span>}
+                {marriages.map(marriage => <span key={marriage.suit} className="inline-flex items-center gap-0.5 rounded bg-[#fff9eb] px-1 font-bold text-[#17241d]">
+                    {marriage.points}<SuitIcon suit={marriage.suit} colored className="size-3" />
+                </span>)}
+            </span>
+            {acting && <TurnBar state={state} receivedAt={receivedAt} />}
+        </span>
+    </div>;
+}
+
+/** The share of the turn time left, counted locally from the snapshot's deadline. */
+function TurnBar({ state, receivedAt }: { state: SantaseSnapshot; receivedAt: number }) {
+    const [left, setLeft] = useState<number | null>(null);
+    useEffect(() => {
+        const update = () => setLeft(secondsLeft(state.deadlineUtc, state.serverTimeUtc, receivedAt, performance.now()));
+        update();
+        const timer = window.setInterval(update, 100);
+        return () => window.clearInterval(timer);
+    }, [state.deadlineUtc, state.serverTimeUtc, receivedAt]);
+    if (left === null || left > state.turnSeconds) return null;
+    const warning = left <= Math.min(5, state.turnSeconds / 3);
+    return <span role="timer" aria-label={`${Math.ceil(left)} секунди остават`} className="mt-1 block h-1.5 w-24 overflow-hidden rounded-sm bg-black/35">
+        <span className={`block h-full transition-[width] duration-100 ease-linear motion-reduce:transition-none ${warning ? "bg-rose-400" : "bg-[#e5be78]"}`}
+            style={{ width: `${Math.min(100, left / state.turnSeconds * 100)}%` }} />
+    </span>;
+}
+
+/** Face-down cards in a tight fan; cards the opponent has shown (a marriage, the swapped trump) lie face up first. */
+function OpponentCards({ count, known }: { count: number; known: CardDto[] }) {
+    const shown = known.slice(0, count);
+    return <div className="flex">
+        {shown.map((card, index) => <div key={`${card.suit}-${card.rank}`} className={index ? "-ml-8 sm:-ml-9" : ""}><PlayingCard card={card} small /></div>)}
+        {Array.from({ length: count - shown.length }, (_, index) => <span key={index} className={`${smallCard} block ${index || shown.length ? "-ml-8 sm:-ml-9" : ""}`}><CardBack /></span>)}
+    </div>;
+}
+
+/** The talon with the trump card turned up across its foot; closed, it shows the trump suit and "Затворено". */
+function Talon({ state }: { state: SantaseSnapshot }) {
+    const deal = state.deal!;
+    const closed = deal.closedBy !== null;
+    const backs = Math.max(0, deal.talonCount - (deal.trumpCard ? 1 : 0));
+    const label = closed ? `Затворено от ${state.players.find(player => player.seat === deal.closedBy)?.name ?? ""}. Коз ${suitNames[deal.trump]}`
+        : deal.talonCount ? `Тесте: ${deal.talonCount} карти. Коз ${suitNames[deal.trump]}` : `Тестето свърши. Коз ${suitNames[deal.trump]}`;
+    return <div aria-label={label} className="relative flex w-[88px] flex-col items-center gap-1 sm:w-[110px]">
+        <div className="relative h-[80px] w-[80px] sm:h-[96px] sm:w-[100px]">
+            {deal.trumpCard && !closed && <div className="absolute top-1/2 left-1/2 -translate-y-1/2 rotate-90"><PlayingCard card={deal.trumpCard} small /></div>}
+            {backs > 0 && <span className={`${smallCard} absolute top-0 left-0 block ${closed ? "rotate-90 translate-x-3" : ""}`}>
+                {backs > 1 && <span className={`${smallCard} absolute top-0.5 left-0.5 block`}><CardBack /></span>}
+                <span className={`${smallCard} absolute block`}><CardBack /></span>
+            </span>}
+        </div>
+        <span className="flex items-center gap-1 rounded-full bg-[var(--felt-label)] px-2 py-0.5 text-xs font-semibold text-white">
+            <SuitIcon suit={deal.trump} className="size-3.5 text-white" />
+            {closed ? "Затворено" : deal.talonCount ? deal.talonCount : "Коз"}
+        </span>
+    </div>;
+}
+
+function DealResult({ state, names, bottomSeat, receivedAt, disabled, onNext }: {
+    state: SantaseSnapshot; names: [string, string]; bottomSeat: number; receivedAt: number; disabled: boolean; onNext: () => Promise<void>;
+}) {
+    const result = state.deal!.result!;
+    const [left, setLeft] = useState<number | null>(null);
+    useEffect(() => {
+        const update = () => setLeft(secondsLeft(state.deadlineUtc, state.serverTimeUtc, receivedAt, performance.now()));
+        update();
+        const timer = window.setInterval(update, 250);
+        return () => window.clearInterval(timer);
+    }, [state.deadlineUtc, state.serverTimeUtc, receivedAt]);
+    const youWon = result.winner === state.yourSeat;
+    const title = state.yourSeat < 0 ? `Раздаването е за ${names[result.winner]}` : youWon ? "Раздаването е твое" : `Раздаването е за ${names[result.winner]}`;
+    const seats = [bottomSeat, 1 - bottomSeat];
+    return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-[#e5be78]/50 bg-[var(--felt-menu)] p-4 text-center text-white shadow-2xl">
+        <h2 className={`text-lg font-bold ${youWon ? "text-gold-400" : "text-white"}`}>{title}</h2>
+        <p className="mt-1 text-sm text-white/80">{resultText(result, names, state.deal!.closedBy)}</p>
+        <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            {seats.map(seat => <div key={seat} className="rounded-lg bg-black/25 px-2 py-1.5">
+                <dt className="truncate text-xs text-white/70">{state.yourSeat === seat ? "Ти" : names[seat]}</dt>
+                <dd className="font-bold tabular-nums">{result.points[seat]} т.{seat === result.winner && <span className="ml-1 text-gold-400">+{result.gamePoints}</span>}</dd>
+            </div>)}
+        </dl>
+        {state.yourSeat >= 0 && <button type="button" disabled={disabled || state.readyForNext} onClick={() => void onNext()} className={`${primaryButton} mt-3 w-full py-2.5`}>
+            {state.readyForNext ? "Чакаме противника…" : "Следващо раздаване"}
+        </button>}
+        {left !== null && <p className="mt-2 text-xs text-white/60 tabular-nums">Започва след {Math.ceil(left)} сек.</p>}
+    </div>;
+}
+
+function MatchResult({ state, names, bottomSeat, disabled, onReturn, onQuickAgain }: {
+    state: SantaseSnapshot; names: [string, string]; bottomSeat: number; disabled: boolean;
+    onReturn: () => Promise<void>; onQuickAgain: () => Promise<void>;
+}) {
+    const winner = state.winner ?? 0;
+    const youWon = winner === state.yourSeat;
+    const host = state.players.find(player => player.seat === state.yourSeat)?.isHost;
+    const title = state.yourSeat < 0 ? `${names[winner]} печели` : youWon ? "Победа!" : `${names[winner]} печели`;
+    const seats = [bottomSeat, 1 - bottomSeat];
+    return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-[#e5be78]/60 bg-[var(--felt-menu)] p-5 text-center text-white shadow-2xl">
+        <h2 className={`text-2xl font-bold ${youWon ? "text-gold-400" : "text-white"}`}>{title}</h2>
+        <p className="mt-2 text-3xl font-bold tabular-nums">{state.score[seats[0]]} : {state.score[seats[1]]}</p>
+        <p className="text-xs text-white/70">{state.yourSeat === seats[0] ? "Ти" : names[seats[0]]} срещу {names[seats[1]]} · {state.history.length} раздавания</p>
+        {state.isQuick && state.yourSeat >= 0
+            ? <button type="button" disabled={disabled} onClick={() => void onQuickAgain()} className={`${primaryButton} mt-4 w-full py-2.5`}>Нова бърза игра</button>
+            : host ? <button type="button" disabled={disabled} onClick={() => void onReturn()} className={`${primaryButton} mt-4 w-full py-2.5`}>Нова игра</button>
+                : state.yourSeat >= 0 && <p className="mt-4 text-sm text-white/70">Домакинът може да започне нова игра.</p>}
+    </div>;
+}

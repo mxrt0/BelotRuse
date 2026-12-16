@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { VisibleCallout } from "./types/game";
+import type { SantaseReaction, SantaseSnapshot } from "./types/santase";
+import { useAccount } from "./services/account";
+import GameEntry from "./components/GameEntry";
+import QuickMatchSearch from "./components/belote/QuickMatchSearch";
+import SantaseLobby from "./components/santase/SantaseLobby";
+import SantaseTable from "./components/santase/SantaseTable";
+import SettingsMenu from "./components/SettingsMenu";
+import GameHeader from "./components/ui/GameHeader";
+import RoomCodeCard from "./components/ui/RoomCodeCard";
+import { ConnectionNotice } from "./components/ui/Loading";
+import SpectatorChip from "./components/ui/SpectatorChip";
+import WatcherCount from "./components/ui/WatcherCount";
+import { useSantaseRoom } from "./hooks/useSantaseRoom";
+import { useCopyFeedback } from "./hooks/useCopyFeedback";
+import { usePublicRooms } from "./services/usePublicRooms";
+import { playCardSound, playCollectSound, playTurnChime, playWinSound, startTitleAlert, unlockAudio } from "./services/sound";
+import { track } from "./services/monitoring";
+import { inviteCode, wantsAutoJoin, wantsQuickMatch, watchCode } from "./services/invite";
+import { loadSantaseSession } from "./services/santaseSession";
+import { callText } from "./services/santase";
+import { quickChats } from "./services/callouts";
+
+const bubbleMs = 2600;
+
+export default function SantaseApp({ onHome }: { onHome: () => void }) {
+    // Speech bubbles: table calls from the snapshot and reactions from the hub, each shown for a few seconds.
+    const [bubbles, setBubbles] = useState<VisibleCallout[]>([]);
+    const say = useCallback((bubble: VisibleCallout) => {
+        setBubbles(current => [...current.filter(item => item.seat !== bubble.seat || item.kind !== bubble.kind), bubble]);
+        window.setTimeout(() => setBubbles(current => current.filter(item => item.id !== bubble.id)), bubbleMs);
+    }, []);
+    const onReaction = useCallback((reaction: SantaseReaction) => {
+        const chat = quickChats.find(item => item.id === reaction.reaction);
+        say({ id: `reaction-${performance.now()}`, roomCode: "", seat: String(reaction.seat), kind: "Reaction", reaction: reaction.reaction, text: chat?.text ?? reaction.reaction });
+    }, [say]);
+
+    const santase = useSantaseRoom(onReaction);
+    const { state, receivedAt, queue, connected, restoring, busy, error, setError, send } = santase;
+    const [name, setName] = useState("");
+    const account = useAccount();
+    // Signed-in players start with their saved name; whatever they type afterwards wins.
+    const [accountName, setAccountName] = useState("");
+    if (account.displayName !== accountName) {
+        setAccountName(account.displayName);
+        if (account.displayName && !name.trim()) setName(account.displayName);
+    }
+    const copy = useCopyFeedback();
+    const [invitedCode] = useState(() => inviteCode(window.location.hash));
+    // A friend's invite ("&join"), "Гледай" ("?watch=") or the home page's "?quick" acts once, unless a saved room is being restored.
+    const tablePending = useRef(loadSantaseSession() ? null : watchCode(window.location.hash)
+        ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
+        : wantsAutoJoin(window.location.hash) && invitedCode ? { mode: "join" as const, code: invitedCode }
+            : wantsQuickMatch(window.location.hash) ? { mode: "quick" as const, code: "" } : null);
+    const { enter, watch, findMatch } = santase;
+    useEffect(() => {
+        const pending = tablePending.current;
+        if (!pending || !connected || state || restoring) return;
+        if (pending.mode !== "watch" && !name.trim()) return;
+        tablePending.current = null;
+        void (pending.mode === "watch" ? watch(pending.code)
+            : pending.mode === "quick" ? findMatch(name.trim())
+                : enter("JoinRoom", name.trim(), pending.code));
+    }, [connected, name, state, restoring, enter, watch, findMatch]);
+
+    // Table calls (20/40, closing, the nine, 66) arrive as the snapshot's LastCall.
+    const lastCall = state?.lastCall;
+    const heardCall = useRef<number | null>(null);
+    useEffect(() => {
+        if (!lastCall || heardCall.current === lastCall.id) return;
+        const first = heardCall.current === null;
+        heardCall.current = lastCall.id;
+        // Don't replay an old call when a saved room is restored.
+        if (first && state?.phase !== "Playing") return;
+        say({ id: `call-${lastCall.id}`, roomCode: "", seat: String(lastCall.seat), kind: "Call", text: callText(lastCall) });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lastCall?.id, say]);
+
+    // Card sounds come from comparing each snapshot with the one before it.
+    const heard = useRef<SantaseSnapshot | null>(null);
+    useEffect(() => {
+        const before = heard.current;
+        heard.current = state;
+        if (!state || !before || before.code !== state.code) return;
+        const was = before.deal, now = state.deal;
+        if (now && was && now.dealer === was.dealer && before.history.length === state.history.length) {
+            if (now.trickCount > was.trickCount) { playCardSound(); window.setTimeout(playCollectSound, 450); }
+            else if (now.ledCard && !was.ledCard) playCardSound();
+        }
+        if (state.phase === "Complete" && before.phase !== "Complete" && state.winner === state.yourSeat) playWinSound();
+    }, [state]);
+
+    const finished = state?.phase === "Complete" && !state.isSpectator ? `${state.code}:${state.history.length}` : "";
+    useEffect(() => {
+        if (finished) track("match_finished", { game: "santase", bots: !!state?.players.some(player => player.isBot) });
+        // Once per finished match; the player list is read at that moment.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [finished]);
+    const yourTurn = !!state?.deal?.legal && state.phase === "Playing";
+    useEffect(() => {
+        if (!yourTurn) return;
+        playTurnChime();
+        return startTitleAlert();
+    }, [yourTurn]);
+    useEffect(() => {
+        document.addEventListener("pointerdown", unlockAudio);
+        document.addEventListener("keydown", unlockAudio);
+        return () => {
+            document.removeEventListener("pointerdown", unlockAudio);
+            document.removeEventListener("keydown", unlockAudio);
+        };
+    }, []);
+
+    const publicRooms = usePublicRooms(santase.getConnection, !state && !queue && !restoring && connected);
+    const you = state?.players.find(player => player.seat === state.yourSeat);
+    const host = !!you?.isHost;
+    const disabled = busy || !connected;
+    const savedPending = restoring && !state;
+    async function copyCode() {
+        try { await navigator.clipboard.writeText(state!.code); copy.mark(state!.code); }
+        catch { setError("Кодът не беше копиран. Копирайте го ръчно."); }
+    }
+
+    return (
+        <main lang="bg" className="min-h-dvh bg-felt-950 px-3 pb-5 text-ink sm:px-7">
+            <div className="mx-auto max-w-6xl">
+                <GameHeader onHome={!state && !savedPending && !queue ? onHome : undefined} account={!state && !savedPending} />
+                {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
+                    {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
+                </div>}
+                <ConnectionNotice connected={connected} className="mt-3" />
+                {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p>
+                    : queue ? <QuickMatchSearch queue={queue} busy={busy} seats={2} onCancel={() => void santase.cancelMatch()} />
+                        : <GameEntry title="Сантасе" name={name} onName={setName} invitedCode={invitedCode}
+                            publicRooms={publicRooms} disabled={disabled} busy={busy}
+                            onQuickMatch={() => void findMatch(name.trim())}
+                            onCreate={listing => void enter("CreateRoom", name.trim(), "", listing)}
+                            onJoin={code => void enter("JoinRoom", name.trim(), code)}
+                            onWatch={code => void watch(code)} />
+                    : <>
+                        <nav aria-label="Стая за сантасе" className="flex h-12 items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                {(state.phase !== "Lobby" || state.isSpectator) && <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="min-h-9 cursor-pointer font-mono text-sm tracking-widest text-soft">{state.code}</button>}
+                                {copy.copied && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-500">Копирано ✓</span>}
+                                {state.isSpectator && <SpectatorChip />}
+                                <WatcherCount count={state.spectatorCount} />
+                            </div>
+                            <div className="flex items-center gap-1">
+                                <SettingsMenu game="santase" />
+                                <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
+                                    title={state.isSpectator ? "Спри да гледаш" : state.phase === "Playing" || state.phase === "DealOver" ? "Напусни: бот ще довърши играта вместо теб" : "Напусни стаята"}
+                                    onClick={() => void santase.leave()} className="grid size-11 cursor-pointer place-items-center rounded-lg text-red-300 hover:bg-red-950/50 disabled:opacity-40">
+                                    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>
+                                </button>
+                            </div>
+                        </nav>
+                        {state.phase === "Lobby"
+                            ? <>
+                                {!state.isSpectator && <RoomCodeCard code={state.code} game="santase" width="max-w-lg" />}
+                                <SantaseLobby state={state} host={host} disabled={disabled} send={send} />
+                            </>
+                            : <SantaseTable state={state} receivedAt={receivedAt} disabled={!connected} bubbles={bubbles}
+                                onAct={santase.act}
+                                onNext={() => send("NextDeal")}
+                                onReturn={() => send("ReturnToLobby")}
+                                onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name.trim())}
+                                onReaction={santase.sendReaction} />}
+                    </>}
+            </div>
+        </main>
+    );
+}

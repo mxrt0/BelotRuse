@@ -1,4 +1,6 @@
 // Pure helpers for the friends page and invites. Mirrors Accounts/Friends.cs and Social/Presence.cs.
+import { tableGameNames } from "./invite.ts";
+import type { TableGame } from "./invite.ts";
 
 export interface FriendPerson {
     id: string; name: string; avatar: string | null; color: string | null; photo: string | null; rating: number | null;
@@ -7,8 +9,8 @@ export interface FriendsData {
     code: string; friends: FriendPerson[]; incoming: FriendPerson[]; outgoing: FriendPerson[]; suggestions: FriendPerson[];
 }
 export type PresenceState = "offline" | "online" | "playing";
-export interface FriendPresence { id: string; state: PresenceState; game: "belote" | "poker" | null; roomCode: string | null; started: boolean }
-export interface TableInvite { fromId: string; fromName: string; photo: string | null; game: "belote" | "poker"; roomCode: string }
+export interface FriendPresence { id: string; state: PresenceState; game: TableGame | null; roomCode: string | null; started: boolean }
+export interface TableInvite { fromId: string; fromName: string; photo: string | null; game: TableGame; roomCode: string }
 
 export type FriendRequestResult = "requested" | "accepted" | "alreadyRequested" | "alreadyFriends" | "notFound" | "self"
     | "tooManyFriends" | "tooManyRequests";
@@ -39,13 +41,12 @@ export function friendLink(code: string, location: Pick<Location, "origin" | "pa
     return `${location.origin}${location.pathname}#/friends?add=${code}`;
 }
 
-const gameNames = { belote: "белот", poker: "покер" } as const;
 
 /** One short line under a friend's name. */
 export function presenceLabel(presence: FriendPresence | undefined): string {
     if (!presence || presence.state === "offline") return "Офлайн";
     if (presence.state === "online") return "Онлайн";
-    const game = gameNames[presence.game ?? "belote"];
+    const game = tableGameNames[presence.game ?? "belote"];
     return presence.started ? `Играе ${game}` : `Чака на маса за ${game}`;
 }
 
