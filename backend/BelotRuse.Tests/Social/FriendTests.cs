@@ -2,6 +2,7 @@ using System.Security.Claims;
 using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Poker;
 using BelotRuse.Api.Rooms;
+using BelotRuse.Api.Santase;
 using BelotRuse.Api.Social;
 using BelotRuse.Game.Announcements;
 using BelotRuse.Game.Rules;
@@ -22,6 +23,8 @@ public sealed class FriendTests
 
     private static readonly CancellationToken None = CancellationToken.None;
     private static ClaimsPrincipal SignedIn(Guid id) => new(new ClaimsIdentity([new Claim("sub", id.ToString())], "test"));
+
+    private static SantaseRooms Santase() => new(TimeProvider.System, new RoomLifecycleOptions(), new ActionTimingOptions());
 
     private static RoomManager Rooms()
     {
@@ -130,7 +133,7 @@ public sealed class FriendTests
     {
         var rooms = Rooms();
         var poker = new PokerRooms(TimeProvider.System, new RoomLifecycleOptions());
-        var presence = new Presence(rooms, poker, TimeProvider.System);
+        var presence = new Presence(rooms, poker, Santase(), TimeProvider.System);
         Guid ana = Guid.NewGuid(), boris = Guid.NewGuid();
 
         Assert.That(presence.Join("ana-1", ana, [boris]), Is.True);
@@ -159,7 +162,7 @@ public sealed class FriendTests
     {
         var rooms = Rooms();
         var clock = new Clock();
-        var presence = new Presence(rooms, new PokerRooms(TimeProvider.System, new RoomLifecycleOptions()), clock);
+        var presence = new Presence(rooms, new PokerRooms(TimeProvider.System, new RoomLifecycleOptions()), Santase(), clock);
         Guid ana = Guid.NewGuid(), boris = Guid.NewGuid(), vera = Guid.NewGuid();
 
         Assert.That(presence.Invite(ana, boris).Result, Is.EqualTo(InviteResult.NotSignedIn));
@@ -187,7 +190,7 @@ public sealed class FriendTests
     [Test]
     public async Task WithoutAccountsTheSocialHubSaysNoToEveryone()
     {
-        var presence = new Presence(Rooms(), new PokerRooms(TimeProvider.System, new RoomLifecycleOptions()), TimeProvider.System);
+        var presence = new Presence(Rooms(), new PokerRooms(TimeProvider.System, new RoomLifecycleOptions()), Santase(), TimeProvider.System);
         var hub = new SocialHub(presence, new NoPlayerAccounts(), new EmptyServices());
         Assert.That(await hub.Hello("token"), Is.False);
     }

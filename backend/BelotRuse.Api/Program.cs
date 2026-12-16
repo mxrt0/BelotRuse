@@ -2,6 +2,7 @@ using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Hubs;
 using BelotRuse.Api.Monitoring;
 using BelotRuse.Api.Poker;
+using BelotRuse.Api.Santase;
 using BelotRuse.Api.Rooms;
 using BelotRuse.Api.Social;
 using BelotRuse.Game.Announcements;
@@ -86,6 +87,8 @@ builder.Services.AddHostedService<ActionTimerService>();
 builder.Services.AddSingleton<PokerRooms>();
 builder.Services.AddSingleton<Presence>();
 builder.Services.AddHostedService<PokerTimerService>();
+builder.Services.AddSingleton<SantaseRooms>();
+builder.Services.AddHostedService<SantaseTimerService>();
 
 // Optional accounts: Supabase Auth issues the tokens, our Postgres tables hold the data.
 var accounts = AccountsOptions.From(builder.Configuration);
@@ -168,6 +171,7 @@ app.MapAccounts(accounts, monitoring);
 
 app.MapHub<BelotHub>("/hubs/belot");
 app.MapHub<PokerHub>("/hubs/poker");
+app.MapHub<SantaseHub>(SantaseHub.Path);
 app.MapHub<SocialHub>(SocialHub.Path);
 app.MapHealthChecks("/health");
 app.MapFallbackToFile("index.html");

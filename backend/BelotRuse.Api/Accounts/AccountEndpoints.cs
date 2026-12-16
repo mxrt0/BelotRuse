@@ -23,6 +23,8 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
     bool HasPhoto, MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Matches)
 {
     public PlayerRating? BeloteRating { get; init; }
+    public MatchStats? Santase { get; init; }
+    public PlayerRating? SantaseRating { get; init; }
     public string? FriendCode { get; init; }
     public IReadOnlyList<string> Friends { get; init; } = [];
 }
@@ -124,6 +126,8 @@ public static class AccountEndpoints
             await store.PhotoVersion(id, cancel) is not null, stats.Belote, stats.Poker, stats.Recent)
         {
             BeloteRating = stats.BeloteRating,
+            Santase = stats.Santase,
+            SantaseRating = stats.SantaseRating,
             FriendCode = social?.Code,
             Friends = social?.Friends.Select(friend => friend.Name).ToArray() ?? []
         };
@@ -147,7 +151,7 @@ public static class AccountEndpoints
     public static async Task<Results<Ok<IReadOnlyList<LeaderboardEntry>>, BadRequest<string>>> Leaderboard(
         string? game, ClaimsPrincipal user, Leaderboard? leaderboard, CancellationToken cancel)
     {
-        if (game is not (MatchRecord.Belote or MatchRecord.Poker)) return TypedResults.BadRequest("Unknown game.");
+        if (game is not (MatchRecord.Belote or MatchRecord.Poker or MatchRecord.Santase)) return TypedResults.BadRequest("Unknown game.");
         if (leaderboard is null) return TypedResults.Ok<IReadOnlyList<LeaderboardEntry>>([]);
         return TypedResults.Ok(await leaderboard.Get(game, UserId(user), cancel));
     }

@@ -52,4 +52,29 @@ public sealed class LeaderboardTests
         var off = (Ok<IReadOnlyList<LeaderboardEntry>>)(await AccountEndpoints.Leaderboard("belote", new ClaimsPrincipal(), null, CancellationToken.None)).Result;
         Assert.That(off.Value, Is.Empty);
     }
+
+    [Test]
+    public async Task SantaseRanksByRatingAndShowsInTheProfileStats()
+    {
+        Guid me = Guid.NewGuid(), rival = Guid.NewGuid();
+        var store = new InMemoryMatchStore();
+        for (var game = 0; game < 5; game++)
+            await store.Save(new MatchRecord(MatchRecord.Santase, false,
+                [new MatchSeat(0, me, "Аз", false, null, game < 3 ? 1 : 2), new MatchSeat(1, rival, "Той", false, null, game < 3 ? 2 : 1)],
+                [11, 7]), CancellationToken.None);
+
+        var board = new Leaderboard(store, TimeProvider.System);
+        var santase = ((Ok<IReadOnlyList<LeaderboardEntry>>)(await AccountEndpoints.Leaderboard("santase", new ClaimsPrincipal(), board, CancellationToken.None)).Result).Value!;
+        Assert.That(santase.Select(entry => entry.Name), Is.EqualTo(new[] { "Аз", "Той" }));
+        Assert.That(santase[0].Rating, Is.GreaterThan(RatingRules.Start));
+
+        var stats = await store.Stats(me, 10, CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(stats.Santase, Is.EqualTo(new MatchStats(5, 3)));
+            Assert.That(stats.SantaseRating!.Games, Is.EqualTo(5));
+            Assert.That(stats.BeloteRating, Is.Null);
+            Assert.That(stats.Recent[0].Game, Is.EqualTo(MatchRecord.Santase));
+        });
+    }
 }

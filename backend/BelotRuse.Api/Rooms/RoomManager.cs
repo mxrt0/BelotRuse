@@ -202,11 +202,7 @@ public sealed partial class RoomManager
     }
     public PlayerCallout SendReaction(string connectionId, string reaction)
     {
-        if (reaction is not ("Smile" or "Laugh" or "Surprise" or "Applause" or "Snore" or "Rage" or
-            "GoldTooth" or "ThumbsUp" or "Cry" or "OhMy" or "Bravo" or "Thanks" or "KeepItUp" or
-            "WellPlayed" or "Almost" or "Brave" or "RunBot" or "Balright" or "Sorry" or
-            "LearnRules" or "Ok" or "Kidding"))
-            throw new ArgumentException("Unknown table reaction.", nameof(reaction));
+        TableReactions.Validate(reaction);
 
         lock (_lock)
         {
@@ -222,7 +218,7 @@ public sealed partial class RoomManager
 
             var player = players[index];
             var now = _time.GetUtcNow();
-            if (player.LastReactionAt is { } lastReaction && now - lastReaction < TimeSpan.FromSeconds(2))
+            if (player.LastReactionAt is { } lastReaction && now - lastReaction < TableReactions.Interval)
                 throw new InvalidOperationException("Please wait before sending another reaction.");
 
             players[index] = player with { LastReactionAt = now };

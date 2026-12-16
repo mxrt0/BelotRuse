@@ -45,6 +45,7 @@ public sealed record TableSeat(string Game, string RoomCode, string Name, string
 {
     public const string Belote = "belote";
     public const string Poker = "poker";
+    public const string Santase = "santase";
 }
 
 internal sealed record RoomListing(bool IsPublic, string? Name, DateTimeOffset CreatedAt);
