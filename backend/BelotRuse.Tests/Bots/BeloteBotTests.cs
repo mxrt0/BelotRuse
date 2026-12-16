@@ -11,7 +11,8 @@ namespace BelotRuse.Tests.Bots;
 
 public sealed class BeloteBotTests
 {
-    private readonly BeloteBot _bot = new();
+    // No time limit, so a choice depends only on the seed.
+    private readonly BeloteBot _bot = new() { HardTimeLimitMilliseconds = null };
     private static Card C(Suit suit, Rank rank) => new(suit, rank);
 
     [Test]
