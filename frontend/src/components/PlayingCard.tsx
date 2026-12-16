@@ -33,7 +33,7 @@ export default function PlayingCard({
         small
             ? "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]"
             : "h-[102px] w-[68px] sm:h-[135px] sm:w-[92px]",
-        unavailable ? "bg-[#c1c1be] text-[#53565a] [filter:saturate(.55)]" : red ? "text-[#be2940]" : "text-[#192333]",
+        unavailable ? "bg-[#c1c1be] text-[#53565a]" : red ? "text-[#be2940]" : "text-[#192333]",
         playable
             ? "bg-[#fffdf5] shadow-[0_3px_10px_#0006,0_0_13px_#fff8]"
             : "shadow-lg shadow-black/30",

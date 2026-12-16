@@ -1,15 +1,14 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
-/** Scales the table down to fit short or narrow screens, never up. Results are an overlay inside the table. */
-export default function MatchViewport({ children }: { children: ReactNode }) {
+export default function MatchViewport({ children, results }: { children: ReactNode; results: boolean }) {
     const frame = useRef<HTMLDivElement>(null);
     const table = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
         const viewport = frame.current;
         const content = table.current;
-        if (!viewport || !content) return;
+        if (results || !viewport || !content) return;
         let previousWidth = 0;
         let previousHeight = 0;
         let previousContentHeight = 0;
@@ -47,12 +46,12 @@ export default function MatchViewport({ children }: { children: ReactNode }) {
             content.style.removeProperty("--table-min-height");
             content.style.removeProperty("--table-scale");
         };
-    }, []);
+    }, [results]);
 
     return (
-        <div ref={frame} className="relative min-h-0 flex-1 overflow-clip">
-            <div ref={table} className="absolute left-1/2 top-0 w-full min-w-[320px] origin-top"
-                style={{ transform: "translateX(-50%) scale(var(--table-scale, 1))" }}>
+        <div ref={frame} className={`relative min-h-0 flex-1 ${results ? "grid overflow-y-auto overscroll-contain" : "overflow-clip"}`}>
+            <div ref={table} className={results ? "grid min-w-0" : "absolute left-1/2 top-0 w-full min-w-[320px] origin-top"}
+                style={results ? undefined : { transform: "translateX(-50%) scale(var(--table-scale, 1))" }}>
                 {children}
             </div>
         </div>

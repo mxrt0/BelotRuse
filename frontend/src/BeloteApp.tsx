@@ -95,7 +95,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                 {!game && <GameHeader onHome={!room && !belote.queue ? onHome : undefined} account={!room} />}
 
                 <ErrorBanner message={error} onClose={() => setError(null)} />
-                <ConnectionNotice connected={connected} className={game ? "absolute inset-x-0 top-14 z-50" : "mt-3"} />
+                {!game && <ConnectionNotice connected={connected} className="mt-3" />}
 
                 {!room && belote.queue ? (
                     <QuickMatchSearch queue={belote.queue} busy={busy} onCancel={() => void belote.cancelMatch()} />
@@ -114,7 +114,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                             onLeave={() => void belote.leaveRoom()} />
 
                         {game ? <>
-                            <MatchViewport>
+                            <MatchViewport results={game.phase === "Scoring" && belote.resultsVisible}>
                                 <GameTable
                                     state={roomState!}
                                     callouts={belote.callouts}

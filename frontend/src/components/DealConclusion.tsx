@@ -25,7 +25,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, nextDealS
             ? "Вие"
             : state.room.players.find(p => p.seat === seat)?.displayName ?? gameNames[seat];
         return (
-            <div className="grid w-full place-items-center px-2 pb-3 pt-24 sm:px-6 sm:pt-8">
+            <div className="grid min-h-[calc(100dvh-56px)] place-items-center px-2 pb-3 pt-24 sm:px-6 sm:pt-8">
                 <section aria-labelledby="drop-reveal-title"
                     className="drop-reveal grid w-full max-w-[500px] grid-cols-[3rem_minmax(0,1fr)_3rem] grid-rows-[auto_minmax(10rem,auto)_auto] items-center gap-1.5 rounded-2xl border border-[#e5be78]/80 bg-[#081713]/85 p-2 text-center shadow-2xl sm:grid-cols-[4rem_minmax(0,1fr)_4rem] sm:gap-3 sm:p-4"
                     style={{ animationDuration: `${revealDuration}ms` }}>
