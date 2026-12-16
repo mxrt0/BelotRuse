@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { avatars, colors, defaultLook, isAvatar, isColor } from "../services/appearance";
 import { updateSettings, useSettings } from "../services/settings";
 import PlayerAvatar from "./PlayerAvatar";
+import { useLatest } from "../hooks/useLatest";
 
 // Until a look is saved, start from the one the seat already shows.
 export default function AvatarPicker({ name, current, onClose }: {
@@ -13,15 +14,16 @@ export default function AvatarPicker({ name, current, onClose }: {
     const avatar = settings.avatar ?? (isAvatar(current?.avatar) ? current.avatar : defaultLook.avatar);
     const color = settings.color ?? (isColor(current?.color) ? current.color : defaultLook.color);
     const doneButton = useRef<HTMLButtonElement>(null);
+    const close = useLatest(onClose);
 
     useEffect(() => {
         doneButton.current?.focus();
         function onKey(event: KeyboardEvent) {
-            if (event.key === "Escape") onClose();
+            if (event.key === "Escape") close.current();
         }
         document.addEventListener("keydown", onKey);
         return () => document.removeEventListener("keydown", onKey);
-    }, [onClose]);
+    }, [close]);
 
     // Picking either part saves the whole look, so the room always receives a complete pair.
     function choose(change: { avatar?: typeof avatar; color?: typeof color }) {

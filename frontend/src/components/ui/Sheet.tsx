@@ -1,16 +1,19 @@
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useLatest } from "../../hooks/useLatest";
 
 /** A bottom sheet on phones and a centred panel on wider screens. Escape, the backdrop and the handle close it. */
 export default function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
+    // Focus the panel once, when the sheet opens; re-running on each new onClose would steal focus from its fields.
+    const close = useLatest(onClose);
 
     useEffect(() => {
         const previous = document.activeElement as HTMLElement | null;
         panel.current?.focus();
-        const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+        const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close.current(); };
         document.addEventListener("keydown", onKey);
         const overflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
@@ -19,7 +22,7 @@ export default function Sheet({ title, onClose, children }: { title: string; onC
             document.body.style.overflow = overflow;
             previous?.focus?.();
         };
-    }, [onClose]);
+    }, [close]);
 
     return createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6">

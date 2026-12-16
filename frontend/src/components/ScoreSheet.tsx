@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { DealRecord, RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
+import { useLatest } from "../hooks/useLatest";
 import { ClassicChip } from "./RuleSetPicker";
 import { ruleSetOf } from "../services/ruleSets";
 import { isSuitContract } from "../services/callouts";
@@ -44,6 +45,7 @@ export default function ScoreSheet({ state, hideLatest, onClose }: {
     onClose: () => void;
 }) {
     const closeButton = useRef<HTMLButtonElement>(null);
+    const close = useLatest(onClose);
     const us = state.yourSeat === "North" || state.yourSeat === "South";
     const labels = teamLabels(state.isSpectator);
     const all = state.dealHistory ?? [];
@@ -63,11 +65,11 @@ export default function ScoreSheet({ state, hideLatest, onClose }: {
     useEffect(() => {
         closeButton.current?.focus();
         function onKey(event: KeyboardEvent) {
-            if (event.key === "Escape") onClose();
+            if (event.key === "Escape") close.current();
         }
         document.addEventListener("keydown", onKey);
         return () => document.removeEventListener("keydown", onKey);
-    }, [onClose]);
+    }, [close]);
 
     return (
         <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-stretch sm:justify-end">
