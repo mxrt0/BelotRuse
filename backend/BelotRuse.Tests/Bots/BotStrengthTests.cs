@@ -23,7 +23,7 @@ public sealed class BotStrengthTests
     [Test]
     public void HardBotsOutscoreNormalBotsOverDuplicateDeals()
     {
-        var (hard, normal, slowest) = Duplicate(BotLevel.Hard, BotLevel.Normal, deals: 40, seed: 7);
+        var (hard, normal, slowest) = Duplicate(BotLevel.Hard, BotLevel.Normal, deals: 100, seed: 7);
         TestContext.Out.WriteLine($"Hard {hard} : Normal {normal}, slowest Hard decision {slowest:F1} ms");
         Assert.That(hard, Is.GreaterThan(normal));
     }
