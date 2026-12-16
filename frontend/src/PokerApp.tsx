@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { PokerSnapshot } from "./types/poker";
-import AccountButton from "./components/AccountButton";
 import { useAccount } from "./services/account";
 import PokerTable from "./components/poker/PokerTable";
 import PokerEntry from "./components/poker/PokerEntry";
 import PokerLobby from "./components/poker/PokerLobby";
 import SettingsMenu from "./components/SettingsMenu";
-import Brand from "./components/ui/Brand";
+import GameHeader from "./components/ui/GameHeader";
+import RoomCodeCard from "./components/ui/RoomCodeCard";
+import { ConnectionNotice } from "./components/ui/Loading";
 import SpectatorChip from "./components/ui/SpectatorChip";
 import WatcherCount from "./components/ui/WatcherCount";
 import { usePokerRoom } from "./hooks/usePokerRoom";
@@ -81,25 +82,20 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
     return (
         <main lang="bg" className="min-h-dvh bg-felt-950 px-3 pb-5 text-ink sm:px-7">
             <div className="mx-auto max-w-6xl">
-                <header className="relative flex h-16 items-center justify-center border-b border-felt-700">
-                    {!state && !savedPending && <button type="button" onClick={onHome} aria-label="Всички игри"
-                        className="absolute left-0 grid size-11 cursor-pointer place-items-center rounded-full text-2xl text-gold-500 hover:bg-white/5">←</button>}
-                    <Brand size="sm" />
-                    {!state && !savedPending && <AccountButton className="absolute right-0" />}
-                </header>
+                <GameHeader onHome={!state && !savedPending ? onHome : undefined} account={!state && !savedPending} />
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
                     {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}
-                {!connected && <p role="status" className="py-2 text-center text-sm text-gold-500">Свързване…</p>}
+                <ConnectionNotice connected={connected} className="mt-3" />
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p> : (
-                    <PokerEntry name={name} onName={setName} invitedCode={invitedCode} publicRooms={publicRooms} disabled={disabled} onError={setError}
+                    <PokerEntry name={name} onName={setName} invitedCode={invitedCode} publicRooms={publicRooms} disabled={disabled} busy={busy}
                         onCreate={listing => void poker.enter("CreateRoom", name.trim(), "", listing)}
                         onJoin={code => void poker.enter("JoinRoom", name.trim(), code)}
                         onWatch={code => void poker.watch(code)} />
                 ) : <>
                     <nav aria-label="Покер стая" className="flex h-12 items-center justify-between">
                         <div className="flex items-center gap-2">
-                            <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="cursor-pointer font-mono text-sm tracking-widest text-soft">{state.code}</button>
+                            {(state.phase !== "Lobby" || state.isSpectator) && <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="min-h-9 cursor-pointer font-mono text-sm tracking-widest text-soft">{state.code}</button>}
                             {copy.copied && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-500">Копирано ✓</span>}
                             {state.isSpectator && <SpectatorChip />}
                             <WatcherCount count={state.spectatorCount ?? 0} />
@@ -121,7 +117,10 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
                         </div>
                     </nav>
                     {state.phase === "Lobby"
-                        ? <PokerLobby state={state} host={host} disabled={disabled} send={send} />
+                        ? <>
+                            {!state.isSpectator && <RoomCodeCard code={state.code} game="poker" width="max-w-lg" />}
+                            <PokerLobby state={state} host={host} disabled={disabled} send={send} />
+                        </>
                         : <PokerTable state={state} disabled={disabled}
                             onAct={(action, amount = 0) => send("Act", action, amount)}
                             onReturn={() => send("ReturnToLobby")} />}

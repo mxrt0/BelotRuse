@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import AccountButton from "./components/AccountButton";
 import AvatarPicker from "./components/AvatarPicker";
 import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
@@ -8,7 +7,8 @@ import EntryScreen from "./components/belote/EntryScreen";
 import LobbyScreen from "./components/belote/LobbyScreen";
 import RoomBar from "./components/belote/RoomBar";
 import QuickMatchSearch from "./components/belote/QuickMatchSearch";
-import Brand from "./components/ui/Brand";
+import GameHeader from "./components/ui/GameHeader";
+import { ConnectionNotice } from "./components/ui/Loading";
 import ErrorBanner from "./components/ui/ErrorBanner";
 import { useBeloteRoom } from "./hooks/useBeloteRoom";
 import { useAccount } from "./services/account";
@@ -92,18 +92,16 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
             <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
 
             <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7"}`}>
-                {!game && <header className="relative flex h-20 shrink-0 items-center justify-center border-b border-felt-700">
-                    {!room && <AccountButton className="absolute right-0" />}
-                    <Brand />
-                </header>}
+                {!game && <GameHeader onHome={!room && !belote.queue ? onHome : undefined} account={!room} />}
 
                 <ErrorBanner message={error} onClose={() => setError(null)} />
+                <ConnectionNotice connected={connected} className={game ? "absolute inset-x-0 top-14 z-50" : "mt-3"} />
 
                 {!room && belote.queue ? (
                     <QuickMatchSearch queue={belote.queue} busy={busy} onCancel={() => void belote.cancelMatch()} />
                 ) : !room ? (
                     <EntryScreen name={displayName} onName={setDisplayName} invitedCode={invitedCode}
-                        publicRooms={publicRooms} disabled={disabled} busy={busy} onError={setError} onHome={onHome}
+                        publicRooms={publicRooms} disabled={disabled} busy={busy}
                         onQuickMatch={() => void belote.findMatch(name)}
                         onCreate={listing => void belote.createRoom(name, listing)}
                         onJoin={code => void belote.joinRoom(code, name)}
@@ -116,7 +114,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                             onLeave={() => void belote.leaveRoom()} />
 
                         {game ? <>
-                            <MatchViewport results={game.phase === "Scoring" && belote.resultsVisible}>
+                            <MatchViewport>
                                 <GameTable
                                     state={roomState!}
                                     callouts={belote.callouts}

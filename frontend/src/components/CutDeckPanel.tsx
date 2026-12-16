@@ -32,11 +32,9 @@ export default function CutDeckPanel({ yourTurn, playerName, busy, onCut, onLayo
     }, [onLayout]);
     return (
         <section aria-label="Цепене на картите" className="w-[calc(100%-132px)] max-w-lg min-w-0 sm:w-full px-2 text-center sm:px-4">
-            {yourTurn && <h2 className="mb-2 text-2xl font-black uppercase tracking-wide text-[#f5b62d] drop-shadow-md sm:text-4xl">ТИ ЦЕПИШ</h2>}
-            <p role="status" title={`${playerName} цепи картите`} className="flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-black/20 px-2 py-2 text-base font-bold uppercase tracking-wide text-[#f5d99c] sm:text-xl">
-                <span className="min-w-0 truncate">{playerName}</span>
-                <span className="shrink-0">цепи картите</span>
-            </p>
+            {/* The cutter's avatar is already highlighted; only your own turn gets a visible line. */}
+            {yourTurn && <h2 className="mb-1 text-xl font-black uppercase tracking-wide text-[#f5b62d] drop-shadow-md sm:text-3xl">Ти цепиш</h2>}
+            <p role="status" className="sr-only">{yourTurn ? "Ти цепиш картите" : `${playerName} цепи картите`}</p>
             <div ref={deck} data-cut-origin className="relative mx-auto mt-4 flex h-24 w-full max-w-sm pr-12 sm:h-40 sm:pr-20">
                 {Array.from({ length: 31 }, (_, i) => (
                     <button key={i} type="button" aria-label={`Цепене на карта ${i + 1}`}

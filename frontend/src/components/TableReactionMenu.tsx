@@ -91,10 +91,10 @@ export default function TableReactionMenu({ disabled, cutting, choosingBid, clea
                             <AnimatedEmoji id={reaction.id} />
                         </button>
                     ))}
-                </div> : <div className="flex flex-wrap justify-center gap-1">
+                </div> : <div className="flex gap-1 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:thin]">
                     {quickChats.map(reaction => (
                         <button key={reaction.id} type="button" disabled={sending} onClick={() => void send(reaction.id)}
-                            className="min-h-7 cursor-pointer whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-2.5 text-xs font-medium hover:bg-white/15 disabled:opacity-50 sm:min-h-8 sm:text-sm">
+                            className="min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-white/15 bg-white/5 px-3 text-xs font-medium hover:bg-white/15 disabled:opacity-50 sm:min-h-8 sm:text-sm">
                             {reaction.text}
                         </button>
                     ))}

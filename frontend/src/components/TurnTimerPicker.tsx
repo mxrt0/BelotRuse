@@ -7,7 +7,7 @@ export default function TurnTimerPicker({ seconds, isHost, busy, onChange }: {
     onChange: (seconds: number) => void;
 }) {
     return (
-        <fieldset className="mt-6" disabled={!isHost || busy}>
+        <fieldset className="mt-4" disabled={!isHost || busy}>
             <legend className="mb-2 w-full text-center text-sm font-medium text-slate-200">Време за ход</legend>
             <div role="radiogroup" aria-label="Време за ход в секунди"
                 className="grid grid-cols-7 gap-1 rounded-xl border border-felt-700 bg-felt-900 p-1">

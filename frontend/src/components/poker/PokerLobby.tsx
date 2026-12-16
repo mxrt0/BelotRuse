@@ -2,6 +2,8 @@ import { useState } from "react";
 import RoomListing from "../RoomListing";
 import InviteFriendsButton from "../InviteFriendsButton";
 import VariantInfo from "./VariantInfo";
+import RoomSettings, { StartHint } from "../ui/RoomSettings";
+import { labels } from "../../services/uiText";
 import { pokerButton, pokerInput } from "./pokerStyles";
 import type { PokerSnapshot } from "../../types/poker";
 
@@ -22,10 +24,20 @@ export default function PokerLobby({ state, host, disabled, send }: {
     }
     const chips = Number(settings.chips);
     const blind = Number(settings.blind);
+    const dirty = chips !== state.startingChips || blind !== state.smallBlind;
+    const startBlocker = state.players.length < 2 ? "Нужни са поне 2 играчи. Добави бот или покани приятел."
+        : state.players.some(player => !player.connected) ? "Изчакай играчите без връзка или ги премахни."
+            : dirty ? "Запази настройките, преди да започнеш." : null;
 
-    return <section className="mx-auto max-w-lg rounded-2xl border border-line bg-felt-800 p-5 sm:p-7">
-        <div className="mb-5 flex items-center justify-between"><h1 className="text-2xl font-semibold">Покер</h1><span className="text-sm text-soft">{state.players.length}/6</span></div>
-        <ul className={`${host ? "mb-3" : "mb-6"} grid gap-2`}>
+    return <section className="mx-auto max-w-lg rounded-2xl border border-line bg-felt-800 p-4 sm:p-6">
+        <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-soft">Места <span className="tabular-nums text-ink">{state.players.length}/6</span></h2>
+            {host && state.players.length < 6 && <button type="button" disabled={disabled} onClick={() => void send("FillWithBots")}
+                className="min-h-9 cursor-pointer rounded-lg px-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:text-gold-300 disabled:opacity-40">
+                {labels.fillWithBots}
+            </button>}
+        </div>
+        <ul className="mb-3 grid gap-2">
             {Array.from({ length: 6 }, (_, seat) => {
                 const player = state.players.find(candidate => candidate.seat === seat);
                 if (!player && !host) return null;
@@ -46,44 +58,42 @@ export default function PokerLobby({ state, host, disabled, send }: {
                 </li>;
             })}
         </ul>
-        {state.yourSeat >= 0 && state.players.length < 6 && <div className="mb-4 flex justify-center"><InviteFriendsButton /></div>}
-        {host && <p className="mb-3 text-center text-xs text-soft">Ботове могат да заемат всяко свободно място.</p>}
-        {host && state.players.length < 6 && <button type="button" disabled={disabled} onClick={() => void send("FillWithBots")}
-            className="mb-6 min-h-11 w-full cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-500 transition hover:bg-gold-500/10 disabled:opacity-40">
-            Запълни с ботове
-        </button>}
-        <div role="radiogroup" aria-label="Вариант" className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-line bg-[#0b1812] p-1">
-            {(["Holdem", "Ante"] as const).map(variant => (
-                <button key={variant} type="button" role="radio" aria-checked={state.variant === variant} disabled={!host || disabled}
-                    onClick={() => { if (state.variant !== variant) void send("SetVariant", variant); }}
-                    className={`min-h-10 rounded-lg text-sm font-semibold transition ${state.variant === variant ? "bg-gold-500 text-[#17241d]" : "text-[#d6e0d9] enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
-                    {variant === "Holdem" ? "Texas Hold’em" : "Ante"}
-                </button>
-            ))}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm text-soft">Начални чипове
-                <input type="number" min={100} max={1000000} disabled={!host || disabled}
-                    value={settings.chips} onChange={event => setSettings(value => ({ ...value, chips: event.target.value }))} className={pokerInput} />
-            </label>
-            <label className="text-sm text-soft">{state.variant === "Ante" ? "Вход" : "Small blind"}
-                <input type="number" min={1} max={Math.floor(chips / 4)} disabled={!host || disabled}
-                    value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={pokerInput} />
-            </label>
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-2 text-xs text-soft">
-            <span>{state.variant === "Ante" ? `Вход ${state.smallBlind}` : `Blinds ${state.smallBlind} / ${state.bigBlind}`}</span>
-            <VariantInfo variant={state.variant} />
-        </div>
-        {host && <button type="button" disabled={disabled || !Number.isSafeInteger(chips) || !Number.isSafeInteger(blind)}
-            onClick={() => void send("Configure", chips, blind)}
-            className="mt-4 min-h-11 w-full cursor-pointer rounded-lg border border-gold-500/50 px-4 py-2 text-sm text-gold-500 disabled:opacity-40">Запази настройките</button>}
-        {host ? <button type="button" disabled={disabled || state.players.length < 2 || state.players.some(player => !player.connected) ||
-            chips !== state.startingChips || blind !== state.smallBlind}
-            onClick={() => void send("StartGame")} className={`${pokerButton} mt-3 w-full`}>Започни играта</button>
-            : <p className="mt-5 text-center text-sm text-soft">{state.isSpectator ? "Гледате като зрител. Масата ще се покаже, щом играта започне." : "Изчакваме домакина"}</p>}
-        <RoomListing isPublic={state.isPublic} roomName={state.roomName} isHost={host} busy={disabled}
-            hostName={state.players.find(player => player.isHost)?.name ?? ""}
-            onChange={(isPublic, roomName) => void send("SetListing", isPublic, roomName)} />
+        {state.yourSeat >= 0 && state.players.length < 6 && <div className="mb-1 flex justify-center"><InviteFriendsButton /></div>}
+        <RoomSettings summary={[state.variant === "Ante" ? "Ante" : "Texas Hold’em", `${state.startingChips} чипа`, state.isPublic ? "Публична" : "Частна"].join(" · ")}>
+            <div role="radiogroup" aria-label="Вариант" className="mt-1 mb-4 grid grid-cols-2 gap-1 rounded-xl border border-line bg-[#0b1812] p-1">
+                {(["Holdem", "Ante"] as const).map(variant => (
+                    <button key={variant} type="button" role="radio" aria-checked={state.variant === variant} disabled={!host || disabled}
+                        onClick={() => { if (state.variant !== variant) void send("SetVariant", variant); }}
+                        className={`min-h-10 rounded-lg text-sm font-semibold transition ${state.variant === variant ? "bg-gold-500 text-[#17241d]" : "text-[#d6e0d9] enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
+                        {variant === "Holdem" ? "Texas Hold’em" : "Ante"}
+                    </button>
+                ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+                <label className="text-sm text-soft">Начални чипове
+                    <input type="number" min={100} max={1000000} disabled={!host || disabled}
+                        value={settings.chips} onChange={event => setSettings(value => ({ ...value, chips: event.target.value }))} className={pokerInput} />
+                </label>
+                <label className="text-sm text-soft">{state.variant === "Ante" ? "Вход" : "Small blind"}
+                    <input type="number" min={1} max={Math.floor(chips / 4)} disabled={!host || disabled}
+                        value={settings.blind} onChange={event => setSettings(value => ({ ...value, blind: event.target.value }))} className={pokerInput} />
+                </label>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2 text-xs text-soft">
+                <span>{state.variant === "Ante" ? `Вход ${state.smallBlind}` : `Blinds ${state.smallBlind} / ${state.bigBlind}`}</span>
+                <VariantInfo variant={state.variant} />
+            </div>
+            {host && <button type="button" disabled={disabled || !dirty || !Number.isSafeInteger(chips) || !Number.isSafeInteger(blind)}
+                onClick={() => void send("Configure", chips, blind)}
+                className="mt-3 min-h-11 w-full cursor-pointer rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-500 disabled:cursor-default disabled:opacity-40">Запази</button>}
+            <RoomListing isPublic={state.isPublic} roomName={state.roomName} isHost={host} busy={disabled}
+                hostName={state.players.find(player => player.isHost)?.name ?? ""}
+                onChange={(isPublic, roomName) => void send("SetListing", isPublic, roomName)} />
+        </RoomSettings>
+        {host ? <>
+            <button type="button" disabled={disabled || startBlocker !== null}
+                onClick={() => void send("StartGame")} className={`${pokerButton} mt-4 w-full`}>{labels.startGame}</button>
+            {startBlocker && <StartHint>{startBlocker}</StartHint>}
+        </> : <p className="mt-4 text-center text-sm text-soft">{state.isSpectator ? "Гледаш като зрител. Масата се показва, щом играта започне." : "Домакинът започва играта."}</p>}
     </section>;
 }

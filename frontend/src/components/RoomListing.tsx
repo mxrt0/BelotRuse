@@ -20,7 +20,7 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
     };
 
     if (!isHost) return (
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-4 text-center text-xs text-slate-400">
             <span className={`mr-2 rounded-full px-2 py-0.5 font-semibold ${isPublic ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-slate-300"}`}>
                 {isPublic ? "Публична" : "Частна"}
             </span>
@@ -29,7 +29,7 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
     );
 
     return (
-        <fieldset className="mt-6" disabled={busy}>
+        <fieldset className="mt-4" disabled={busy}>
             <legend className="mb-2 w-full text-center text-sm font-medium text-slate-200">Кой вижда стаята</legend>
             <div role="radiogroup" aria-label="Видимост на стаята" className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/25 p-1">
                 {[false, true].map(option => (

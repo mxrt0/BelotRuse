@@ -8,6 +8,12 @@ const ranks: Record<string, string> = { Seven: "7", Eight: "8", Nine: "9", Ten: 
 const keyOf = (a: AvailableAnnouncement) => a.cards.map(c => `${c.suit}:${c.rank}`).sort().join("|");
 const overlaps = (a: AvailableAnnouncement, b: AvailableAnnouncement) => a.cards.some(c => b.cards.some(other => c.suit === other.suit && c.rank === other.rank));
 
+function SuitBadge({ suit }: { suit: string }) {
+    return <span className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-[#fff9eb] ${suit === "Hearts" || suit === "Diamonds" ? "text-[#bd3545]" : "text-[#17241d]"}`}>
+        <SuitIcon suit={suit} className="size-5" />
+    </span>;
+}
+
 export default function AnnouncementPanel({ announcements, beloteCard, busy, onContinue }: {
     announcements: AvailableAnnouncement[];
     beloteCard?: CardDto;
@@ -46,21 +52,26 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
     return (
         <form aria-labelledby="announcement-title" onSubmit={e => { e.preventDefault(); void submit(); }}
             className="overflow-hidden rounded-lg border-2 border-[#e5be78] bg-[#091613]/90 p-3 text-[#fff9eb] shadow-2xl backdrop-blur-sm sm:p-5">
-            <h2 id="announcement-title" className="mb-3 text-center text-lg font-medium uppercase tracking-wide sm:mb-5 sm:text-2xl">Избери декларация</h2>
+            <h2 id="announcement-title" className="mb-2 text-center text-base font-semibold sm:mb-3 sm:text-lg">Декларации</h2>
             <div className="max-h-[min(24dvh,156px)] overflow-y-auto sm:max-h-[35vh]">
-                {beloteCard && <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-2 sm:py-4">
+                {beloteCard && <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-2 sm:py-3">
                     <span className="flex items-center gap-2">
                         <input type="checkbox" checked={belote} disabled={disabled} onChange={e => setBelote(e.target.checked)}
                             aria-label={`Белот ${gameNames[beloteCard.suit]}`} className="size-5 accent-sky-400" />
-                        <span className="text-base uppercase sm:text-xl">Белот</span>
+                        <span className="text-base font-medium sm:text-lg">Белот</span>
                     </span>
-                    <span className="flex items-center gap-2 text-xl"><SuitIcon suit={beloteCard.suit}
-                        className={`size-7 ${["Hearts", "Diamonds"].includes(beloteCard.suit) ? "text-rose-400" : ""}`} />K Q</span>
+                    <span className="flex items-center gap-2" aria-hidden="true">
+                        <SuitBadge suit={beloteCard.suit} />
+                        <span className="w-12 text-right text-lg font-semibold tabular-nums text-[#f4bf62] sm:text-xl">+20</span>
+                    </span>
                 </label>}
                 {announcements.map(a => {
                     const key = keyOf(a);
-                    const name = declarationName(a.kind === "FourOfAKind", a.cards.length);
-                    return <label key={key} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-2 sm:py-4 last:border-b-0">
+                    const carre = a.kind === "FourOfAKind";
+                    const name = declarationName(carre, a.cards.length);
+                    // Quart and quint are named by their points ("50", "100"), so they need no separate bonus.
+                    const bonus = carre || a.cards.length === 3 ? `+${a.points}` : null;
+                    return <label key={key} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-[#e5be78]/30 px-1 py-2 sm:py-3 last:border-b-0">
                         <span className="flex items-center gap-2">
                             <input type="checkbox" checked={selected.has(key)} disabled={disabled}
                                 aria-label={`${name} ${gameNames[a.suit ?? a.rank ?? ""] ?? ""}, ${a.points} точки`}
@@ -73,17 +84,18 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
                                     return next;
                                 })}
                                 className="h-5 w-5 shrink-0 accent-sky-400" />
-                            <span className="text-base uppercase sm:text-xl">{name}</span>
+                            <span className="text-base font-medium sm:text-lg">{name}</span>
                         </span>
-                        <span className="flex items-center gap-1.5" aria-hidden="true">
-                            {a.suit && <span className={`mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#fff9eb] ${a.suit === "Hearts" || a.suit === "Diamonds" ? "text-[#bd3545]" : "text-[#17241d]"}`}><SuitIcon suit={a.suit} className="h-6 w-6" /></span>}
-                            <span className="text-lg tracking-wider sm:text-2xl">{a.kind === "FourOfAKind" ? `4 × ${ranks[a.rank!]}` : a.cards.toReversed().map(c => ranks[c.rank]).join(" ")}</span>
+                        <span className="flex items-center gap-2" aria-hidden="true">
+                            {a.suit && <SuitBadge suit={a.suit} />}
+                            <span className="text-base tracking-wider sm:text-xl">{carre ? `4x ${ranks[a.rank!]}` : a.cards.toReversed().map(c => ranks[c.rank]).join(" ")}</span>
+                            <span className="w-12 text-right text-lg font-semibold tabular-nums text-[#f4bf62] sm:text-xl">{bonus}</span>
                         </span>
                     </label>;
                 })}
             </div>
             {failed && <p role="alert" className="mt-2 text-xs text-rose-200">Декларацията не беше приета. Опитайте отново.</p>}
-            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-[#e5be78] py-2 text-base font-semibold sm:py-3 sm:text-xl uppercase text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Изчакайте…" : "Продължи"}</button>
+            <button type="submit" disabled={disabled} className="mt-3 min-h-11 w-full cursor-pointer rounded-lg bg-[#e5be78] py-2 text-base font-bold text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-lg">{submitting ? "Изчакайте…" : "Продължи"}</button>
         </form>
     );
 }

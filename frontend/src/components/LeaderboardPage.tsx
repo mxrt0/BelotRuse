@@ -6,6 +6,7 @@ import PlayerAvatar from "./PlayerAvatar";
 import SiteFooter from "./ui/SiteFooter";
 import RankBadge from "./ui/RankBadge";
 import { track } from "../services/monitoring";
+import { LoadingBlock } from "./ui/Loading";
 
 const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }];
 const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
@@ -84,7 +85,7 @@ export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
                 </div>
 
                 <section className="mt-6" aria-live="polite">
-                    {entries === undefined && <p className="py-12 text-center text-sm text-[#8fa197]">Зареждане…</p>}
+                    {entries === undefined && <LoadingBlock className="py-12" />}
                     {entries === null && <p className="py-12 text-center text-sm text-[#8fa197]">Класирането не можа да се зареди.</p>}
                     {entries?.length === 0 && <div className="rounded-3xl border border-white/[0.07] bg-white/[0.03] px-6 py-10 text-center">
                         <p className="text-3xl" aria-hidden="true">🏆</p>

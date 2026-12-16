@@ -111,7 +111,7 @@ function Player({
         ].join(" ")}>
             <div data-player-seat={seat} data-deal-origin={dealer && !showDeck ? "" : undefined} className="relative mb-1 size-11 sm:size-[72px]">
                 {hand}
-                {lastBid && <span className="pointer-events-none absolute -top-2 left-1/2 z-10 max-w-[76px] -translate-x-1/2 -translate-y-full truncate rounded bg-[#e5be78] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-[#17241d] shadow-sm sm:max-w-32 sm:text-xs sm:leading-4"
+                {lastBid && !callout.length && <span className="pointer-events-none absolute -top-2 left-1/2 z-10 max-w-[76px] -translate-x-1/2 -translate-y-full truncate rounded bg-[#e5be78] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-[#17241d] shadow-sm sm:max-w-32 sm:text-xs sm:leading-4"
                     title={lastBid.toLocaleUpperCase("bg-BG")}>{lastBid}</span>}
                 <PlayerAvatar avatar={person?.avatar} color={person?.color} photo={person?.photo} active={active} />
                 {person?.rating != null && <RankBadge rating={person.rating} variant="pip" className="pointer-events-auto absolute -left-2 -top-1 z-10" />}
@@ -350,7 +350,16 @@ export default function GameTable({
         return () => window.clearInterval(timer);
     }, [nextDealAt, serverTime]);
 
-    const showResults = scoring && !collectingTrick;
+    // After the last trick is collected, give the table a short breath before the results appear.
+    const resultsKey = scoring && !collectingTrick ? `${game.dealerSeat}:${game.nextDealAtUtc ?? "end"}` : null;
+    const [breathTaken, setBreathTaken] = useState<string | null>(null);
+    useEffect(() => {
+        if (!resultsKey) return;
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const timer = window.setTimeout(() => setBreathTaken(resultsKey), reducedMotion ? 0 : 700);
+        return () => window.clearTimeout(timer);
+    }, [resultsKey]);
+    const showResults = !!resultsKey && breathTaken === resultsKey;
     const revealEndsAt = state.dropReveal?.endsAtUtc;
     const revealRemaining = revealEndsAt ? Math.max(0, Date.parse(revealEndsAt) - Date.parse(serverTime)) : 0;
     const [finishedReveal, setFinishedReveal] = useState<string | null>(null);
@@ -386,7 +395,7 @@ export default function GameTable({
                 disabled={reactionsDisabled} cutting={cutting} choosingBid={bidding && yourTurn}
                 clearingDropButton={showDropButton} onSend={onReaction} />}
             <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
-            <div className="sticky top-2 z-30 h-0">
+            <div className={`sticky top-2 h-0 ${showResults ? "z-[60]" : "z-30"}`}>
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">
                     <MatchScorePanel state={state} beforeDealResult={scoring && (!showResults || showReveal)} />
                     <button type="button" onClick={onOpenScoreSheet} aria-label="Отвори тефтера" title="Тефтер"
@@ -394,12 +403,14 @@ export default function GameTable({
                 </div>
             </div>
 
-            {showResults ? (
+            {/* Results sit on a translucent layer over the table, which stays visible (and inert) underneath. */}
+            {showResults && <div className="results-overlay absolute inset-0 z-[55] flex overflow-y-auto overscroll-contain rounded-[inherit] bg-[#020806]/60">
                 <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onReturnToLobby={onReturnToLobby}
                     nextDealSeconds={nextDealAt ? nextDealSeconds : null} positions={positions}
                     revealDuration={showReveal ? revealRemaining : 0} />
-            ) : (
-                <div className="relative flex flex-1 flex-col sm:contents">
+            </div>}
+            {(
+                <div className="relative flex flex-1 flex-col sm:contents" inert={showResults}>
                     <div className="flex justify-center pb-5 pt-6 sm:pb-2">
                         <Player seat={positions.top} state={state} callout={speech(positions.top)} bubblePosition="right" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                             hand={<OpponentHand seat={positions.top} count={counts[positions.top] ?? 0} position="top" batch={dealBatch} />} />

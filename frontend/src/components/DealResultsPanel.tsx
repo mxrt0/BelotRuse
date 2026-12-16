@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { cardRankLabels, gameNames } from "../services/localization";
 import type { DealAnnouncement, RoomSyncSnapshot } from "../types/game";
@@ -25,11 +26,25 @@ function Announcement({ cards, points, isCanceled = false }: Pick<DealAnnounceme
     return (
         <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 leading-tight">
             {sameSuit && <ResultSuit suit={suit} />}
-            <span className={`whitespace-nowrap font-semibold ${isCanceled ? "line-through decoration-red-500 decoration-2" : ""}`}>
+            <span className={`whitespace-nowrap font-semibold ${isCanceled ? "line-through decoration-red-500 decoration-1" : ""}`}>
                 {ranks}
             </span>
             {isCanceled ? <span className="sr-only">Отменено</span> : <span className="text-[#f4bf62]">+{points}</span>}
         </span>
+    );
+}
+
+// A thin bar that empties until the next deal; the seconds are for screen readers only.
+function NextDealBar({ seconds }: { seconds: number }) {
+    const [total] = useState(() => Math.max(1, seconds));
+    return (
+        <div className="px-3 py-2.5">
+            <span className="sr-only" role="timer">Следващо раздаване след {seconds} секунди</span>
+            <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-[#e5be78] transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
+                    style={{ width: `${Math.min(100, (seconds / total) * 100)}%` }} />
+            </div>
+        </div>
     );
 }
 
@@ -107,6 +122,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
                 )}
                 {deal.contractMultiplier > 1 && <span className="text-[#f4bf62]">{deal.contractMultiplier}×</span>}
                 {contract ? gameNames[contract] : "Раздаване"} ({labels[deal.contractTeam === us ? 0 : 1]})
+                <span className="text-[#f4bf62]">· {outcomes[deal.outcome]}{deal.isCapot && " · Капо"}</span>
             </h2>
 
             <table className="w-full table-fixed text-[clamp(0.72rem,3.2vw,0.875rem)] text-[#f6f4eb] sm:text-base">
@@ -126,10 +142,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
                             return score.cardPoints + score.lastTrickPoints + score.capotPoints;
                         })} />
                     </>}
-                    <Row label="Сбор" values={teams.map(team => raw[team])} />
-                    <Row label="Изход" values={teams.map(team => team === deal.contractTeam && (
-                        <span className="whitespace-nowrap">{outcomes[deal.outcome]}{deal.isCapot && " · Капо"}</span>
-                    ))} />
+                    {!complete && <Row label="Точки" values={teams.map(team => raw[team])} />}
                     {penalties.some(Boolean) && <Row label="Кертик" values={teams.map(team => penalties[team] ? `−${penalties[team]}` : "0")} />}
                     {(deal.hangingPointsAwarded > 0 || deal.hangingPointsAdded > 0) && (
                         <Row label="Висящи" values={teams.map(team => {
@@ -159,11 +172,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
                         </button>
                     )}
                 </footer>
-            ) : nextDealSeconds !== null && (
-                <p className="px-2 py-2.5 text-center text-sm text-[#f6f4eb]">
-                    {nextDealSeconds > 0 ? `Следващо раздаване след ${nextDealSeconds} сек.` : "Следващо раздаване…"}
-                </p>
-            )}
+            ) : nextDealSeconds !== null && <NextDealBar seconds={nextDealSeconds} />}
         </section>
     );
 }
