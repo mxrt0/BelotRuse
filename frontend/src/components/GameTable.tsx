@@ -412,8 +412,9 @@ export default function GameTable({
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
             {menuSeat && menuPerson && <PlayerMenu game="belote" code={state.room.code} seat={menuSeat} name={menuPerson.displayName}
                 signedIn={signedIn && !!onBlock} onBlock={() => onBlock!(menuSeat)} onClose={() => setMenuSeat(null)} />}
-            {!scoring && !pendingCard && !spectating && <TableReactionMenu key={game.phase + (bidding && yourTurn ? "-bid" : "")}
-                disabled={reactionsDisabled} cutting={cutting} choosingBid={bidding && yourTurn}
+            {/* One menu for the whole deal: it stays open and usable through bids, declarations and phase changes. */}
+            {!scoring && !spectating && <TableReactionMenu
+                disabled={reactionsDisabled} cutting={cutting} promptOpen={!!pendingCard && !declarationAccepted}
                 clearingDropButton={showDropButton} onSend={onReaction} />}
             <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
             <div className="sticky top-2 z-30 h-0">
