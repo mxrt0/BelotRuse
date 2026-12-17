@@ -88,7 +88,9 @@ public sealed class BotRoomTests
         manager.StartGame("host");
         var steps = 0;
         var snapshot = manager.SyncRoom("host");
-        while (snapshot.Game!.Phase != "Scoring" && steps++ < 200)
+        // The host never bids (a timeout passes) and Easy bots need a strong hand, so most deals are passed out and
+        // re-dealt; allow enough steps that a played deal is all but certain.
+        while (snapshot.Game!.Phase != "Scoring" && steps++ < 3000)
         {
             clock.Now = snapshot.Game.ActionDeadlineUtc!.Value;
             manager.ProcessExpiredActions();
