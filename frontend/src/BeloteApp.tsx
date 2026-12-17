@@ -128,6 +128,8 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                                     reactionsDisabled={!connected}
                                     onResultsVisible={belote.setResultsVisible}
                                     onOpenScoreSheet={openScoreSheet}
+                                    onBlock={belote.block}
+                                    signedIn={account.status === "signedIn"}
                                 />
                             </MatchViewport>
                             {scoreSheetOpen && <ScoreSheet state={roomState!} onClose={closeScoreSheet}

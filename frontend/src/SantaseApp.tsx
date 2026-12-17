@@ -21,6 +21,7 @@ import { inviteCode, wantsAutoJoin, wantsQuickMatch, watchCode } from "./service
 import { loadSantaseSession } from "./services/santaseSession";
 import { callText } from "./services/santase";
 import { quickChats } from "./services/callouts";
+import { isMuted } from "./services/mutes";
 
 const bubbleMs = 2600;
 
@@ -31,13 +32,18 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
         setBubbles(current => [...current.filter(item => item.seat !== bubble.seat || item.kind !== bubble.kind), bubble]);
         window.setTimeout(() => setBubbles(current => current.filter(item => item.id !== bubble.id)), bubbleMs);
     }, []);
+    // The latest snapshot, for checking a reaction against the mutes when it arrives.
+    const table = useRef<SantaseSnapshot | null>(null);
     const onReaction = useCallback((reaction: SantaseReaction) => {
+        const sender = table.current?.players.find(player => player.seat === reaction.seat);
+        if (isMuted("santase", table.current?.code, String(reaction.seat), sender?.name)) return;
         const chat = quickChats.find(item => item.id === reaction.reaction);
         say({ id: `reaction-${performance.now()}`, roomCode: "", seat: String(reaction.seat), kind: "Reaction", reaction: reaction.reaction, text: chat?.text ?? reaction.reaction });
     }, [say]);
 
     const santase = useSantaseRoom(onReaction);
     const { state, receivedAt, queue, connected, restoring, busy, error, setError, send } = santase;
+    useEffect(() => { table.current = state; }, [state]);
     const [name, setName] = useState("");
     const account = useAccount();
     // Signed-in players start with their saved name; whatever they type afterwards wins.
@@ -165,7 +171,8 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
                                 onNext={() => send("NextDeal")}
                                 onReturn={() => send("ReturnToLobby")}
                                 onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name.trim())}
-                                onReaction={santase.sendReaction} />}
+                                onReaction={santase.sendReaction}
+                                onBlock={santase.block} signedIn={account.status === "signedIn"} />}
                     </>}
             </div>
         </main>

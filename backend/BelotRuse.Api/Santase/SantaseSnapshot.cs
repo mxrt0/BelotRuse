@@ -69,6 +69,8 @@ public sealed record SantaseSnapshot(
     public string? RoomName { get; init; }
     public bool IsQuick { get; init; }
     public bool IsSpectator { get; init; }
+    // Seats whose players this viewer blocked; their reactions are hidden. Only ever about the viewer's own blocks.
+    public IReadOnlyList<int> MutedSeats { get; init; } = [];
     public int SpectatorCount { get; init; }
     public SantaseCallView? LastCall { get; init; }
     /// <summary>After a deal: whether this player has already asked for the next one.</summary>

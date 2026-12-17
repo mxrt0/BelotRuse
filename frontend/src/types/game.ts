@@ -186,6 +186,8 @@ export interface RoomSyncSnapshot {
     legalActions: LegalActionsSnapshot | null;
     /** Spectators see the table from South's side, with no hand and no actions. */
     isSpectator?: boolean;
+    /** Seats of players you blocked; their reactions stay hidden. */
+    mutedSeats?: string[];
 }
 
 export interface RoomChanged {

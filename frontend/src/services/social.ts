@@ -4,7 +4,7 @@ import type { HubConnection } from "@microsoft/signalr";
 import { apiBase } from "./apiBase.ts";
 import { getAccessToken } from "./account.ts";
 import { playTurnChime, vibrate } from "./sound.ts";
-import type { FriendPresence, FriendRequestResult, FriendsData, InviteResult, TableInvite } from "./friends.ts";
+import type { FriendPerson, FriendPresence, FriendRequestResult, FriendsData, InviteResult, TableInvite } from "./friends.ts";
 
 // Friends for signed-in players: the list comes from /api/friends, online status and invites from the
 // social hub. Nothing here runs for guests or when the site has no accounts.
@@ -38,10 +38,10 @@ export function useSocial(): SocialState {
     return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => state, () => state);
 }
 
-async function api<T>(method: string, path = "", body?: unknown): Promise<{ status: number; data: T | null }> {
+async function api<T>(method: string, path = "", body?: unknown, base = "/api/friends"): Promise<{ status: number; data: T | null }> {
     const token = getAccessToken();
     if (!token) return { status: 401, data: null };
-    const response = await fetch(`${apiBase}/api/friends${path}`, {
+    const response = await fetch(`${apiBase}${base}${path}`, {
         method,
         headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined
@@ -96,6 +96,37 @@ export async function removeFriend(id: string): Promise<boolean> {
     try {
         const { status } = await api("DELETE", `/${id}`);
         await refreshFriends();
+        return status === 204;
+    } catch {
+        return false;
+    }
+}
+
+/** The people you blocked, newest first; null when the list could not be loaded. */
+export async function listBlocked(): Promise<FriendPerson[] | null> {
+    try {
+        const { status, data } = await api<FriendPerson[]>("GET", "", undefined, "/api/blocks");
+        return status === 200 ? data ?? [] : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Blocks a player: ends any friendship or request, and keeps you apart in quick match. */
+export async function blockPlayer(id: string): Promise<boolean> {
+    try {
+        const { status } = await api("POST", `/${id}`, undefined, "/api/blocks");
+        await refreshFriends();
+        return status === 204;
+    } catch {
+        return false;
+    }
+}
+
+export async function unblockPlayer(id: string): Promise<boolean> {
+    try {
+        const { status } = await api("DELETE", `/${id}`, undefined, "/api/blocks");
+        void refreshFriends();
         return status === 204;
     } catch {
         return false;

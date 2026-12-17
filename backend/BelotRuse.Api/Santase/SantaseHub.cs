@@ -1,5 +1,6 @@
 using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Rooms;
+using BelotRuse.Api.Social;
 using Microsoft.AspNetCore.SignalR;
 
 namespace BelotRuse.Api.Santase;
@@ -8,7 +9,7 @@ namespace BelotRuse.Api.Santase;
 /// Santase tables. Like poker, every change pushes each viewer their own snapshot ("SantaseChanged"):
 /// a seated player sees their hand, a spectator sees none.
 /// </summary>
-public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts) : Hub
+public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, BlockList blocks, IServiceProvider services) : Hub
 {
     public const string Path = "/hubs/santase";
 
@@ -16,6 +17,8 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts) : H
     public async Task ShowPhoto(string? accessToken)
     {
         var account = await accounts.Identify(accessToken);
+        // Loaded first, so the snapshot this change pushes already mutes anyone this player blocked.
+        if (account is not null) await blocks.Load(account.UserId, Context.ConnectionAborted);
         await Execute(() => rooms.SetAccount(Context.ConnectionId, account));
     }
 
@@ -50,6 +53,18 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts) : H
     public Task NextDeal() => Execute(() => rooms.NextDeal(Context.ConnectionId));
     public Task ReturnToLobby() => Execute(() => rooms.ReturnToLobby(Context.ConnectionId));
 
+    /// <summary>Blocks your opponent (both signed in). The match goes on; their reactions are hidden from you from now on.</summary>
+    public async Task Block(int seat)
+    {
+        (Guid Me, Guid Other) target;
+        try { target = rooms.BlockTarget(Context.ConnectionId, seat); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { throw new HubException(error.Message); }
+        await BlockEndpoints.Apply(target.Me, target.Other, blocks, services.GetService<IFriendStore>(),
+            services.GetService<SocialNotifier>(), Context.ConnectionAborted);
+        // Each viewer's snapshot carries their own muted seats, so the blocker's view updates at once.
+        if (rooms.RoomOf(Context.ConnectionId) is { } code) await Publish(code);
+    }
+
     public async Task SendReaction(string reaction)
     {
         (string Code, SantaseReaction Reaction) sent;
@@ -60,10 +75,13 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts) : H
         await Clients.Clients(connections).SendAsync("Reaction", sent.Reaction);
     }
 
-    public async Task<QuickQueueStatus> FindMatch(string name)
+    /// <summary>Joins quick match. A signed-in player sends their token so nobody they blocked, or who blocked them, is their opponent.</summary>
+    public async Task<QuickQueueStatus> FindMatch(string name, string? accessToken)
     {
+        var account = await accounts.Identify(accessToken);
+        if (account is not null) await blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = rooms.FindMatch(Context.ConnectionId, name); }
+        try { status = rooms.FindMatch(Context.ConnectionId, name, account?.UserId); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { throw new HubException(error.Message); }
         await SantaseMessages.SendQueue(Clients, rooms);
         return status;

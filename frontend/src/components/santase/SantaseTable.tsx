@@ -11,12 +11,14 @@ import PlayerSpeechBubble from "../PlayerSpeechBubble";
 import TableReactionMenu from "../TableReactionMenu";
 import { resultText, sameCard, secondsLeft, sortSantaseHand, suitNames } from "../../services/santase";
 import { primaryButton } from "../ui/styles";
+import PlayerMenu, { MutedIcon } from "../ui/PlayerMenu";
+import { isMuted, useMutes } from "../../services/mutes";
 
 const smallCard = "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]";
 const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
 
 /** The Santase table: the opponent on top, you at the bottom, talon and trump on the left, the trick in the middle. */
-export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onQuickAgain, onReaction }: {
+export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onQuickAgain, onReaction, onBlock, signedIn = false }: {
     state: SantaseSnapshot;
     receivedAt: number;
     disabled: boolean;
@@ -26,7 +28,11 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     onReturn: () => Promise<void>;
     onQuickAgain: () => Promise<void>;
     onReaction: (reaction: TableReaction) => Promise<void>;
+    /** Blocks your signed-in opponent; offered in their name's menu only when you are signed in. */
+    onBlock?: (seat: number) => Promise<unknown>;
+    signedIn?: boolean;
 }) {
+    const [menuOpen, setMenuOpen] = useState(false);
     const deal = state.deal;
     // Spectators sit where seat 0 sits.
     const bottomSeat = state.yourSeat < 0 ? 0 : state.yourSeat;
@@ -76,7 +82,10 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
 
             {/* Opponent */}
             <div className="flex items-start justify-between gap-2">
-                <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="below" />
+                <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="below"
+                    onOpenMenu={!state.isSpectator && opponent && !opponent.isBot ? () => setMenuOpen(true) : undefined} canBlock={signedIn && !!onBlock} />
+                {menuOpen && opponent && <PlayerMenu game="santase" code={state.code} seat={String(opponent.seat)} name={opponent.name}
+                    signedIn={signedIn && !!onBlock} onBlock={async () => { await onBlock!(opponent.seat); }} onClose={() => setMenuOpen(false)} />}
                 <div className="flex min-w-0 justify-end pr-1" aria-label={`${opponent?.name ?? "Противник"}: ${opponent?.cardCount ?? 0} карти`}>
                     {deal && <OpponentCards count={opponent?.cardCount ?? 0} known={state.yourSeat < 0 ? [] : deal.knownOpponentCards} />}
                 </div>
@@ -162,15 +171,20 @@ function Scoreboard({ state, names, bottomSeat }: { state: SantaseSnapshot; name
     </div>;
 }
 
-function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints = false }: {
+function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints = false, onOpenMenu, canBlock = false }: {
     player: SantasePlayer | undefined;
     state: SantaseSnapshot;
     receivedAt: number;
     bubbles: VisibleCallout[];
     bubbleAt: "above" | "below";
     showPoints?: boolean;
+    /** Set for your opponent: their name opens the mute and block menu. */
+    onOpenMenu?: () => void;
+    canBlock?: boolean;
 }) {
+    useMutes();
     if (!player) return <div />;
+    const muted = !!onOpenMenu && isMuted("santase", state.code, String(player.seat), player.name);
     const deal = state.deal;
     const acting = state.phase === "Playing" && deal?.toAct === player.seat;
     const marriages = deal?.marriages.filter(marriage => marriage.seat === player.seat) ?? [];
@@ -183,7 +197,12 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
         </span>
         <span className="min-w-0">
             <span className="flex items-center gap-1.5">
-                <span className="max-w-[9rem] truncate rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white">{player.name}</span>
+                {onOpenMenu
+                    ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog" aria-label={`${player.name}: ${canBlock ? "скрий реакциите или блокирай" : "скрий реакциите"}`}
+                        className="flex max-w-[9rem] cursor-pointer items-center gap-1 rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white transition hover:bg-black/50">
+                        <span className="truncate">{player.name}</span>{muted && <MutedIcon />}
+                    </button>
+                    : <span className="max-w-[9rem] truncate rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white">{player.name}</span>}
                 {!player.connected && <span className="text-xs text-red-200">без връзка</span>}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-white/75">

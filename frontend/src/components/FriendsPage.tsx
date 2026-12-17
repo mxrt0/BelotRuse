@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useAccount } from "../services/account";
 import { defaultLook } from "../services/appearance";
 import { useSettings } from "../services/settings";
-import { acceptFriend, removeFriend, requestFriend, useSocial } from "../services/social";
+import { acceptFriend, blockPlayer, removeFriend, requestFriend, useSocial } from "../services/social";
 import {
     addCodeFromHash, cleanFriendCode, friendCodeLength, friendLink, groupFriends, presenceLabel, requestResultText, spacedCode
 } from "../services/friends";
@@ -262,12 +262,17 @@ function FriendGroup({ title, friends, presence, onOpen }: {
 function Requests({ people, onToast }: { people: FriendPerson[]; onToast: ShowToast }) {
     const [open, setOpen] = useState(people.length <= 2);
     const [busy, setBusy] = useState<string | null>(null);
-    async function answer(person: FriendPerson, accept: boolean) {
+    // A decline first asks whether to block as well, so someone who keeps asking can be stopped.
+    const [declining, setDeclining] = useState<string | null>(null);
+    async function answer(person: FriendPerson, answer: "accept" | "decline" | "block") {
         setBusy(person.id);
-        const ok = accept ? await acceptFriend(person.id) : await removeFriend(person.id);
+        const ok = answer === "accept" ? await acceptFriend(person.id)
+            : answer === "block" ? await blockPlayer(person.id) : await removeFriend(person.id);
         setBusy(null);
+        setDeclining(null);
         if (!ok) onToast("error", "Не успяхме да отговорим. Опитайте отново.");
-        else if (accept) { onToast("ok", `${person.name} вече ви е приятел.`); track("friend_added"); }
+        else if (answer === "accept") { onToast("ok", `${person.name} вече ви е приятел.`); track("friend_added"); }
+        else if (answer === "block") { onToast("ok", `Блокирахте ${person.name}. Може да го отмените от профила си.`); track("player_blocked", { game: "friends" }); }
     }
     return (
         <section className="mt-6 overflow-hidden rounded-[22px] bg-[#e5be78]/[0.09] ring-1 ring-[#e5be78]/30">
@@ -290,10 +295,17 @@ function Requests({ people, onToast }: { people: FriendPerson[]; onToast: ShowTo
                         <span className="block truncate text-sm font-medium">{person.name}</span>
                         {person.rating != null && <RankBadge rating={person.rating} className="mt-0.5 scale-90 origin-left" />}
                     </span>
-                    <button type="button" disabled={busy === person.id} onClick={() => void answer(person, false)}
-                        className="min-h-10 cursor-pointer rounded-full px-3 text-sm text-[#c9d4cd] transition hover:bg-white/5 disabled:opacity-50">Откажи</button>
-                    <button type="button" disabled={busy === person.id} onClick={() => void answer(person, true)}
-                        className="min-h-10 cursor-pointer rounded-full bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:opacity-50">Приеми</button>
+                    {declining === person.id ? <>
+                        <button type="button" disabled={busy === person.id} onClick={() => void answer(person, "block")}
+                            className="min-h-10 cursor-pointer rounded-full px-3 text-sm text-red-200 transition hover:bg-red-400/10 disabled:opacity-50">Блокирай</button>
+                        <button type="button" disabled={busy === person.id} onClick={() => void answer(person, "decline")}
+                            className="min-h-10 cursor-pointer rounded-full bg-white/[0.08] px-3 text-sm font-semibold text-[#e3ebe5] transition hover:bg-white/[0.12] disabled:opacity-50">Само откажи</button>
+                    </> : <>
+                        <button type="button" disabled={busy === person.id} onClick={() => setDeclining(person.id)}
+                            className="min-h-10 cursor-pointer rounded-full px-3 text-sm text-[#c9d4cd] transition hover:bg-white/5 disabled:opacity-50">Откажи</button>
+                        <button type="button" disabled={busy === person.id} onClick={() => void answer(person, "accept")}
+                            className="min-h-10 cursor-pointer rounded-full bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:opacity-50">Приеми</button>
+                    </>}
                 </li>)}
             </ul>}
         </section>
@@ -302,6 +314,10 @@ function Requests({ people, onToast }: { people: FriendPerson[]; onToast: ShowTo
 
 function Suggestions({ people, onToast }: { people: FriendPerson[]; onToast: ShowToast }) {
     const [sent, setSent] = useState<Record<string, boolean>>({});
+    async function block(person: FriendPerson) {
+        if (await blockPlayer(person.id)) { onToast("ok", `Блокирахте ${person.name}. Може да го отмените от профила си.`); track("player_blocked", { game: "friends" }); }
+        else onToast("error", "Не успяхме да блокираме. Опитайте отново.");
+    }
     async function add(person: FriendPerson) {
         setSent(current => ({ ...current, [person.id]: true }));
         const result = await requestFriend({ userId: person.id });
@@ -320,6 +336,10 @@ function Suggestions({ people, onToast }: { people: FriendPerson[]; onToast: Sho
                 <button type="button" disabled={sent[person.id]} onClick={() => void add(person)}
                     className="mt-2 min-h-9 w-full cursor-pointer rounded-full bg-[#e5be78] text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-default disabled:bg-white/[0.07] disabled:text-[#a9b8af]">
                     {sent[person.id] ? "Изпратено" : "Добави"}
+                </button>
+                <button type="button" onClick={() => void block(person)}
+                    className="mt-1 min-h-8 w-full cursor-pointer rounded-full text-xs text-[#8fa197] transition hover:bg-white/5 hover:text-red-200">
+                    Блокирай
                 </button>
             </li>)}
         </ul>
@@ -366,11 +386,18 @@ function AddByCode({ onToast, onDone, ownCode, initialCode = "" }: { onToast: Sh
 }
 
 function FriendDetails({ friend, presence, onToast, onDone }: { friend: FriendPerson; presence: FriendPresence | undefined; onToast: ShowToast; onDone: () => void }) {
-    const [confirming, setConfirming] = useState(false);
+    const [confirming, setConfirming] = useState<"remove" | "block" | null>(null);
     const playing = presence?.state === "playing" && presence.game && presence.roomCode;
     async function remove() {
         if (await removeFriend(friend.id)) { onToast("ok", `${friend.name} е премахнат от приятелите.`); onDone(); }
         else onToast("error", "Не успяхме да премахнем приятеля. Опитайте отново.");
+    }
+    async function block() {
+        if (await blockPlayer(friend.id)) {
+            onToast("ok", `Блокирахте ${friend.name}. Може да го отмените от профила си.`);
+            track("player_blocked", { game: "friends" });
+            onDone();
+        } else onToast("error", "Не успяхме да блокираме. Опитайте отново.");
     }
     return (
         <div className="text-center">
@@ -389,17 +416,27 @@ function FriendDetails({ friend, presence, onToast, onDone }: { friend: FriendPe
                     Гледай масата
                 </a>}
                 {!confirming
-                    ? <button type="button" onClick={() => setConfirming(true)}
-                        className="min-h-12 cursor-pointer rounded-full text-sm font-medium text-[#a9b8af] transition hover:bg-white/5 hover:text-white">
-                        Премахни от приятели
-                    </button>
+                    ? <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => setConfirming("remove")}
+                            className="min-h-12 cursor-pointer rounded-full text-sm font-medium text-[#a9b8af] transition hover:bg-white/5 hover:text-white">
+                            Премахни от приятели
+                        </button>
+                        <button type="button" onClick={() => setConfirming("block")}
+                            className="min-h-12 cursor-pointer rounded-full text-sm font-medium text-[#a9b8af] transition hover:bg-red-400/10 hover:text-red-200">
+                            Блокирай
+                        </button>
+                    </div>
                     : <div className="rounded-2xl bg-red-500/[0.08] p-3 ring-1 ring-red-400/25">
-                        <p className="text-sm text-red-100">Да премахнем ли {friend.name} от приятелите?</p>
+                        <p className="text-sm text-red-100">{confirming === "remove"
+                            ? `Да премахнем ли ${friend.name} от приятелите?`
+                            : `Да блокираме ли ${friend.name}? Ще престанете да сте приятели, бързата игра няма да ви събира и няма да може да ви кани.`}</p>
                         <div className="mt-3 flex gap-2">
-                            <button type="button" onClick={() => setConfirming(false)}
+                            <button type="button" onClick={() => setConfirming(null)}
                                 className="min-h-11 flex-1 cursor-pointer rounded-full text-sm text-[#c9d4cd] transition hover:bg-white/5">Остави</button>
-                            <button type="button" onClick={() => void remove()}
-                                className="min-h-11 flex-1 cursor-pointer rounded-full bg-red-400/90 text-sm font-semibold text-[#2a0d0d] transition hover:bg-red-300">Премахни</button>
+                            <button type="button" onClick={() => void (confirming === "remove" ? remove() : block())}
+                                className="min-h-11 flex-1 cursor-pointer rounded-full bg-red-400/90 text-sm font-semibold text-[#2a0d0d] transition hover:bg-red-300">
+                                {confirming === "remove" ? "Премахни" : "Блокирай"}
+                            </button>
                         </div>
                     </div>}
             </div>
