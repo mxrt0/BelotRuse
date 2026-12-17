@@ -9,6 +9,7 @@ test("every page has its own hash, and unknown hashes open the home page", () =>
     assert.equal(routeFor("#/belote?room=ABC234"), "belote");
     assert.equal(routeFor("#/rules"), "belote/rules");
     assert.equal(routeFor("#/santase?room=ABC234&join"), "santase");
+    assert.equal(routeFor("#/santase/rules"), "santase/rules");
     assert.equal(routeFor("#/privacy"), "privacy");
     assert.equal(routeFor("#/terms"), "terms");
     assert.equal(routeFor("#/cookies"), "cookies");

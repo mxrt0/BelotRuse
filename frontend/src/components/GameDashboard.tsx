@@ -37,26 +37,34 @@ const pokerArt = <div className="relative h-[84px] w-[124px] transition-transfor
     <PokerChipStack color="#bd914d" className="absolute bottom-[-12px] left-8 w-16 drop-shadow-lg sm:left-10 sm:w-20" />
 </div>;
 
+const santaseArt = <div className="relative h-[84px] w-[124px] transition-transform duration-300 motion-safe:group-hover:-translate-y-1 sm:h-28 sm:w-40">
+    <div className="absolute left-[24px] top-0 -rotate-[10deg] sm:left-[30px]"><PlayingCard card={{ suit: "Hearts", rank: "King" }} small /></div>
+    <div className="absolute left-[54px] top-1 rotate-[8deg] sm:left-[68px]"><PlayingCard card={{ suit: "Hearts", rank: "Queen" }} small /></div>
+    <span className="absolute -bottom-1 left-0 grid size-11 place-items-center rounded-full border-2 border-[#f7e9d0] bg-[#2f5d86] text-base font-black text-[#f7e9d0] shadow-lg sm:size-12">66</span>
+</div>;
+
 function GameCard({ title, subtitle, art, tone, onClick }: {
     title: string;
     subtitle: string;
     art: ReactNode;
-    tone: "belote" | "poker";
+    tone: "belote" | "poker" | "santase";
     onClick: () => void;
 }) {
-    const colors = tone === "belote"
-        ? "border-[#6d8c72] bg-[#174733] hover:bg-[#1b5039] [--glow:#41835b55]"
-        : "border-[#956473] bg-[#39232c] hover:bg-[#42282f] [--glow:#ad657c55]";
+    const colors = {
+        belote: "border-[#6d8c72] bg-[#174733] hover:bg-[#1b5039] [--glow:#41835b55]",
+        poker: "border-[#956473] bg-[#39232c] hover:bg-[#42282f] [--glow:#ad657c55]",
+        santase: "border-[#5f7f9c] bg-[#1c3346] hover:bg-[#213b51] [--glow:#4f86b455]"
+    }[tone];
     return <button type="button" onClick={onClick} aria-label={`${title}. ${subtitle}`}
-        className={`group relative flex min-h-36 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left shadow-xl transition-colors duration-200 hover:border-gold-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:min-h-72 sm:flex-col sm:items-stretch sm:rounded-3xl sm:p-6 ${colors}`}>
+        className={`group relative flex min-h-36 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left shadow-xl transition-colors duration-200 hover:border-gold-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 md:min-h-72 md:flex-col md:items-stretch md:rounded-3xl md:p-6 ${colors}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_30%,var(--glow),transparent_70%)]" />
-        <span aria-hidden="true" className="relative order-last flex shrink-0 justify-center sm:order-none sm:flex-1 sm:items-center">{art}</span>
-        <span className="relative flex min-w-0 flex-1 items-end justify-between gap-3 sm:flex-none">
+        <span aria-hidden="true" className="relative order-last flex shrink-0 justify-center md:order-none md:flex-1 md:items-center">{art}</span>
+        <span className="relative flex min-w-0 flex-1 items-end justify-between gap-3 md:flex-none">
             <span className="min-w-0">
-                <span className="block text-2xl font-semibold sm:text-3xl">{title}</span>
+                <span className="block text-2xl font-semibold lg:text-3xl">{title}</span>
                 <span className="mt-1 block text-sm text-soft">{subtitle}</span>
             </span>
-            <span aria-hidden="true" className="hidden size-11 shrink-0 place-items-center rounded-full bg-gold-500 text-felt-950 transition-transform duration-200 motion-safe:group-hover:translate-x-1 sm:grid">
+            <span aria-hidden="true" className="hidden size-11 shrink-0 place-items-center rounded-full bg-gold-500 text-felt-950 transition-transform duration-200 motion-safe:group-hover:translate-x-1 md:grid">
                 <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
             </span>
         </span>
@@ -75,16 +83,18 @@ const questions = [
     { q: "Безплатно ли е?", a: "Да. Няма такси, абонамент или залози с истински пари." },
     { q: "За какво ми е профил?", a: "Профилът пази снимка, настройки, статистика и място в класирането. Без него играеш като гост." },
     { q: "Русенски или класически правила?", a: "Русенските са с кертик, капо 44 в Без коз и 400 за четири аса. Класическите са без тях. Бързата игра е по русенски.", link: { href: rulesPages.belote.path, text: "Виж правилата" } },
+    { q: "Какво е сантасе?", a: "Игра на 66 за двама с 24 карти: с обяви 20 и 40, затваряне и мач до 11. Играй срещу приятел или бот.", link: { href: rulesPages.santase.path, text: "Виж правилата" } },
     { q: "Какво става, ако връзката прекъсне?", a: "Приложението се свързва отново и те връща на мястото ти." }
 ];
 
 const primaryCta = "inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gold-500 px-5 font-bold text-felt-950 shadow-[0_8px_24px_#e5be7833] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:flex-none sm:px-7";
 const secondaryCta = "inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-gold-500/60 px-5 font-semibold text-gold-400 transition hover:border-gold-400 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:flex-none sm:px-7";
 
-/** The home page: a short hero, the two games, three benefits, how to start, a collapsed FAQ and the footer. */
-export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
+/** The home page: a short hero, the three games, three benefits, how to start, a collapsed FAQ and the footer. */
+export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseSantase }: {
     onChooseBelote: () => void;
     onChoosePoker: () => void;
+    onChooseSantase: () => void;
 }) {
     const account = useAccount();
     const accounts = account.status !== "off" && account.status !== "loading";
@@ -113,7 +123,7 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                 <section aria-labelledby="hero-title" className="pb-8 pt-8 text-center sm:pb-12 sm:pt-14">
                     <p className="text-xs font-medium text-gold-400 sm:text-sm">Без регистрация · Работи на телефон и компютър</p>
                     <h1 id="hero-title" className="mx-auto mt-3 max-w-2xl text-balance text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
-                        Играй Белот и Покер онлайн
+                        Играй Белот, Покер и Сантасе онлайн
                     </h1>
                     <p className="mx-auto mt-3 max-w-md text-pretty text-base leading-7 text-soft">
                         Създай маса, покани приятели или започни бърза игра с ботове.
@@ -127,9 +137,10 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker }: {
                     </div>
                 </section>
 
-                <section aria-label="Игри" className="grid gap-3 sm:grid-cols-2 sm:gap-5">
+                <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
                     <GameCard title="Белот" subtitle="Русенски или класически правила" art={beloteArt} tone="belote" onClick={onChooseBelote} />
                     <GameCard title="Покер" subtitle="Texas Hold’em с приятели" art={pokerArt} tone="poker" onClick={onChoosePoker} />
+                    <GameCard title="Сантасе" subtitle="66 за двама, с приятел или бот" art={santaseArt} tone="santase" onClick={onChooseSantase} />
                 </section>
 
                 <section aria-label="Защо тук" className="mt-10 sm:mt-14">

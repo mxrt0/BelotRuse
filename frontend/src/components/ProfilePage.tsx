@@ -10,7 +10,7 @@ import { defaultLook } from "../services/appearance";
 import { preparePhoto } from "../services/photo";
 import type { PreparedPhoto } from "../services/photo";
 import { useSettings } from "../services/settings";
-import { isWin, matchDetails, resultLabel, scoreLine, shortDate, winRate } from "../services/stats";
+import { gameLabels, isWin, matchDetails, resultLabel, scoreLine, shortDate, winRate } from "../services/stats";
 import type { MatchStats, PlayerStats } from "../services/stats";
 import AccountDialog from "./AccountDialog";
 import PlayerAvatar from "./PlayerAvatar";
@@ -150,20 +150,20 @@ function NameCard({ notify }: { notify: Notify }) {
 function Tile({ title, stats }: { title: string; stats: MatchStats }) {
     const rate = winRate(stats);
     return (
-        <div className="rounded-2xl border border-white/[0.06] bg-black/15 px-4 py-3.5">
+        <div className="min-w-0 rounded-2xl border border-white/[0.06] bg-black/15 px-3 py-3 sm:px-4 sm:py-3.5">
             <p className="text-xs font-medium text-[#a9b8af]">{title}</p>
-            <p className="mt-1 text-[28px] font-semibold leading-none tabular-nums text-[#f6f4eb]">
+            <p className="mt-1 text-2xl font-semibold leading-none tabular-nums text-[#f6f4eb] sm:text-[28px]">
                 {rate ?? "—"}{rate !== null && <span className="ml-0.5 text-base font-medium text-[#8fa197]">%</span>}
             </p>
-            <p className="mt-2 text-xs tabular-nums text-[#8fa197]">{stats.wins} победи от {stats.played} {stats.played === 1 ? "игра" : "игри"}</p>
+            <p className="mt-2 text-[11px] leading-4 tabular-nums text-[#8fa197] sm:text-xs">{stats.wins} от {stats.played} {stats.played === 1 ? "игра" : "игри"}</p>
         </div>
     );
 }
 
-function RatingPanel({ rating }: { rating: PlayerRating | null | undefined }) {
+function RatingPanel({ rating, title }: { rating: PlayerRating | null | undefined; title: string }) {
     if (!rating) {
         return <div className="mb-4 rounded-2xl border border-dashed border-white/10 px-4 py-4 text-center">
-            <p className="text-sm font-medium text-[#f6f4eb]">Рейтинг на белот</p>
+            <p className="text-sm font-medium text-[#f6f4eb]">{title}</p>
             <p className="mt-1 text-xs leading-5 text-[#8fa197]">Изиграйте мач без ботове, докато сте влезли, и ще получите рейтинг и ранг.</p>
         </div>;
     }
@@ -171,7 +171,7 @@ function RatingPanel({ rating }: { rating: PlayerRating | null | undefined }) {
     return <div className="mb-4 rounded-2xl bg-gradient-to-br from-[#e5be78]/[0.12] to-transparent p-4 ring-1 ring-[#e5be78]/20">
         <div className="flex items-center justify-between gap-3">
             <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-[#a9b8af]">Рейтинг на белот</p>
+                <p className="text-xs font-medium uppercase tracking-wider text-[#a9b8af]">{title}</p>
                 <p className="mt-1 text-3xl font-bold tabular-nums leading-none text-[#f6f4eb]">{rating.rating}</p>
             </div>
             <div className="text-right">
@@ -199,10 +199,12 @@ function StatsCard() {
             {stats === undefined && <LoadingBlock className="py-6" />}
             {stats === null && <p className="py-6 text-center text-sm text-[#8fa197]">Статистиката не можа да се зареди.</p>}
             {stats && <>
-                <RatingPanel rating={stats.beloteRating} />
-                <div className="grid grid-cols-2 gap-2.5">
+                <RatingPanel rating={stats.beloteRating} title="Рейтинг на белот" />
+                {stats.santaseRating && <RatingPanel rating={stats.santaseRating} title="Рейтинг на сантасе" />}
+                <div className="grid grid-cols-3 gap-2">
                     <Tile title="Белот" stats={stats.belote} />
                     <Tile title="Покер" stats={stats.poker} />
+                    <Tile title="Сантасе" stats={stats.santase ?? { played: 0, wins: 0 }} />
                 </div>
                 <h3 className="mb-1 mt-6 text-xs font-medium uppercase tracking-wider text-[#6f8178]">Последни игри</h3>
                 {stats.recent.length === 0
@@ -216,7 +218,7 @@ function StatsCard() {
                                         ? "bg-emerald-400/10 text-emerald-300" : "bg-white/[0.05] text-[#a9b8af]"}`}>{resultLabel(match)}</span>
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm text-[#f6f4eb]">
-                                            {match.game === "belote" ? "Белот" : "Покер"}
+                                            {gameLabels[match.game]}
                                             {score && <span className="ml-2 tabular-nums text-[#a9b8af]">{score}</span>}
                                         </p>
                                         <p className="truncate text-xs text-[#8fa197]">{matchDetails(match)}</p>

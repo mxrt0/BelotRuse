@@ -4,6 +4,7 @@ import { rulesPages } from "../../services/rulesPages";
 const links = [
     { href: rulesPages.belote.path, title: "Правила на белота" },
     { href: rulesPages.poker.path, title: "Правила на покера" },
+    { href: rulesPages.santase.path, title: "Правила на сантасето" },
     { href: "#/leaderboard", title: "Класиране" },
     ...legalPages
 ];

@@ -207,7 +207,9 @@ function PresenceRing({ presence, size = "size-[60px]", children }: { presence: 
             {playing && <span aria-hidden="true" className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full border-2 border-[#0f1b16] bg-[#f7f1e1] text-[#17362a]">
                 {presence?.game === "poker"
                     ? <span className="size-3 rounded-full border-[2.5px] border-dashed border-[#b3261e]" />
-                    : <SuitIcon suit="Spades" className="size-3" />}
+                    : presence?.game === "santase"
+                        ? <span className="text-[9px] font-black leading-none">66</span>
+                        : <SuitIcon suit="Spades" className="size-3" />}
             </span>}
         </span>
     );

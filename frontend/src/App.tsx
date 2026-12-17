@@ -5,6 +5,7 @@ import PokerApp from "./PokerApp";
 import SantaseApp from "./SantaseApp";
 import BeloteRules from "./components/rules/BeloteRules";
 import PokerRules from "./components/rules/PokerRules";
+import SantaseRules from "./components/rules/SantaseRules";
 import ProfilePage from "./components/ProfilePage";
 import LeaderboardPage from "./components/LeaderboardPage";
 import FriendsPage from "./components/FriendsPage";
@@ -73,6 +74,7 @@ export default function App() {
         if (route === "santase") return <ServerWakeup><SantaseApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
         if (route === "belote/rules") return <BeloteRules onBack={() => navigate("belote")} />;
         if (route === "poker/rules") return <PokerRules onBack={() => navigate("poker")} />;
+        if (route === "santase/rules") return <SantaseRules onBack={() => navigate("santase")} />;
         if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;
         const back = () => window.history.length > 1 ? window.history.back() : navigate("dashboard");
         if (route === "leaderboard") return <LeaderboardPage onBack={back} />;
@@ -80,6 +82,6 @@ export default function App() {
         if (route === "privacy") return <PrivacyPolicy onBack={back} />;
         if (route === "terms") return <TermsOfUse onBack={back} />;
         if (route === "cookies") return <CookiePolicy onBack={back} />;
-        return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} />;
+        return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} onChooseSantase={() => navigate("santase")} />;
     }
 }

@@ -1,6 +1,6 @@
 import { hashRoute } from "./invite.ts";
 
-export type Route = "dashboard" | "belote" | "poker" | "santase" | "belote/rules" | "poker/rules" | "profile" | "leaderboard"
+export type Route = "dashboard" | "belote" | "poker" | "santase" | "belote/rules" | "poker/rules" | "santase/rules" | "profile" | "leaderboard"
     | "friends" | "privacy" | "terms" | "cookies";
 
 const routes: Record<string, Route> = {
@@ -11,6 +11,7 @@ const routes: Record<string, Route> = {
     // Each game keeps its own rules; the old shared link opens the Belote rules.
     "#/rules": "belote/rules",
     "#/poker/rules": "poker/rules",
+    "#/santase/rules": "santase/rules",
     "#/profile": "profile",
     "#/leaderboard": "leaderboard",
     "#/friends": "friends",
