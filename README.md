@@ -1,27 +1,40 @@
 # BelotRuse
 
-Private, four-player multiplayer Belot with Ruse scoring rules.
+A multiplayer card-game site in Bulgarian. Play with friends, strangers or bots, in the browser, on a phone or a computer, with no sign-up needed.
 
-## Repository
+- **Belot**: four players in two teams, with Ruse or classic scoring and optional house rules. Bots come in three levels (easy, normal and hard) and can fill any empty seat.
+- **Santase (66)**: two players, against a friend or a bot.
+- **Texas Hold'em**: a poker tournament with rising blinds, or an ante variant.
 
-- `frontend/`: React, TypeScript, Vite, and Tailwind interface.
-- `backend/BelotRuse.Api/`: ASP.NET Core API and SignalR hub at `/hubs/belot`.
-- `backend/BelotRuse.Game/`: game engine, legal moves, announcements, and scoring.
-- `backend/BelotRuse.Tests/`: NUnit engine and room tests.
+Other features:
+- **Tables:** rooms are private by default; the host can list one publicly. Quick match ("Бърза игра") seats you with others, or with bots if nobody turns up. Spectators can watch any table.
+- **Reconnecting:** if your connection drops, you get your seat back with the same hand and deadline.
+- **Accounts (optional):** a profile and photo, game history and stats, ratings and ranks, a leaderboard, friends with online status and table invites, and muting and blocking.
+- **Personal settings:** table themes, sounds and spoken bids.
 
-The server owns game state and supplies private, versioned snapshots with each
-player's legal actions. Rooms and matches are held in memory; restarting the
-backend clears them. Browser session storage holds the token for reconnection.
-The client retries startup and dropped connections automatically. Rejoining
-restores the seat, private hand, bids, trick, and original action deadline.
-Fully disconnected rooms expire after 30 minutes. Returning or joining a lobby
-cancels that expiry. Configure it with `RoomLifecycle:AbandonedMinutes`.
+## How it's built
+
+| Folder | What's in it |
+| --- | --- |
+| `frontend/` | React 19, TypeScript, Vite 8 and Tailwind 4. One app, routed by URL hash (`#/belote`, `#/santase`, `#/poker`, …), with each page loaded on demand. |
+| `backend/BelotRuse.Api/` | ASP.NET Core (.NET 10): the SignalR hubs (`/hubs/belot`, `/hubs/santase`, `/hubs/poker`, `/hubs/social`), the account API and the built frontend. |
+| `backend/BelotRuse.Game/` | The game engines, with no web code: Belot dealing, bidding, tricks, declarations and scoring; Santase; poker; and the bots. |
+| `backend/BelotRuse.Tests/` | NUnit tests for the engines, rooms, bots and accounts. |
+| `docs/` | Deployment and monitoring setup, and the signed-off rules for classic Belot and Santase. |
+
+**The server holds all game state.** Each player gets their own snapshot: their own cards, the public table, and the moves they're allowed to make. Bots decide from the same view a player would have, so they never see hidden cards.
+
+**Rooms live in memory.** Restarting the server ends every game in progress, so run one instance and deploy between games. A room whose players have all left expires after 30 minutes.
+
+**Accounts are optional.** Sign-in uses Supabase Auth, and profiles, matches, ratings, friends and blocks are stored in Supabase Postgres. Without that configuration the site runs guest-only, which is how CI and local development run by default. Setup is in [docs/deployment.md](docs/deployment.md).
+
+[CLAUDE.md](CLAUDE.md) has a fuller architecture tour for contributors.
 
 ## Run locally
 
-Requires the .NET 10 SDK and Node.js compatible with Vite 8.
+You need the .NET 10 SDK and Node.js 22.17+ or 24.
 
-Start the backend from the repository root:
+Start the API from the repository root. It runs on `http://localhost:5081`:
 
 ```sh
 dotnet run --project backend/BelotRuse.Api --launch-profile http
@@ -35,113 +48,78 @@ npm ci
 npm run dev
 ```
 
-Vite proxies `/hubs` to `http://localhost:5081` by default.
-An optional `VITE_API_URL` overrides the backend URL at frontend build time.
-For a separate frontend origin, configure the API's `Cors:AllowedOrigins` list.
-Open that address in four separate tabs, create a room, and join with its code.
-Each tab keeps its own player session. The host starts the match once all four
-players are connected.
+Open the address Vite prints. It forwards `/hubs` and `/api` to the API.
+- **Belot:** create a room and add bots, or open more tabs and join with the room code. Each tab is its own player.
+- **Santase:** works the same way, with two seats.
+- **Poker:** needs at least two players.
 
-## Cutting and turn timers
+To point the frontend at a different API, set `VITE_API_URL` when building, and add the frontend's origin to the API's `Cors:AllowedOrigins`.
 
-Every deal starts with a face-down deck. The player immediately before the
-dealer in turn order clicks a card to cut it; no hands are revealed until the
-cut is accepted. An all-pass redeal also starts with a fresh cut.
+## Tests
 
-The server allows 15 seconds for a cut and 30 seconds for each bidding or playing
-turn. The clock starts after a three-second pause following a cut or accepted
-contract, and a four-second pause following four passes. On timeout it cuts at
-a random valid position, passes, or plays the first
-legal card without claiming optional announcements. Declaring a combination does
-not extend the turn. The clock continues through disconnection and resumes from
-the same deadline after reconnection. Deal results wait for the host as before.
+```sh
+dotnet test BelotRuse.slnx          # backend, from the repository root
+```
 
-Durations can be configured with `ActionTiming:CutSeconds` and
-`ActionTiming:TurnSeconds` in the backend configuration.
+```sh
+cd frontend
+npm run lint
+npm test                            # node --test over tests/*.test.mjs
+npm run build                       # type-check and production build
+```
 
-## Automatic finish
+If the API is already running, `dotnet test` can't rebuild its locked DLLs. Stop the API first.
 
-The drop-cards action is available at the start of a trick after the first trick
-has finished, with all four players connected. It requires proof that the current
-player wins every remaining trick regardless of legal play order. This supports
-suit contracts, No Trump, and All Trump, including mixed-suit hands.
+The smoke scripts play real games against a running server:
+- `smoke.mjs`: a four-player Belot deal with a reconnect;
+- `belote-bots-smoke.mjs`: a Belot game with bots;
+- `santase-smoke.mjs`: a Santase deal;
+- `poker-smoke.mjs`: poker hands.
 
-Dropping is blocked while an undeclared belote pair remains in a player's hand.
-Automatic completion uses the normal card-play and scoring rules. The proof
-search is bounded; if it cannot establish a guarantee within its limit, play
-continues normally.
+```sh
+cd frontend
+node scripts/smoke.mjs              # also belote-bots-smoke.mjs, santase-smoke.mjs, poker-smoke.mjs
+```
 
-An accepted drop reveals all remaining hands for four seconds before the result.
-The next deal cannot skip this reveal.
+The scripts target `http://127.0.0.1:8080` by default; set `SMOKE_BASE_URL` to test another server.
 
-## Production package
+On every push and pull request, GitHub Actions runs lint, the frontend tests, the build, the backend tests, a Docker build, and all four smoke scripts against the image.
 
-The first free-hosting target is described in
-[the Render deployment guide](docs/deployment.md). The root Blueprint provides
-a single Free service with manual deployments and a free HTTPS address.
+## Game details
 
-The Dockerfile builds the frontend and API into one image. The API serves the
-frontend and SignalR from the same origin, so a production API URL or CORS
-exception is unnecessary for this setup.
+**Cutting and timers (Belot).**
+- Each deal starts with a face-down deck. The player before the dealer clicks a card to cut, and no hands are shown until the cut is made.
+- Players get 15 seconds to cut and 30 seconds per bid or card.
+- When time runs out, the server cuts at random, passes, or plays the first legal card.
+- A player who drops keeps their clock running, and gets the same deadline back after reconnecting.
+- The timings are set with `ActionTiming:CutSeconds` and `ActionTiming:TurnSeconds`.
+
+**Dropping the cards.** From the second trick on, a player can lay down the rest of their hand when the server can prove they win every remaining trick, however the others play. This works in suit contracts, No Trump and All Trumps. It's blocked while an undeclared belote is still in someone's hand. The remaining hands are shown for four seconds before the result.
+
+**Leaving.**
+- Leaving a game in progress hands your seat to a bot, so the others can finish.
+- Quick-match tables seat everyone at once, start straight away, and fill with bots after 20 seconds (`ActionTiming:QuickMatchSeconds`).
+
+**Rules pages.** Each game has a rules page in the app, pre-rendered as plain HTML at `/pravila/belot/`, `/pravila/santase/` and `/pravila/poker/` so search engines can index them.
+
+## Deployment
+
+Production runs on Render's free plan, as described in [docs/deployment.md](docs/deployment.md), with manual deploys. The [`render.yaml`](render.yaml) Blueprint defines two services:
+- `belotruse`: the API in Docker;
+- `belotruse-web`: an optional static site for the frontend.
+
+The Dockerfile builds the frontend and API into one image, which serves the site and SignalR from the same origin:
 
 ```sh
 docker build -t belotruse .
-docker run --rm -p 127.0.0.1:8080:8080 belotruse
+docker run --rm -p 127.0.0.1:8080:8080 belotruse     # then open http://localhost:8080
 ```
 
-Open `http://localhost:8080` for a local package check. `GET /health` reports
-process readiness. The image runs as the .NET image's unprivileged app user.
-In production, place this HTTP port behind an HTTPS ingress with WebSocket
-support, retain the host's origin, and allow long-lived SignalR connections.
-Keep the application port private. Configure allowed hosts for the chosen
-domain with `AllowedHosts`, and use `Cors__AllowedOrigins__0` only if hosting
-the frontend on a separate origin.
-Set `ReverseProxy__KnownProxies__0` to the ingress proxy's IP when it is not
-loopback, so forwarded HTTPS and client IP headers are accepted only from that
-proxy. The ingress must set `X-Forwarded-Proto` and forward WebSocket upgrades.
-Hosts that enforce HTTPS at their edge can explicitly set
-`Hosting__HttpsRedirect=false`. Keep the internal application port private.
+- **Health and user:** `GET /health` reports readiness. The image runs as the .NET image's unprivileged user.
+- **Behind a proxy:** put the app behind an HTTPS proxy that forwards WebSocket upgrades and `X-Forwarded-Proto`, and keep the app's own port private.
+  - If the proxy isn't on loopback, set `ReverseProxy__KnownProxies__0` to its IP, so forwarded headers are trusted only from it.
+  - Set `AllowedHosts` to your domain.
+  - Hosts that already enforce HTTPS can set `Hosting__HttpsRedirect=false`.
+- **Optional services:** error reports (Sentry) and cookieless analytics (Umami) are off unless configured; see [docs/monitoring-setup.md](docs/monitoring-setup.md).
 
-Use one application instance. Room state is in memory, so deployments, crashes,
-or restarts end active matches. Multiple replicas require shared room state and
-SignalR scale-out, which are outside this release. Plan deployments between
-matches. Reconnection covers network interruptions while the process survives.
-Browser tabs retain separate sessions. Closing a tab removes its session token.
-If browser storage is blocked, credentials remain available for reconnection
-within the current page, but a reload cannot restore that session.
-Explicitly leaving an active game closes the room for all four players.
-
-To check a running package from the frontend directory:
-
-```sh
-npm ci
-node scripts/smoke.mjs
-```
-
-The smoke script defaults to `http://127.0.0.1:8080`. Set `SMOKE_BASE_URL` to
-test another staging address. It creates a disposable four-player room, restores
-a seat using its token, checks private hands and bid history, completes a deal,
-starts the next deal, and leaves the room.
-
-GitHub Actions runs frontend reconnection tests, lint, compilation, all solution tests, a container
-build, and the live smoke script on pushes and pull requests.
-
-## Verify
-
-From the repository root:
-
-```sh
-dotnet test BelotRuse.slnx
-```
-
-From `frontend/`:
-
-```sh
-npm run build
-npm run lint
-npm test
-```
-
-The frontend tests run on Node.js 22.17+ or 24 and cover session storage, credential
-rejection, and reconnect backoff. The live smoke script covers the published
-four-player game flow.
+Run a single instance: room state isn't shared, so a second replica or a redeploy ends active games.
