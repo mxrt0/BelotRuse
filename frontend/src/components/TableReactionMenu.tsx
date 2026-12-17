@@ -9,10 +9,11 @@ const menus = [
     { id: "chat", label: "Бързи реплики" }
 ] as const;
 
-export default function TableReactionMenu({ disabled, cutting, choosingBid, clearingDropButton, onSend }: {
+export default function TableReactionMenu({ disabled, cutting, promptOpen, clearingDropButton, onSend }: {
     disabled: boolean;
     cutting: boolean;
-    choosingBid: boolean;
+    /** A prompt the player must answer (a declaration) is open: fold the panel away so it can't cover it. The buttons stay. */
+    promptOpen: boolean;
     clearingDropButton: boolean;
     onSend: (reaction: TableReaction) => Promise<void>;
 }) {
@@ -23,6 +24,12 @@ export default function TableReactionMenu({ disabled, cutting, choosingBid, clea
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const visible = open !== null && !disabled;
+    const [hadPrompt, setHadPrompt] = useState(promptOpen);
+    if (promptOpen !== hadPrompt) {
+        setHadPrompt(promptOpen);
+        if (promptOpen) setOpen(null);
+    }
+
     const panelOffset = cutting ? "bottom-[81px]" : clearingDropButton ? "bottom-[230px]" : "bottom-[176px]";
 
     useEffect(() => {
@@ -62,7 +69,7 @@ export default function TableReactionMenu({ disabled, cutting, choosingBid, clea
     }
 
     return (
-        <div ref={root} className={`pointer-events-none absolute inset-x-2 bottom-2 z-40 sm:right-auto sm:bottom-4 sm:left-4 ${choosingBid ? "max-sm:hidden" : ""}`}>
+        <div ref={root} className={`pointer-events-none absolute inset-x-2 bottom-2 z-40 sm:right-auto sm:bottom-4 sm:left-4`}>
             <div className="flex gap-1">
                 {menus.map(menu => (
                     <button key={menu.id} type="button" aria-label={menu.label} aria-expanded={visible && open === menu.id}

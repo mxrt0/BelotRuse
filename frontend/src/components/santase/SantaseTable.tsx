@@ -149,7 +149,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                 </div>
             </div>
 
-            <TableReactionMenu disabled={disabled || state.isSpectator || state.phase === "Lobby"} cutting={false} choosingBid={false}
+            <TableReactionMenu disabled={disabled || state.isSpectator || state.phase === "Lobby"} cutting={false} promptOpen={false}
                 clearingDropButton={false} onSend={onReaction} />
         </section>
     </>;
