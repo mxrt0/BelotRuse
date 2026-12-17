@@ -1,22 +1,10 @@
-import { useEffect, useState } from "react";
-import BeloteApp from "./BeloteApp";
+import { Suspense, useEffect, useState } from "react";
 import GameDashboard from "./components/GameDashboard";
-import PokerApp from "./PokerApp";
-import SantaseApp from "./SantaseApp";
-import BeloteRules from "./components/rules/BeloteRules";
-import PokerRules from "./components/rules/PokerRules";
-import SantaseRules from "./components/rules/SantaseRules";
-import ProfilePage from "./components/ProfilePage";
-import LeaderboardPage from "./components/LeaderboardPage";
-import FriendsPage from "./components/FriendsPage";
 import SocialLayer from "./components/SocialLayer";
 import AuthPrompt from "./components/AuthPrompt";
 import { loadSession } from "./services/session";
 import { loadPokerSession } from "./services/pokerSession";
 import { loadSantaseSession } from "./services/santaseSession";
-import PrivacyPolicy from "./components/legal/PrivacyPolicy";
-import TermsOfUse from "./components/legal/TermsOfUse";
-import CookiePolicy from "./components/legal/CookiePolicy";
 import { routeFor } from "./services/routes";
 import type { Route } from "./services/routes";
 import { useSettings } from "./services/settings";
@@ -24,6 +12,23 @@ import { applyTheme } from "./services/theme";
 import { track, trackPage } from "./services/monitoring";
 import ServerWakeup from "./components/ui/ServerWakeup";
 import { wakeServer } from "./services/wakeup";
+import { lazyPage } from "./services/lazyPage";
+import { LoadingBlock } from "./components/ui/Loading";
+
+// Every page but the home page is its own chunk, so the first load carries only what it shows.
+const BeloteApp = lazyPage(() => import("./BeloteApp"));
+const PokerApp = lazyPage(() => import("./PokerApp"));
+const SantaseApp = lazyPage(() => import("./SantaseApp"));
+const BeloteRules = lazyPage(() => import("./components/rules/BeloteRules"));
+const PokerRules = lazyPage(() => import("./components/rules/PokerRules"));
+const SantaseRules = lazyPage(() => import("./components/rules/SantaseRules"));
+const ProfilePage = lazyPage(() => import("./components/ProfilePage"));
+const LeaderboardPage = lazyPage(() => import("./components/LeaderboardPage"));
+const FriendsPage = lazyPage(() => import("./components/FriendsPage"));
+const PrivacyPolicy = lazyPage(() => import("./components/legal/PrivacyPolicy"));
+const TermsOfUse = lazyPage(() => import("./components/legal/TermsOfUse"));
+const CookiePolicy = lazyPage(() => import("./components/legal/CookiePolicy"));
+const games = { belote: BeloteApp, poker: PokerApp, santase: SantaseApp };
 
 const currentRoute = () => routeFor(window.location.hash);
 
@@ -57,6 +62,18 @@ export default function App() {
     // Start waking the free-tier API while the player reads the home page.
     useEffect(() => { void wakeServer(); }, []);
 
+    // Once the home page is idle, fetch the game chunks so choosing a game opens at once.
+    useEffect(() => {
+        if (route !== "dashboard") return;
+        const preload = () => Object.values(games).forEach(game => game.preload());
+        if ("requestIdleCallback" in window) {
+            const id = window.requestIdleCallback(preload, { timeout: 4000 });
+            return () => window.cancelIdleCallback(id);
+        }
+        const id = setTimeout(preload, 2000);
+        return () => clearTimeout(id);
+    }, [route]);
+
     useEffect(() => {
         trackPage();
         if (route === "belote" || route === "poker" || route === "santase") track("game_opened", { game: route });
@@ -66,7 +83,10 @@ export default function App() {
         window.location.hash = destination === "dashboard" ? "/" : `/${destination}`;
     }
 
-    return <>{page()}<SocialLayer /><AuthPrompt /></>;
+    return <>
+        <Suspense fallback={<div className="min-h-dvh"><LoadingBlock className="py-24" /></div>}>{page()}</Suspense>
+        <SocialLayer /><AuthPrompt />
+    </>;
 
     function page() {
         if (route === "belote") return <ServerWakeup><BeloteApp onHome={() => navigate("dashboard")} /></ServerWakeup>;
@@ -82,6 +102,7 @@ export default function App() {
         if (route === "privacy") return <PrivacyPolicy onBack={back} />;
         if (route === "terms") return <TermsOfUse onBack={back} />;
         if (route === "cookies") return <CookiePolicy onBack={back} />;
-        return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} onChooseSantase={() => navigate("santase")} />;
+        return <GameDashboard onChooseBelote={() => navigate("belote")} onChoosePoker={() => navigate("poker")} onChooseSantase={() => navigate("santase")}
+            onPrepare={game => games[game].preload()} />;
     }
 }

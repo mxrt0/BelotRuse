@@ -43,19 +43,20 @@ const santaseArt = <div className="relative h-[84px] w-[124px] transition-transf
     <span className="absolute -bottom-1 left-0 grid size-11 place-items-center rounded-full border-2 border-[#f7e9d0] bg-[#2f5d86] text-base font-black text-[#f7e9d0] shadow-lg sm:size-12">66</span>
 </div>;
 
-function GameCard({ title, subtitle, art, tone, onClick }: {
+function GameCard({ title, subtitle, art, tone, onClick, onPrepare }: {
     title: string;
     subtitle: string;
     art: ReactNode;
     tone: "belote" | "poker" | "santase";
     onClick: () => void;
+    onPrepare?: () => void;
 }) {
     const colors = {
         belote: "border-[#6d8c72] bg-[#174733] hover:bg-[#1b5039] [--glow:#41835b55]",
         poker: "border-[#956473] bg-[#39232c] hover:bg-[#42282f] [--glow:#ad657c55]",
         santase: "border-[#5f7f9c] bg-[#1c3346] hover:bg-[#213b51] [--glow:#4f86b455]"
     }[tone];
-    return <button type="button" onClick={onClick} aria-label={`${title}. ${subtitle}`}
+    return <button type="button" onClick={onClick} onPointerDown={onPrepare} onFocus={onPrepare} aria-label={`${title}. ${subtitle}`}
         className={`group relative flex min-h-36 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left shadow-xl transition-colors duration-200 hover:border-gold-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 md:min-h-72 md:flex-col md:items-stretch md:rounded-3xl md:p-6 ${colors}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_30%,var(--glow),transparent_70%)]" />
         <span aria-hidden="true" className="relative order-last flex shrink-0 justify-center md:order-none md:flex-1 md:items-center">{art}</span>
@@ -91,10 +92,12 @@ const primaryCta = "inline-flex min-h-12 flex-1 items-center justify-center gap-
 const secondaryCta = "inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-gold-500/60 px-5 font-semibold text-gold-400 transition hover:border-gold-400 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:flex-none sm:px-7";
 
 /** The home page: a short hero, the three games, three benefits, how to start, a collapsed FAQ and the footer. */
-export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseSantase }: {
+export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseSantase, onPrepare }: {
     onChooseBelote: () => void;
     onChoosePoker: () => void;
     onChooseSantase: () => void;
+    /** Starts loading a game before the tap finishes. */
+    onPrepare?: (game: "belote" | "poker" | "santase") => void;
 }) {
     const account = useAccount();
     const accounts = account.status !== "off" && account.status !== "loading";
@@ -138,9 +141,9 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseS
                 </section>
 
                 <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
-                    <GameCard title="Белот" subtitle="Русенски или класически правила" art={beloteArt} tone="belote" onClick={onChooseBelote} />
-                    <GameCard title="Покер" subtitle="Texas Hold’em с приятели" art={pokerArt} tone="poker" onClick={onChoosePoker} />
-                    <GameCard title="Сантасе" subtitle="66 за двама, с приятел или бот" art={santaseArt} tone="santase" onClick={onChooseSantase} />
+                    <GameCard title="Белот" subtitle="Русенски или класически правила" art={beloteArt} tone="belote" onClick={onChooseBelote} onPrepare={() => onPrepare?.("belote")} />
+                    <GameCard title="Покер" subtitle="Texas Hold’em с приятели" art={pokerArt} tone="poker" onClick={onChoosePoker} onPrepare={() => onPrepare?.("poker")} />
+                    <GameCard title="Сантасе" subtitle="66 за двама, с приятел или бот" art={santaseArt} tone="santase" onClick={onChooseSantase} onPrepare={() => onPrepare?.("santase")} />
                 </section>
 
                 <section aria-label="Защо тук" className="mt-10 sm:mt-14">
