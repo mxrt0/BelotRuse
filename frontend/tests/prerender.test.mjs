@@ -35,3 +35,10 @@ test("the poker page links to the poker table", () => {
     assert.match(html, /Texas Hold’em/);
     assert.match(html, /href="\/#\/poker"/);
 });
+
+test("the Santase page has the 66 table and links to the Santase table", () => {
+    const html = renderRules("santase");
+    assert.match(html, /Сантасе \(66\)/);
+    for (const text of ["Шейсет и шест", "Затваряне", "11 точки", "+10"]) assert.ok(html.includes(text), `missing ${text}`);
+    assert.match(html, /href="\/#\/santase"/);
+});

@@ -132,7 +132,7 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
                 <ConnectionNotice connected={connected} className="mt-3" />
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p>
                     : queue ? <QuickMatchSearch queue={queue} busy={busy} seats={2} onCancel={() => void santase.cancelMatch()} />
-                        : <GameEntry title="Сантасе" name={name} onName={setName} invitedCode={invitedCode}
+                        : <GameEntry title="Сантасе" rulesHref="#/santase/rules" name={name} onName={setName} invitedCode={invitedCode}
                             publicRooms={publicRooms} disabled={disabled} busy={busy}
                             onQuickMatch={() => void findMatch(name.trim())}
                             onCreate={listing => void enter("CreateRoom", name.trim(), "", listing)}

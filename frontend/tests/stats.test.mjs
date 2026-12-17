@@ -38,3 +38,15 @@ test("dates are short and gain the year only when it differs", () => {
     assert.equal(shortDate(new Date(2026, 11, 3, 12).toISOString(), now), "3 дек");
     assert.equal(shortDate(new Date(2025, 0, 9, 12).toISOString(), now), "9 яну 2025");
 });
+
+test("Santase rows name the opponent and put the player's score first", () => {
+    const santase = { game: "santase", finishedAt: "2026-12-13T18:00:00Z", hasBots: false, place: 1, scores: [7, 11],
+        players: [
+            { name: "Аз", team: null, place: 1, isBot: false, isYou: true },
+            { name: "Иван", team: null, place: 2, isBot: false, isYou: false }
+        ] };
+    assert.equal(resultLabel(santase), "Победа");
+    assert.equal(matchDetails(santase), "срещу Иван");
+    assert.equal(scoreLine(santase), "11 : 7");
+    assert.equal(scoreLine({ ...santase, place: 2 }), "7 : 11");
+});

@@ -3,6 +3,7 @@ import LegalLayout, { Clause } from "./LegalLayout";
 const stored = [
     { name: "belotruse_session", where: "sessionStorage", why: "Връща ви на мястото на масата за белот, ако връзката прекъсне. Изтрива се със затваряне на раздела." },
     { name: "belotruse_poker_session", where: "sessionStorage", why: "Същото за покер масата." },
+    { name: "belotruse_santase_session", where: "sessionStorage", why: "Същото за масата за сантасе." },
     { name: "belotruse.settings", where: "localStorage", why: "Вашите настройки: звук, вибрация, подредба на картите, аватар, цвят и тема." },
     { name: "belotruse.auth", where: "localStorage", why: "Държи ви влезли в профила. Има го само ако сте влезли." },
     { name: "belotruse.auth-code-verifier", where: "localStorage", why: "Еднократен ключ, който пази входа с Google и линка за нова парола. Изтрива се, щом се върнете на сайта." }

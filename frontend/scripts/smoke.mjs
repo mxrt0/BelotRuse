@@ -33,6 +33,7 @@ try {
     assert.match(rulesHtml, /<title>Правила на белот/);
     assert.doesNotMatch(rulesHtml, /<script/);
     assert.equal((await fetch(`${base}/pravila/poker/`, { signal: AbortSignal.timeout(10000) })).status, 200);
+    assert.equal((await fetch(`${base}/pravila/santase/`, { signal: AbortSignal.timeout(10000) })).status, 200);
 
     const players = new Map();
     const tokens = new Map();

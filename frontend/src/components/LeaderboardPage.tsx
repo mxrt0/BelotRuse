@@ -8,7 +8,7 @@ import RankBadge from "./ui/RankBadge";
 import { track } from "../services/monitoring";
 import { LoadingBlock } from "./ui/Loading";
 
-const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }];
+const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }, { id: "santase", label: "Сантасе" }];
 const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
 
 function Row({ entry }: { entry: LeaderboardEntry }) {
@@ -72,9 +72,10 @@ export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
                 <p className="mt-1.5 text-center text-xs text-[#8fa197]">
                     Влизат играчи с профил и поне {leaderboardMinimumGames} игри без ботове.
                     {game === "belote" && " Белотът се подрежда по рейтинг."}
+                    {game === "santase" && " Сантасето се подрежда по рейтинг."}
                 </p>
 
-                <div role="tablist" aria-label="Игра" className="mx-auto mt-6 grid max-w-64 grid-cols-2 rounded-xl bg-black/25 p-1">
+                <div role="tablist" aria-label="Игра" className="mx-auto mt-6 grid max-w-80 grid-cols-3 rounded-xl bg-black/25 p-1">
                     {games.map(item => (
                         <button key={item.id} type="button" role="tab" aria-selected={game === item.id} onClick={() => setGame(item.id)}
                             className={`min-h-9 cursor-pointer rounded-lg text-sm font-medium transition ${game === item.id
