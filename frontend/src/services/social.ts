@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
+// SignalR is loaded only once a signed-in player starts the social connection, so guests never download it here.
+import type { HubConnection } from "@microsoft/signalr";
 import { apiBase } from "./apiBase.ts";
 import { getAccessToken } from "./account.ts";
 import { playTurnChime, vibrate } from "./sound.ts";
@@ -21,6 +22,11 @@ const empty: SocialState = { ready: false, data: null, loaded: false, presence: 
 let state: SocialState = empty;
 const listeners = new Set<() => void>();
 let connection: HubConnection | null = null;
+// Bumped by stopSocial, so a SignalR load that finishes after sign-out opens nothing.
+let generation = 0;
+let starting = false;
+// The SignalR enum value for a live connection, compared as a string so the library stays out of this chunk.
+const connected = (hub: HubConnection | null): hub is HubConnection => hub?.state === ("Connected" as HubConnection["state"]);
 let pollTimer: number | undefined;
 
 function setState(change: Partial<SocialState>) {
@@ -55,9 +61,10 @@ export async function refreshFriends(): Promise<void> {
 }
 
 async function refreshPresence(): Promise<void> {
-    if (connection?.state !== HubConnectionState.Connected) return;
+    const hub = connection;
+    if (!connected(hub)) return;
     try {
-        const statuses = await connection.invoke<FriendPresence[]>("Statuses");
+        const statuses = await hub.invoke<FriendPresence[]>("Statuses");
         setState({ presence: Object.fromEntries(statuses.map(status => [status.id, status])) });
     } catch { /* The next poll tries again. */ }
 }
@@ -96,8 +103,9 @@ export async function removeFriend(id: string): Promise<boolean> {
 }
 
 export async function inviteFriend(id: string): Promise<InviteResult | null> {
-    if (connection?.state !== HubConnectionState.Connected) return null;
-    try { return await connection.invoke<InviteResult>("Invite", id); }
+    const hub = connection;
+    if (!connected(hub)) return null;
+    try { return await hub.invoke<InviteResult>("Invite", id); }
     catch { return null; }
 }
 
@@ -107,7 +115,21 @@ export function dismissInvite(invite: TableInvite) {
 
 /** Connects once a player is signed in. Safe to call repeatedly. */
 export function startSocial() {
-    if (connection) return;
+    if (connection || starting) return;
+    starting = true;
+    const mine = ++generation;
+    void import("@microsoft/signalr").then(signalr => {
+        starting = false;
+        if (mine === generation) open(signalr);
+    }).catch(() => { starting = false; });
+    void refreshFriends();
+    // Seats change without the social hub hearing about it, so statuses are refreshed while the tab is open.
+    pollTimer = window.setInterval(() => { if (document.visibilityState === "visible") void refreshPresence(); }, 20_000);
+    // A tab coming back into view refreshes at once instead of showing statuses up to a poll old.
+    document.addEventListener("visibilitychange", onVisible);
+}
+
+function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/signalr")) {
     const hub = new HubConnectionBuilder()
         .withUrl(`${apiBase}/hubs/social`)
         .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
@@ -133,11 +155,6 @@ export function startSocial() {
     void hub.start().then(hello).catch(() => {
         if (connection === hub) setState({ ready: false });
     });
-    void refreshFriends();
-    // Seats change without the social hub hearing about it, so statuses are refreshed while the tab is open.
-    pollTimer = window.setInterval(() => { if (document.visibilityState === "visible") void refreshPresence(); }, 20_000);
-    // A tab coming back into view refreshes at once instead of showing statuses up to a poll old.
-    document.addEventListener("visibilitychange", onVisible);
 }
 
 function onVisible() {
@@ -145,6 +162,8 @@ function onVisible() {
 }
 
 export function stopSocial() {
+    generation++;
+    starting = false;
     window.clearInterval(pollTimer);
     document.removeEventListener("visibilitychange", onVisible);
     const hub = connection;
