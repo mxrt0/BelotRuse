@@ -9,6 +9,35 @@ public sealed class RuseScoringRulesTests
 {
     private readonly RuseScoringRules _rules = new();
 
+    // Suit contracts: when both totals end in 5 or more, only the higher last digit rounds up.
+    [TestCase(65, 97, 6, 10)]   // 6.5 : 9.7 → 6 : 10, not 7 : 10
+    [TestCase(97, 65, 10, 6)]
+    [TestCase(77, 85, 8, 8)]    // 7 beats 5
+    [TestCase(76, 86, 8, 8)]    // equal digits: the lower total rounds up
+    [TestCase(95, 87, 9, 9)]    // with declarations the pool is 182 → 18
+    [TestCase(84, 78, 8, 8)]    // a digit under 5 rounds as usual
+    public void SuitContractRoundingNeverAddsAPoint(int northSouth, int westEast, int expectedNorthSouth, int expectedWestEast)
+    {
+        foreach (var contract in new[] { ContractType.Clubs, ContractType.Diamonds, ContractType.Hearts, ContractType.Spades })
+        {
+            var caller = northSouth >= westEast ? PlayerSeat.North : PlayerSeat.West;
+            var result = _rules.AllocatePoints(contract, caller, 1, northSouth, westEast, null);
+            Assert.That((result.NorthSouthDelta, result.WestEastDelta), Is.EqualTo((expectedNorthSouth, expectedWestEast)), contract.ToString());
+        }
+    }
+
+    [Test]
+    public void NoTrumpAndAllTrumpRoundingIsUnchanged()
+    {
+        var noTrump = _rules.AllocatePoints(ContractType.NoTrump, PlayerSeat.North, 1, 156, 104, null);
+        var allTrump = _rules.AllocatePoints(ContractType.AllTrump, PlayerSeat.North, 1, 155, 103, null);
+        Assert.Multiple(() =>
+        {
+            Assert.That((noTrump.NorthSouthDelta, noTrump.WestEastDelta), Is.EqualTo((16, 10)));
+            Assert.That((allTrump.NorthSouthDelta, allTrump.WestEastDelta), Is.EqualTo((16, 10)));
+        });
+    }
+
     [Test]
     public void MultipliedContractAppliesKertikToEitherLosingTeam(
         [Values] ContractType contract, [Values(2, 4)] int multiplier, [Values] TeamId winner)

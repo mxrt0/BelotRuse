@@ -447,6 +447,22 @@ public sealed class RuseScoringRules : IScoringRules
             }
         }
 
+        // Suit contracts: when both totals end in 5 or more, rounding each up would give one point too many
+        // (65 : 97 → 7 : 10 = 17 instead of 16). Only the team with the higher last digit rounds up;
+        // with equal last digits the lower total does.
+        var northSouthDigit = northSouthRaw % 10;
+        var westEastDigit = westEastRaw % 10;
+        if (contract is not (ContractType.AllTrump or ContractType.NoTrump) &&
+            _options.RawPointsPerMatchPoint == 10 &&
+            northSouthDigit >= 5 && westEastDigit >= 5)
+        {
+            var northSouthUp = northSouthDigit != westEastDigit
+                ? northSouthDigit > westEastDigit
+                : northSouthRaw < westEastRaw;
+            northSouth = northSouthRaw / 10 + (northSouthUp ? 1 : 0);
+            westEast = westEastRaw / 10 + (northSouthUp ? 0 : 1);
+        }
+
         return (northSouth, westEast);
     }
 
