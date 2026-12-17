@@ -59,6 +59,8 @@ public sealed partial class RoomManager
     private readonly int _maxRooms;
     private readonly BeloteBot _bot = new();
     private readonly IMatchRecorder _matches;
+    // Blocks between signed-in players: kept apart in quick match, and muted for the player who blocked.
+    private readonly BlockList? _blocks;
     // Rooms whose current match has had a bot at any point; those results never count in the stats.
     private readonly HashSet<string> _botMatches = [];
     // Spectators watch a room without a seat (connection → room code). They never receive a hand.
@@ -76,9 +78,11 @@ public sealed partial class RoomManager
         TimeProvider? timeProvider = null,
         ActionTimingOptions? timingOptions = null,
         RoomLifecycleOptions? lifecycleOptions = null,
-        IMatchRecorder? matchRecorder = null)
+        IMatchRecorder? matchRecorder = null,
+        BlockList? blocks = null)
     {
         _matches = matchRecorder ?? new NoMatchRecorder();
+        _blocks = blocks;
         _dealService = dealService;
         _biddingService = biddingService;
         _trickService = trickService;
@@ -1562,6 +1566,28 @@ public sealed partial class RoomManager
         }
     }
 
+    /// <summary>The seats whose players the viewer blocked, so their reactions stay hidden after a reload.</summary>
+    private IReadOnlyList<string> MutedSeatsLocked(string code, RoomPlayer? viewer) =>
+        viewer?.UserId is null || _blocks is null ? [] :
+            _rooms[code].Where(other => !other.IsBot && _blocks.HasBlocked(viewer.UserId, other.UserId)).Select(other => other.Seat.ToString()).ToArray();
+
+    /// <summary>The caller's account and the account at a seat, for blocking that player. Both must be signed in.</summary>
+    public (Guid Me, Guid Other) BlockTarget(string connectionId, string seat)
+    {
+        if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
+            throw new ArgumentException("Невалидно място.", nameof(seat));
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code)) throw new InvalidOperationException("Не си на маса.");
+            var players = _rooms[code];
+            var me = players.Single(player => player.ConnectionId == connectionId);
+            if (me.UserId is not { } mine) throw new InvalidOperationException("Влез в профила си, за да блокираш играчи.");
+            if (players.FirstOrDefault(player => player.Seat == target) is not { IsBot: false, UserId: { } theirs } || theirs == mine)
+                throw new InvalidOperationException("Можеш да блокираш само играч с профил.");
+            return (mine, theirs);
+        }
+    }
+
     // A null player is a spectator: they get South's view of the table, minus South's hand and actions.
     private RoomSyncSnapshot SyncInternal(string code, RoomPlayer? player)
     {
@@ -1584,7 +1610,7 @@ public sealed partial class RoomManager
                 MatchScore: null,
                 LastDealScore: null,
                 LegalActions: null)
-            { IsSpectator = spectator };
+            { IsSpectator = spectator, MutedSeats = MutedSeatsLocked(code, player) };
         }
 
         var legalCards = _trickService.GetLegalCards(state, seat);
@@ -1690,6 +1716,7 @@ public sealed partial class RoomManager
             LegalActions: spectator ? null : legalActions)
         {
             IsSpectator = spectator,
+            MutedSeats = MutedSeatsLocked(code, player),
             DealAnnouncements = lastDeal.Announcements ?? [],
             DealHistory = _dealHistory.TryGetValue(code, out var history) ? history.ToArray() : [],
             DropReveal = state.Phase == GamePhase.Scoring &&

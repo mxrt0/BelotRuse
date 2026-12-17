@@ -11,7 +11,7 @@ public sealed record QuickMatchFound(string RoomCode, IReadOnlyDictionary<string
 
 public sealed partial class RoomManager
 {
-    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt);
+    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt, Guid? UserId);
 
     public const int MaxQueue = 200;
     // People waiting for a quick match, oldest first. Four seat a table at once; fewer get bots after a short wait.
@@ -19,7 +19,8 @@ public sealed partial class RoomManager
     // Rooms made by quick match: never listed, started at once, and offering another quick match at the end.
     private readonly HashSet<string> _quickRooms = [];
 
-    public QuickQueueStatus FindMatch(string connectionId, string displayName)
+    /// <summary>Queues a player. A signed-in player's account (blocks already loaded) keeps them apart from people either side blocked.</summary>
+    public QuickQueueStatus FindMatch(string connectionId, string displayName, Guid? userId = null)
     {
         displayName = ValidateName(displayName);
         lock (_lock)
@@ -29,7 +30,7 @@ public sealed partial class RoomManager
             EnsureNotInRoom(connectionId);
             if (_quickQueue.Count >= MaxQueue)
                 throw new InvalidOperationException("The server has reached its room limit. Try again later.");
-            _quickQueue.Add(new QuickEntry(connectionId, displayName, _time.GetUtcNow()));
+            _quickQueue.Add(new QuickEntry(connectionId, displayName, _time.GetUtcNow(), userId));
             return QueueStatusLocked();
         }
     }
@@ -69,11 +70,11 @@ public sealed partial class RoomManager
             var found = new List<QuickMatchFound>();
             while (_quickQueue.Count > 0)
             {
-                var full = _quickQueue.Count >= MaxPlayers;
+                var picked = QuickGroups.Pick(_quickQueue, MaxPlayers, (a, b) => _blocks?.Apart(a.UserId, b.UserId) == true);
+                var full = picked.Count == MaxPlayers;
                 if (!full && _time.GetUtcNow() < _quickQueue[0].JoinedAt.AddSeconds(_timing.QuickMatchSeconds)) break;
                 if (_rooms.Count >= _maxRooms) break;
-                var group = _quickQueue.Take(MaxPlayers).ToList();
-                _quickQueue.RemoveRange(0, group.Count);
+                var group = QuickGroups.Take(_quickQueue, picked);
                 found.Add(SeatQuickMatch(group));
             }
             return found;

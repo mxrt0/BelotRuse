@@ -61,9 +61,9 @@ internal sealed class SantaseRoom(string code)
 /// public listings and quick match. One lock guards everything, like poker; bot moves run under it.
 /// </summary>
 public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecycle, ActionTimingOptions timing,
-    IMatchRecorder? matches = null)
+    IMatchRecorder? matches = null, BlockList? blocks = null)
 {
-    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt);
+    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt, Guid? UserId);
 
     public static readonly IReadOnlyList<int> TurnTimerChoices = [10, 15, 20, 30, 45, 60];
     public const int MaxSpectators = 8;
@@ -353,6 +353,26 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         }
     }
 
+    /// <summary>The room a seated connection is in, or null.</summary>
+    public string? RoomOf(string connection)
+    {
+        lock (_lock) return _connections.TryGetValue(connection, out var room) ? room.Code : null;
+    }
+
+    /// <summary>The caller's account and their opponent's, for blocking. Both must be signed in.</summary>
+    public (Guid Me, Guid Other) BlockTarget(string connection, int seat)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            var member = Member(room, connection);
+            if (member.UserId is not { } mine) throw new InvalidOperationException("Влез в профила си, за да блокираш играчи.");
+            if (room.Members.FirstOrDefault(other => other.Seat == seat) is not { IsBot: false, UserId: { } theirs } || theirs == mine)
+                throw new InvalidOperationException("Можеш да блокираш само играч с профил.");
+            return (mine, theirs);
+        }
+    }
+
     public (string Code, SantaseReaction Reaction) SendReaction(string connection, string reaction)
     {
         TableReactions.Validate(reaction);
@@ -461,7 +481,8 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
 
     // ---- Quick match ----
 
-    public QuickQueueStatus FindMatch(string connection, string name)
+    /// <summary>Queues a player. A signed-in player (blocks already loaded) is never paired with someone either side blocked.</summary>
+    public QuickQueueStatus FindMatch(string connection, string name, Guid? userId = null)
     {
         name = ValidateName(name);
         lock (_lock)
@@ -470,7 +491,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 throw new InvalidOperationException("Вече търсиш игра.");
             EnsureFree(connection);
             if (_queue.Count >= MaxQueue) throw new InvalidOperationException("Сървърът е пълен. Опитай по-късно.");
-            _queue.Add(new QuickEntry(connection, name, time.GetUtcNow()));
+            _queue.Add(new QuickEntry(connection, name, time.GetUtcNow(), userId));
             return QueueStatusLocked();
         }
     }
@@ -499,10 +520,10 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             var found = new List<SantaseMatchFound>();
             while (_queue.Count > 0)
             {
-                if (_queue.Count < 2 && time.GetUtcNow() < _queue[0].JoinedAt.AddSeconds(timing.QuickMatchSeconds)) break;
+                var picked = QuickGroups.Pick(_queue, 2, (a, b) => blocks?.Apart(a.UserId, b.UserId) == true);
+                if (picked.Count < 2 && time.GetUtcNow() < _queue[0].JoinedAt.AddSeconds(timing.QuickMatchSeconds)) break;
                 if (_rooms.Count >= lifecycle.MaxRooms) break;
-                var group = _queue.Take(2).ToList();
-                _queue.RemoveRange(0, group.Count);
+                var group = QuickGroups.Take(_queue, picked);
                 var room = NewRoom(isQuick: true);
                 var seats = RandomNumberGenerator.GetInt32(2) == 0 ? new[] { 0, 1 } : [1, 0];
                 for (var index = 0; index < group.Count; index++)
@@ -738,6 +759,9 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             RoomName = room.Name,
             IsQuick = room.IsQuick,
             IsSpectator = !seated,
+            MutedSeats = seated && blocks is not null
+                ? room.Members.Where(other => !other.IsBot && blocks.HasBlocked(viewer.UserId, other.UserId)).Select(other => other.Seat).ToArray()
+                : [],
             SpectatorCount = room.Spectators.Count,
             LastCall = room.LastCall,
             ReadyForNext = room.ReadyForNext.Contains(viewer.Seat)

@@ -17,6 +17,8 @@ import PlayerAvatar from "./PlayerAvatar";
 import { useToast } from "./Toast";
 import type { ToastTone } from "./Toast";
 import { LoadingBlock } from "./ui/Loading";
+import { listBlocked, unblockPlayer } from "../services/social";
+import type { FriendPerson } from "../services/friends";
 
 type Notify = (tone: ToastTone, text: string) => void;
 
@@ -33,7 +35,8 @@ const icons = {
     eyeOff: <><path d="M8.2 5.2A7.6 7.6 0 0 1 10 5c4.8 0 7.5 5 7.5 5a12 12 0 0 1-1.9 2.4M5.6 6.6A12.4 12.4 0 0 0 2.5 10s2.7 5 7.5 5a7.4 7.4 0 0 0 3.4-.8" /><path d="m3 3 14 14" /></>,
     back: <path d="M12.5 4.5 7 10l5.5 5.5" />,
     chart: <path d="M4 16V9m4 7V4m4 12v-5m4 5V7" />,
-    shield: <><path d="M10 2.5 4 5v4.5c0 3.7 2.6 6.6 6 8 3.4-1.4 6-4.3 6-8V5Z" /><path d="m7.5 10 1.8 1.8 3.4-3.6" /></>
+    shield: <><path d="M10 2.5 4 5v4.5c0 3.7 2.6 6.6 6 8 3.4-1.4 6-4.3 6-8V5Z" /><path d="m7.5 10 1.8 1.8 3.4-3.6" /></>,
+    block: <><circle cx="10" cy="10" r="6.5" /><path d="m5.4 5.4 9.2 9.2" /></>
 };
 
 function Icon({ name, className = "size-[18px]" }: { name: keyof typeof icons; className?: string }) {
@@ -241,6 +244,39 @@ function StatsCard() {
     );
 }
 
+/** People you blocked. Shown only when there is someone in it, so most players never see it. */
+function BlockedCard({ notify }: { notify: Notify }) {
+    const [people, setPeople] = useState<FriendPerson[] | null>(null);
+    const [busy, setBusy] = useState<string | null>(null);
+    useEffect(() => {
+        let live = true;
+        void listBlocked().then(list => { if (live) setPeople(list); });
+        return () => { live = false; };
+    }, []);
+    if (!people?.length) return null;
+
+    async function unblock(person: FriendPerson) {
+        setBusy(person.id);
+        const ok = await unblockPlayer(person.id);
+        setBusy(null);
+        if (!ok) return notify("error", "Не успяхме да отблокираме. Опитайте отново.");
+        setPeople(current => current?.filter(item => item.id !== person.id) ?? null);
+        notify("ok", `Отблокирахте ${person.name}.`);
+    }
+
+    return (
+        <Card icon="block" title="Блокирани" hint="Бързата игра не ви събира, а те не могат да ви добавят или канят. Реакциите им са скрити.">
+            <ul className="divide-y divide-white/[0.06]">
+                {people.map(person => <li key={person.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <span className="size-9 shrink-0"><PlayerAvatar avatar={person.avatar ?? undefined} color={person.color ?? undefined} photo={person.photo} className="rounded-full" /></span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
+                    <button type="button" disabled={busy === person.id} onClick={() => void unblock(person)} className={quiet}>Отблокирай</button>
+                </li>)}
+            </ul>
+        </Card>
+    );
+}
+
 function PasswordField({ label, value, onChange, autoComplete, hint }: {
     label: string; value: string; onChange: (value: string) => void; autoComplete: string; hint?: string;
 }) {
@@ -377,6 +413,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
                         <p className="text-sm leading-6 text-[#a9b8af]">Влизате с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ви в Google.</p>
                     </Card>}
+                    <BlockedCard notify={notify} />
                     <DataCard notify={notify} onDeleted={onBack} />
                     <button type="button" onClick={() => { void signOut(); onBack(); }}
                         className="mt-2 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-red-400/25 bg-red-500/[0.07] text-sm font-semibold text-red-300 transition hover:border-red-400/40 hover:bg-red-500/[0.14] hover:text-red-200">

@@ -75,6 +75,8 @@ export interface SantaseSnapshot {
     spectatorCount: number;
     lastCall: SantaseCall | null;
     readyForNext: boolean;
+    /** Seats of players you blocked; their reactions stay hidden. */
+    mutedSeats?: number[];
 }
 
 export interface SantaseSession { token: string; snapshot: SantaseSnapshot }

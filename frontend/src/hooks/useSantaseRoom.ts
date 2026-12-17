@@ -4,7 +4,8 @@ import type { QuickQueueStatus } from "../types/game";
 import type { SantaseReaction, SantaseSession, SantaseSnapshot } from "../types/santase";
 import { loadSantaseSession, saveSantaseSession } from "../services/santaseSession";
 import { retryDelay } from "../services/connection";
-import { saveDisplayName, showPhotoOnSeat } from "../services/account";
+import { getAccessToken, saveDisplayName, showPhotoOnSeat } from "../services/account";
+import { clearMutes, markBlocked, setBlockedSeats } from "../services/mutes";
 import { localizedError } from "../services/localization";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
@@ -37,6 +38,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     const accept = useCallback((snapshot: SantaseSnapshot) => {
         if (snapshot.code !== credentials.current?.code || snapshot.version < version.current) return;
         version.current = snapshot.version;
+        if (!snapshot.isSpectator) setBlockedSeats("santase", snapshot.code, snapshot.mutedSeats ?? []);
         setState(snapshot);
         setReceivedAt(performance.now());
     }, []);
@@ -49,6 +51,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     }, [accept]);
 
     const forget = useCallback(() => {
+        clearMutes("santase", credentials.current?.code);
         credentials.current = null;
         saveSantaseSession(null);
         version.current = -1;
@@ -183,7 +186,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     async function findMatch(name: string) {
         await run(async hub => {
             quickName.current = name;
-            const status = await hub.invoke<QuickQueueStatus>("FindMatch", name);
+            const status = await hub.invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
             setQueue({ ...status, receivedAt: performance.now() });
             track("quick_match_started", { game: "santase" });
         });
@@ -205,7 +208,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
             await hub.invoke("LeaveRoom");
             forget();
             quickName.current = name;
-            const status = await hub.invoke<QuickQueueStatus>("FindMatch", name);
+            const status = await hub.invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
             setQueue({ ...status, receivedAt: performance.now() });
         });
     }
@@ -216,10 +219,17 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
         await hub.invoke("SendReaction", reaction);
     };
 
+    /** Blocks your signed-in opponent and hides their reactions straight away. */
+    const block = (seat: number) => run(async hub => {
+        await hub.invoke("Block", seat);
+        if (credentials.current) markBlocked("santase", credentials.current.code, String(seat));
+        track("player_blocked", { game: "santase" });
+    });
+
     const getConnection = useCallback(() => connection.current, []);
 
     return {
         state, receivedAt, queue, connected, restoring, busy, error, setError, getConnection,
-        send, act, enter, watch, leave, findMatch, cancelMatch, nextQuickMatch, sendReaction
+        send, act, enter, watch, leave, findMatch, cancelMatch, nextQuickMatch, sendReaction, block
     };
 }

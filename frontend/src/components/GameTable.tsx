@@ -28,6 +28,8 @@ import DealAnimation from "./DealAnimation";
 import TrickCollection from "./TrickCollection";
 import PlayerAvatar from "./PlayerAvatar";
 import RankBadge from "./ui/RankBadge";
+import PlayerMenu, { MutedIcon } from "./ui/PlayerMenu";
+import { isMuted, useMutes } from "../services/mutes";
 import { playCardSound, startTitleAlert, vibrate } from "../services/sound";
 import { updateSettings, useSettings } from "../services/settings";
 import { handLayout } from "../services/handLayout";
@@ -49,6 +51,9 @@ interface GameTableProps {
     reactionsDisabled: boolean;
     onResultsVisible: (visible: boolean) => void;
     onOpenScoreSheet: () => void;
+    /** Blocks the signed-in player at a seat; offered in the seat menu only when you are signed in. */
+    onBlock?: (seat: string) => Promise<boolean | void>;
+    signedIn?: boolean;
 }
 
 const seats = ["North", "West", "South", "East"];
@@ -77,7 +82,9 @@ function Player({
     hand,
     showDeck = false,
     deckRevealDelay = 0,
-    bubblePosition = "above"
+    bubblePosition = "above",
+    onOpenMenu,
+    canBlock = false
 }: {
     seat: string;
     state: RoomSyncSnapshot;
@@ -86,8 +93,13 @@ function Player({
     showDeck?: boolean;
     deckRevealDelay?: number;
     bubblePosition?: "above" | "below" | "left" | "right";
+    /** Set for other people at the table: their name opens the mute and block menu. */
+    onOpenMenu?: () => void;
+    canBlock?: boolean;
 }) {
+    useMutes();
     const person = state.room.players.find(p => p.seat === seat);
+    const muted = !!onOpenMenu && isMuted("belote", state.room.code, seat, person?.displayName);
     const lastAction = state.game?.phase === "Bidding" ? state.bidding?.lastActions?.[seat] : undefined;
     const lastBid = lastAction && calloutText({ roomCode: state.room.code, seat, ...lastAction });
     const dealer = state.game?.dealerSeat === seat;
@@ -134,9 +146,16 @@ function Player({
                 </div>}
                 {callout.length > 0 && <PlayerSpeechBubble callouts={callout} position={bubblePosition} name={person?.displayName ?? seat} />}
             </div>
-            <span className="relative max-w-full truncate rounded bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white sm:px-1.5 sm:text-sm">
-                {person?.displayName ?? seat}
-            </span>
+            {onOpenMenu
+                ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog"
+                    aria-label={`${person?.displayName ?? seat}: ${canBlock ? "скрий реакциите или блокирай" : "скрий реакциите"}`}
+                    className="pointer-events-auto relative flex max-w-full cursor-pointer items-center gap-0.5 rounded bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white transition hover:bg-black/50 sm:px-1.5 sm:text-sm">
+                    <span className="truncate">{person?.displayName ?? seat}</span>
+                    {muted && <MutedIcon />}
+                </button>
+                : <span className="relative max-w-full truncate rounded bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white sm:px-1.5 sm:text-sm">
+                    {person?.displayName ?? seat}
+                </span>}
             <div className="relative h-3 w-full [&>div]:absolute [&>div]:bottom-0 [&>div]:left-0 [&>div]:mt-0">
                 {active && !autoPlayingLastCard && state.game && <ActionTimer key={state.game.actionDeadlineUtc} game={state.game} />}
             </div>
@@ -193,8 +212,17 @@ export default function GameTable({
     onReaction,
     reactionsDisabled,
     onResultsVisible,
-    onOpenScoreSheet
+    onOpenScoreSheet,
+    onBlock,
+    signedIn = false
 }: GameTableProps) {
+    const [menuSeat, setMenuSeat] = useState<string | null>(null);
+    // Other people (not bots) get a menu on their name; spectators have none.
+    const menuFor = (seat: string) => {
+        const person = state.room.players.find(player => player.seat === seat);
+        return !state.isSpectator && person && !person.isBot && seat !== state.yourSeat ? () => setMenuSeat(seat) : undefined;
+    };
+    const menuPerson = menuSeat ? state.room.players.find(player => player.seat === menuSeat) : undefined;
     const game = state.game!;
     const bid = state.bidding;
     const legal = state.legalActions;
@@ -382,6 +410,8 @@ export default function GameTable({
     return (
         <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] shadow-2xl sm:rounded-3xl">
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
+            {menuSeat && menuPerson && <PlayerMenu game="belote" code={state.room.code} seat={menuSeat} name={menuPerson.displayName}
+                signedIn={signedIn && !!onBlock} onBlock={() => onBlock!(menuSeat)} onClose={() => setMenuSeat(null)} />}
             {!scoring && !pendingCard && !spectating && <TableReactionMenu key={game.phase + (bidding && yourTurn ? "-bid" : "")}
                 disabled={reactionsDisabled} cutting={cutting} choosingBid={bidding && yourTurn}
                 clearingDropButton={showDropButton} onSend={onReaction} />}
@@ -401,14 +431,14 @@ export default function GameTable({
             ) : (
                 <div className="relative flex flex-1 flex-col sm:contents">
                     <div className="flex justify-center pb-5 pt-6 sm:pb-2">
-                        <Player seat={positions.top} state={state} callout={speech(positions.top)} bubblePosition="right" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
+                        <Player seat={positions.top} state={state} callout={speech(positions.top)} onOpenMenu={menuFor(positions.top)} canBlock={signedIn && !!onBlock} bubblePosition="right" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                             hand={<OpponentHand seat={positions.top} count={counts[positions.top] ?? 0} position="top" batch={dealBatch} />} />
                     </div>
                     <div className={`flex flex-1 flex-col items-center justify-center px-2 ${cutting ? "min-h-[354px] sm:min-h-[420px]" : "min-h-[264px] sm:min-h-[288px]"}`}>
                         <div className="pointer-events-none absolute inset-x-1 top-[calc(50%+8px)] flex -translate-y-1/2 items-start justify-between sm:inset-x-6 sm:top-1/2">
-                            <Player seat={positions.left} state={state} callout={speech(positions.left)} bubblePosition="right" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
+                            <Player seat={positions.left} state={state} callout={speech(positions.left)} onOpenMenu={menuFor(positions.left)} canBlock={signedIn && !!onBlock} bubblePosition="right" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                                 hand={<OpponentHand seat={positions.left} count={counts[positions.left] ?? 0} position="left" batch={dealBatch} />} />
-                            <Player seat={positions.right} state={state} callout={speech(positions.right)} bubblePosition="left" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
+                            <Player seat={positions.right} state={state} callout={speech(positions.right)} onOpenMenu={menuFor(positions.right)} canBlock={signedIn && !!onBlock} bubblePosition="left" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                                 hand={<OpponentHand seat={positions.right} count={counts[positions.right] ?? 0} position="right" batch={dealBatch} />} />
                         </div>
                         {cutting && !panelPause && <CutDeckPanel yourTurn={yourTurn} playerName={state.room.players.find(p => p.seat === game.currentPlayerSeat)?.displayName ?? "—"} busy={busy} onLayout={recordCutLayout} onCut={async position => { setSelectedCut(position); return onCutDeck(position); }} />}

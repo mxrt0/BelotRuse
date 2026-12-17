@@ -13,7 +13,9 @@ namespace BelotRuse.Tests.Bots;
 // and only the bots' decisions decide the difference.
 public sealed class BotStrengthTests
 {
-    private readonly BeloteBot _bot = new();
+    // No time limit: Hard always samples its full set of layouts, so the result depends only on the seed and not on
+    // how busy the machine is. The slowest decision is still printed, to watch the real cost.
+    private readonly BeloteBot _bot = new() { HardTimeLimitMilliseconds = null };
     private readonly DealService _deals = new();
     private readonly AnnouncementService _announcements = new();
     private readonly PlayRules _rules = new();

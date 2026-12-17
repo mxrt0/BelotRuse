@@ -4,7 +4,8 @@ import type {
     AvailableAnnouncement, CardDto, PlayerCallout, QuickQueueStatus, RoomChanged, RoomSession, RoomSyncSnapshot, VisibleCallout
 } from "../types/game";
 import { clearSession, loadSession, saveSession } from "../services/session";
-import { saveDisplayName, showPhotoOnSeat } from "../services/account";
+import { getAccessToken, saveDisplayName, showPhotoOnSeat } from "../services/account";
+import { clearMutes, isMuted, markBlocked, setBlockedSeats } from "../services/mutes";
 import { calloutText } from "../services/callouts";
 import type { TableReaction } from "../services/callouts";
 import { localizedError } from "../services/localization";
@@ -58,6 +59,7 @@ export function useBeloteRoom() {
     }, []);
 
     const forgetRoom = useCallback(() => {
+        clearMutes("belote", roomCodeRef.current);
         clearSession();
         roomCodeRef.current = null;
         versionRef.current = -1;
@@ -68,6 +70,7 @@ export function useBeloteRoom() {
         // Ignore snapshots from an old room and responses older than the latest accepted state.
         if (snapshot.room.code !== roomCodeRef.current || snapshot.version < versionRef.current) return;
         versionRef.current = snapshot.version;
+        if (!snapshot.isSpectator) setBlockedSeats("belote", snapshot.room.code, snapshot.mutedSeats ?? []);
 
         const shown = shownSnapshotRef.current;
         const allPassed = shown?.room.code === snapshot.room.code &&
@@ -151,6 +154,8 @@ export function useBeloteRoom() {
 
         connection.on("PlayerCalled", (call: PlayerCallout) => {
             if (disposed || call.roomCode !== roomCodeRef.current) return;
+            const caller = shownSnapshotRef.current?.room.players.find(player => player.seat === call.seat);
+            if (call.kind === "Reaction" && isMuted("belote", call.roomCode, call.seat, caller?.displayName)) return;
             if (call.kind === "Bid" || call.kind === "Pass" || call.kind === "Contra" || call.kind === "Recontra")
                 playBidSound(call.kind, call.contract);
             else if (call.kind === "Sequence" || call.kind === "FourOfAKind" || call.kind === "Belote")
@@ -349,7 +354,7 @@ export function useBeloteRoom() {
 
     const findMatch = (name: string) => perform(async () => {
         quickNameRef.current = name;
-        const status = await invoke<QuickQueueStatus>("FindMatch", name);
+        const status = await invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
         setQueue({ ...status, receivedAt: performance.now() });
         track("quick_match_started");
     });
@@ -364,14 +369,21 @@ export function useBeloteRoom() {
         await invoke("LeaveRoom");
         forgetRoom();
         quickNameRef.current = name;
-        const status = await invoke<QuickQueueStatus>("FindMatch", name);
+        const status = await invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
         setQueue({ ...status, receivedAt: performance.now() });
     }).then(() => undefined);
+
+    /** Blocks the signed-in player at a seat and hides their reactions straight away. */
+    const block = (seat: string) => perform(async () => {
+        await invoke("Block", seat);
+        if (roomCodeRef.current) markBlocked("belote", roomCodeRef.current, seat);
+        track("player_blocked", { game: "belote" });
+    });
 
     return {
         status, roomState, error, setError, busy, callouts, resultsVisible, setResultsVisible,
         getConnection,
-        createRoom, joinRoom, spectate, leaveRoom, queue, findMatch, cancelMatch, playQuickAgain,
+        createRoom, joinRoom, spectate, leaveRoom, queue, findMatch, cancelMatch, playQuickAgain, block,
         lobbyAction: (method: LobbyMethod, ...args: unknown[]) =>
             perform(() => invoke(method, ...args), { syncOnError: true, needsConnection: true }).then(() => undefined),
         startGame: () => perform(() => invoke("StartGame")),

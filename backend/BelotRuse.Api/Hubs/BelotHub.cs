@@ -1,5 +1,6 @@
 using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Rooms;
+using BelotRuse.Api.Social;
 using Microsoft.AspNetCore.SignalR;
 
 namespace BelotRuse.Api.Hubs;
@@ -8,11 +9,15 @@ public sealed class BelotHub : Hub
 {
     private readonly RoomManager _rooms;
     private readonly IPlayerAccounts _accounts;
+    private readonly BlockList _blocks;
+    private readonly IServiceProvider _services;
 
-    public BelotHub(RoomManager rooms, IPlayerAccounts accounts)
+    public BelotHub(RoomManager rooms, IPlayerAccounts accounts, BlockList blocks, IServiceProvider services)
     {
         _rooms = rooms;
         _accounts = accounts;
+        _blocks = blocks;
+        _services = services;
     }
 
     public async Task<RoomSession> CreateRoom(string displayName)
@@ -148,10 +153,13 @@ public sealed class BelotHub : Hub
     public IReadOnlyList<PublicRoomView> ListPublicRooms() => _rooms.ListPublicRooms();
 
     /// <summary>A signed-in player sends their access token after joining; the server shows their profile photo on the seat.</summary>
-    public async Task<QuickQueueStatus> FindMatch(string displayName)
+    /// <summary>Joins quick match. A signed-in player sends their token so nobody they blocked, or who blocked them, sits with them.</summary>
+    public async Task<QuickQueueStatus> FindMatch(string displayName, string? accessToken)
     {
+        var account = await _accounts.Identify(accessToken);
+        if (account is not null) await _blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = _rooms.FindMatch(Context.ConnectionId, displayName); }
+        try { status = _rooms.FindMatch(Context.ConnectionId, displayName, account?.UserId); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         { throw new HubException(error.Message); }
         await QuickMatchMessages.SendQueue(Clients, _rooms);
@@ -166,11 +174,24 @@ public sealed class BelotHub : Hub
     public async Task ShowPhoto(string? accessToken)
     {
         var account = await _accounts.Identify(accessToken);
+        // Loaded first, so the snapshot this change triggers already mutes anyone this player blocked.
+        if (account is not null) await _blocks.Load(account.UserId, Context.ConnectionAborted);
         RoomSnapshot room;
         try { room = _rooms.SetAccount(Context.ConnectionId, account); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         { throw new HubException(error.Message); }
         await PublishRoomChanged(room.Code);
+    }
+
+    /// <summary>Blocks the signed-in player at a seat. The game goes on; their reactions are hidden from you from now on.</summary>
+    public async Task Block(string seat)
+    {
+        (Guid Me, Guid Other) target;
+        try { target = _rooms.BlockTarget(Context.ConnectionId, seat); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await BlockEndpoints.Apply(target.Me, target.Other, _blocks, _services.GetService<IFriendStore>(),
+            _services.GetService<SocialNotifier>(), Context.ConnectionAborted);
     }
 
     public async Task SetAppearance(string avatar, string color)

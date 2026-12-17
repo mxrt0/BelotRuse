@@ -136,7 +136,7 @@ try {
         const connection = client();
         const found = new Promise(resolve => connection.on("MatchFound", resolve));
         await connection.start();
-        const status = await connection.invoke("FindMatch", name);
+        const status = await connection.invoke("FindMatch", name, null);
         assert.ok(status.waiting >= 1);
         return { connection, found };
     }));

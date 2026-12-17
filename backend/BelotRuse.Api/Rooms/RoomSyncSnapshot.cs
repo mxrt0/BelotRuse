@@ -20,6 +20,8 @@ public sealed record RoomSyncSnapshot(
     public IReadOnlyList<DealRecord> DealHistory { get; init; } = [];
     // Spectators see the table from South's side with no hand and no actions.
     public bool IsSpectator { get; init; }
+    // Seats whose players this viewer blocked; their reactions are hidden. Only ever about the viewer's own blocks.
+    public IReadOnlyList<string> MutedSeats { get; init; } = [];
 }
 
 public sealed record DealAnnouncement(int Team, bool IsBelote, int Points, IReadOnlyList<CardDto> Cards, bool IsCanceled);

@@ -28,4 +28,4 @@ export function pagePath(hash: string): string {
 export type AnalyticsEvent =
     | "game_opened" | "room_created" | "quick_match_started" | "quick_match_found" | "match_finished"
     | "spectate_started" | "signed_up" | "google_sign_in" | "leaderboard_viewed"
-    | "friend_code_shared" | "friend_requested" | "friend_added" | "friend_invite_sent";
+    | "friend_code_shared" | "friend_requested" | "friend_added" | "friend_invite_sent" | "player_blocked";

@@ -16,20 +16,28 @@ public static class FriendEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         var friends = api.MapGroup("/friends").RequireAuthorization();
-        friends.MapGet("", (ClaimsPrincipal user, IFriendStore store, CancellationToken cancel) => List(user, store, cancel));
-        friends.MapPost("", (FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, CancellationToken cancel) =>
-            Request(body, user, store, notifier, cancel));
+        friends.MapGet("", (ClaimsPrincipal user, IFriendStore store, BlockList blocks, CancellationToken cancel) => List(user, store, cancel, blocks));
+        friends.MapPost("", (FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, BlockList blocks, CancellationToken cancel) =>
+            Request(body, user, store, notifier, cancel, blocks));
         friends.MapPost("/{friendId:guid}/accept", (Guid friendId, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, CancellationToken cancel) =>
             Accept(friendId, user, store, notifier, cancel));
         friends.MapDelete("/{friendId:guid}", (Guid friendId, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, CancellationToken cancel) =>
             Remove(friendId, user, store, notifier, cancel));
     }
 
-    public static async Task<Results<Ok<FriendsData>, UnauthorizedHttpResult>> List(ClaimsPrincipal user, IFriendStore store, CancellationToken cancel) =>
-        AccountEndpoints.UserId(user) is { } id ? TypedResults.Ok(await store.List(id, cancel)) : TypedResults.Unauthorized();
+    public static async Task<Results<Ok<FriendsData>, UnauthorizedHttpResult>> List(ClaimsPrincipal user, IFriendStore store, CancellationToken cancel,
+        BlockList? blocks = null)
+    {
+        if (AccountEndpoints.UserId(user) is not { } id) return TypedResults.Unauthorized();
+        var data = await store.List(id, cancel);
+        if (blocks is null) return TypedResults.Ok(data);
+        // Someone either of you blocked is never suggested.
+        await blocks.Load(id, cancel);
+        return TypedResults.Ok(data with { Suggestions = data.Suggestions.Where(person => !blocks.Apart(id, person.Id)).ToArray() });
+    }
 
     public static async Task<Results<Ok<FriendRequestView>, BadRequest<string>, NotFound<FriendRequestView>, UnauthorizedHttpResult>> Request(
-        FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier? notifier, CancellationToken cancel)
+        FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier? notifier, CancellationToken cancel, BlockList? blocks = null)
     {
         if (AccountEndpoints.UserId(user) is not { } id) return TypedResults.Unauthorized();
         Guid? target;
@@ -46,6 +54,12 @@ public static class FriendEndpoints
         else return TypedResults.BadRequest("Send a friend code.");
 
         if (target is not { } friend) return TypedResults.NotFound(View(FriendRequestResult.NotFound));
+        // A block either way looks like an unknown code, so nobody learns they were blocked.
+        if (blocks is not null)
+        {
+            await blocks.Load(id, cancel);
+            if (blocks.Apart(id, friend)) return TypedResults.NotFound(View(FriendRequestResult.NotFound));
+        }
         var result = await store.Request(id, friend, cancel);
         if (result is FriendRequestResult.Requested or FriendRequestResult.Accepted && notifier is not null)
             await notifier.FriendshipChanged(id, friend, cancel);

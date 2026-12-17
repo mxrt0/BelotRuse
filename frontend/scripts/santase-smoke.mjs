@@ -99,8 +99,8 @@ try {
     const first = await client();
     const second = await client();
     const found = [first, second].map(hub => new Promise(resolve => hub.on("MatchFound", resolve)));
-    await first.invoke("FindMatch", "Quick one");
-    await second.invoke("FindMatch", "Quick two");
+    await first.invoke("FindMatch", "Quick one", null);
+    await second.invoke("FindMatch", "Quick two", null);
     const [a, b] = await Promise.race([Promise.all(found), delay(10_000).then(() => { throw new Error("No quick match."); })]);
     assert.equal(a.snapshot.code, b.snapshot.code);
     assert.equal(a.snapshot.isQuick, true);

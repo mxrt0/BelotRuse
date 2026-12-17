@@ -79,6 +79,7 @@ builder.Services.AddSingleton<IDropSimulation, DropSimulation>();
 builder.Services.AddSingleton<DropProofSolver>();
 builder.Services.AddSingleton<DropAnnouncementGuard>();
 
+builder.Services.AddSingleton<BlockList>();
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").Get<ActionTimingOptions>() ?? new ActionTimingOptions());
@@ -107,6 +108,7 @@ if (accounts.Enabled)
     builder.Services.AddSingleton<IMatchStore, PostgresMatchStore>();
     builder.Services.AddSingleton<Leaderboard>();
     builder.Services.AddSingleton<IFriendStore, PostgresFriendStore>();
+    builder.Services.AddSingleton<IBlockStore, PostgresBlockStore>();
     builder.Services.AddSingleton<SocialNotifier>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
@@ -121,6 +123,7 @@ if (accounts.Enabled)
 else
 {
     builder.Services.AddSingleton<IPlayerAccounts, NoPlayerAccounts>();
+    builder.Services.AddSingleton<IBlockStore, InMemoryBlockStore>();
     builder.Services.AddSingleton<IMatchRecorder, NoMatchRecorder>();
 }
 
