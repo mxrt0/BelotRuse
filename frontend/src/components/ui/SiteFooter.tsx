@@ -1,5 +1,6 @@
 import { legalPages } from "../../services/legal";
 import { rulesPages } from "../../services/rulesPages";
+import { brand } from "../../services/brand";
 
 const links = [
     { href: rulesPages.belote.path, title: "Правила на белота" },
@@ -20,6 +21,6 @@ export default function SiteFooter() {
                 </li>)}
             </ul>
         </nav>
-        <p className="mt-4 text-center text-muted/70">© {new Date().getFullYear()} BelotRuse · Игра за забавление, без истински пари.</p>
+        <p className="mt-4 text-center text-muted/70">© {new Date().getFullYear()} {brand.name} · Игра за забавление, без истински пари.</p>
     </footer>;
 }

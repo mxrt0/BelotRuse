@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import { tableGameNames } from "../../services/invite";
 import type { TableGame } from "../../services/invite";
+import { brand } from "../../services/brand";
 
 /**
  * The lobby's first job: the room code (tap to copy) and a gold "Покани" that shares or copies the invite link.
@@ -27,7 +28,7 @@ export default function RoomCodeCard({ code, game, width = "max-w-2xl", children
     async function share() {
         if (navigator.share) {
             try {
-                await navigator.share({ title: "BelotRuse", text: `Ела да играем ${tableGameNames[game]}! Стая ${code}`, url: link });
+                await navigator.share({ title: brand.name, text: `Ела да играем ${tableGameNames[game]}! Стая ${code}`, url: link });
                 return;
             } catch (err) {
                 if (err instanceof DOMException && err.name === "AbortError") return;

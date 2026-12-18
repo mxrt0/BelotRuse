@@ -172,7 +172,7 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
                                 onReturn={() => send("ReturnToLobby")}
                                 onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name.trim())}
                                 onReaction={santase.sendReaction}
-                                onBlock={santase.block} signedIn={account.status === "signedIn"} />}
+                                onBlock={santase.block} onReport={santase.report} signedIn={account.status === "signedIn"} />}
                     </>}
             </div>
         </main>

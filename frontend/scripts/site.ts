@@ -1,4 +1,5 @@
-// Build-time pieces that need the site's public address (VITE_SITE_URL). Shared by vite.config.ts and the tests.
+// Build-time pieces that need the site's public address (VITE_SITE_URL) or its name. Shared by vite.config.ts and the tests.
+import { brand } from '../src/services/brand.ts'
 
 /** "https://example.com" from a configured address, or "" when it is missing or not http(s). */
 export function siteOrigin(value: string | undefined): string {
@@ -38,6 +39,32 @@ export function siteFiles(value: string | undefined, pages: readonly string[] = 
   return files
 }
 
+/** index.html with the brand placeholders (%BRAND_NAME%, %BRAND_TAGLINE%) filled in. */
+export function brandHtml(html: string): string {
+  return html.replaceAll('%BRAND_NAME%', escapeAttr(brand.name)).replaceAll('%BRAND_TAGLINE%', escapeAttr(brand.tagline))
+}
+
+/** The installed-app manifest. PNG icons are what Android and iOS use for "add to home screen". */
+export function webManifest(): string {
+  return JSON.stringify({
+    name: brand.name,
+    short_name: brand.name,
+    description: brand.appDescription,
+    lang: 'bg',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#0b1413',
+    theme_color: '#0b1413',
+    icons: [
+      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+    ],
+  }, null, 2) + '\n'
+}
+
 export interface StaticPage {
   /** Address path, ending with a slash; the file is written to <path>index.html. */
   path: string
@@ -45,7 +72,7 @@ export interface StaticPage {
   description: string
 }
 
-const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+function escapeAttr(value: string) { return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') }
 
 /**
  * A complete HTML page for pre-rendered markup, sharing the app's stylesheet (taken from the built index.html)
@@ -64,7 +91,7 @@ export function staticPageHtml(indexHtml: string, page: StaticPage, body: string
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
     '<meta name="theme-color" content="#0b1413" />',
     '<meta property="og:type" content="article" />',
-    '<meta property="og:site_name" content="BelotRuse" />',
+    `<meta property="og:site_name" content="${escapeAttr(brand.name)}" />`,
     '<meta property="og:locale" content="bg_BG" />',
     `<meta property="og:title" content="${escapeAttr(page.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(page.description)}" />`,

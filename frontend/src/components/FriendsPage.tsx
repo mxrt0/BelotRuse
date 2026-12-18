@@ -5,6 +5,7 @@ import { useAccount } from "../services/account";
 import { defaultLook } from "../services/appearance";
 import { useSettings } from "../services/settings";
 import { acceptFriend, blockPlayer, removeFriend, requestFriend, useSocial } from "../services/social";
+import { brand } from "../services/brand";
 import {
     addCodeFromHash, cleanFriendCode, friendCodeLength, friendLink, groupFriends, presenceLabel, requestResultText, spacedCode
 } from "../services/friends";
@@ -141,7 +142,7 @@ async function shareCode(code: string | null | undefined, showToast: ShowToast) 
     const url = friendLink(code, window.location);
     track("friend_code_shared");
     if (navigator.share) {
-        try { await navigator.share({ title: "BelotRuse", text: `Добави ме за приятел в BelotRuse. Кодът ми е ${spacedCode(code)}.`, url }); return; }
+        try { await navigator.share({ title: brand.name, text: `Добави ме за приятел в ${brand.name}. Кодът ми е ${spacedCode(code)}.`, url }); return; }
         catch (error) { if (error instanceof DOMException && error.name === "AbortError") return; }
     }
     try { await navigator.clipboard.writeText(url); showToast("ok", "Линкът за приятелство е копиран."); }

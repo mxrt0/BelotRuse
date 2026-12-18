@@ -173,16 +173,16 @@ public sealed class BlockTests
         string Seat(string name) => players.Single(player => player.DisplayName == name).Seat;
         var botSeat = players.First(player => player.IsBot).Seat;
 
-        Assert.Throws<InvalidOperationException>(() => rooms.BlockTarget("ana", Seat("Vera")), "the blocker must be signed in");
+        Assert.Throws<InvalidOperationException>(() => rooms.AccountTarget("ana", Seat("Vera")), "the blocker must be signed in");
         rooms.SetAccount("ana", new PlayerAccount(_ana, null));
         rooms.SetAccount("vera", new PlayerAccount(_vera, null));
         Assert.Multiple(() =>
         {
-            Assert.Throws<InvalidOperationException>(() => rooms.BlockTarget("ana", Seat("Guest")));
-            Assert.Throws<InvalidOperationException>(() => rooms.BlockTarget("ana", botSeat));
-            Assert.Throws<InvalidOperationException>(() => rooms.BlockTarget("ana", Seat("Ana")));
-            Assert.Throws<ArgumentException>(() => rooms.BlockTarget("ana", "Middle"));
-            Assert.That(rooms.BlockTarget("ana", Seat("Vera")), Is.EqualTo((_ana, _vera)));
+            Assert.Throws<InvalidOperationException>(() => rooms.AccountTarget("ana", Seat("Guest")));
+            Assert.Throws<InvalidOperationException>(() => rooms.AccountTarget("ana", botSeat));
+            Assert.Throws<InvalidOperationException>(() => rooms.AccountTarget("ana", Seat("Ana")));
+            Assert.Throws<ArgumentException>(() => rooms.AccountTarget("ana", "Middle"));
+            Assert.That(rooms.AccountTarget("ana", Seat("Vera")), Is.EqualTo((_ana, _vera)));
         });
     }
 
@@ -202,7 +202,7 @@ public sealed class BlockTests
         {
             Assert.That(views["ana"].MutedSeats, Is.EqualTo(new[] { borisSeat }));
             Assert.That(views["boris"].MutedSeats, Is.Empty);
-            Assert.That(rooms.BlockTarget("ana", borisSeat), Is.EqualTo((_ana, _boris)));
+            Assert.That(rooms.AccountTarget("ana", borisSeat), Is.EqualTo((_ana, _boris)));
         });
     }
 

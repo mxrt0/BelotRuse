@@ -27,6 +27,8 @@ const messages: Record<string, string> = {
     "You can check.": "Можете да чекнете (Check).",
     "Invalid raise.": "Невалиден залог.",
     "Invalid action.": "Невалиден ход.",
+    "Please choose a different name.": "Избери друго име.",
+    "Please choose a different room name.": "Избери друго име за стаята.",
     "Room names can have at most 30 characters.": "Името на стаята е до 30 знака.",
     "Unknown poker variant.": "Непознат вариант на покера."
 };

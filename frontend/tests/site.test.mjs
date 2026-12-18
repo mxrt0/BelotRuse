@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { siteFiles, siteOrigin, siteTags, staticPageHtml } from "../scripts/site.ts";
+import { brandHtml, siteFiles, siteOrigin, siteTags, staticPageHtml, webManifest } from "../scripts/site.ts";
 
 test("without a site address the build adds no absolute links and no sitemap", () => {
     assert.deepEqual(siteTags(undefined), []);
@@ -40,4 +40,24 @@ test("a static page gets its own title, description and canonical link, the app'
     assert.match(html, /<div id="root"><main>body<\/main><\/div>/);
     assert.doesNotMatch(html, /<script/);
     assert.doesNotMatch(staticPageHtml(index, page, "", ""), /canonical|og:url|og:image/);
+});
+
+test("the brand fills index.html, the manifest and the pre-rendered pages", async () => {
+    const { brand } = await import("../src/services/brand.ts");
+    const { readFile } = await import("node:fs/promises");
+    const index = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.doesNotMatch(index, new RegExp(brand.name), "index.html should use %BRAND_NAME%, not the name itself");
+    const filled = brandHtml(index);
+    assert.doesNotMatch(filled, /%BRAND_/);
+    assert.match(filled, new RegExp(`<title>${brand.name} — ${brand.tagline}</title>`));
+
+    const manifest = JSON.parse(webManifest());
+    assert.equal(manifest.name, brand.name);
+    assert.equal(manifest.display, "standalone");
+    for (const size of ["192x192", "512x512"])
+        assert.ok(manifest.icons.some(icon => icon.type === "image/png" && icon.sizes === size), `a ${size} PNG icon`);
+    assert.ok(manifest.icons.some(icon => icon.purpose === "maskable"));
+
+    const page = staticPageHtml("", { path: "/pravila/x/", title: "T", description: "D" }, "", "");
+    assert.match(page, new RegExp(`og:site_name" content="${brand.name}"`));
 });

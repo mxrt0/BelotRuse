@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
+import type { ReportReason } from "../services/reports";
 import type { QuickQueueStatus } from "../types/game";
 import type { SantaseReaction, SantaseSession, SantaseSnapshot } from "../types/santase";
 import { loadSantaseSession, saveSantaseSession } from "../services/santaseSession";
@@ -226,10 +227,24 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
         track("player_blocked", { game: "santase" });
     });
 
+    /** Reports your signed-in opponent. */
+    const report = async (seat: number, reason: ReportReason) => {
+        const hub = connection.current;
+        if (!hub) return false;
+        try {
+            await hub.invoke("Report", seat, reason);
+            track("player_reported", { game: "santase" });
+            return true;
+        } catch (failure) {
+            setError(localizedError(errorMessage(failure)));
+            return false;
+        }
+    };
+
     const getConnection = useCallback(() => connection.current, []);
 
     return {
         state, receivedAt, queue, connected, restoring, busy, error, setError, getConnection,
-        send, act, enter, watch, leave, findMatch, cancelMatch, nextQuickMatch, sendReaction, block
+        send, act, enter, watch, leave, findMatch, cancelMatch, nextQuickMatch, sendReaction, block, report
     };
 }

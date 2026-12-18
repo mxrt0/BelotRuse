@@ -1572,7 +1572,7 @@ public sealed partial class RoomManager
             _rooms[code].Where(other => !other.IsBot && _blocks.HasBlocked(viewer.UserId, other.UserId)).Select(other => other.Seat.ToString()).ToArray();
 
     /// <summary>The caller's account and the account at a seat, for blocking that player. Both must be signed in.</summary>
-    public (Guid Me, Guid Other) BlockTarget(string connectionId, string seat)
+    public (Guid Me, Guid Other) AccountTarget(string connectionId, string seat)
     {
         if (!Enum.TryParse<PlayerSeat>(seat, out var target) || !Enum.IsDefined(target) || target.ToString() != seat)
             throw new ArgumentException("Невалидно място.", nameof(seat));
@@ -1581,9 +1581,9 @@ public sealed partial class RoomManager
             if (!_connectionRooms.TryGetValue(connectionId, out var code)) throw new InvalidOperationException("Не си на маса.");
             var players = _rooms[code];
             var me = players.Single(player => player.ConnectionId == connectionId);
-            if (me.UserId is not { } mine) throw new InvalidOperationException("Влез в профила си, за да блокираш играчи.");
+            if (me.UserId is not { } mine) throw new InvalidOperationException("Влез в профила си, за да блокираш или докладваш играчи.");
             if (players.FirstOrDefault(player => player.Seat == target) is not { IsBot: false, UserId: { } theirs } || theirs == mine)
-                throw new InvalidOperationException("Можеш да блокираш само играч с профил.");
+                throw new InvalidOperationException("Това е възможно само за играч с профил.");
             return (mine, theirs);
         }
     }
@@ -1947,7 +1947,7 @@ public sealed partial class RoomManager
                 "Display name must contain between 1 and 24 characters.");
         }
 
-        return displayName;
+        return NameFilter.Check(displayName);
     }
 
     private static BidAction ParseBidAction(BidRequest request)

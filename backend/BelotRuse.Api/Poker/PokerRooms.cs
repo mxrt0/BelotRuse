@@ -570,7 +570,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24)
             throw new ArgumentException("Enter a name up to 24 characters.");
-        return name.Trim();
+        return NameFilter.Check(name.Trim());
     }
     private static PokerCardView Card(PokerCard card) => new(Ranks[card.Rank - 2], Suits[card.Suit]);
     private PokerSnapshot Snapshot(PokerRoom room, PokerMember viewer)

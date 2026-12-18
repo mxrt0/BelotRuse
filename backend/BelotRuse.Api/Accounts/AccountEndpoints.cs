@@ -28,6 +28,7 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
     public string? FriendCode { get; init; }
     public IReadOnlyList<string> Friends { get; init; } = [];
     public IReadOnlyList<string> Blocked { get; init; } = [];
+    public IReadOnlyList<MadeReport> Reports { get; init; } = [];
 }
 
 public static class AccountEndpoints
@@ -57,8 +58,8 @@ public static class AccountEndpoints
                     : await PutPhoto(user, store, body, cancel);
             });
             profile.MapGet("/stats", (ClaimsPrincipal user, IMatchStore matches, CancellationToken cancel) => Stats(user, matches, cancel));
-            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, CancellationToken cancel) =>
-                Export(user, store, matches, time, cancel, friends, blocks));
+            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, IReportStore reports, CancellationToken cancel) =>
+                Export(user, store, matches, time, cancel, friends, blocks, reports));
             profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, CancellationToken cancel) =>
                 DeleteAccount(user, store, matches, cancel));
             FriendEndpoints.Map(api);
@@ -119,7 +120,7 @@ public static class AccountEndpoints
 
     public static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> Export(
         ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel, IFriendStore? friends = null,
-        BlockList? blocks = null)
+        BlockList? blocks = null, IReportStore? reports = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var profile = await store.GetOrCreate(id, cancel);
@@ -134,10 +135,11 @@ public static class AccountEndpoints
             SantaseRating = stats.SantaseRating,
             FriendCode = social?.Code,
             Friends = social?.Friends.Select(friend => friend.Name).ToArray() ?? [],
-            Blocked = blocked.Select(person => person.Name).ToArray()
+            Blocked = blocked.Select(person => person.Name).ToArray(),
+            Reports = reports is null ? [] : await reports.Made(id, cancel)
         };
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJson);
-        return TypedResults.File(json, "application/json", "belotruse-data.json");
+        return TypedResults.File(json, "application/json", "my-data.json");
     }
 
     private static readonly System.Text.Json.JsonSerializerOptions ExportJson = new(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true };

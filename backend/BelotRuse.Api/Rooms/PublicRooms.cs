@@ -46,6 +46,7 @@ public static class RoomNames
         var result = cleaned.ToString().Trim();
         if (result.Length > MaxLength)
             throw new ArgumentException($"Room names can have at most {MaxLength} characters.");
+        if (NameFilter.IsOffensive(result)) throw new ArgumentException("Please choose a different room name.");
         return result.Length == 0 ? null : result;
     }
 

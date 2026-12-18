@@ -28,6 +28,8 @@ const errors: Record<string, string> = {
     "You are already looking for a game.": "Вече търсите игра.",
     "Quick match tables can't be listed.": "Масите от бърза игра не могат да бъдат публични.",
     "Only the host can change who can find the room.": "Само домакинът решава дали стаята е публична.",
+    "Please choose a different name.": "Избери друго име.",
+    "Please choose a different room name.": "Избери друго име за стаята.",
     "Room names can have at most 30 characters.": "Името на стаята е до 30 знака.",
     "The room is full.": "Стаята е пълна.",
     "Room is full.": "Стаята е пълна.",
