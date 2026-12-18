@@ -18,6 +18,9 @@ public sealed record MatchRecord(string Game, bool HasBots, IReadOnlyList<MatchS
     /// <summary>Belote only: "ruse" or "classic", kept in the match summary.</summary>
     public string? RuleSet { get; init; }
 
+    /// <summary>The weekly cup this game counts for, if it was seated by the cup queue.</summary>
+    public Cups.CupWindow? Cup { get; init; }
+
     /// <summary>Only games with a signed-in player are worth saving.</summary>
     public bool HasAccounts => Seats.Any(seat => seat.UserId is not null);
 
@@ -103,7 +106,8 @@ public sealed class NoMatchRecorder : IMatchRecorder
 }
 
 /// <summary>Saves finished games in the background, so a game never waits on the database.</summary>
-public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRecorder> logger) : BackgroundService, IMatchRecorder
+public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRecorder> logger, Cups.ICupStore? cups = null)
+    : BackgroundService, IMatchRecorder
 {
     private readonly Channel<MatchRecord> _queue = Channel.CreateBounded<MatchRecord>(
         new BoundedChannelOptions(1000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
@@ -133,6 +137,29 @@ public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRe
                     }
                     await Task.Delay(TimeSpan.FromSeconds(5 * attempt), stoppingToken);
                 }
+            }
+            if (match.Cup is { } cup && cups is not null) await RecordCup(cup, match, stoppingToken);
+        }
+    }
+
+    // Separate from saving the match, so a retry never saves the match twice.
+    private async Task RecordCup(Cups.CupWindow cup, MatchRecord match, CancellationToken stoppingToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await cups!.Record(cup, match, stoppingToken);
+                return;
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                if (attempt == 3)
+                {
+                    logger.LogError(error, "Could not add a game to cup {Cup}.", cup.Id);
+                    return;
+                }
+                await Task.Delay(TimeSpan.FromSeconds(5 * attempt), stoppingToken);
             }
         }
     }

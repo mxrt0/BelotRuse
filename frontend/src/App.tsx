@@ -25,6 +25,7 @@ const SantaseRules = lazyPage(() => import("./components/rules/SantaseRules"));
 const ProfilePage = lazyPage(() => import("./components/ProfilePage"));
 const LeaderboardPage = lazyPage(() => import("./components/LeaderboardPage"));
 const FriendsPage = lazyPage(() => import("./components/FriendsPage"));
+const CupsPage = lazyPage(() => import("./components/CupsPage"));
 const PrivacyPolicy = lazyPage(() => import("./components/legal/PrivacyPolicy"));
 const TermsOfUse = lazyPage(() => import("./components/legal/TermsOfUse"));
 const CookiePolicy = lazyPage(() => import("./components/legal/CookiePolicy"));
@@ -98,6 +99,7 @@ export default function App() {
         if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;
         const back = () => window.history.length > 1 ? window.history.back() : navigate("dashboard");
         if (route === "leaderboard") return <LeaderboardPage onBack={back} />;
+        if (route === "cups") return <ServerWakeup><CupsPage onBack={back} /></ServerWakeup>;
         if (route === "friends") return <FriendsPage onBack={back} />;
         if (route === "privacy") return <PrivacyPolicy onBack={back} />;
         if (route === "terms") return <TermsOfUse onBack={back} />;

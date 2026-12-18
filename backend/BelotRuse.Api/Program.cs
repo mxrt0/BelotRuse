@@ -1,3 +1,4 @@
+using BelotRuse.Api.Cups;
 using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Hubs;
 using BelotRuse.Api.Monitoring;
@@ -84,6 +85,7 @@ builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").Get<ActionTimingOptions>() ?? new ActionTimingOptions());
 builder.Services.AddSingleton(builder.Configuration.GetSection("RoomLifecycle").Get<RoomLifecycleOptions>() ?? new RoomLifecycleOptions());
+builder.Services.AddSingleton(new CupSchedule(builder.Configuration.GetSection("Cups").Get<CupOptions>() ?? new CupOptions()));
 builder.Services.AddHostedService<ActionTimerService>();
 builder.Services.AddSingleton<PokerRooms>();
 builder.Services.AddSingleton<Presence>();
@@ -110,6 +112,9 @@ if (accounts.Enabled)
     builder.Services.AddSingleton<IFriendStore, PostgresFriendStore>();
     builder.Services.AddSingleton<IBlockStore, PostgresBlockStore>();
     builder.Services.AddSingleton<IReportStore, PostgresReportStore>();
+    builder.Services.AddSingleton<ICupStore, PostgresCupStore>();
+    builder.Services.AddSingleton<CupBoard>();
+    builder.Services.AddHostedService<CupFinalizer>();
     builder.Services.AddSingleton<SocialNotifier>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
@@ -173,6 +178,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapAccounts(accounts, monitoring);
+app.MapCups();
 
 app.MapHub<BelotHub>("/hubs/belot");
 app.MapHub<PokerHub>("/hubs/poker");

@@ -6,7 +6,7 @@ import { secondsUntilBots } from "../../services/quickMatch";
 
 /** Shown while looking for a quick match: the seats filling up, a countdown to bots, and a cancel button. */
 export default function QuickMatchSearch({ queue, busy, onCancel, seats = 4 }: {
-    queue: QuickQueueStatus & { receivedAt: number };
+    queue: QuickQueueStatus & { receivedAt: number; cup?: boolean };
     busy: boolean;
     onCancel: () => void;
     /** 4 for Belote, 2 for Santase. */
@@ -29,9 +29,10 @@ export default function QuickMatchSearch({ queue, busy, onCancel, seats = 4 }: {
                 {seat < waiting ? "♠" : "?"}
             </span>)}
         </div>
+        {queue.cup && <p className="mb-2 text-sm font-medium text-gold-400">🏆 Игра за купата</p>}
         <h1 className="text-2xl font-semibold">{seats === 2 ? "Търсим противник…" : "Търсим играчи…"}</h1>
         <p className="mt-2 text-sm text-muted">
-            {queue.waiting <= 1 ? "Засега чакаш само ти" : `${queue.waiting} души чакат`}
+            {queue.cup ? "Сядаш само с играчи от купата" : queue.waiting <= 1 ? "Засега чакаш само ти" : `${queue.waiting} души чакат`}
         </p>
         <p className="mt-6 text-sm text-gold-400">
             {seconds > 0 ? seats === 2 ? `Ако никой не дойде, играеш срещу бот след ${seconds} сек.` : `Ботове заемат празните места след ${seconds} сек.` : "Сядаме на масата…"}

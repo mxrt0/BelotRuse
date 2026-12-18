@@ -1,3 +1,4 @@
+using BelotRuse.Api.Cups;
 using BelotRuse.Game.Match;
 using System.Security.Cryptography;
 
@@ -11,16 +12,29 @@ public sealed record QuickMatchFound(string RoomCode, IReadOnlyDictionary<string
 
 public sealed partial class RoomManager
 {
-    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt, Guid? UserId);
+    // Cup is set for players queuing for the weekly cup: they are only seated with each other (and bots).
+    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt, Guid? UserId, CupWindow? Cup = null);
 
     public const int MaxQueue = 200;
     // People waiting for a quick match, oldest first. Four seat a table at once; fewer get bots after a short wait.
     private readonly List<QuickEntry> _quickQueue = [];
     // Rooms made by quick match: never listed, started at once, and offering another quick match at the end.
     private readonly HashSet<string> _quickRooms = [];
+    // Quick rooms seated for a cup, with the cup their result counts for (even if it ends after the cup closes).
+    private readonly Dictionary<string, CupWindow> _cupRooms = [];
 
     /// <summary>Queues a player. A signed-in player's account (blocks already loaded) keeps them apart from people either side blocked.</summary>
-    public QuickQueueStatus FindMatch(string connectionId, string displayName, Guid? userId = null)
+    public QuickQueueStatus FindMatch(string connectionId, string displayName, Guid? userId = null) =>
+        Enqueue(connectionId, displayName, userId, null);
+
+    /// <summary>Queues a signed-in player for the open cup; they are seated only with other cup players and bots.</summary>
+    public QuickQueueStatus FindCupMatch(string connectionId, string displayName, Guid userId, CupWindow cup)
+    {
+        if (cup.Game != "belote" || !cup.IsOpen(_time.GetUtcNow())) throw new InvalidOperationException("The cup is not open.");
+        return Enqueue(connectionId, displayName, userId, cup);
+    }
+
+    private QuickQueueStatus Enqueue(string connectionId, string displayName, Guid? userId, CupWindow? cup)
     {
         displayName = ValidateName(displayName);
         lock (_lock)
@@ -30,7 +44,7 @@ public sealed partial class RoomManager
             EnsureNotInRoom(connectionId);
             if (_quickQueue.Count >= MaxQueue)
                 throw new InvalidOperationException("The server has reached its room limit. Try again later.");
-            _quickQueue.Add(new QuickEntry(connectionId, displayName, _time.GetUtcNow(), userId));
+            _quickQueue.Add(new QuickEntry(connectionId, displayName, _time.GetUtcNow(), userId, cup));
             return QueueStatusLocked();
         }
     }
@@ -70,7 +84,8 @@ public sealed partial class RoomManager
             var found = new List<QuickMatchFound>();
             while (_quickQueue.Count > 0)
             {
-                var picked = QuickGroups.Pick(_quickQueue, MaxPlayers, (a, b) => _blocks?.Apart(a.UserId, b.UserId) == true);
+                var picked = QuickGroups.Pick(_quickQueue, MaxPlayers,
+                    (a, b) => a.Cup?.Id != b.Cup?.Id || _blocks?.Apart(a.UserId, b.UserId) == true);
                 var full = picked.Count == MaxPlayers;
                 if (!full && _time.GetUtcNow() < _quickQueue[0].JoinedAt.AddSeconds(_timing.QuickMatchSeconds)) break;
                 if (_rooms.Count >= _maxRooms) break;
@@ -85,8 +100,9 @@ public sealed partial class RoomManager
     {
         var seats = Enum.GetValues<PlayerSeat>().ToArray();
         RandomNumberGenerator.Shuffle(seats.AsSpan());
+        // The account is known from FindMatch, so results count even before the client shows its photo.
         var players = group.Select((entry, index) => new RoomPlayer(entry.ConnectionId, entry.Name, seats[index],
-            IsHost: index == 0, ReconnectToken: GenerateReconnectToken())).ToList();
+            IsHost: index == 0, ReconnectToken: GenerateReconnectToken()) { UserId = entry.UserId }).ToList();
         foreach (var seat in seats.Skip(group.Count)) players.Add(CreateBot(seat));
 
         var code = NewRoomCodeLocked();
@@ -97,6 +113,7 @@ public sealed partial class RoomManager
         _houseRules.Remove(code);
         _listings[code] = new RoomListing(false, null, _time.GetUtcNow());
         _quickRooms.Add(code);
+        if (group[0].Cup is { } cup) _cupRooms[code] = cup;
         foreach (var entry in group) _connectionRooms.Add(entry.ConnectionId, code);
 
         StartGameLocked(code, players[0].Seat);

@@ -148,6 +148,11 @@ try {
     assert.equal(quickTable.room.isQuick, true);
     assert.equal(quickTable.game.phase, "Cutting");
     for (const { connection } of seekers) await connection.invoke("LeaveRoom");
+    // Weekly cups need accounts: a guest-only server reports none and turns a guest away.
+    const cups = await (await fetch(`${base}/api/cups`, { signal: AbortSignal.timeout(10000) })).json();
+    assert.equal(cups.enabled, false);
+    assert.equal((await fetch(`${base}/api/cups/trophies`, { signal: AbortSignal.timeout(10000) })).status, 401);
+    await assert.rejects(() => seekers[0].connection.invoke("FindCupMatch", "Cup guest", null), /Влез в профила си/);
     const noisy = client();
     await noisy.start();
     await noisy.invoke("CreateRoom", "Rate limit check");
@@ -163,7 +168,7 @@ try {
     assert.equal(await social.invoke("Hello", "not-a-token"), false);
     assert.deepEqual(await social.invoke("Statuses"), []);
     assert.equal(await social.invoke("Invite", "00000000-0000-4000-8000-000000000001"), "notSignedIn");
-    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
+    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

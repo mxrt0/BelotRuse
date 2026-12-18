@@ -199,6 +199,31 @@ To act on a report, use Supabase → Authentication → Users to ban or delete t
 account. Each player can send at most 10 reports a day, and only one a day
 about the same person.
 
+### Weekly cups
+
+Cups need accounts; a guest-only site shows none. By default the Belote cup
+("Неделна купа") runs on Sundays 20:00–21:30 and the Santase cup ("Съботна
+купа") on Saturdays 20:00–21:00, Bulgarian time. To change them, set
+environment variables on the API service (no deploy needed, a restart is):
+
+```text
+Cups__Schedule__0__Game = belote
+Cups__Schedule__0__Day = Sunday
+Cups__Schedule__0__Start = 20:00
+Cups__Schedule__0__Minutes = 90
+Cups__Schedule__1__Game = santase
+...
+```
+
+Setting any slot replaces both defaults, so list every cup you want.
+`Cups__Enabled = false` turns cups off. `Cups__FinishMinutes` (default 30) is
+how long after the end games may still finish before the top three get their
+trophies (`public.cup_awards`, with the premium days each place earns).
+
+**Never deploy or restart during a cup.** Finished games are already saved, but
+games in progress are lost. Before a cup, open the site once so the free
+service is awake.
+
 ## Static frontend (instant first load)
 
 On the free plan the API sleeps, and a sleeping service also delays the page

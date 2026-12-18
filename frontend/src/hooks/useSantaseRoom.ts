@@ -29,7 +29,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     const [state, setState] = useState<SantaseSnapshot | null>(null);
     // performance.now() when the current snapshot arrived, so countdowns run on the local clock.
     const [receivedAt, setReceivedAt] = useState(0);
-    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number }) | null>(null);
+    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean }) | null>(null);
     const quickName = useRef("");
     const [connected, setConnected] = useState(false);
     const [restoring, setRestoring] = useState(() => !!loadSantaseSession());
@@ -184,12 +184,13 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
         });
     }
 
-    async function findMatch(name: string) {
+    /** Quick match, or with cup set the open weekly cup (signed-in players only). */
+    async function findMatch(name: string, cup = false) {
         await run(async hub => {
             quickName.current = name;
-            const status = await hub.invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
-            setQueue({ ...status, receivedAt: performance.now() });
-            track("quick_match_started", { game: "santase" });
+            const status = await hub.invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
+            setQueue({ ...status, receivedAt: performance.now(), cup });
+            track(cup ? "cup_join" : "quick_match_started", { game: "santase" });
         });
     }
 
@@ -204,13 +205,13 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     });
 
     /** At the end of a quick match: leave the table and look for the next one under the same name. */
-    async function nextQuickMatch(name: string) {
+    async function nextQuickMatch(name: string, cup = false) {
         await run(async hub => {
             await hub.invoke("LeaveRoom");
             forget();
             quickName.current = name;
-            const status = await hub.invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
-            setQueue({ ...status, receivedAt: performance.now() });
+            const status = await hub.invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
+            setQueue({ ...status, receivedAt: performance.now(), cup });
         });
     }
 

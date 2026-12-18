@@ -26,6 +26,8 @@ public sealed record RoomSnapshot(
     public string? RoomName { get; init; }
     public int SpectatorCount { get; init; }
     public bool IsQuick { get; init; }
+    /// <summary>The weekly cup this quick table plays for, if any.</summary>
+    public string? CupId { get; init; }
     /// <summary>"ruse" or "classic"; chosen by the host in the lobby.</summary>
     public string RuleSet { get; init; } = "ruse";
     /// <summary>The single rules the table plays; the preset's defaults unless the host changed them.</summary>

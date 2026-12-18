@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
-import { changePassword, deleteAccount, downloadMyData, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
+import { changePassword, deleteAccount, downloadMyData, getAccessToken, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
+import { cupDateLabel, cupGameNames, cupTitles, loadTrophies, placeNames } from "../services/cups";
+import type { CupAward } from "../services/cups";
 import SiteFooter from "./ui/SiteFooter";
 import RankBadge from "./ui/RankBadge";
 import { nextRank, rankFor, ratingChangeLabel } from "../services/ranks";
@@ -195,6 +197,27 @@ function RatingPanel({ rating, title }: { rating: PlayerRating | null | undefine
     </div>;
 }
 
+const trophyColors = ["", "from-[#e5be78]/25 text-[#e5be78]", "from-[#c9d1d6]/20 text-[#c9d1d6]", "from-[#c08a5b]/25 text-[#d9a273]"];
+
+/** Top-three places in the weekly cups. Hidden until there is one. */
+function Trophies() {
+    const [awards, setAwards] = useState<CupAward[] | null>(null);
+    useEffect(() => { void loadTrophies(getAccessToken()).then(setAwards); }, []);
+    if (!awards?.length) return null;
+    return <div className="mb-4">
+        <h3 className="mb-2 text-xs font-medium text-[#a9b8af]">Трофеи от купите</h3>
+        <ul className="flex gap-2 overflow-x-auto pb-1">
+            {awards.map(award => <li key={award.cupId}
+                className={`w-28 shrink-0 rounded-2xl bg-gradient-to-b to-transparent px-3 py-3 text-center ring-1 ring-white/[0.06] ${trophyColors[award.place]}`}>
+                <span aria-hidden="true" className="block text-2xl">{award.place === 1 ? "🏆" : award.place === 2 ? "🥈" : "🥉"}</span>
+                <span className="mt-1 block text-xs font-semibold">{placeNames[award.place]}</span>
+                <span className="block truncate text-[11px] text-[#c9d4cd]" title={cupTitles[award.game]}>{cupGameNames[award.game]}</span>
+                <span className="block text-[11px] tabular-nums text-[#8fa197]">{cupDateLabel(award.startsAt)}</span>
+            </li>)}
+        </ul>
+    </div>;
+}
+
 function StatsCard() {
     const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
     useEffect(() => { void loadStats().then(setStats); }, []);
@@ -206,6 +229,7 @@ function StatsCard() {
             {stats && <>
                 <RatingPanel rating={stats.beloteRating} title="Рейтинг на белот" />
                 {stats.santaseRating && <RatingPanel rating={stats.santaseRating} title="Рейтинг на сантасе" />}
+                <Trophies />
                 <div className="grid grid-cols-3 gap-2">
                     <Tile title="Белот" stats={stats.belote} />
                     <Tile title="Покер" stats={stats.poker} />

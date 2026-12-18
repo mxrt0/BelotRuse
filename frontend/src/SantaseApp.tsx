@@ -17,7 +17,7 @@ import { useCopyFeedback } from "./hooks/useCopyFeedback";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { playCardSound, playCollectSound, playTurnChime, playWinSound, startTitleAlert, unlockAudio } from "./services/sound";
 import { track } from "./services/monitoring";
-import { inviteCode, wantsAutoJoin, wantsQuickMatch, watchCode } from "./services/invite";
+import { inviteCode, wantsAutoJoin, wantsCupMatch, wantsQuickMatch, watchCode } from "./services/invite";
 import { loadSantaseSession } from "./services/santaseSession";
 import { callText } from "./services/santase";
 import { quickChats } from "./services/callouts";
@@ -58,7 +58,8 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
     const tablePending = useRef(loadSantaseSession() ? null : watchCode(window.location.hash)
         ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
         : wantsAutoJoin(window.location.hash) && invitedCode ? { mode: "join" as const, code: invitedCode }
-            : wantsQuickMatch(window.location.hash) ? { mode: "quick" as const, code: "" } : null);
+            : wantsCupMatch(window.location.hash) ? { mode: "cup" as const, code: "" }
+                : wantsQuickMatch(window.location.hash) ? { mode: "quick" as const, code: "" } : null);
     const { enter, watch, findMatch } = santase;
     useEffect(() => {
         const pending = tablePending.current;
@@ -66,7 +67,7 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
         if (pending.mode !== "watch" && !name.trim()) return;
         tablePending.current = null;
         void (pending.mode === "watch" ? watch(pending.code)
-            : pending.mode === "quick" ? findMatch(name.trim())
+            : pending.mode === "quick" || pending.mode === "cup" ? findMatch(name.trim(), pending.mode === "cup")
                 : enter("JoinRoom", name.trim(), pending.code));
     }, [connected, name, state, restoring, enter, watch, findMatch]);
 
@@ -100,6 +101,7 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
     const finished = state?.phase === "Complete" && !state.isSpectator ? `${state.code}:${state.history.length}` : "";
     useEffect(() => {
         if (finished) track("match_finished", { game: "santase", bots: !!state?.players.some(player => player.isBot) });
+        if (finished && state?.cupId) track("cup_game", { game: "santase" });
         // Once per finished match; the player list is read at that moment.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [finished]);
@@ -170,7 +172,7 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
                                 onAct={santase.act}
                                 onNext={() => send("NextDeal")}
                                 onReturn={() => send("ReturnToLobby")}
-                                onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name.trim())}
+                                onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name.trim(), !!state.cupId)}
                                 onReaction={santase.sendReaction}
                                 onBlock={santase.block} onReport={santase.report} signedIn={account.status === "signedIn"} />}
                     </>}

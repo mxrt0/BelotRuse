@@ -97,6 +97,21 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
         return status;
     }
 
+    /// <summary>Joins the open Santase cup: signed-in players only, paired with another cup player or a bot.</summary>
+    public async Task<QuickQueueStatus> FindCupMatch(string name, string? accessToken)
+    {
+        var account = await accounts.Identify(accessToken)
+            ?? throw new HubException("Влез в профила си, за да играеш в купата.");
+        var cup = services.GetRequiredService<Cups.CupSchedule>().Open("santase", services.GetRequiredService<TimeProvider>().GetUtcNow())
+            ?? throw new HubException("Купата не е отворена в момента.");
+        await blocks.Load(account.UserId, Context.ConnectionAborted);
+        QuickQueueStatus status;
+        try { status = rooms.FindCupMatch(Context.ConnectionId, name, account.UserId, cup); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { throw new HubException(error.Message); }
+        await SantaseMessages.SendQueue(Clients, rooms);
+        return status;
+    }
+
     public async Task CancelMatch()
     {
         if (rooms.CancelMatch(Context.ConnectionId)) await SantaseMessages.SendQueue(Clients, rooms);

@@ -32,6 +32,8 @@ export interface RoomSnapshot {
     roomName: string | null;
     spectatorCount?: number;
     isQuick?: boolean;
+    /** The weekly cup this quick table plays for ("belote-2030-01-06"), if any. */
+    cupId?: string | null;
     /** "ruse" or "classic"; absent from older servers, which only played Ruse rules. */
     ruleSet?: RuleSet;
     /** The single rules the table plays; absent from older servers (the preset's defaults then). */

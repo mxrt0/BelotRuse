@@ -40,6 +40,8 @@ internal sealed class SantaseRoom(string code)
     public string? Name { get; set; }
     // Made by quick match: never listed, started at once.
     public bool IsQuick { get; init; }
+    // Seated by the cup queue: the result counts for this cup.
+    public Cups.CupWindow? Cup { get; set; }
     // A bot sat in this match at some point, so it appears in history but not in win rates or ratings.
     public bool HadBot { get; set; }
     public SantaseCallView? LastCall { get; set; }
@@ -63,7 +65,7 @@ internal sealed class SantaseRoom(string code)
 public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecycle, ActionTimingOptions timing,
     IMatchRecorder? matches = null, BlockList? blocks = null)
 {
-    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt, Guid? UserId);
+    private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt, Guid? UserId, Cups.CupWindow? Cup = null);
 
     public static readonly IReadOnlyList<int> TurnTimerChoices = [10, 15, 20, 30, 45, 60];
     public const int MaxSpectators = 8;
@@ -188,7 +190,8 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         {
             var room = Room(connection);
             var member = Member(room, connection);
-            member.UserId = account?.UserId;
+            // A cup seat stays tied to the account that queued for the cup, so a failed token check can't lose its result.
+            member.UserId = account?.UserId ?? (room.Cup is not null ? member.UserId : null);
             if (member.Photo != account?.Photo || member.Rating != account?.SantaseRating)
             {
                 member.Photo = account?.Photo;
@@ -482,7 +485,16 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     // ---- Quick match ----
 
     /// <summary>Queues a player. A signed-in player (blocks already loaded) is never paired with someone either side blocked.</summary>
-    public QuickQueueStatus FindMatch(string connection, string name, Guid? userId = null)
+    public QuickQueueStatus FindMatch(string connection, string name, Guid? userId = null) => Enqueue(connection, name, userId, null);
+
+    /// <summary>Queues a signed-in player for the open Santase cup; they are paired only with cup players or a bot.</summary>
+    public QuickQueueStatus FindCupMatch(string connection, string name, Guid userId, Cups.CupWindow cup)
+    {
+        if (cup.Game != "santase" || !cup.IsOpen(time.GetUtcNow())) throw new InvalidOperationException("Купата не е отворена.");
+        return Enqueue(connection, name, userId, cup);
+    }
+
+    private QuickQueueStatus Enqueue(string connection, string name, Guid? userId, Cups.CupWindow? cup)
     {
         name = ValidateName(name);
         lock (_lock)
@@ -491,7 +503,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 throw new InvalidOperationException("Вече търсиш игра.");
             EnsureFree(connection);
             if (_queue.Count >= MaxQueue) throw new InvalidOperationException("Сървърът е пълен. Опитай по-късно.");
-            _queue.Add(new QuickEntry(connection, name, time.GetUtcNow(), userId));
+            _queue.Add(new QuickEntry(connection, name, time.GetUtcNow(), userId, cup));
             return QueueStatusLocked();
         }
     }
@@ -520,7 +532,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             var found = new List<SantaseMatchFound>();
             while (_queue.Count > 0)
             {
-                var picked = QuickGroups.Pick(_queue, 2, (a, b) => blocks?.Apart(a.UserId, b.UserId) == true);
+                var picked = QuickGroups.Pick(_queue, 2, (a, b) => a.Cup?.Id != b.Cup?.Id || blocks?.Apart(a.UserId, b.UserId) == true);
                 if (picked.Count < 2 && time.GetUtcNow() < _queue[0].JoinedAt.AddSeconds(timing.QuickMatchSeconds)) break;
                 if (_rooms.Count >= lifecycle.MaxRooms) break;
                 var group = QuickGroups.Take(_queue, picked);
@@ -528,11 +540,12 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 var seats = RandomNumberGenerator.GetInt32(2) == 0 ? new[] { 0, 1 } : [1, 0];
                 for (var index = 0; index < group.Count; index++)
                 {
-                    room.Members.Add(new SantaseMember(seats[index], group[index].Name, group[index].ConnectionId));
+                    room.Members.Add(new SantaseMember(seats[index], group[index].Name, group[index].ConnectionId) { UserId = group[index].UserId });
                     _connections.Add(group[index].ConnectionId, room);
                 }
                 if (group.Count == 1) room.Members.Add(CreateBot(seats[1], BotLevel.Normal));
                 room.HostSeat = seats[0];
+                room.Cup = group[0].Cup;
                 StartMatch(room);
                 found.Add(new SantaseMatchFound(room.Code, room.Members.Where(member => !member.IsBot)
                     .ToDictionary(member => member.ConnectionId, member => new SantaseSession(member.Token, Snapshot(room, member)))));
@@ -600,7 +613,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         var match = room.Match!;
         var seats = room.Members.OrderBy(member => member.Seat).Select(member => new MatchSeat(member.Seat,
             member.IsBot ? null : member.UserId, member.Name, member.IsBot, null, member.Seat == match.Winner ? 1 : 2));
-        matches?.Record(new MatchRecord(MatchRecord.Santase, room.HadBot, MatchRecord.Distinct(seats), [.. match.Score]));
+        matches?.Record(new MatchRecord(MatchRecord.Santase, room.HadBot, MatchRecord.Distinct(seats), [.. match.Score]) { Cup = room.Cup });
     }
 
     private void Schedule(SantaseRoom room)
@@ -759,6 +772,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             IsPublic = room.IsPublic,
             RoomName = room.Name,
             IsQuick = room.IsQuick,
+            CupId = room.Cup?.Id,
             IsSpectator = !seated,
             MutedSeats = seated && blocks is not null
                 ? room.Members.Where(other => !other.IsBot && blocks.HasBlocked(viewer.UserId, other.UserId)).Select(other => other.Seat).ToArray()

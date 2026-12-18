@@ -152,7 +152,6 @@ public sealed class BelotHub : Hub
     // Callable before joining a room; the entry screen polls it.
     public IReadOnlyList<PublicRoomView> ListPublicRooms() => _rooms.ListPublicRooms();
 
-    /// <summary>A signed-in player sends their access token after joining; the server shows their profile photo on the seat.</summary>
     /// <summary>Joins quick match. A signed-in player sends their token so nobody they blocked, or who blocked them, sits with them.</summary>
     public async Task<QuickQueueStatus> FindMatch(string displayName, string? accessToken)
     {
@@ -160,6 +159,22 @@ public sealed class BelotHub : Hub
         if (account is not null) await _blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
         try { status = _rooms.FindMatch(Context.ConnectionId, displayName, account?.UserId); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        await QuickMatchMessages.SendQueue(Clients, _rooms);
+        return status;
+    }
+
+    /// <summary>Joins the open Belote cup: signed-in players only, seated with other cup players (bots fill in).</summary>
+    public async Task<QuickQueueStatus> FindCupMatch(string displayName, string? accessToken)
+    {
+        var account = await _accounts.Identify(accessToken)
+            ?? throw new HubException("Влез в профила си, за да играеш в купата.");
+        var cup = _services.GetRequiredService<Cups.CupSchedule>().Open("belote", _services.GetRequiredService<TimeProvider>().GetUtcNow())
+            ?? throw new HubException("Купата не е отворена в момента.");
+        await _blocks.Load(account.UserId, Context.ConnectionAborted);
+        QuickQueueStatus status;
+        try { status = _rooms.FindCupMatch(Context.ConnectionId, displayName, account.UserId, cup); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         { throw new HubException(error.Message); }
         await QuickMatchMessages.SendQueue(Clients, _rooms);

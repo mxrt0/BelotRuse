@@ -71,6 +71,8 @@ export interface SantaseSnapshot {
     isPublic: boolean;
     roomName: string | null;
     isQuick: boolean;
+    /** The weekly cup this quick table plays for, if any. */
+    cupId?: string | null;
     isSpectator: boolean;
     spectatorCount: number;
     lastCall: SantaseCall | null;
