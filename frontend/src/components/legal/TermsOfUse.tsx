@@ -1,9 +1,10 @@
 import LegalLayout, { Clause } from "./LegalLayout";
 import { legal } from "../../services/legal";
+import { brand } from "../../services/brand";
 
 export default function TermsOfUse({ onBack }: { onBack: () => void }) {
     return <LegalLayout page="terms" title="Условия за ползване" onBack={onBack}
-        intro="BelotRuse е сайт за игра на белот, покер и сантасе с приятели и непознати. С влизането в стая или създаването на профил приемате тези условия.">
+        intro={`${brand.name} е сайт за игра на белот, покер и сантасе с приятели и непознати. С влизането в стая или създаването на профил приемате тези условия.`}>
         <Clause title="1. Услугата">
             <p>Сайтът се предоставя от <strong>{legal.operatorName}</strong> безплатно, за забавление. В него не се играе с истински пари. Чиповете в покера нямат стойност, не се купуват и не се обменят за пари или награди. Това не е хазартна игра по смисъла на Закона за хазарта.</p>
         </Clause>

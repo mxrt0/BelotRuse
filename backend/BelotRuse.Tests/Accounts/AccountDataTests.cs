@@ -33,7 +33,7 @@ public sealed class AccountDataTests
         var export = JsonSerializer.Deserialize<AccountExport>(result.FileContents.Span, JsonSerializerOptions.Web)!;
         Assert.Multiple(() =>
         {
-            Assert.That(result.FileDownloadName, Is.EqualTo("belotruse-data.json"));
+            Assert.That(result.FileDownloadName, Is.EqualTo("my-data.json"));
             Assert.That(export.UserId, Is.EqualTo(Me));
             Assert.That(export.DisplayName, Is.EqualTo("Мартин"));
             Assert.That(export.Settings.Sound, Is.False);

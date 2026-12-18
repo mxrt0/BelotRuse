@@ -109,6 +109,7 @@ if (accounts.Enabled)
     builder.Services.AddSingleton<Leaderboard>();
     builder.Services.AddSingleton<IFriendStore, PostgresFriendStore>();
     builder.Services.AddSingleton<IBlockStore, PostgresBlockStore>();
+    builder.Services.AddSingleton<IReportStore, PostgresReportStore>();
     builder.Services.AddSingleton<SocialNotifier>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
@@ -124,6 +125,7 @@ else
 {
     builder.Services.AddSingleton<IPlayerAccounts, NoPlayerAccounts>();
     builder.Services.AddSingleton<IBlockStore, InMemoryBlockStore>();
+    builder.Services.AddSingleton<IReportStore, InMemoryReportStore>();
     builder.Services.AddSingleton<IMatchRecorder, NoMatchRecorder>();
 }
 

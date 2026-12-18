@@ -7,6 +7,7 @@ import PlayingCard from "./PlayingCard";
 import SiteFooter from "./ui/SiteFooter";
 import SiteMenu from "./ui/SiteMenu";
 import { useAccount } from "../services/account";
+import { Wordmark } from "./ui/Brand";
 
 const jacks = ["Clubs", "Diamonds", "Hearts", "Spades"].map(suit => ({ suit, rank: "Jack" }));
 
@@ -119,7 +120,7 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseS
                     <AccountButton className="absolute right-0" />
                     <SiteMenu className="!absolute left-0 sm:hidden" />
                     <span className="text-xl font-bold tracking-tight sm:text-2xl">
-                        <span aria-hidden="true" className="mr-2 text-gold-500">♠</span>Belot<span className="text-gold-500">Ruse</span>
+                        <span aria-hidden="true" className="mr-2 text-gold-500">♠</span><Wordmark />
                     </span>
                 </header>
 

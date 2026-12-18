@@ -7,6 +7,7 @@ import SiteFooter from "./ui/SiteFooter";
 import RankBadge from "./ui/RankBadge";
 import { track } from "../services/monitoring";
 import { LoadingBlock } from "./ui/Loading";
+import { Wordmark } from "./ui/Brand";
 
 const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }, { id: "santase", label: "Сантасе" }];
 const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
@@ -65,7 +66,7 @@ export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
                         className="absolute left-0 grid size-10 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
                         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
                     </button>
-                    <span className="text-lg font-bold">Belot<span className="text-[#e5be78]">Ruse</span></span>
+                    <span className="text-lg font-bold"><Wordmark accent="text-[#e5be78]" /></span>
                 </header>
 
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Класиране</h1>

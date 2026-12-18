@@ -1,4 +1,5 @@
 import LegalLayout, { Clause } from "./LegalLayout";
+import { brand } from "../../services/brand";
 
 const stored = [
     { name: "belotruse_session", where: "sessionStorage", why: "Връща ви на мястото на масата за белот, ако връзката прекъсне. Изтрива се със затваряне на раздела." },
@@ -13,7 +14,7 @@ const stored = [
 
 export default function CookiePolicy({ onBack }: { onBack: () => void }) {
     return <LegalLayout page="cookies" title="Бисквитки и съхранение" onBack={onBack}
-        intro="BelotRuse не използва рекламни бисквитки и не ви проследява из други сайтове. Пазим в браузъра ви само нещата, без които сайтът не може да работи, затова не ви питаме за съгласие с банер.">
+        intro={`${brand.name} не използва рекламни бисквитки и не ви проследява из други сайтове. Пазим в браузъра ви само нещата, без които сайтът не може да работи, затова не ви питаме за съгласие с банер.`}>
         <Clause title="1. Какво пазим в браузъра ви">
             <dl className="divide-y divide-felt-700 rounded-xl border border-felt-700">
                 {stored.map(item => <div key={item.name} className="px-4 py-3">

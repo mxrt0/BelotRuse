@@ -51,6 +51,7 @@ public static class ProfileRules
         var name = (profile.DisplayName ?? "").Trim();
         if (name.Length > MaxDisplayName) return (null, "Display names can have at most 24 characters.");
         if (name.Any(char.IsControl)) return (null, "Invalid display name.");
+        if (Rooms.NameFilter.IsOffensive(name)) return (null, Rooms.NameFilter.Rejected);
 
         var settings = profile.Settings;
         if (settings.Avatar is not null && !Appearance.Avatars.Contains(settings.Avatar)) return (null, "Unknown avatar.");

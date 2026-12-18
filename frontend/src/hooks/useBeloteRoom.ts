@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
+import type { ReportReason } from "../services/reports";
 import type {
     AvailableAnnouncement, CardDto, PlayerCallout, QuickQueueStatus, RoomChanged, RoomSession, RoomSyncSnapshot, VisibleCallout
 } from "../types/game";
@@ -380,10 +381,16 @@ export function useBeloteRoom() {
         track("player_blocked", { game: "belote" });
     });
 
+    /** Reports the signed-in player at a seat. Resolves false when the server refused (the error is shown). */
+    const report = (seat: string, reason: ReportReason) => perform(async () => {
+        await invoke("Report", seat, reason);
+        track("player_reported", { game: "belote" });
+    });
+
     return {
         status, roomState, error, setError, busy, callouts, resultsVisible, setResultsVisible,
         getConnection,
-        createRoom, joinRoom, spectate, leaveRoom, queue, findMatch, cancelMatch, playQuickAgain, block,
+        createRoom, joinRoom, spectate, leaveRoom, queue, findMatch, cancelMatch, playQuickAgain, block, report,
         lobbyAction: (method: LobbyMethod, ...args: unknown[]) =>
             perform(() => invoke(method, ...args), { syncOnError: true, needsConnection: true }).then(() => undefined),
         startGame: () => perform(() => invoke("StartGame")),

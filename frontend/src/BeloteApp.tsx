@@ -128,7 +128,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                                     reactionsDisabled={!connected}
                                     onResultsVisible={belote.setResultsVisible}
                                     onOpenScoreSheet={openScoreSheet}
-                                    onBlock={belote.block}
+                                    onBlock={belote.block} onReport={belote.report}
                                     signedIn={account.status === "signedIn"}
                                 />
                             </MatchViewport>

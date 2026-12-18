@@ -57,12 +57,22 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
     public async Task Block(int seat)
     {
         (Guid Me, Guid Other) target;
-        try { target = rooms.BlockTarget(Context.ConnectionId, seat); }
+        try { target = rooms.AccountTarget(Context.ConnectionId, seat); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { throw new HubException(error.Message); }
         await BlockEndpoints.Apply(target.Me, target.Other, blocks, services.GetService<IFriendStore>(),
             services.GetService<SocialNotifier>(), Context.ConnectionAborted);
         // Each viewer's snapshot carries their own muted seats, so the blocker's view updates at once.
         if (rooms.RoomOf(Context.ConnectionId) is { } code) await Publish(code);
+    }
+
+    public async Task Report(int seat, string reason)
+    {
+        (Guid Me, Guid Other) target;
+        try { ReportRules.Validate(reason); target = rooms.AccountTarget(Context.ConnectionId, seat); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { throw new HubException(error.Message); }
+        if (await services.GetRequiredService<IReportStore>().Add(target.Me, target.Other, "santase", reason, Context.ConnectionAborted)
+            == ReportResult.LimitReached)
+            throw new HubException(ReportRules.LimitReached);
     }
 
     public async Task SendReaction(string reaction)

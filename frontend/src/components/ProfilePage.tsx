@@ -19,6 +19,7 @@ import type { ToastTone } from "./Toast";
 import { LoadingBlock } from "./ui/Loading";
 import { listBlocked, unblockPlayer } from "../services/social";
 import type { FriendPerson } from "../services/friends";
+import { Wordmark } from "./ui/Brand";
 
 type Notify = (tone: ToastTone, text: string) => void;
 
@@ -134,9 +135,10 @@ function NameCard({ notify }: { notify: Notify }) {
         event.preventDefault();
         if (!trimmed) { notify("error", "Въведете име."); return; }
         setBusy(true);
-        const ok = await saveDisplayName(trimmed);
+        const result = await saveDisplayName(trimmed);
         setBusy(false);
-        notify(ok ? "ok" : "error", ok ? "Името е запазено." : "Името не можа да се запази. Опитайте отново.");
+        if (result === "saved") notify("ok", "Името е запазено.");
+        else notify("error", result === "rejected" ? "Изберете друго име." : "Името не можа да се запази. Опитайте отново.");
     }
 
     return (
@@ -394,7 +396,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                         className="absolute left-0 grid size-10 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
                         <Icon name="back" className="size-5" />
                     </button>
-                    <span className="text-lg font-bold">Belot<span className="text-[#e5be78]">Ruse</span></span>
+                    <span className="text-lg font-bold"><Wordmark accent="text-[#e5be78]" /></span>
                 </header>
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}

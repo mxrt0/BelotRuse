@@ -360,15 +360,15 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     }
 
     /// <summary>The caller's account and their opponent's, for blocking. Both must be signed in.</summary>
-    public (Guid Me, Guid Other) BlockTarget(string connection, int seat)
+    public (Guid Me, Guid Other) AccountTarget(string connection, int seat)
     {
         lock (_lock)
         {
             var room = Room(connection);
             var member = Member(room, connection);
-            if (member.UserId is not { } mine) throw new InvalidOperationException("Влез в профила си, за да блокираш играчи.");
+            if (member.UserId is not { } mine) throw new InvalidOperationException("Влез в профила си, за да блокираш или докладваш играчи.");
             if (room.Members.FirstOrDefault(other => other.Seat == seat) is not { IsBot: false, UserId: { } theirs } || theirs == mine)
-                throw new InvalidOperationException("Можеш да блокираш само играч с профил.");
+                throw new InvalidOperationException("Това е възможно само за играч с профил.");
             return (mine, theirs);
         }
     }
@@ -704,6 +704,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24)
             throw new ArgumentException("Въведи име до 24 знака.");
+        if (NameFilter.IsOffensive(name)) throw new ArgumentException("Избери друго име.");
         return name.Trim();
     }
 

@@ -187,11 +187,22 @@ public sealed class BelotHub : Hub
     public async Task Block(string seat)
     {
         (Guid Me, Guid Other) target;
-        try { target = _rooms.BlockTarget(Context.ConnectionId, seat); }
+        try { target = _rooms.AccountTarget(Context.ConnectionId, seat); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         { throw new HubException(error.Message); }
         await BlockEndpoints.Apply(target.Me, target.Other, _blocks, _services.GetService<IFriendStore>(),
             _services.GetService<SocialNotifier>(), Context.ConnectionAborted);
+    }
+
+    public async Task Report(string seat, string reason)
+    {
+        (Guid Me, Guid Other) target;
+        try { ReportRules.Validate(reason); target = _rooms.AccountTarget(Context.ConnectionId, seat); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+        { throw new HubException(error.Message); }
+        if (await _services.GetRequiredService<IReportStore>().Add(target.Me, target.Other, "belote", reason, Context.ConnectionAborted)
+            == ReportResult.LimitReached)
+            throw new HubException(ReportRules.LimitReached);
     }
 
     public async Task SetAppearance(string avatar, string color)

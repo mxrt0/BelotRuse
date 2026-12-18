@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { createServer, defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
-import { siteFiles, siteTags, staticPageHtml } from './scripts/site.ts'
+import { brandHtml, siteFiles, siteTags, staticPageHtml, webManifest } from './scripts/site.ts'
 import { rulesPages } from './src/services/rulesPages.ts'
 import type { RulesGame } from './src/services/rulesPages.ts'
 
@@ -21,8 +21,21 @@ function siteMeta(site: string): Plugin {
       root = config.root
       outDir = path.resolve(config.root, config.build.outDir)
     },
-    transformIndexHtml: () => siteTags(site).map(attrs => ({ tag: attrs.rel ? 'link' : 'meta', attrs, injectTo: 'head' as const })),
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => ({
+        html: brandHtml(html),
+        tags: siteTags(site).map(attrs => ({ tag: attrs.rel ? 'link' : 'meta', attrs, injectTo: 'head' as const })),
+      }),
+    },
+    configureServer(server) {
+      server.middlewares.use('/manifest.webmanifest', (_request, response) => {
+        response.setHeader('Content-Type', 'application/manifest+json')
+        response.end(webManifest())
+      })
+    },
     generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: webManifest() })
       for (const [fileName, source] of Object.entries(siteFiles(site, Object.values(rulesPages).map(page => page.path))))
         this.emitFile({ type: 'asset', fileName, source })
     },

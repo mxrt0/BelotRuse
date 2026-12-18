@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Wordmark } from "../ui/Brand";
 
 export interface RulesSection<Id extends string> { id: Id; title: string }
 
@@ -62,7 +63,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                     {staticPage
                         ? <a href="/" className={backClass}><span aria-hidden="true">←</span> Начало</a>
                         : <button type="button" onClick={onBack} className={backClass}><span aria-hidden="true">←</span> {backLabel}</button>}
-                    <span className="text-xl font-bold tracking-tight">Belot<span className="text-gold-500">Ruse</span></span>
+                    <span className="text-xl font-bold tracking-tight"><Wordmark /></span>
                     <a href={playHref} className="rounded-lg bg-gold-500 px-3 py-2 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">Играй</a>
                 </header>
 

@@ -131,7 +131,11 @@ async function request<T>(method: "GET" | "PUT", body?: unknown): Promise<T> {
         headers: { Authorization: `Bearer ${accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined
     });
-    if (!response.ok) throw new Error(`Profile request failed: ${response.status}`);
+    if (!response.ok) {
+        // A rejected profile comes back as 400 with the reason, such as the name filter's message.
+        const reason = response.status === 400 ? await response.text().catch(() => "") : "";
+        throw new Error(reason.includes(nameRejected) ? nameRejected : `Profile request failed: ${response.status}`);
+    }
     return await response.json() as T;
 }
 
@@ -202,16 +206,23 @@ export async function signOut(): Promise<void> {
     await client?.auth.signOut();
 }
 
-/** Saves a new display name to the account. Does nothing for guests or when the name is unchanged. */
-export async function saveDisplayName(name: string): Promise<boolean> {
+/** The server's answer to a name its filter refuses (NameFilter.Rejected in the API). */
+export const nameRejected = "Please choose a different name.";
+
+/**
+ * Saves a new display name to the account. Does nothing for guests or when the name is unchanged.
+ * "rejected" means the name filter refused it; "failed" is anything else.
+ */
+export async function saveDisplayName(name: string): Promise<"saved" | "rejected" | "failed"> {
     const displayName = name.trim().slice(0, 24);
-    if (!accessToken || displayName === state.displayName) return !!accessToken;
+    if (!accessToken) return "failed";
+    if (displayName === state.displayName) return "saved";
     try {
         await saveNow(displayName);
         setState({ displayName });
-        return true;
-    } catch {
-        return false;
+        return "saved";
+    } catch (error) {
+        return error instanceof Error && error.message === nameRejected ? "rejected" : "failed";
     }
 }
 
@@ -272,7 +283,7 @@ export async function downloadMyData(): Promise<boolean> {
         const response = await fetch(`${apiBase}/api/profile/export`, { headers: { Authorization: `Bearer ${accessToken}` } });
         if (!response.ok) return false;
         const url = URL.createObjectURL(await response.blob());
-        const link = Object.assign(document.createElement("a"), { href: url, download: "belotruse-data.json" });
+        const link = Object.assign(document.createElement("a"), { href: url, download: "my-data.json" });
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         return true;

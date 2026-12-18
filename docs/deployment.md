@@ -150,6 +150,55 @@ knows:
 A free Supabase project pauses after about a week without activity. Sign-in
 then fails until you resume it from the Supabase dashboard; games keep working.
 
+### Email for launch (custom SMTP)
+
+Supabase's built-in mailer sends only a couple of emails an hour, and only to
+the project's own team. Before you market the site, send auth emails through
+a mail service from your own domain. Resend and Brevo both have free tiers
+that cover a launch; these steps use Resend.
+
+1. **Add the domain.** In Resend → Domains, add a subdomain such as
+   `mail.<your domain>`. Then add the DNS records it shows (an MX and a TXT
+   for SPF, plus a TXT for DKIM) at your domain registrar. Also add a DMARC
+   record: TXT `_dmarc.<your domain>` with the value `v=DMARC1; p=none;`.
+   Wait until Resend shows the domain as verified.
+2. **Create a key.** In Resend → API Keys, create a key with "Sending access"
+   only.
+3. **Point Supabase at it.** In Supabase → Authentication → Emails → SMTP
+   Settings, turn on custom SMTP:
+   - host `smtp.resend.com`, port `465`, username `resend`, password: the API key;
+   - sender email `noreply@mail.<your domain>`, sender name: the site's name.
+4. **Raise the limit.** In Authentication → Rate Limits, raise "emails sent
+   per hour" to about 100.
+5. **Confirm new accounts.** Now that email works, turn **Confirm email** back
+   on (Sign In / Providers → Email). It keeps throwaway sign-ups down.
+6. **Templates in Bulgarian** (Authentication → Emails → Templates). Keep
+   `{{ .ConfirmationURL }}` as the link in each:
+   - **Confirm signup:** subject `Потвърди профила си`. Body: `<p>Здравей! Натисни, за да потвърдиш профила си и да започнеш да играеш:</p><p><a href="{{ .ConfirmationURL }}">Потвърди профила</a></p><p>Ако не си се регистрирал(а), просто игнорирай това писмо.</p>`
+   - **Reset password:** subject `Нова парола`. Body: `<p>Някой (надяваме се ти) поиска нова парола.</p><p><a href="{{ .ConfirmationURL }}">Избери нова парола</a></p><p>Връзката работи само в браузъра, от който я поиска. Ако не си бил(а) ти, игнорирай писмото.</p>`
+   - **Magic link** and **Change email address:** the same style, with the subjects `Вход в профила` and `Потвърди новия имейл`.
+7. **Test it.** Use "Забравена парола?" with your own address and check that
+   the email arrives and isn't marked as spam. Gmail's "Show original" should
+   show `SPF: PASS` and `DKIM: PASS`.
+
+### Reviewing player reports
+
+"Докладвай" in the menu on a player's name stores a row in `public.reports`.
+There is no admin page yet, so review reports in Supabase → SQL Editor:
+
+```sql
+select r.created_at, r.game, r.reason,
+       coalesce(p.display_name, '') as reported, r.reported_id,
+       (select count(*) from public.reports x where x.reported_id = r.reported_id) as total_reports
+from public.reports r left join public.profiles p on p.user_id = r.reported_id
+order by r.created_at desc
+limit 100;
+```
+
+To act on a report, use Supabase → Authentication → Users to ban or delete the
+account. Each player can send at most 10 reports a day, and only one a day
+about the same person.
+
 ## Static frontend (instant first load)
 
 On the free plan the API sleeps, and a sleeping service also delays the page

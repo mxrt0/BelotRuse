@@ -12,13 +12,14 @@ import TableReactionMenu from "../TableReactionMenu";
 import { resultText, sameCard, secondsLeft, sortSantaseHand, suitNames } from "../../services/santase";
 import { primaryButton } from "../ui/styles";
 import PlayerMenu, { MutedIcon } from "../ui/PlayerMenu";
+import type { ReportReason } from "../../services/reports";
 import { isMuted, useMutes } from "../../services/mutes";
 
 const smallCard = "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]";
 const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
 
 /** The Santase table: the opponent on top, you at the bottom, talon and trump on the left, the trick in the middle. */
-export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onQuickAgain, onReaction, onBlock, signedIn = false }: {
+export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onQuickAgain, onReaction, onBlock, onReport, signedIn = false }: {
     state: SantaseSnapshot;
     receivedAt: number;
     disabled: boolean;
@@ -30,6 +31,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     onReaction: (reaction: TableReaction) => Promise<void>;
     /** Blocks your signed-in opponent; offered in their name's menu only when you are signed in. */
     onBlock?: (seat: number) => Promise<unknown>;
+    onReport?: (seat: number, reason: ReportReason) => Promise<boolean | void>;
     signedIn?: boolean;
 }) {
     const [menuOpen, setMenuOpen] = useState(false);
@@ -85,7 +87,8 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                 <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="below"
                     onOpenMenu={!state.isSpectator && opponent && !opponent.isBot ? () => setMenuOpen(true) : undefined} canBlock={signedIn && !!onBlock} />
                 {menuOpen && opponent && <PlayerMenu game="santase" code={state.code} seat={String(opponent.seat)} name={opponent.name}
-                    signedIn={signedIn && !!onBlock} onBlock={async () => { await onBlock!(opponent.seat); }} onClose={() => setMenuOpen(false)} />}
+                    signedIn={signedIn && !!onBlock} onBlock={async () => { await onBlock!(opponent.seat); }}
+                    onReport={onReport && (reason => onReport(opponent.seat, reason))} onClose={() => setMenuOpen(false)} />}
                 <div className="flex min-w-0 justify-end pr-1" aria-label={`${opponent?.name ?? "Противник"}: ${opponent?.cardCount ?? 0} карти`}>
                     {deal && <OpponentCards count={opponent?.cardCount ?? 0} known={state.yourSeat < 0 ? [] : deal.knownOpponentCards} />}
                 </div>

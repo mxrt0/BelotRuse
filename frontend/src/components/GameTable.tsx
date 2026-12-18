@@ -29,6 +29,7 @@ import TrickCollection from "./TrickCollection";
 import PlayerAvatar from "./PlayerAvatar";
 import RankBadge from "./ui/RankBadge";
 import PlayerMenu, { MutedIcon } from "./ui/PlayerMenu";
+import type { ReportReason } from "../services/reports";
 import { isMuted, useMutes } from "../services/mutes";
 import { playCardSound, startTitleAlert, vibrate } from "../services/sound";
 import { updateSettings, useSettings } from "../services/settings";
@@ -53,6 +54,7 @@ interface GameTableProps {
     onOpenScoreSheet: () => void;
     /** Blocks the signed-in player at a seat; offered in the seat menu only when you are signed in. */
     onBlock?: (seat: string) => Promise<boolean | void>;
+    onReport?: (seat: string, reason: ReportReason) => Promise<boolean | void>;
     signedIn?: boolean;
 }
 
@@ -214,6 +216,7 @@ export default function GameTable({
     onResultsVisible,
     onOpenScoreSheet,
     onBlock,
+    onReport,
     signedIn = false
 }: GameTableProps) {
     const [menuSeat, setMenuSeat] = useState<string | null>(null);
@@ -411,7 +414,7 @@ export default function GameTable({
         <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] shadow-2xl sm:rounded-3xl">
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
             {menuSeat && menuPerson && <PlayerMenu game="belote" code={state.room.code} seat={menuSeat} name={menuPerson.displayName}
-                signedIn={signedIn && !!onBlock} onBlock={() => onBlock!(menuSeat)} onClose={() => setMenuSeat(null)} />}
+                signedIn={signedIn && !!onBlock} onBlock={() => onBlock!(menuSeat)} onReport={onReport && (reason => onReport(menuSeat, reason))} onClose={() => setMenuSeat(null)} />}
             {/* One menu for the whole deal: it stays open and usable through bids, declarations and phase changes. */}
             {!scoring && !spectating && <TableReactionMenu
                 disabled={reactionsDisabled} cutting={cutting} promptOpen={!!pendingCard && !declarationAccepted}
