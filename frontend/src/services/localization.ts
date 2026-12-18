@@ -29,6 +29,7 @@ const errors: Record<string, string> = {
     "Quick match tables can't be listed.": "Масите от бърза игра не могат да бъдат публични.",
     "Only the host can change who can find the room.": "Само домакинът решава дали стаята е публична.",
     "Please choose a different name.": "Избери друго име.",
+    "The cup is not open.": "Купата не е отворена в момента.",
     "Please choose a different room name.": "Избери друго име за стаята.",
     "Room names can have at most 30 characters.": "Името на стаята е до 30 знака.",
     "The room is full.": "Стаята е пълна.",

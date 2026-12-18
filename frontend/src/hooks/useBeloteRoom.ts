@@ -41,7 +41,7 @@ export function useBeloteRoom() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Set while looking for a quick match; receivedAt lets the countdown run on the local clock.
-    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number }) | null>(null);
+    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean }) | null>(null);
     const quickNameRef = useRef("");
 
     useEffect(() => () => {
@@ -353,11 +353,12 @@ export function useBeloteRoom() {
         forgetRoom();
     });
 
-    const findMatch = (name: string) => perform(async () => {
+    /** Quick match, or with cup set the open weekly cup (signed-in players only). */
+    const findMatch = (name: string, cup = false) => perform(async () => {
         quickNameRef.current = name;
-        const status = await invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
-        setQueue({ ...status, receivedAt: performance.now() });
-        track("quick_match_started");
+        const status = await invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
+        setQueue({ ...status, receivedAt: performance.now(), cup });
+        track(cup ? "cup_join" : "quick_match_started", cup ? { game: "belote" } : undefined);
     });
 
     const cancelMatch = () => perform(async () => {
@@ -366,12 +367,12 @@ export function useBeloteRoom() {
     });
 
     /** At the end of a quick match: leave the table and look for the next one under the same name. */
-    const playQuickAgain = (name: string) => perform(async () => {
+    const playQuickAgain = (name: string, cup = false) => perform(async () => {
         await invoke("LeaveRoom");
         forgetRoom();
         quickNameRef.current = name;
-        const status = await invoke<QuickQueueStatus>("FindMatch", name, getAccessToken());
-        setQueue({ ...status, receivedAt: performance.now() });
+        const status = await invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
+        setQueue({ ...status, receivedAt: performance.now(), cup });
     }).then(() => undefined);
 
     /** Blocks the signed-in player at a seat and hides their reactions straight away. */

@@ -23,6 +23,12 @@ export function wantsQuickMatch(hash: string): boolean {
     return !!query && new URLSearchParams(query).has("quick");
 }
 
+// "#/belote?cup" (the cups page's "Играй в купата") starts looking for a cup game.
+export function wantsCupMatch(hash: string): boolean {
+    const query = hash.split("?")[1];
+    return !!query && new URLSearchParams(query).has("cup");
+}
+
 // "#/belote?watch=ABC234" opens the room as a spectator (the friends page's "Гледай").
 export function watchCode(hash: string): string | null {
     const query = hash.split("?")[1];

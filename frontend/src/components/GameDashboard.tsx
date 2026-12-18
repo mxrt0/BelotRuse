@@ -8,6 +8,7 @@ import SiteFooter from "./ui/SiteFooter";
 import SiteMenu from "./ui/SiteMenu";
 import { useAccount } from "../services/account";
 import { Wordmark } from "./ui/Brand";
+import CupBanner from "./CupBanner";
 
 const jacks = ["Clubs", "Diamonds", "Hearts", "Spades"].map(suit => ({ suit, rank: "Jack" }));
 
@@ -141,6 +142,8 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseS
                     </div>
                 </section>
 
+                {/* Cups need accounts, so a guest-only site has none. */}
+                {accounts && <CupBanner />}
                 <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
                     <GameCard title="Белот" subtitle="Русенски или класически правила" art={beloteArt} tone="belote" onClick={onChooseBelote} onPrepare={() => onPrepare?.("belote")} />
                     <GameCard title="Покер" subtitle="Texas Hold’em с приятели" art={pokerArt} tone="poker" onClick={onChoosePoker} onPrepare={() => onPrepare?.("poker")} />

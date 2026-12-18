@@ -12,7 +12,7 @@ import { ConnectionNotice } from "./components/ui/Loading";
 import ErrorBanner from "./components/ui/ErrorBanner";
 import { useBeloteRoom } from "./hooks/useBeloteRoom";
 import { useAccount } from "./services/account";
-import { inviteCode, wantsAutoJoin, wantsQuickMatch, watchCode } from "./services/invite";
+import { inviteCode, wantsAutoJoin, wantsCupMatch, wantsQuickMatch, watchCode } from "./services/invite";
 import { loadSession } from "./services/session";
 import { useSettings } from "./services/settings";
 import { usePublicRooms } from "./services/usePublicRooms";
@@ -39,8 +39,9 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         if (account.displayName && !displayName.trim()) setDisplayName(account.displayName);
     }
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
-    // "#/belote?quick" (the home page's quick-match button) starts searching at once for signed-in players.
-    const quickPending = useRef(wantsQuickMatch(window.location.hash));
+    // "#/belote?quick" (the home page's quick-match button) or "?cup" (the cups page) starts searching at once for signed-in players.
+    const quickPending = useRef<"quick" | "cup" | null>(wantsCupMatch(window.location.hash) ? "cup"
+        : wantsQuickMatch(window.location.hash) ? "quick" : null);
     // A friend's invite ("&join") or "Гледай" ("?watch=") acts once, unless a saved room is being restored.
     const tablePending = useRef(loadSession() ? null : watchCode(window.location.hash)
         ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
@@ -71,6 +72,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         if (!finished || counted.current === finished) return;
         counted.current = finished;
         track("match_finished", { game: "belote", bots: !!room?.players.some(player => player.isBot), quick: !!room?.isQuick });
+        if (room?.cupId) track("cup_game", { game: "belote" });
     }, [finished, room]);
     const { findMatch, joinRoom, spectate } = belote;
     useEffect(() => {
@@ -83,8 +85,9 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     useEffect(() => {
         // Only a saved name starts it straight away; otherwise the first typed letter would.
         if (!quickPending.current || !connected || !name || name !== account.displayName || room || belote.queue) return;
-        quickPending.current = false;
-        void findMatch(name);
+        const cup = quickPending.current === "cup";
+        quickPending.current = null;
+        void findMatch(name, cup);
     }, [connected, name, account.displayName, room, belote.queue, findMatch]);
 
     return (
@@ -121,7 +124,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                                     busy={disabled}
                                     onBid={belote.submitBid}
                                     onPlayCard={belote.playCard}
-                                    onReturnToLobby={room.isQuick ? () => belote.playQuickAgain(name || me?.displayName || "") : belote.returnToLobby}
+                                    onReturnToLobby={room.isQuick ? () => belote.playQuickAgain(name || me?.displayName || "", !!room.cupId) : belote.returnToLobby}
                                     onDropRemaining={belote.dropRemaining}
                                     onCutDeck={belote.cutDeck}
                                     onReaction={belote.sendReaction}

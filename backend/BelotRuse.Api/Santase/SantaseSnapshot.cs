@@ -68,6 +68,8 @@ public sealed record SantaseSnapshot(
     public bool IsPublic { get; init; }
     public string? RoomName { get; init; }
     public bool IsQuick { get; init; }
+    /// <summary>The weekly cup this quick table plays for, if any.</summary>
+    public string? CupId { get; init; }
     public bool IsSpectator { get; init; }
     // Seats whose players this viewer blocked; their reactions are hidden. Only ever about the viewer's own blocks.
     public IReadOnlyList<int> MutedSeats { get; init; } = [];

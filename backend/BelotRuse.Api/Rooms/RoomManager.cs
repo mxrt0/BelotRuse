@@ -283,7 +283,9 @@ public sealed partial class RoomManager
                 throw new InvalidOperationException("You are not in a room.");
             var players = _rooms[code];
             var index = players.FindIndex(player => player.ConnectionId == connectionId);
-            var updated = players[index] with { Photo = account?.Photo, UserId = account?.UserId, Rating = account?.BeloteRating };
+            // A cup seat stays tied to the account that queued for the cup, so a failed token check can't lose its result.
+            var userId = account?.UserId ?? (_cupRooms.ContainsKey(code) ? players[index].UserId : null);
+            var updated = players[index] with { Photo = account?.Photo, UserId = userId, Rating = account?.BeloteRating };
             if (updated == players[index]) return GetSnapshotInternal(code);
             players[index] = updated;
             IncrementVersion(code);
@@ -661,6 +663,7 @@ public sealed partial class RoomManager
                 _houseRules.Remove(code);
                 _listings.Remove(code);
                 _quickRooms.Remove(code);
+                _cupRooms.Remove(code);
                 _games.Remove(code);
                 _scoreboards.Remove(code);
                 _dealHistory.Remove(code);
@@ -911,7 +914,7 @@ public sealed partial class RoomManager
         var seats = _rooms[code].Select(player => new MatchSeat((int)player.Seat, player.IsBot ? null : player.UserId,
             player.DisplayName, player.IsBot, (int)player.Seat.GetTeam(), player.Seat.GetTeam() == winners ? 1 : 2));
         _matches.Record(new MatchRecord(MatchRecord.Belote, _botMatches.Contains(code), MatchRecord.Distinct(seats),
-            [scoreboard.NorthSouthScore, scoreboard.WestEastScore]) { RuleSet = RuleSetNameFor(code) });
+            [scoreboard.NorthSouthScore, scoreboard.WestEastScore]) { RuleSet = RuleSetNameFor(code), Cup = _cupRooms.GetValueOrDefault(code) });
     }
 
     private void RecordDeal(string code, GameState state, DealScore score, MatchScoreboard scoreboard)
@@ -1464,6 +1467,7 @@ public sealed partial class RoomManager
                     _houseRules.Remove(code);
                     _listings.Remove(code);
                     _quickRooms.Remove(code);
+                    _cupRooms.Remove(code);
                     _roomVersions.Remove(code);
                     _abandonedSince.Remove(code);
                     _trickWinners.Remove(code);
@@ -1500,6 +1504,7 @@ public sealed partial class RoomManager
                 _houseRules.Remove(code);
                 _listings.Remove(code);
                 _quickRooms.Remove(code);
+                _cupRooms.Remove(code);
                 _roomVersions.Remove(code);
                 _abandonedSince.Remove(code);
                 return (code, null);
@@ -1865,6 +1870,7 @@ public sealed partial class RoomManager
             RoomName = listing?.Name,
             SpectatorCount = _spectators.Values.Count(watched => watched == code),
             IsQuick = _quickRooms.Contains(code),
+            CupId = _cupRooms.GetValueOrDefault(code)?.Id,
             RuleSet = RuleSets.Name(RuleSetFor(code)),
             HouseRules = HouseRulesView.From(HouseRulesFor(code)),
             IsCustomRules = IsCustom(code)
