@@ -13,6 +13,18 @@ public static class QuickGroups
         return head;
     }
 
+    /// <summary>
+    /// A full table anywhere goes first. Otherwise the first group, oldest first, that <paramref name="ready"/> lets start
+    /// short-handed (given its longest-waiting entry and size); empty when none may start yet. A league player waiting
+    /// for a second member never holds up the players behind them.
+    /// </summary>
+    public static IReadOnlyList<int> Pick<T>(IReadOnlyList<T> queue, int seats, Func<T, T, bool> apart, Func<T, int, bool> ready)
+    {
+        var groups = Enumerable.Range(0, queue.Count).Select(start => From(queue, start, seats, apart)).ToList();
+        if (groups.FirstOrDefault(group => group.Count == seats) is { } full) return full;
+        return groups.FirstOrDefault(group => ready(queue[group[0]], group.Count)) ?? [];
+    }
+
     private static List<int> From<T>(IReadOnlyList<T> queue, int start, int seats, Func<T, T, bool> apart)
     {
         var picked = new List<int>();

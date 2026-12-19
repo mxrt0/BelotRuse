@@ -36,6 +36,9 @@ public sealed class CupOptions
 public sealed record CupWindow(string Id, string Game, DateTimeOffset StartsAt, DateTimeOffset EndsAt)
 {
     public bool IsOpen(DateTimeOffset now) => now >= StartsAt && now < EndsAt;
+
+    /// <summary>People (not bots) a table needs before it may start: 1 for a cup, 2 for a league season.</summary>
+    public int MinPeople { get; init; } = 1;
 }
 
 public sealed class CupSchedule(CupOptions options)

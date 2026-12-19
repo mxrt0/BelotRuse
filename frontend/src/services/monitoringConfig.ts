@@ -30,4 +30,5 @@ export type AnalyticsEvent =
     | "spectate_started" | "signed_up" | "google_sign_in" | "leaderboard_viewed"
     | "friend_code_shared" | "friend_requested" | "friend_added" | "friend_invite_sent" | "player_blocked" | "player_reported"
     | "cup_join" | "cup_game" | "cup_share" | "cups_viewed"
-    | "premium_viewed" | "premium_checkout" | "premium_purchased";
+    | "premium_viewed" | "premium_checkout" | "premium_purchased"
+    | "leagues_viewed" | "league_created" | "league_joined" | "league_shared" | "league_game";

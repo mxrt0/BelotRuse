@@ -47,6 +47,7 @@ export default function SiteMenu({ className = "" }: { className?: string }) {
         {open && <nav aria-label="Меню"
             className="absolute left-0 top-full z-50 mt-2 w-56 max-w-[calc(100vw-2.5rem)] rounded-xl border border-line bg-[#0b1812] p-1.5 shadow-xl">
             <a href="#/cups" onClick={() => setOpen(false)} className={item}>Купи</a>
+            <a href="#/leagues" onClick={() => setOpen(false)} className={item}>Лиги</a>
             <a href="#/premium" onClick={() => setOpen(false)} className={item}>Премиум</a>
             <a href="#/leaderboard" onClick={() => setOpen(false)} className={item}>Класиране</a>
             <a href="#/friends" onClick={() => setOpen(false)} className={item}>
