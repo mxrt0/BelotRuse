@@ -53,9 +53,34 @@ jobs:
         working-directory: frontend
       - run: node scripts/santase-smoke.mjs
         working-directory: frontend
+      - name: Refuse test accounts in Production
+        run: |
+          output=$(timeout 60 docker run --name belotruse-refused -e DevAccounts__Enabled=true belotruse:verify 2>&1 || true)
+          echo "$output" | tail -5
+          echo "$output" | grep -q "refused in Production"
+      - name: Run with test accounts
+        run: >
+          docker run --detach --name belotruse-accounts -p 127.0.0.1:8081:8080
+          -e ASPNETCORE_ENVIRONMENT=Testing -e DevAccounts__Enabled=true
+          -e Cups__Schedule__0__Game=santase -e Cups__Schedule__0__Daily=true
+          -e Cups__Schedule__0__Start=00:00 -e Cups__Schedule__0__Minutes=1440
+          belotruse:verify
+      - name: Wait for the test-accounts server
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8081/health; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - run: node scripts/accounts-smoke.mjs
+        working-directory: frontend
+        env:
+          SMOKE_BASE_URL: http://127.0.0.1:8081
       - name: Show server logs
         if: failure()
-        run: docker logs belotruse-smoke
+        run: |
+          docker logs belotruse-smoke
+          docker logs belotruse-accounts || true
       - name: Stop the test container
         if: always()
-        run: docker rm --force belotruse-smoke || true
+        run: docker rm --force belotruse-smoke belotruse-accounts belotruse-refused || true

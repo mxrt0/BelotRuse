@@ -97,12 +97,13 @@ builder.Services.AddHostedService<SantaseTimerService>();
 
 // Optional accounts: Supabase Auth issues the tokens, our Postgres tables hold the data.
 var accounts = AccountsOptions.From(builder.Configuration);
+accounts.CheckEnvironment(builder.Environment.IsProduction());
 builder.Services.AddSingleton(accounts);
 // Optional premium through Paddle; prize days from cups count even while selling is off.
 var billing = builder.Configuration.GetSection("Billing").Get<BillingOptions>() ?? new BillingOptions();
 builder.Services.AddSingleton(billing);
 builder.Services.AddHttpClient("paddle", client => client.Timeout = TimeSpan.FromSeconds(10));
-if (accounts.Enabled)
+if (accounts.Supabase)
 {
     builder.Services.AddSingleton(NpgsqlDataSource.Create(accounts.ConnectionString!));
     builder.Services.AddSingleton<IProfileStore, PostgresProfileStore>();
@@ -112,6 +113,7 @@ if (accounts.Enabled)
         accounts.JwksUrl, new SupabaseKeys(), new HttpDocumentRetriever { RequireHttps = true });
     builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(signingKeys);
     builder.Services.AddSingleton<AccountTokens>();
+    builder.Services.AddSingleton<IAccountTokens>(services => services.GetRequiredService<AccountTokens>());
     builder.Services.AddSingleton<IPlayerAccounts, SupabasePlayerAccounts>();
     builder.Services.AddSingleton<IMatchStore, PostgresMatchStore>();
     builder.Services.AddSingleton<Leaderboard>();
@@ -134,6 +136,32 @@ if (accounts.Enabled)
         options.TokenValidationParameters = AccountTokens.Parameters(accounts);
     });
 }
+else if (accounts.Dev)
+{
+    // Test accounts: the same features as Supabase, kept in memory and gone on restart.
+    var matches = new InMemoryMatchStore();
+    var profiles = new InMemoryProfileStore();
+    builder.Services.AddSingleton<IAccountTokens, DevTokens>();
+    builder.Services.AddSingleton<IProfileStore>(profiles);
+    builder.Services.AddSingleton<IPlayerAccounts, SupabasePlayerAccounts>();
+    builder.Services.AddSingleton<IMatchStore>(matches);
+    builder.Services.AddSingleton<Leaderboard>();
+    builder.Services.AddSingleton<IFriendStore>(new InMemoryFriendStore(matches, profiles.DisplayName));
+    builder.Services.AddSingleton<IBlockStore, InMemoryBlockStore>();
+    builder.Services.AddSingleton<IReportStore, InMemoryReportStore>();
+    builder.Services.AddSingleton<ICupStore, InMemoryCupStore>();
+    builder.Services.AddSingleton<IPremiumStore, InMemoryPremiumStore>();
+    builder.Services.AddSingleton<BelotRuse.Api.Leagues.ILeagueStore>(services =>
+        new BelotRuse.Api.Leagues.InMemoryLeagueStore(services.GetRequiredService<TimeProvider>(), profiles.DisplayName));
+    builder.Services.AddSingleton<CupBoard>();
+    builder.Services.AddHostedService<CupFinalizer>();
+    builder.Services.AddSingleton<SocialNotifier>();
+    builder.Services.AddSingleton<QueuedMatchRecorder>();
+    builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
+    builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());
+    builder.Services.AddAuthentication(DevAuthenticationHandler.Scheme)
+        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.Scheme, null);
+}
 else
 {
     builder.Services.AddSingleton<IPlayerAccounts, NoPlayerAccounts>();
@@ -143,6 +171,8 @@ else
 }
 
 var app = builder.Build();
+if (accounts.Dev)
+    app.Logger.LogWarning("Test accounts are on (DevAccounts:Enabled): anyone can sign in as anyone and nothing is saved. Never use this in production.");
 
 if (app.Environment.IsDevelopment())
 {
@@ -188,6 +218,7 @@ app.MapControllers();
 app.MapAccounts(accounts, monitoring);
 app.MapCups();
 app.MapBilling();
+if (accounts.Dev) app.MapDevAccounts();
 if (app.Services.GetService<BelotRuse.Api.Leagues.ILeagueStore>() is not null) BelotRuse.Api.Leagues.LeagueEndpoints.MapLeagues(app);
 
 app.MapHub<BelotHub>("/hubs/belot");

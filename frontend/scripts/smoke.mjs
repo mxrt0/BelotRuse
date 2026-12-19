@@ -16,7 +16,7 @@ try {
     assert.equal(health.status, 200);
     // Without Supabase settings the site runs guest-only, and unknown API paths never fall through to the app page.
     const config = await (await fetch(`${base}/api/config`, { signal: AbortSignal.timeout(10000) })).json();
-    if (!process.env.SMOKE_EXPECT_ACCOUNTS) assert.deepEqual(config, { accounts: false, supabaseUrl: null, publishableKey: null, sentryDsn: null, umamiWebsiteId: null, umamiScriptUrl: null });
+    if (!process.env.SMOKE_EXPECT_ACCOUNTS) assert.deepEqual(config, { accounts: false, supabaseUrl: null, publishableKey: null, sentryDsn: null, umamiWebsiteId: null, umamiScriptUrl: null, devAccounts: false });
     assert.equal((await fetch(`${base}/api/nothing-here`, { signal: AbortSignal.timeout(10000) })).status, 404);
     const page = await fetch(base, { signal: AbortSignal.timeout(10000) });
     assert.equal(page.status, 200);

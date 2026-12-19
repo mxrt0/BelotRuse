@@ -3,7 +3,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
 import { loadConfig } from "./config.ts";
 import { track } from "./monitoring.ts";
-import { authErrorText, minPasswordLength, parseAccountConfig } from "./accountText.ts";
+import { authErrorText, devNameMax, devToken, minPasswordLength, parseAccountConfig, wantsDevAccounts } from "./accountText.ts";
 import { authReturnUrl, cleanAuthUrl, hasPasswordLogin, nameFromProfile, readAuthRedirect } from "./authRedirect.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
@@ -27,12 +27,14 @@ export interface AccountState {
     /** Google sign-in is turned on in Supabase. */
     google: boolean;
     prompt: AuthPrompt;
+    /** Test accounts (development and CI): sign-in takes only a name, nothing is saved past a server restart. */
+    dev: boolean;
     /** Premium is active (paid or a cup prize); the server decides, this only unlocks the menus. */
     premium: boolean;
 }
 
 const listeners = new Set<() => void>();
-let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none", premium: false };
+let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none", premium: false, dev: false };
 let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -58,7 +60,14 @@ async function start() {
     if (started) return;
     started = true;
     try {
-        const config = parseAccountConfig(await loadConfig());
+        const raw = await loadConfig();
+        if (wantsDevAccounts(raw)) {
+            setState({ status: "guest", dev: true });
+            const saved = localStorage.getItem(devKey);
+            if (saved) await devSignIn(saved);
+            return;
+        }
+        const config = parseAccountConfig(raw);
         if (!config) { setState({ status: "off" }); return; }
         // Guests on a site without accounts never download the Supabase client.
         const { createClient } = await import("@supabase/supabase-js");
@@ -111,20 +120,41 @@ async function applySession(event: string, session: Session | null) {
     accessToken = session.access_token;
     if (event === "USER_UPDATED" || firstLoad) setState({ passwordLogin: hasPasswordLogin(session.user.app_metadata) });
     if (!firstLoad) return; // A token refresh needs no new profile.
+    await loadSignedIn(session.user.email ?? null, nameFromProfile(session.user.user_metadata));
+}
+
+// A test account's name, kept so a reload stays signed in. Written only when the server runs test accounts.
+const devKey = "belotruse.dev-account";
+
+/** Signs in with a test account: just a name. Only when the server runs test accounts. */
+export async function devSignIn(name: string): Promise<AccountResult> {
+    const trimmed = name.trim();
+    if (!state.dev) return { ok: false, error: authErrorText(null) };
+    if (!trimmed || trimmed.length > devNameMax) return { ok: false, error: `Име до ${devNameMax} знака.` };
+    accessToken = devToken(trimmed);
+    pendingName = trimmed;
+    localStorage.setItem(devKey, trimmed);
+    setState({ passwordLogin: false }); // Test accounts have no password to change.
+    await loadSignedIn(null, trimmed);
+    return { ok: true };
+}
+
+/** After any sign-in: the profile (and a first name for a new account), settings and premium. */
+async function loadSignedIn(email: string | null, fallbackName: string) {
     void refreshPremium();
     try {
         const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
         // A new Google account starts with the name on the Google profile.
-        const displayName = profile.displayName || pendingName || nameFromProfile(session.user.user_metadata);
+        const displayName = profile.displayName || pendingName || fallbackName;
         pendingName = "";
         if (isBlankRemote(profile.settings) || displayName !== profile.displayName) {
             if (!isBlankRemote(profile.settings)) updateSettings(mergeSettings(getSettings(), profile.settings));
             await saveNow(displayName);
         } else updateSettings(mergeSettings(getSettings(), profile.settings));
-        setState({ status: "signedIn", email: session.user.email ?? null, displayName, photo: profile.photo ?? null });
+        setState({ status: "signedIn", email, displayName, photo: profile.photo ?? null });
     } catch {
         // The profile could not load (for example the database is waking up); stay signed in with local settings.
-        setState({ status: "signedIn", email: session.user.email ?? null });
+        setState({ status: "signedIn", email });
     }
 }
 
@@ -206,7 +236,14 @@ export function closeAuthPrompt(): void {
 
 export async function signOut(): Promise<void> {
     clearTimeout(saveTimer);
+    if (state.dev) { devSignOut(); return; }
     await client?.auth.signOut();
+}
+
+function devSignOut() {
+    localStorage.removeItem(devKey);
+    accessToken = null;
+    setState({ status: "guest", email: null, displayName: "", photo: null, premium: false });
 }
 
 /** The server's answer to a name its filter refuses (NameFilter.Rejected in the API). */
@@ -321,7 +358,8 @@ export async function deleteAccount(): Promise<string | null> {
     }
     clearTimeout(saveTimer);
     // The account no longer exists, so only this device's session is left to clear.
-    await client?.auth.signOut({ scope: "local" });
+    if (state.dev) devSignOut();
+    else await client?.auth.signOut({ scope: "local" });
     return null;
 }
 

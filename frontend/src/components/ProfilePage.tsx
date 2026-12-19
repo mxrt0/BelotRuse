@@ -452,7 +452,9 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <PremiumLink />
                     <NameCard notify={notify} />
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
-                        <p className="text-sm leading-6 text-[#a9b8af]">Влизате с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ви в Google.</p>
+                        <p className="text-sm leading-6 text-[#a9b8af]">{account.dev
+                            ? "Тестов профил: влиза се само с име, без парола, и изчезва при рестарт на сървъра."
+                            : "Влизате с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ви в Google."}</p>
                     </Card>}
                     <BlockedCard notify={notify} />
                     <DataCard notify={notify} onDeleted={onBack} />

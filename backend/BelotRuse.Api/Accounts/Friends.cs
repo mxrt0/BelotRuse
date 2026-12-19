@@ -219,7 +219,7 @@ public sealed class PostgresFriendStore(NpgsqlDataSource database) : IFriendStor
 }
 
 /// <summary>Friends in memory, for tests. Suggestions come from an in-memory match store when one is given.</summary>
-public sealed class InMemoryFriendStore(InMemoryMatchStore? matches = null) : IFriendStore
+public sealed class InMemoryFriendStore(InMemoryMatchStore? matches = null, Func<Guid, string?>? profileName = null) : IFriendStore
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, string> _codes = [];
@@ -243,7 +243,7 @@ public sealed class InMemoryFriendStore(InMemoryMatchStore? matches = null) : IF
         lock (_lock) return Task.FromResult<Guid?>(_codes.FirstOrDefault(pair => pair.Value == code) is { Value: not null } pair ? pair.Key : null);
     }
 
-    private FriendPerson Person(Guid id) => new(id, _names.GetValueOrDefault(id, "Играч"), null, null, null, null);
+    private FriendPerson Person(Guid id) => new(id, profileName?.Invoke(id) ?? _names.GetValueOrDefault(id, "Играч"), null, null, null, null);
 
     public async Task<FriendsData> List(Guid userId, CancellationToken cancellation)
     {

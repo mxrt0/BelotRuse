@@ -11,6 +11,8 @@ public sealed record ClientConfig(bool Accounts, string? SupabaseUrl, string? Pu
     public string? SentryDsn { get; init; }
     public string? UmamiWebsiteId { get; init; }
     public string? UmamiScriptUrl { get; init; }
+    /// <summary>Test accounts (development and CI only): the browser signs in with just a name, no Supabase.</summary>
+    public bool DevAccounts { get; init; }
 }
 
 /// <summary>What GET and PUT /api/profile return: the saved profile plus the photo address, if any.</summary>
@@ -80,10 +82,11 @@ public static class AccountEndpoints
         api.MapFallback(() => TypedResults.NotFound());
     }
 
-    public static Ok<ClientConfig> Config(AccountsOptions options, MonitoringOptions? monitoring = null) => TypedResults.Ok((options.Enabled
+    public static Ok<ClientConfig> Config(AccountsOptions options, MonitoringOptions? monitoring = null) => TypedResults.Ok((options.Supabase
         ? new ClientConfig(true, options.Origin, options.PublishableKey)
         : new ClientConfig(false, null, null)) with
         {
+            DevAccounts = options.Dev,
             SentryDsn = monitoring?.BrowserDsn,
             UmamiWebsiteId = monitoring?.Analytics == true ? monitoring.UmamiWebsiteId : null,
             UmamiScriptUrl = monitoring?.Analytics == true ? monitoring.UmamiScriptUrl : null

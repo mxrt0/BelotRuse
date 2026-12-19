@@ -12,9 +12,26 @@ public sealed class AccountsOptions
     public string? PublishableKey { get; init; }
     public string? ConnectionString { get; init; }
 
-    public bool Enabled =>
+    /// <summary>Test accounts asked for (<c>DevAccounts:Enabled</c>); see <see cref="Dev"/>.</summary>
+    public bool DevAccounts { get; init; }
+
+    /// <summary>Real accounts: Supabase signs players in and Postgres keeps the data.</summary>
+    public bool Supabase =>
         Uri.TryCreate(SupabaseUrl, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps &&
         !string.IsNullOrWhiteSpace(PublishableKey) && !string.IsNullOrWhiteSpace(ConnectionString);
+
+    /// <summary>In-memory test accounts, for development and CI. Never alongside Supabase.</summary>
+    public bool Dev => DevAccounts && !Supabase;
+
+    /// <summary>Test accounts let anyone sign in as anyone, so a Production server refuses to start with them.</summary>
+    public void CheckEnvironment(bool production)
+    {
+        if (DevAccounts && production)
+            throw new InvalidOperationException("DevAccounts:Enabled is for development and CI only; it is refused in Production.");
+    }
+
+    /// <summary>Accounts of either kind: profiles, friends, cups, premium and leagues are on.</summary>
+    public bool Enabled => Supabase || Dev;
 
     public string Origin => new Uri(SupabaseUrl!).GetLeftPart(UriPartial.Authority);
 
@@ -53,6 +70,7 @@ public sealed class AccountsOptions
     {
         SupabaseUrl = configuration["Supabase:Url"],
         PublishableKey = configuration["Supabase:PublishableKey"],
-        ConnectionString = configuration.GetConnectionString("Accounts") is { Length: > 0 } connection ? ToNpgsql(connection) : null
+        ConnectionString = configuration.GetConnectionString("Accounts") is { Length: > 0 } connection ? ToNpgsql(connection) : null,
+        DevAccounts = configuration.GetValue("DevAccounts:Enabled", false)
     };
 }

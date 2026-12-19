@@ -113,6 +113,10 @@ public sealed class InMemoryProfileStore : IProfileStore
     private readonly ConcurrentDictionary<Guid, StoredPhoto> _photos = new();
     private long _clock;
 
+    /// <summary>The saved name, or null; the other in-memory stores use it where Postgres joins profiles.</summary>
+    public string? DisplayName(Guid userId) =>
+        _profiles.TryGetValue(userId, out var profile) && profile.DisplayName.Length > 0 ? profile.DisplayName : null;
+
     public Task<long?> PhotoVersion(Guid userId, CancellationToken cancellation) =>
         Task.FromResult(_photos.TryGetValue(userId, out var photo) ? photo.Version : (long?)null);
 

@@ -6,7 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace BelotRuse.Api.Accounts;
 
 /// <summary>Checks Supabase access tokens outside HTTP requests (the game hubs receive them as arguments).</summary>
-public sealed class AccountTokens(AccountsOptions options, IConfigurationManager<OpenIdConnectConfiguration> keys)
+public sealed class AccountTokens(AccountsOptions options, IConfigurationManager<OpenIdConnectConfiguration> keys) : IAccountTokens
 {
     private readonly JsonWebTokenHandler _handler = new() { MapInboundClaims = false };
 
@@ -48,7 +48,8 @@ public sealed class NoPlayerAccounts : IPlayerAccounts
     public Task<PlayerAccount?> Identify(string? accessToken) => Task.FromResult<PlayerAccount?>(null);
 }
 
-public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore store, IMatchStore matches, ILogger<SupabasePlayerAccounts> logger,
+/// <summary>Turns a checked token into the seat's account: photo, ratings and premium. Supabase or test tokens.</summary>
+public sealed class SupabasePlayerAccounts(IAccountTokens tokens, IProfileStore store, IMatchStore matches, ILogger<SupabasePlayerAccounts> logger,
     Billing.IPremiumStore? premium = null) : IPlayerAccounts
 {
     public async Task<PlayerAccount?> Identify(string? accessToken)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
-import { minPasswordLength, validEmail } from "../services/accountText";
+import { devSignIn, sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
+import { devNameMax, minPasswordLength, validEmail } from "../services/accountText";
 import { useLatest } from "../hooks/useLatest";
 
 export type AccountDialogMode = "signIn" | "signUp" | "forgot";
@@ -29,7 +29,46 @@ function GoogleMark() {
 }
 
 // Sign-in / sign-up / forgotten-password form. It opens only when the player asks; guests can always close it.
-export default function AccountDialog({ initialMode = "signIn", onClose }: { initialMode?: Mode; onClose: () => void }) {
+export default function AccountDialog(props: { initialMode?: Mode; onClose: () => void }) {
+    return useAccount().dev ? <TestSignIn onClose={props.onClose} /> : <RealAccountDialog {...props} />;
+}
+
+/** Test accounts (development and CI): a name is the whole account. Never shown with real accounts. */
+function TestSignIn({ onClose }: { onClose: () => void }) {
+    const [name, setName] = useState("");
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        setBusy(true);
+        const result = await devSignIn(name);
+        setBusy(false);
+        if (result.ok) onClose();
+        else setError(result.error);
+    }
+    return (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
+            <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
+                className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
+            <section role="dialog" aria-modal="true" aria-labelledby="test-account-title"
+                className="score-sheet-enter relative w-full max-w-sm rounded-t-2xl border border-amber-400/40 bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
+                <h2 id="test-account-title" className="text-lg font-semibold">Тестов вход</h2>
+                <p className="mt-0.5 text-xs leading-5 text-amber-200/90">Сървърът е с тестови профили: името е целият профил, без парола, и всичко изчезва при рестарт.</p>
+                <form onSubmit={event => void submit(event)} className="mt-4 space-y-3">
+                    <label className="block text-sm text-[#b5c2b9]">Име
+                        <input autoFocus value={name} maxLength={devNameMax} onChange={event => setName(event.target.value)}
+                            className="mt-1 w-full rounded-lg border border-[#3d5d50] bg-[#0b1713] px-3 py-2.5 text-[#f6f4eb] outline-none focus:border-[#e5be78]" />
+                    </label>
+                    {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
+                    <button type="submit" disabled={busy || !name.trim()}
+                        className="min-h-11 w-full cursor-pointer rounded-lg bg-[#e5be78] font-semibold text-[#17241d] disabled:opacity-60">Влез</button>
+                </form>
+            </section>
+        </div>
+    );
+}
+
+function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: Mode; onClose: () => void }) {
     const account = useAccount();
     const [mode, setMode] = useState<Mode>(initialMode);
     const [email, setEmail] = useState("");
