@@ -138,7 +138,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                                     signedIn={account.status === "signedIn"}
                                 />
                             </MatchViewport>
-                            {scoreSheetOpen && <ScoreSheet state={roomState!} onClose={closeScoreSheet}
+                            {scoreSheetOpen && <ScoreSheet state={roomState!} onClose={closeScoreSheet} loadLastDeal={belote.loadLastDeal}
                                 hideLatest={game.phase === "Scoring" && (!belote.resultsVisible || !!roomState!.dropReveal)} />}
                         </> : (
                             <LobbyScreen room={room} yourSeat={roomState!.yourSeat} spectating={spectating} isHost={isHost}

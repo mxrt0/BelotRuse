@@ -290,6 +290,19 @@ public sealed class BelotHub : Hub
         }
     }
 
+    /// <summary>"Последна ръка": the calls, tricks and declarations of the room's last finished deal (null before one ends).</summary>
+    public DealReview? GetLastDeal()
+    {
+        try
+        {
+            return _rooms.LastDeal(Context.ConnectionId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+    }
+
     /// <summary>Watches a room without a seat. Group messages are public, so spectators can share the room's group.</summary>
     public async Task<RoomSyncSnapshot> Spectate(string roomCode)
     {

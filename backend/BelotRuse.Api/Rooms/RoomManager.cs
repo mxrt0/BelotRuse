@@ -641,6 +641,7 @@ public sealed partial class RoomManager
             code,
             new MatchScoreboard(OptionsFor(HouseRulesFor(code))));
         _dealHistory[code] = [];
+        _dealLogs[code] = new DealLog();
         _trickWinners.Add(code, []);
         if (_rooms[code].Any(player => player.IsBot)) _botMatches.Add(code);
         else _botMatches.Remove(code);
@@ -668,6 +669,7 @@ public sealed partial class RoomManager
                 _games.Remove(code);
                 _scoreboards.Remove(code);
                 _dealHistory.Remove(code);
+                _dealLogs.Remove(code);
                 _lastDealScores.Remove(code);
                 _dropReveals.Remove(code);
                 _trickWinners.Remove(code);
@@ -836,6 +838,7 @@ public sealed partial class RoomManager
             _games.Remove(code);
             _scoreboards.Remove(code);
             _dealHistory.Remove(code);
+            _dealLogs.Remove(code);
             _lastDealScores.Remove(code);
             _dropReveals.Remove(code);
             _trickWinners.Remove(code);
@@ -906,6 +909,7 @@ public sealed partial class RoomManager
         _lastDealScores.Remove(code);
         _dropReveals.Remove(code);
         _trickWinners[code].Clear();
+        ClearBids(code);
         IncrementVersion(code);
         return newState;
     }
@@ -1137,6 +1141,7 @@ public sealed partial class RoomManager
                 .Select(bonus => CreateDealAnnouncement(
                     bonus.AwardedToSeat, bonus.Points, bonus.Cards, isBelote: true, isCanceled: false));
             _lastDealScores[code] = (dealScore, declarations.Concat(belotes).ToArray());
+            RememberDeal(code, state, _lastDealScores[code].Announcements);
         }
 
         var publicUpdate = new TrickUpdate(
@@ -1251,6 +1256,7 @@ public sealed partial class RoomManager
             state,
             roomPlayer.Seat,
             action);
+        LogBid(code, roomPlayer.Seat, action);
 
         GameState updatedState = state;
 
@@ -1274,6 +1280,7 @@ public sealed partial class RoomManager
 
                     _games[code] = updatedState;
                     _trickWinners[code].Clear();
+                    ClearBids(code);
                     break;
                 }
 
@@ -1459,6 +1466,7 @@ public sealed partial class RoomManager
                     _games.Remove(code);
                     _scoreboards.Remove(code);
                     _dealHistory.Remove(code);
+                    _dealLogs.Remove(code);
                     _lastDealScores.Remove(code);
                     _dropReveals.Remove(code);
                     _deadlines.Remove(code);

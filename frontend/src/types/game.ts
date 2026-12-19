@@ -153,6 +153,25 @@ export interface DealAnnouncement {
     isCanceled: boolean;
 }
 
+/** Mirrors DealReviewBid: a call in order. Kind is Pass, Bid, Contra or Recontra. */
+export interface DealReviewBid {
+    seat: string;
+    kind: string;
+    contract: string | null;
+}
+
+/** Mirrors DealReview ("Последна ръка"), loaded with GetLastDeal. */
+export interface DealReview {
+    number: number;
+    dealerSeat: string;
+    contract: string;
+    callerSeat: string;
+    multiplier: number;
+    bids: DealReviewBid[];
+    tricks: TrickSnapshot[];
+    announcements: DealAnnouncement[];
+}
+
 export interface DealRecord {
     number: number;
     dealerSeat: string;

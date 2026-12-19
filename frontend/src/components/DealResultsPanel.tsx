@@ -15,7 +15,7 @@ function ResultSuit({ suit }: { suit: string }) {
     );
 }
 
-function Announcement({ cards, points, isCanceled = false }: Pick<DealAnnouncement, "cards" | "points"> & { isCanceled?: boolean }) {
+export function Announcement({ cards, points, isCanceled = false }: Pick<DealAnnouncement, "cards" | "points"> & { isCanceled?: boolean }) {
     const suit = cards[0].suit;
     const sameSuit = cards.every(card => card.suit === suit);
     const ranks = sameSuit
