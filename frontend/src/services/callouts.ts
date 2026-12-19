@@ -1,4 +1,4 @@
-import type { PlayerCallout } from "../types/game";
+import type { PlayerCallout, VisibleCallout } from "../types/game";
 
 export const tableEmojis = [
     { id: "Smile", text: "😊", label: "Усмивка" },
@@ -34,6 +34,26 @@ export const quickChats = [
 ] as const;
 
 export type TableReaction = typeof tableEmojis[number]["id"] | typeof quickChats[number]["id"];
+
+export const announcementKinds = ["Sequence", "FourOfAKind", "Belote"];
+const bidKinds = ["Bid", "Pass", "Contra", "Recontra"];
+
+/**
+ * The bubbles after a new callout. A seat's new call replaces its previous call of the same sort (a reaction
+ * replaces a reaction, a bid a bid, announcements gather), and a bid also hides that seat's emote or quick chat,
+ * so the bid reads on its own.
+ */
+export function addCallout(previous: VisibleCallout[], next: VisibleCallout, limit = 12): VisibleCallout[] {
+    const sameSeat = (item: VisibleCallout) => item.seat === next.seat && item.roomCode === next.roomCode;
+    const isReaction = next.kind === "Reaction";
+    return [
+        ...previous.filter(item => !sameSeat(item) || (
+            (item.kind === "Reaction") !== isReaction &&
+            !(item.kind === "Reaction" && bidKinds.includes(next.kind))) ||
+            (announcementKinds.includes(next.kind) && announcementKinds.includes(item.kind))),
+        next
+    ].slice(-limit);
+}
 
 export function declarationName(isCarre: boolean, cardCount?: number | null) {
     return isCarre ? "Каре" : cardCount === 3 ? "Терца" : cardCount === 4 ? "50" : "100";
