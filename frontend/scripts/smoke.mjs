@@ -129,6 +129,13 @@ try {
     assert.equal(result.game.phase, "Scoring");
     assert.equal(result.completedTricks.length, 8);
     assert.ok(result.lastDealScore);
+    // "Последна ръка": the finished deal's calls and tricks, the same for every seat.
+    const review = await host.invoke("GetLastDeal");
+    assert.equal(review.number, 1);
+    assert.deepEqual(review.tricks, result.completedTricks);
+    assert.equal(review.contract, result.dealHistory[0].contract);
+    assert.ok(review.bids.some(bid => bid.kind === "Bid" && bid.contract === review.contract && bid.seat === review.callerSeat));
+    assert.deepEqual(await players.get("West").invoke("GetLastDeal"), review);
     assert.ok(result.game.nextDealAtUtc, "The server should schedule the next deal");
     const nextDealDelay = Date.parse(result.game.nextDealAtUtc) - Date.parse(result.game.serverTimeUtc);
     assert.ok(nextDealDelay > 0, "The completed deal should remain visible before the next cut");
@@ -185,7 +192,7 @@ try {
     assert.equal(await social.invoke("Hello", "not-a-token"), false);
     assert.deepEqual(await social.invoke("Statuses"), []);
     assert.equal(await social.invoke("Invite", "00000000-0000-4000-8000-000000000001"), "notSignedIn");
-    console.log("Passed health, account config, security headers, compressed and cached files, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, billing off, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
+    console.log("Passed health, account config, security headers, compressed and cached files, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, billing off, bidding history, scoring, last-deal review, next-deal, request-budget and friends-hub smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

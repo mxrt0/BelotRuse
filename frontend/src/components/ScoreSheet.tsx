@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
-import type { DealRecord, RoomSyncSnapshot } from "../types/game";
+import { useEffect, useRef, useState } from "react";
+import type { DealRecord, DealReview, RoomSyncSnapshot } from "../types/game";
+import LastDealReview from "./LastDealReview";
 import SuitIcon from "./SuitIcon";
 import { useLatest } from "../hooks/useLatest";
 import { RuleSetChip } from "./RuleSetPicker";
@@ -39,11 +40,13 @@ function Cell({ total, delta, kertik, awarded }: { total: number; delta: number;
 }
 
 // The viewer's team ("Ние") is always the left column, as in the score panel.
-export default function ScoreSheet({ state, hideLatest, onClose }: {
+export default function ScoreSheet({ state, hideLatest, onClose, loadLastDeal }: {
     state: RoomSyncSnapshot;
     hideLatest: boolean;
     onClose: () => void;
+    loadLastDeal: () => Promise<DealReview | null>;
 }) {
+    const [view, setView] = useState<"score" | "review">("score");
     const closeButton = useRef<HTMLButtonElement>(null);
     const close = useLatest(onClose);
     const us = state.yourSeat === "North" || state.yourSeat === "South";
@@ -86,7 +89,22 @@ export default function ScoreSheet({ state, hideLatest, onClose }: {
                         className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-muted transition hover:bg-white/10 hover:text-white">×</button>
                 </header>
 
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                {/* While the latest result is still being revealed at the table, its review waits too. */}
+                {lines.length > 0 && !hideLatest && <div role="tablist" aria-label="Тефтер" className="flex gap-1 border-b border-felt-700 px-5 py-2">
+                    {([["score", "Резултати"], ["review", "Последна ръка"]] as const).map(([id, label]) => (
+                        <button key={id} type="button" role="tab" aria-selected={view === id} aria-controls={`score-sheet-${id}`} id={`score-sheet-tab-${id}`}
+                            onClick={() => setView(id)}
+                            className={`min-h-9 cursor-pointer rounded-lg px-3 text-sm font-semibold transition ${view === id ? "bg-gold-500/20 text-gold-400" : "text-soft hover:bg-white/5 hover:text-ink"}`}>
+                            {label}
+                        </button>
+                    ))}
+                </div>}
+
+                {view === "review" && lines.length > 0 && !hideLatest
+                    ? <div id="score-sheet-review" role="tabpanel" aria-labelledby="score-sheet-tab-review" className="min-h-0 flex-1 overflow-y-auto">
+                        <LastDealReview state={state} line={all.at(-1)} load={loadLastDeal} />
+                    </div>
+                    : <div id="score-sheet-score" role="tabpanel" aria-labelledby="score-sheet-tab-score" className="min-h-0 flex-1 overflow-y-auto">
                     <table className="w-full text-sm">
                         <thead className="sticky top-0 bg-felt-900 text-xs uppercase tracking-wide text-muted">
                             <tr>
@@ -124,7 +142,7 @@ export default function ScoreSheet({ state, hideLatest, onClose }: {
                             })}
                         </tbody>
                     </table>
-                </div>
+                </div>}
 
                 {latest && <footer className="border-t border-felt-700 bg-felt-900/70 px-5 py-3">
                     <div className="flex items-center justify-between text-sm">

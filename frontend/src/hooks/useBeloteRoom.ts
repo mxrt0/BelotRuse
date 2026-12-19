@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import type { ReportReason } from "../services/reports";
 import type {
-    AvailableAnnouncement, CardDto, PlayerCallout, QuickQueueStatus, RoomChanged, RoomSession, RoomSyncSnapshot, VisibleCallout
+    DealReview, AvailableAnnouncement, CardDto, PlayerCallout, QuickQueueStatus, RoomChanged, RoomSession, RoomSyncSnapshot, VisibleCallout
 } from "../types/game";
 import { clearSession, loadSession, saveSession } from "../services/session";
 import { getAccessToken, saveDisplayName, showPhotoOnSeat } from "../services/account";
@@ -285,6 +285,7 @@ export function useBeloteRoom() {
     }, []);
 
     const getConnection = useCallback(() => connectionRef.current, []);
+    const loadLastDeal = useCallback(() => invoke<DealReview | null>("GetLastDeal"), [invoke]);
     const setAppearance = useCallback((avatar: string, color: string) =>
         invoke("SetAppearance", avatar, color).catch(() => undefined), [invoke]);
 
@@ -406,6 +407,7 @@ export function useBeloteRoom() {
         returnToLobby: () => perform(() => invoke("ReturnToLobby")).then(() => undefined),
         dropRemaining: () => perform(() => invoke("DropRemaining")).then(() => undefined),
         sendReaction: async (reaction: TableReaction) => { await invoke("SendReaction", reaction); },
+        loadLastDeal,
         setAppearance
     };
 }
