@@ -8,5 +8,5 @@ export const ghostButton =
 export const goldOutlineButton =
     "min-h-11 cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40";
 export const textField =
-    "w-full rounded-lg border border-felt-700 bg-felt-900 px-4 py-3 text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-gold-500";
+    "w-full rounded-lg border border-felt-700 bg-felt-900 px-4 py-3 text-slate-100 outline-none transition placeholder:text-[#8a9e93] focus:border-gold-500";
 export const panel = "rounded-2xl border border-felt-700 bg-felt-800";

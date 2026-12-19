@@ -62,7 +62,7 @@ function CreateForm({ onCreated }: { onCreated: (code: string) => void }) {
         <label className="mt-3 block text-xs text-[#a9b8af]" htmlFor="league-name">Име</label>
         <input id="league-name" value={name} onChange={event => setName(event.target.value)} maxLength={leagueLimits.nameMax} required
             minLength={leagueLimits.nameMin} placeholder="Петъчната компания" autoComplete="off"
-            className="mt-1 w-full rounded-xl border border-white/15 bg-black/25 px-3.5 py-2.5 text-sm outline-none placeholder:text-[#6f8077] focus:border-[#e5be78]/60" />
+            className="mt-1 w-full rounded-xl border border-white/15 bg-black/25 px-3.5 py-2.5 text-sm outline-none placeholder:text-[#8a9e93] focus:border-[#e5be78]/60" />
         <div role="radiogroup" aria-label="Игра" className="mt-3 grid grid-cols-2 rounded-xl bg-black/25 p-1">
             {(["belote", "santase"] as const).map(item => <button key={item} type="button" role="radio" aria-checked={game === item}
                 onClick={() => setGame(item)}

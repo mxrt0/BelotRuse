@@ -73,7 +73,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                     <p className="mt-3 max-w-2xl text-muted">{intro}</p>
                     {staticPage
                         ? <a href={playHref} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-gold-500 px-5 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">{playLabel}</a>
-                        : <a href={pageHref} className="mt-3 inline-block text-sm text-gold-400 underline-offset-4 hover:underline">Отвори като отделна страница</a>}
+                        : <a href={pageHref} className="mt-3 inline-flex min-h-6 items-center text-sm text-gold-400 underline-offset-4 hover:underline">Отвори като отделна страница</a>}
                 </div>
 
                 <nav aria-label="Раздели" className="sticky top-0 z-10 -mx-4 mb-6 overflow-x-auto border-b border-felt-700 bg-felt-950/95 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">

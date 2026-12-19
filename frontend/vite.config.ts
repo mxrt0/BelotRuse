@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { createServer, defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
+import { precompress } from './scripts/compress.ts'
 import { brandHtml, siteFiles, siteTags, staticPageHtml, webManifest } from './scripts/site.ts'
 import { rulesPages } from './src/services/rulesPages.ts'
 import type { RulesGame } from './src/services/rulesPages.ts'
@@ -11,7 +12,8 @@ import type { RulesGame } from './src/services/rulesPages.ts'
 // Canonical address, share image and sitemap need the public URL, which only the
 // deployment knows (VITE_SITE_URL). Without it the build simply leaves them out.
 // After the bundle is written, the rules screens are rendered to plain HTML pages
-// (/pravila/belot/, /pravila/poker/) that search engines can index.
+// (/pravila/belot/, /pravila/poker/) that search engines can index. Then every text file
+// gets .br and .gz copies, which the API sends to browsers that accept them.
 function siteMeta(site: string): Plugin {
   let root = process.cwd()
   let outDir = 'dist'
@@ -56,6 +58,8 @@ function siteMeta(site: string): Plugin {
       } finally {
         await server.close()
       }
+      // Last, so the pre-rendered pages are compressed too.
+      await precompress(outDir)
     },
   }
 }
