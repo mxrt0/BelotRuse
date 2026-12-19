@@ -5,6 +5,8 @@ public sealed class CupSlot
 {
     public string Game { get; init; } = "belote";
     public DayOfWeek Day { get; init; } = DayOfWeek.Sunday;
+    /// <summary>Every day instead of only on <see cref="Day"/> (for testing with test accounts).</summary>
+    public bool Daily { get; init; }
     /// <summary>"HH:mm" in <see cref="CupOptions.TimeZone"/>.</summary>
     public string Start { get; init; } = "20:00";
     public int Minutes { get; init; } = 90;
@@ -70,7 +72,7 @@ public sealed class CupSchedule(CupOptions options)
         var lastDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(to, _zone).DateTime).AddDays(1);
         var windows = new List<CupWindow>();
         for (var day = firstDay; day <= lastDay; day = day.AddDays(1))
-            foreach (var slot in slots.Where(slot => slot.Day == day.DayOfWeek))
+            foreach (var slot in slots.Where(slot => slot.Daily || slot.Day == day.DayOfWeek))
             {
                 var local = day.ToDateTime(TimeOnly.ParseExact(slot.Start, "HH:mm"));
                 var starts = new DateTimeOffset(local, _zone.GetUtcOffset(local)).ToUniversalTime();

@@ -77,6 +77,16 @@ public sealed class InMemoryPremiumStore : IPremiumStore
     /// <summary>Accounts a notification may name; empty means any.</summary>
     public HashSet<Guid> KnownUsers { get; } = [];
 
+    /// <summary>Forgets a player's prizes and subscriptions (test accounts take premium away with this).</summary>
+    public void Clear(Guid userId)
+    {
+        lock (_lock)
+        {
+            _prizes.RemoveAll(prize => prize.UserId == userId);
+            foreach (var key in _subscriptions.Where(row => row.Value.UserId == userId).Select(row => row.Key).ToArray()) _subscriptions.Remove(key);
+        }
+    }
+
     public void AddPrize(Guid userId, PrizeGrant prize)
     {
         lock (_lock) _prizes.Add((userId, prize));

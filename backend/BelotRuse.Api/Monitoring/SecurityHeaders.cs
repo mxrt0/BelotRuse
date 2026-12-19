@@ -8,7 +8,7 @@ public static class SecurityHeaders
     public static string ContentSecurityPolicy(string host, AccountsOptions accounts, MonitoringOptions monitoring, Billing.BillingOptions? billing = null)
     {
         var scripts = string.Concat(monitoring.ScriptOrigins.Concat(billing?.ScriptOrigins ?? []).Select(origin => " " + origin));
-        var connect = string.Concat((accounts.Enabled ? [accounts.Origin] : Array.Empty<string>())
+        var connect = string.Concat((accounts.Supabase ? [accounts.Origin] : Array.Empty<string>())
             .Concat(monitoring.ConnectOrigins).Concat(billing?.ConnectOrigins ?? []).Distinct().Select(origin => " " + origin));
         // Paddle's checkout opens in a frame and styles its own overlay.
         var frames = billing?.FrameOrigins is { Count: > 0 } origins ? $"frame-src {string.Join(' ', origins)}; " : "";

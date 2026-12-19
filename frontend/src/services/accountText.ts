@@ -5,6 +5,20 @@ export interface AccountConfig {
     publishableKey: string;
 }
 
+/** GET /api/config reports test accounts (development and CI only, never with Supabase). */
+export function wantsDevAccounts(value: unknown): boolean {
+    return !!value && typeof value === "object" && (value as Record<string, unknown>).devAccounts === true;
+}
+
+export const devNameMax = 24;
+
+/** A test account's token: "dev." plus the name in base64url (DevAccountRules.Token on the server). */
+export function devToken(name: string): string {
+    let binary = "";
+    for (const byte of new TextEncoder().encode(name.trim())) binary += String.fromCharCode(byte);
+    return "dev." + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 /** Reads GET /api/config. Returns null when accounts are off or the answer is malformed. */
 export function parseAccountConfig(value: unknown): AccountConfig | null {
     if (!value || typeof value !== "object") return null;

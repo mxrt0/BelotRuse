@@ -239,7 +239,7 @@ public sealed class PostgresLeagueStore(NpgsqlDataSource database) : ILeagueStor
 }
 
 /// <summary>Keeps leagues in memory, for tests. <see cref="Names"/> stands in for profiles.</summary>
-public sealed class InMemoryLeagueStore(TimeProvider? time = null) : ILeagueStore
+public sealed class InMemoryLeagueStore(TimeProvider? time = null, Func<Guid, string?>? profileName = null) : ILeagueStore
 {
     private readonly Lock _lock = new();
     private readonly List<League> _leagues = [];
@@ -275,7 +275,7 @@ public sealed class InMemoryLeagueStore(TimeProvider? time = null) : ILeagueStor
     {
         lock (_lock)
             return Task.FromResult<IReadOnlyList<LeagueMember>>(_members.Where(member => member.LeagueId == leagueId)
-                .Select(member => new LeagueMember(member.UserId, Names.GetValueOrDefault(member.UserId, "Играч"), null, null, null, member.JoinedAt))
+                .Select(member => new LeagueMember(member.UserId, profileName?.Invoke(member.UserId) ?? Names.GetValueOrDefault(member.UserId, "Играч"), null, null, null, member.JoinedAt))
                 .ToArray());
     }
 

@@ -1,0 +1,153 @@
+// Signed-in features against a server with test accounts on (DevAccounts:Enabled, never in Production):
+// profiles, friends, premium, a private league and a cup, with two accounts playing Santase against each other.
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
+
+const base = (process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+const token = name => "dev." + Buffer.from(name, "utf8").toString("base64url");
+const connections = [];
+// Fresh names each run, so the script can run again against the same server.
+const run = Math.random().toString(36).slice(2, 6);
+const ana = `Ана ${run}`;
+const boyan = `Боян ${run}`;
+
+async function api(path, name, init = {}) {
+    const response = await fetch(`${base}${path}`, {
+        ...init,
+        headers: {
+            ...(name ? { Authorization: `Bearer ${token(name)}` } : {}),
+            ...(init.body ? { "Content-Type": "application/json" } : {})
+        }
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+async function santase() {
+    const hub = new HubConnectionBuilder().withUrl(`${base}/hubs/santase`).configureLogging(LogLevel.Error).build();
+    connections.push(hub);
+    await hub.start();
+    return hub;
+}
+
+// Both players wait in a queue (cup or league) and must land at the same table.
+async function pair(join) {
+    const hubs = [await santase(), await santase()];
+    const found = hubs.map(hub => new Promise(resolve => hub.on("MatchFound", resolve)));
+    await join(hubs[0], ana);
+    await join(hubs[1], boyan);
+    const [a, b] = await Promise.race([Promise.all(found), delay(10_000).then(() => { throw new Error("No match found."); })]);
+    assert.equal(a.snapshot.code, b.snapshot.code);
+    // Like the app: after joining, each client links its seat to its account (photo, premium).
+    await hubs[0].invoke("ShowPhoto", token(ana));
+    await hubs[1].invoke("ShowPhoto", token(boyan));
+    return hubs;
+}
+
+// Plays a whole match from the snapshots the server pushes (polling would hit the hub rate limit):
+// the first legal card for whoever is on turn, and both ask for each next deal.
+async function playOut(hubs) {
+    const latest = await Promise.all(hubs.map(hub => hub.invoke("SyncRoom")));
+    hubs.forEach((hub, index) => hub.on("SantaseChanged", view => { latest[index] = view; }));
+    const handled = new Set();
+    for (let wait = 0; wait < 6000; wait++) {
+        if (latest[0].phase === "Complete" && latest[1].phase === "Complete") return latest;
+        for (const [index, view] of latest.entries()) {
+            if (handled.has(view)) continue;
+            const card = view.phase === "Playing" ? view.deal?.legal?.plays?.[0] : null;
+            if (card) { handled.add(view); await hubs[index].invoke("Act", "Play", card.suit, card.rank); }
+            else if (view.phase === "DealOver") { handled.add(view); await hubs[index].invoke("NextDeal").catch(() => {}); }
+        }
+        await delay(20);
+    }
+    throw new Error("The match did not finish.");
+}
+
+// The recorder writes finished matches in the background; wait until a check holds.
+async function eventually(check, what) {
+    for (let attempt = 0; attempt < 40; attempt++) {
+        if (await check()) return;
+        await delay(250);
+    }
+    throw new Error(`Timed out waiting for ${what}.`);
+}
+
+try {
+    const config = await api("/api/config");
+    assert.equal(config.body.devAccounts, true, "the server must run with DevAccounts:Enabled");
+    assert.equal(config.body.accounts, false, "test accounts never come with Supabase");
+    const page = await fetch(`${base}/`);
+    assert.ok(!(page.headers.get("content-security-policy") ?? "").includes("supabase"));
+
+    // Tokens: none or a broken one is refused; a test token is an account.
+    assert.equal((await api("/api/profile")).status, 401);
+    assert.equal((await fetch(`${base}/api/profile`, { headers: { Authorization: "Bearer dev.!!!" } })).status, 401);
+    for (const name of [ana, boyan]) {
+        const profile = await api("/api/profile", name);
+        assert.equal(profile.status, 200);
+        assert.equal((await api("/api/profile", name, { method: "PUT", body: JSON.stringify({ displayName: name, settings: profile.body.settings }) })).status, 200);
+        assert.equal((await api("/api/profile", name)).body.displayName, name);
+    }
+
+    // Friends by code.
+    const anaFriends = (await api("/api/friends", ana)).body;
+    assert.match(anaFriends.code, /^[A-Z2-9]{8}$/);
+    assert.equal((await api("/api/friends", boyan, { method: "POST", body: JSON.stringify({ code: anaFriends.code }) })).status, 200);
+    const incoming = (await api("/api/friends", ana)).body.incoming;
+    assert.deepEqual(incoming.map(person => person.name), [boyan]);
+    assert.ok((await api(`/api/friends/${incoming[0].id}/accept`, ana, { method: "POST" })).status < 300);
+    assert.deepEqual((await api("/api/friends", boyan)).body.friends.map(person => person.name), [ana]);
+
+    // Leagues need premium; the test endpoint grants it like a cup prize.
+    const league = { name: `Лига ${run}`, game: "santase" };
+    assert.equal((await api("/api/leagues", ana, { method: "POST", body: JSON.stringify(league) })).status, 403);
+    assert.equal((await api("/api/dev/premium", ana, { method: "POST", body: JSON.stringify({ days: 30 }) })).status, 204);
+    assert.equal((await api("/api/billing", ana)).body.premium.active, true);
+    assert.equal((await api("/api/billing", boyan)).body.premium.active, false);
+    const created = await api("/api/leagues", ana, { method: "POST", body: JSON.stringify(league) });
+    assert.equal(created.status, 200);
+    const code = created.body.code;
+    assert.equal((await api(`/api/leagues/${code}`, boyan)).body.isMember, false);
+    assert.equal((await api(`/api/leagues/${code}/join`, boyan, { method: "POST" })).body.result, "joined");
+    const members = (await api(`/api/leagues/${code}`, ana)).body.members;
+    assert.deepEqual(members.map(member => member.name).sort(), [ana, boyan]);
+    assert.ok(members.find(member => member.name === boyan).id, "the owner gets the other members' ids");
+    assert.ok((await api(`/api/leagues/${code}`, boyan)).body.members.every(member => member.id === null), "members don't");
+
+    // A league match: both queue with the code, play it out, and the season table counts it.
+    const leagueHubs = await pair((hub, name) => hub.invoke("FindLeagueMatch", code, name, token(name)));
+    // Premium reactions only for premium seats.
+    await leagueHubs[0].invoke("SendReaction", "Crown");
+    await assert.rejects(() => leagueHubs[1].invoke("SendReaction", "Crown"));
+    const finished = await playOut(leagueHubs);
+    assert.ok(finished[0].players.find(player => player.seat === finished[0].yourSeat).isPremium, "Ана's seat shows premium");
+    await eventually(async () => (await api(`/api/leagues/${code}`, ana)).body.season.standings.length === 2, "the league standings");
+    const season = (await api(`/api/leagues/${code}`, ana)).body.season.standings;
+    assert.deepEqual(season.map(row => row.games), [1, 1]);
+    assert.deepEqual(season.map(row => row.points), [2, 0], "a win is 2 points");
+
+    // A cup match (the server's cup schedule must have Santase open).
+    const cups = (await api("/api/cups", ana)).body;
+    assert.ok(cups.games.find(game => game.game === "santase").current, "a Santase cup is open");
+    await playOut(await pair((hub, name) => hub.invoke("FindCupMatch", name, token(name))));
+    await eventually(async () => (await api("/api/cups", ana)).body.games.find(game => game.game === "santase").standings.some(row => row.name === boyan), "the cup standings");
+    const you = (await api("/api/cups", boyan)).body.games.find(game => game.game === "santase").you;
+    assert.equal(you.name, boyan);
+    assert.equal(you.games, 1);
+
+    // Both matches are in each player's history.
+    await eventually(async () => (await api("/api/profile/stats", boyan)).body.santase?.played === 2, "the profile stats");
+
+    // Taking premium away pauses the league; standings stay.
+    await api("/api/dev/premium", ana, { method: "POST", body: JSON.stringify({ days: 0 }) });
+    const paused = (await api(`/api/leagues/${code}`, boyan)).body;
+    assert.equal(paused.active, false);
+    assert.equal(paused.season.standings.length, 2);
+    const hub = await santase();
+    await assert.rejects(() => hub.invoke("FindLeagueMatch", code, boyan, token(boyan)));
+
+    console.log("Accounts smoke passed.");
+} finally {
+    await Promise.allSettled(connections.map(hub => hub.stop()));
+}
