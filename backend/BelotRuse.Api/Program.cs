@@ -1,6 +1,7 @@
 using BelotRuse.Api.Billing;
 using BelotRuse.Api.Cups;
 using BelotRuse.Api.Accounts;
+using BelotRuse.Api.Hosting;
 using BelotRuse.Api.Hubs;
 using BelotRuse.Api.Monitoring;
 using BelotRuse.Api.Poker;
@@ -206,7 +207,8 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UsePrecompressedFiles(app.Environment);
+app.UseStaticFiles(StaticDelivery.Options());
 
 app.UseRouting();
 app.UseCors("ReactClient");
@@ -226,7 +228,7 @@ app.MapHub<PokerHub>("/hubs/poker");
 app.MapHub<SantaseHub>(SantaseHub.Path);
 app.MapHub<SocialHub>(SocialHub.Path);
 app.MapHealthChecks("/health");
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", StaticDelivery.Options());
 
 app.Run();
 

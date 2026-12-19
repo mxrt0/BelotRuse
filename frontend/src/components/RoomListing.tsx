@@ -48,7 +48,7 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
                 <input value={name} maxLength={roomNameLimit} placeholder={`Стаята на ${hostName}`}
                     onChange={event => setDraft(event.target.value)} onBlur={saveName}
                     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
-                    className="mt-1 block w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-[#e5be78]" />
+                    className="mt-1 block w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-[#8a9e93] focus:border-[#e5be78]" />
             </label>}
         </fieldset>
     );

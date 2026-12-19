@@ -179,7 +179,7 @@ function CallingCard({ code, onShare, onCopy }: { code: string | null; onShare: 
                         <p className="mt-2 font-mono text-[26px] font-bold leading-none tracking-[0.14em] tabular-nums text-[#0f2a20] sm:text-[28px]">
                             {code ? spacedCode(code) : "···· ····"}
                         </p>
-                        <p className="mt-1.5 text-[11px] text-[#4a6457]">Кодът ви за приятели</p>
+                        <p className="mt-1.5 text-[11px] text-[#93a99d]">Кодът ви за приятели</p>
                     </div>
                 </div>
             </div>
@@ -223,7 +223,7 @@ function FriendGroup({ title, friends, presence, onOpen }: {
     return (
         <section className="mt-8">
             <h2 className="flex items-baseline gap-2 text-sm font-semibold text-[#c9d4cd]">
-                {title}<span className="text-xs font-normal tabular-nums text-[#6f8178]">{friends.length}</span>
+                {title}<span className="text-xs font-normal tabular-nums text-[#93a99d]">{friends.length}</span>
             </h2>
             <ul className="mt-1.5">
                 {friends.map(friend => {
@@ -373,7 +373,7 @@ function AddByCode({ onToast, onDone, ownCode, initialCode = "" }: { onToast: Sh
                 <input value={spacedCode(code)} onChange={event => { setCode(cleanFriendCode(event.target.value)); setMessage(null); }}
                     autoFocus={!initialCode} autoCapitalize="characters" autoComplete="off" spellCheck={false} inputMode="text"
                     placeholder="ABCD EFGH" aria-describedby="friend-code-message"
-                    className="mt-2 w-full rounded-2xl border border-white/10 bg-black/25 px-4 py-4 text-center font-mono text-2xl font-bold tracking-[0.2em] text-[#f6f4eb] outline-none transition placeholder:text-white/15 focus:border-[#e5be78]" />
+                    className="mt-2 w-full rounded-2xl border border-white/10 bg-black/25 px-4 py-4 text-center font-mono text-2xl font-bold tracking-[0.2em] text-[#f6f4eb] outline-none transition placeholder:text-[#8a9e93] focus:border-[#e5be78]" />
             </label>
             <p id="friend-code-message" role={message ? "alert" : undefined} className={`mt-2 min-h-5 text-sm ${message ? "text-red-300" : "text-[#8fa197]"}`}>
                 {message ?? "Приятелят ви вижда кода си на тази страница."}

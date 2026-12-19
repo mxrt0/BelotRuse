@@ -24,7 +24,18 @@ try {
     assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
     // Without Sentry or Umami settings the page may only load scripts from itself.
     if (!process.env.SMOKE_EXPECT_ACCOUNTS) assert.match(page.headers.get("content-security-policy") ?? "", /script-src 'self';/);
-    assert.match(await page.text(), /BelotRuse/);
+    const pageHtml = await page.text();
+    assert.match(pageHtml, /BelotRuse/);
+    assert.equal(page.headers.get("cache-control"), "no-cache", "pages are checked again on every visit");
+    // Built files go out precompressed (Brotli, else gzip), and hashed assets are kept for a year.
+    const entry = pageHtml.match(/<script type="module"[^>]*src="([^"]+)"/)[1];
+    for (const [accept, encoding] of [["br, gzip", "br"], ["gzip", "gzip"]]) {
+        const script = await fetch(`${base}${entry}`, { headers: { "Accept-Encoding": accept }, signal: AbortSignal.timeout(10000) });
+        assert.equal(script.headers.get("content-encoding"), encoding);
+        assert.equal(script.headers.get("content-type"), "text/javascript");
+        assert.equal(script.headers.get("cache-control"), "public, max-age=31536000, immutable");
+        assert.match(await script.text(), /createRoot|jsx/, "the body decodes to the script");
+    }
     // The pre-rendered rules pages are plain HTML; the address without a slash is sent to the folder.
     const rules = await fetch(`${base}/pravila/belot`, { signal: AbortSignal.timeout(10000) });
     assert.equal(rules.status, 200);
@@ -174,7 +185,7 @@ try {
     assert.equal(await social.invoke("Hello", "not-a-token"), false);
     assert.deepEqual(await social.invoke("Statuses"), []);
     assert.equal(await social.invoke("Invite", "00000000-0000-4000-8000-000000000001"), "notSignedIn");
-    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, billing off, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
+    console.log("Passed health, account config, security headers, compressed and cached files, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, billing off, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

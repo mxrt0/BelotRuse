@@ -25,7 +25,7 @@ import { Wordmark } from "./ui/Brand";
 
 type Notify = (tone: ToastTone, text: string) => void;
 
-const field = "min-h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-[15px] text-[#f6f4eb] outline-none transition placeholder:text-[#6f8178] hover:border-white/20 focus:border-[#e5be78]/70 focus:bg-white/[0.06] focus:ring-4 focus:ring-[#e5be78]/10";
+const field = "min-h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-[15px] text-[#f6f4eb] outline-none transition placeholder:text-[#8a9e93] hover:border-white/20 focus:border-[#e5be78]/70 focus:bg-white/[0.06] focus:ring-4 focus:ring-[#e5be78]/10";
 const primary = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#e5be78] px-5 text-sm font-semibold text-[#17241d] shadow-[0_6px_20px_#e5be7826] transition hover:bg-[#f0cd8b] active:scale-[0.98] disabled:cursor-default disabled:opacity-40 disabled:shadow-none";
 const quiet = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-medium text-[#c9d4cd] transition hover:bg-white/5 disabled:cursor-default disabled:opacity-40";
 
@@ -249,7 +249,7 @@ function StatsCard() {
                     <Tile title="Покер" stats={stats.poker} />
                     <Tile title="Сантасе" stats={stats.santase ?? { played: 0, wins: 0 }} />
                 </div>
-                <h3 className="mb-1 mt-6 text-xs font-medium uppercase tracking-wider text-[#6f8178]">Последни игри</h3>
+                <h3 className="mb-1 mt-6 text-xs font-medium uppercase tracking-wider text-[#93a99d]">Последни игри</h3>
                 {stats.recent.length === 0
                     ? <p className="py-4 text-sm text-[#8fa197]">Още няма завършени игри. Изиграйте една докрай, докато сте влезли.</p>
                     : <ul className="divide-y divide-white/[0.05]">
@@ -270,7 +270,7 @@ function StatsCard() {
                                         {match.ratingChange != null && <p className={`text-xs font-semibold tabular-nums ${match.ratingChange >= 0
                                             ? "text-emerald-300" : "text-red-300"}`}>{ratingChangeLabel(match.ratingChange)}</p>}
                                         <p className="text-xs tabular-nums text-[#8fa197]">{shortDate(match.finishedAt)}</p>
-                                        {match.hasBots && <p className="mt-0.5 text-[11px] text-[#6f8178]">с ботове</p>}
+                                        {match.hasBots && <p className="mt-0.5 text-[11px] text-[#93a99d]">с ботове</p>}
                                     </div>
                                 </li>
                             );
@@ -332,7 +332,7 @@ function PasswordField({ label, value, onChange, autoComplete, hint }: {
                     <Icon name={visible ? "eyeOff" : "eye"} />
                 </button>
             </span>
-            {hint && <span className="mt-1.5 block text-xs text-[#6f8178]">{hint}</span>}
+            {hint && <span className="mt-1.5 block text-xs text-[#93a99d]">{hint}</span>}
         </label>
     );
 }
