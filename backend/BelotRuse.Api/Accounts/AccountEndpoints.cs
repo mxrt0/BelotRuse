@@ -32,6 +32,8 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
     public IReadOnlyList<Cups.CupAward> CupTrophies { get; init; } = [];
     /** Premium: until when, from a subscription or cup prizes. Payment details stay with Paddle. */
     public Billing.PremiumStatus? Premium { get; init; }
+    /** The private leagues the player is in (their monthly points are under Cups). */
+    public IReadOnlyList<string> Leagues { get; init; } = [];
     public IReadOnlyList<MadeReport> Reports { get; init; } = [];
 }
 
@@ -63,8 +65,8 @@ public static class AccountEndpoints
             });
             profile.MapGet("/stats", (ClaimsPrincipal user, IMatchStore matches, Billing.IPremiumStore premium, TimeProvider time, CancellationToken cancel) =>
                 Stats(user, matches, cancel, premium, time));
-            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, IReportStore reports, Cups.ICupStore cups, Billing.IPremiumStore premium, CancellationToken cancel) =>
-                Export(user, store, matches, time, cancel, friends, blocks, reports, cups, premium));
+            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, IReportStore reports, Cups.ICupStore cups, Billing.IPremiumStore premium, IServiceProvider services, CancellationToken cancel) =>
+                Export(user, store, matches, time, cancel, friends, blocks, reports, cups, premium, services.GetService<Leagues.ILeagueStore>()));
             profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, Billing.IPremiumStore premium, CancellationToken cancel) =>
                 DeleteAccount(user, store, matches, cancel, premium));
             FriendEndpoints.Map(api);
@@ -127,7 +129,8 @@ public static class AccountEndpoints
 
     public static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> Export(
         ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel, IFriendStore? friends = null,
-        BlockList? blocks = null, IReportStore? reports = null, Cups.ICupStore? cups = null, Billing.IPremiumStore? premium = null)
+        BlockList? blocks = null, IReportStore? reports = null, Cups.ICupStore? cups = null, Billing.IPremiumStore? premium = null,
+        Leagues.ILeagueStore? leagues = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var profile = await store.GetOrCreate(id, cancel);
@@ -146,7 +149,8 @@ public static class AccountEndpoints
             Reports = reports is null ? [] : await reports.Made(id, cancel),
             Cups = cups is null ? [] : await cups.Results(id, cancel),
             CupTrophies = cups is null ? [] : await cups.Awards(id, cancel),
-            Premium = premium is null ? null : await premium.Status(id, cancel)
+            Premium = premium is null ? null : await premium.Status(id, cancel),
+            Leagues = leagues is null ? [] : (await leagues.ForUser(id, cancel)).Select(league => league.Name).ToArray()
         };
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJson);
         return TypedResults.File(json, "application/json", "my-data.json");

@@ -14,6 +14,7 @@ import { isSessionRejected, retryDelay } from "../services/connection";
 import { playAnnouncementSound, playBidSound, preloadVoiceClips, unlockAudio } from "../services/sound";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
+import { leagueCodeOf } from "../services/leagues";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 export type LobbyMethod = "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetHouseRule" | "SetListing";
@@ -41,7 +42,7 @@ export function useBeloteRoom() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Set while looking for a quick match; receivedAt lets the countdown run on the local clock.
-    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean }) | null>(null);
+    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean; league?: boolean }) | null>(null);
     const quickNameRef = useRef("");
 
     useEffect(() => () => {
@@ -353,12 +354,13 @@ export function useBeloteRoom() {
         forgetRoom();
     });
 
-    /** Quick match, or with cup set the open weekly cup (signed-in players only). */
-    const findMatch = (name: string, cup = false) => perform(async () => {
+    /** Quick match; with cup set the open weekly cup, with a league code that league (signed-in players only). */
+    const findMatch = (name: string, cup = false, league: string | null = null) => perform(async () => {
         quickNameRef.current = name;
-        const status = await invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
-        setQueue({ ...status, receivedAt: performance.now(), cup });
-        track(cup ? "cup_join" : "quick_match_started", cup ? { game: "belote" } : undefined);
+        const status = await (league ? invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())
+            : invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken()));
+        setQueue({ ...status, receivedAt: performance.now(), cup: cup && !league, league: !!league });
+        if (!league) track(cup ? "cup_join" : "quick_match_started", cup ? { game: "belote" } : undefined);
     });
 
     const cancelMatch = () => perform(async () => {
@@ -366,13 +368,16 @@ export function useBeloteRoom() {
         setQueue(null);
     });
 
-    /** At the end of a quick match: leave the table and look for the next one under the same name. */
-    const playQuickAgain = (name: string, cup = false) => perform(async () => {
+    /** At the end of a quick match: leave the table and look for the next one under the same name (same cup or league). */
+    const playQuickAgain = (name: string, cupId: string | null = null) => perform(async () => {
         await invoke("LeaveRoom");
         forgetRoom();
         quickNameRef.current = name;
-        const status = await invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
-        setQueue({ ...status, receivedAt: performance.now(), cup });
+        const league = leagueCodeOf(cupId);
+        const cup = !!cupId && !league;
+        const status = await (league ? invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())
+            : invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken()));
+        setQueue({ ...status, receivedAt: performance.now(), cup, league: !!league });
     }).then(() => undefined);
 
     /** Blocks the signed-in player at a seat and hides their reactions straight away. */

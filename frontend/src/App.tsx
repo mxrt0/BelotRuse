@@ -28,6 +28,7 @@ const LeaderboardPage = lazyPage(() => import("./components/LeaderboardPage"));
 const FriendsPage = lazyPage(() => import("./components/FriendsPage"));
 const CupsPage = lazyPage(() => import("./components/CupsPage"));
 const PremiumPage = lazyPage(() => import("./components/PremiumPage"));
+const LeaguesPage = lazyPage(() => import("./components/LeaguesPage"));
 const PrivacyPolicy = lazyPage(() => import("./components/legal/PrivacyPolicy"));
 const TermsOfUse = lazyPage(() => import("./components/legal/TermsOfUse"));
 const CookiePolicy = lazyPage(() => import("./components/legal/CookiePolicy"));
@@ -105,6 +106,7 @@ export default function App() {
         const back = () => window.history.length > 1 ? window.history.back() : navigate("dashboard");
         if (route === "leaderboard") return <LeaderboardPage onBack={back} />;
         if (route === "cups") return <ServerWakeup><CupsPage onBack={back} /></ServerWakeup>;
+        if (route === "leagues") return <ServerWakeup><LeaguesPage onBack={back} /></ServerWakeup>;
         if (route === "premium") return <ServerWakeup><PremiumPage onBack={back} /></ServerWakeup>;
         if (route === "friends") return <FriendsPage onBack={back} />;
         if (route === "privacy") return <PrivacyPolicy onBack={back} />;

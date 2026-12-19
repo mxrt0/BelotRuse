@@ -6,37 +6,12 @@ import { prepareCupShare, shareCupResult } from "../services/cupShare";
 import type { PreparedShare } from "../services/cupShare";
 import { track } from "../services/monitoring";
 import AccountDialog from "./AccountDialog";
-import PlayerAvatar from "./PlayerAvatar";
+import StandingRow from "./ui/StandingRow";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
 import { Wordmark } from "./ui/Brand";
 
 const PollMs = 10_000;
-const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
-
-function Row({ row }: { row: CupRow }) {
-    return (
-        <li className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 ${row.isYou
-            ? "bg-[#e5be78]/[0.08] ring-1 ring-[#e5be78]/40" : "odd:bg-white/[0.025]"}`}>
-            <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums ${medals[row.place] ?? "text-[#8fa197]"}`}>
-                {row.place}
-            </span>
-            <span className="size-10 shrink-0">
-                <PlayerAvatar avatar={row.avatar ?? undefined} color={row.color ?? undefined} photo={row.photo} className="rounded-full" />
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-[#f6f4eb]">
-                    {row.name}{row.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(вие)</span>}
-                </span>
-                <span className="block text-xs tabular-nums text-[#8fa197]">{row.wins} от {row.games} победи</span>
-            </span>
-            <span className="shrink-0 text-lg font-semibold tabular-nums text-[#f6f4eb]">
-                {row.points}<span className="ml-1 text-xs font-medium text-[#8fa197]">т.</span>
-            </span>
-        </li>
-    );
-}
-
 /** Ticks once a second, on the server's clock. */
 function useServerNow(offset: number): number {
     const [now, setNow] = useState(() => Date.now() + offset);
@@ -172,7 +147,7 @@ export default function CupsPage({ onBack }: { onBack: () => void }) {
                             ? <p className="rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm text-[#8fa197]">
                                 {cup.current ? "Още никой не е завършил игра. Бъди първият!" : "Още няма изиграна купа."}
                             </p>
-                            : <ol className="space-y-1">{cup.standings.map(row => <Row key={`${row.place}-${row.name}`} row={row} />)}</ol>}
+                            : <ol className="space-y-1">{cup.standings.map(row => <StandingRow key={`${row.place}-${row.name}`} row={row} />)}</ol>}
                     </>}
                 </section>
 

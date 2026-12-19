@@ -7,6 +7,7 @@ const links = [
     { href: rulesPages.poker.path, title: "Правила на покера" },
     { href: rulesPages.santase.path, title: "Правила на сантасето" },
     { href: "#/cups", title: "Седмични купи" },
+    { href: "#/leagues", title: "Лиги" },
     { href: "#/premium", title: "Премиум" },
     { href: "#/leaderboard", title: "Класиране" },
     ...legalPages

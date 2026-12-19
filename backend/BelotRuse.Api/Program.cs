@@ -86,6 +86,7 @@ builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(builder.Configuration.GetSection("ActionTiming").Get<ActionTimingOptions>() ?? new ActionTimingOptions());
 builder.Services.AddSingleton(builder.Configuration.GetSection("RoomLifecycle").Get<RoomLifecycleOptions>() ?? new RoomLifecycleOptions());
+builder.Services.AddSingleton(new BelotRuse.Api.Leagues.LeagueSeasons());
 builder.Services.AddSingleton(new CupSchedule(builder.Configuration.GetSection("Cups").Get<CupOptions>() ?? new CupOptions()));
 builder.Services.AddHostedService<ActionTimerService>();
 builder.Services.AddSingleton<PokerRooms>();
@@ -119,6 +120,7 @@ if (accounts.Enabled)
     builder.Services.AddSingleton<IReportStore, PostgresReportStore>();
     builder.Services.AddSingleton<ICupStore, PostgresCupStore>();
     builder.Services.AddSingleton<IPremiumStore, PostgresPremiumStore>();
+    builder.Services.AddSingleton<BelotRuse.Api.Leagues.ILeagueStore, BelotRuse.Api.Leagues.PostgresLeagueStore>();
     builder.Services.AddSingleton<CupBoard>();
     builder.Services.AddHostedService<CupFinalizer>();
     builder.Services.AddSingleton<SocialNotifier>();
@@ -186,6 +188,7 @@ app.MapControllers();
 app.MapAccounts(accounts, monitoring);
 app.MapCups();
 app.MapBilling();
+if (app.Services.GetService<BelotRuse.Api.Leagues.ILeagueStore>() is not null) BelotRuse.Api.Leagues.LeagueEndpoints.MapLeagues(app);
 
 app.MapHub<BelotHub>("/hubs/belot");
 app.MapHub<PokerHub>("/hubs/poker");

@@ -112,6 +112,21 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
         return status;
     }
 
+    /// <summary>Joins a private league's queue: paired only with another member, never a bot.</summary>
+    public async Task<QuickQueueStatus> FindLeagueMatch(string code, string name, string? accessToken)
+    {
+        var account = await accounts.Identify(accessToken)
+            ?? throw new HubException("Влез в профила си, за да играеш в лигата.");
+        var (season, error) = await Leagues.LeaguePlay.Season(services, code, "santase", account.UserId, Context.ConnectionAborted);
+        if (season is null) throw new HubException(error);
+        await blocks.Load(account.UserId, Context.ConnectionAborted);
+        QuickQueueStatus status;
+        try { status = rooms.FindCupMatch(Context.ConnectionId, name, account.UserId, season); }
+        catch (Exception failure) when (failure is ArgumentException or InvalidOperationException) { throw new HubException(failure.Message); }
+        await SantaseMessages.SendQueue(Clients, rooms);
+        return status;
+    }
+
     public async Task CancelMatch()
     {
         if (rooms.CancelMatch(Context.ConnectionId)) await SantaseMessages.SendQueue(Clients, rooms);

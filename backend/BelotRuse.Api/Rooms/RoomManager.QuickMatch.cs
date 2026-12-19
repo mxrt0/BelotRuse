@@ -84,11 +84,11 @@ public sealed partial class RoomManager
             var found = new List<QuickMatchFound>();
             while (_quickQueue.Count > 0)
             {
+                var now = _time.GetUtcNow();
                 var picked = QuickGroups.Pick(_quickQueue, MaxPlayers,
-                    (a, b) => a.Cup?.Id != b.Cup?.Id || _blocks?.Apart(a.UserId, b.UserId) == true);
-                var full = picked.Count == MaxPlayers;
-                if (!full && _time.GetUtcNow() < _quickQueue[0].JoinedAt.AddSeconds(_timing.QuickMatchSeconds)) break;
-                if (_rooms.Count >= _maxRooms) break;
+                    (a, b) => a.Cup?.Id != b.Cup?.Id || _blocks?.Apart(a.UserId, b.UserId) == true,
+                    (first, people) => now >= first.JoinedAt.AddSeconds(_timing.QuickMatchSeconds) && people >= (first.Cup?.MinPeople ?? 1));
+                if (picked.Count == 0 || _rooms.Count >= _maxRooms) break;
                 var group = QuickGroups.Take(_quickQueue, picked);
                 found.Add(SeatQuickMatch(group));
             }
@@ -100,6 +100,14 @@ public sealed partial class RoomManager
     {
         var seats = Enum.GetValues<PlayerSeat>().ToArray();
         RandomNumberGenerator.Shuffle(seats.AsSpan());
+        // League tables alternate teams (North, West, South, East from a random start), so two members are always
+        // opponents rather than partners farming points off two bots.
+        if (group[0].Cup?.MinPeople > 1)
+        {
+            PlayerSeat[] order = [PlayerSeat.North, PlayerSeat.West, PlayerSeat.South, PlayerSeat.East];
+            var start = RandomNumberGenerator.GetInt32(order.Length);
+            seats = [.. order.Skip(start), .. order.Take(start)];
+        }
         // The account is known from FindMatch, so results count even before the client shows its photo.
         var players = group.Select((entry, index) => new RoomPlayer(entry.ConnectionId, entry.Name, seats[index],
             IsHost: index == 0, ReconnectToken: GenerateReconnectToken()) { UserId = entry.UserId }).ToList();

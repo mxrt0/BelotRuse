@@ -181,6 +181,22 @@ public sealed class BelotHub : Hub
         return status;
     }
 
+    /// <summary>Joins a private league's queue: seated only with other members, at least two of them per table.</summary>
+    public async Task<QuickQueueStatus> FindLeagueMatch(string code, string displayName, string? accessToken)
+    {
+        var account = await _accounts.Identify(accessToken)
+            ?? throw new HubException("Влез в профила си, за да играеш в лигата.");
+        var (season, error) = await Leagues.LeaguePlay.Season(_services, code, "belote", account.UserId, Context.ConnectionAborted);
+        if (season is null) throw new HubException(error);
+        await _blocks.Load(account.UserId, Context.ConnectionAborted);
+        QuickQueueStatus status;
+        try { status = _rooms.FindCupMatch(Context.ConnectionId, displayName, account.UserId, season); }
+        catch (Exception failure) when (failure is ArgumentException or InvalidOperationException)
+        { throw new HubException(failure.Message); }
+        await QuickMatchMessages.SendQueue(Clients, _rooms);
+        return status;
+    }
+
     public async Task CancelMatch()
     {
         if (_rooms.CancelMatch(Context.ConnectionId)) await QuickMatchMessages.SendQueue(Clients, _rooms);

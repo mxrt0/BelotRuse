@@ -10,6 +10,7 @@ import { clearMutes, markBlocked, setBlockedSeats } from "../services/mutes";
 import { localizedError } from "../services/localization";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
+import { leagueCodeOf } from "../services/leagues";
 import { useLatest } from "./useLatest";
 
 function errorMessage(error: unknown) {
@@ -29,7 +30,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     const [state, setState] = useState<SantaseSnapshot | null>(null);
     // performance.now() when the current snapshot arrived, so countdowns run on the local clock.
     const [receivedAt, setReceivedAt] = useState(0);
-    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean }) | null>(null);
+    const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean; league?: boolean }) | null>(null);
     const quickName = useRef("");
     const [connected, setConnected] = useState(false);
     const [restoring, setRestoring] = useState(() => !!loadSantaseSession());
@@ -184,13 +185,14 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
         });
     }
 
-    /** Quick match, or with cup set the open weekly cup (signed-in players only). */
-    async function findMatch(name: string, cup = false) {
+    /** Quick match; with cup set the open weekly cup, with a league code that league (signed-in players only). */
+    async function findMatch(name: string, cup = false, league: string | null = null) {
         await run(async hub => {
             quickName.current = name;
-            const status = await hub.invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
-            setQueue({ ...status, receivedAt: performance.now(), cup });
-            track(cup ? "cup_join" : "quick_match_started", { game: "santase" });
+            const status = await (league ? hub.invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())
+                : hub.invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken()));
+            setQueue({ ...status, receivedAt: performance.now(), cup: cup && !league, league: !!league });
+            if (!league) track(cup ? "cup_join" : "quick_match_started", { game: "santase" });
         });
     }
 
@@ -205,13 +207,16 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     });
 
     /** At the end of a quick match: leave the table and look for the next one under the same name. */
-    async function nextQuickMatch(name: string, cup = false) {
+    async function nextQuickMatch(name: string, cupId: string | null = null) {
         await run(async hub => {
             await hub.invoke("LeaveRoom");
             forget();
             quickName.current = name;
-            const status = await hub.invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken());
-            setQueue({ ...status, receivedAt: performance.now(), cup });
+            const league = leagueCodeOf(cupId);
+            const cup = !!cupId && !league;
+            const status = await (league ? hub.invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())
+                : hub.invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken()));
+            setQueue({ ...status, receivedAt: performance.now(), cup, league: !!league });
         });
     }
 

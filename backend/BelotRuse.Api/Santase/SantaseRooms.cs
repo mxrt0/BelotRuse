@@ -535,9 +535,10 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             var found = new List<SantaseMatchFound>();
             while (_queue.Count > 0)
             {
-                var picked = QuickGroups.Pick(_queue, 2, (a, b) => a.Cup?.Id != b.Cup?.Id || blocks?.Apart(a.UserId, b.UserId) == true);
-                if (picked.Count < 2 && time.GetUtcNow() < _queue[0].JoinedAt.AddSeconds(timing.QuickMatchSeconds)) break;
-                if (_rooms.Count >= lifecycle.MaxRooms) break;
+                var now = time.GetUtcNow();
+                var picked = QuickGroups.Pick(_queue, 2, (a, b) => a.Cup?.Id != b.Cup?.Id || blocks?.Apart(a.UserId, b.UserId) == true,
+                    (first, people) => now >= first.JoinedAt.AddSeconds(timing.QuickMatchSeconds) && people >= (first.Cup?.MinPeople ?? 1));
+                if (picked.Count == 0 || _rooms.Count >= lifecycle.MaxRooms) break;
                 var group = QuickGroups.Take(_queue, picked);
                 var room = NewRoom(isQuick: true);
                 var seats = RandomNumberGenerator.GetInt32(2) == 0 ? new[] { 0, 1 } : [1, 0];
