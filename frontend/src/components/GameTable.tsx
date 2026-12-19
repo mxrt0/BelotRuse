@@ -127,7 +127,7 @@ function Player({
                 {hand}
                 {lastBid && <span className="pointer-events-none absolute -top-2 left-1/2 z-10 max-w-[76px] -translate-x-1/2 -translate-y-full truncate rounded bg-[#e5be78] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-[#17241d] shadow-sm sm:max-w-32 sm:text-xs sm:leading-4"
                     title={lastBid.toLocaleUpperCase("bg-BG")}>{lastBid}</span>}
-                <PlayerAvatar avatar={person?.avatar} color={person?.color} photo={person?.photo} active={active} />
+                <PlayerAvatar avatar={person?.avatar} color={person?.color} photo={person?.photo} active={active} premium={!!person?.isPremium} />
                 {person?.rating != null && <RankBadge rating={person.rating} variant="pip" className="pointer-events-auto absolute -left-2 -top-1 z-10" />}
                 {dealer && <span aria-label="Раздаващ" title="Раздаващ"
                     className="pointer-events-none absolute -bottom-1 -right-2 z-10 grid size-5 place-items-center rounded-full border border-[#fff0bc] bg-[#edae2d] text-xs font-bold leading-none text-[#17241d] shadow-sm sm:size-6 sm:text-sm">D</span>}
@@ -418,7 +418,8 @@ export default function GameTable({
             {/* One menu for the whole deal: it stays open and usable through bids, declarations and phase changes. */}
             {!scoring && !spectating && <TableReactionMenu
                 disabled={reactionsDisabled} cutting={cutting} promptOpen={!!pendingCard && !declarationAccepted}
-                clearingDropButton={showDropButton} onSend={onReaction} />}
+                clearingDropButton={showDropButton} onSend={onReaction}
+                premium={!!state.room.players.find(player => player.seat === state.yourSeat)?.isPremium} />}
             <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">

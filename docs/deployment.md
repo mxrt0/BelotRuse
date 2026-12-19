@@ -224,6 +224,59 @@ trophies (`public.cup_awards`, with the premium days each place earns).
 games in progress are lost. Before a cup, open the site once so the free
 service is awake.
 
+### Premium (Paddle)
+
+Premium needs accounts. Until the switch below is on, `#/premium` says
+"Скоро", nothing loads Paddle and the webhook returns 404; cup prize days still
+give premium. Paddle is the merchant of record: it sells to the player, charges
+VAT and sends invoices, and pays you out.
+
+**Before selling, have a lawyer read the terms** (`#/terms`, section 8) and the
+privacy page.
+
+1. **Sandbox first.** Sign up at <https://sandbox-vendors.paddle.com> (free,
+   no verification). Do every step there and test, then repeat them in the live
+   account at <https://vendors.paddle.com>, which needs Paddle's seller
+   verification and an approved website domain (**Checkout → Website approval**;
+   do it once the final domain is live, with the terms, privacy and pricing
+   pages public).
+2. **Catalog → Products:** one product "Премиум" (tax category *Standard digital
+   goods*) with two recurring prices in EUR: monthly (e.g. €2.99) and yearly
+   (e.g. €19.99). Copy both price ids (`pri_…`).
+3. **Developer tools → Authentication:** create a **client-side token**
+   (`test_…` in sandbox, `live_…` in production) and an **API key** with
+   *Customer portal sessions: write* (the server only opens the portal).
+4. **Developer tools → Notifications → New destination:** URL
+   `https://<api host>/api/billing/paddle`, type webhook, events
+   `subscription.created`, `subscription.updated`, `subscription.activated`,
+   `subscription.canceled`, `subscription.past_due`, `subscription.paused`,
+   `subscription.resumed` and `subscription.trialing`. Copy its **secret key**.
+5. **Checkout → Checkout settings:** set the default payment link to
+   `https://<site>/#/premium`.
+6. In Render → Environment on the API service:
+
+   ```text
+   Billing__Enabled = true
+   Billing__Environment = sandbox            (production when live)
+   Billing__ClientToken = test_…              (safe to expose: it only opens checkouts)
+   Billing__WebhookSecret = pdl_ntfset_…     (secret)
+   Billing__ApiKey = pdl_sdbx_apikey_…       (secret)
+   Billing__MonthlyPriceId = pri_…
+   Billing__YearlyPriceId = pri_…
+   ```
+
+   Selling turns on only when all of these are set. The CSP then allows
+   Paddle's script, frames and API.
+7. Test with Paddle's test card `4242 4242 4242 4242` (any future date, CVC
+   100): after paying, the premium page shows "Премиум до …" within seconds.
+   Cancel from "Управлявай абонамента": premium stays until the period ends.
+   Paddle's **Notifications** log shows each delivery and its response.
+
+The webhook trusts only signed notifications from the last five minutes and
+ignores duplicates and out-of-order events (`billing_events`,
+`subscriptions.last_event_at`). A player can't delete their account while a
+subscription would still renew; they cancel first.
+
 ## Static frontend (instant first load)
 
 On the free plan the API sleeps, and a sleeping service also delays the page

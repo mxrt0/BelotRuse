@@ -24,7 +24,11 @@ public sealed record SantaseCallView(long Id, int Seat, string Kind, string? Sui
 /// as at a real table; everyone sees both once the deal is over.
 /// </summary>
 public sealed record SantasePlayerView(int Seat, string Name, bool IsHost, bool Connected, bool IsBot, string? BotLevel,
-    string? Photo, int? Rating, int CardCount, int TricksWon, int? Points);
+    string? Photo, int? Rating, int CardCount, int TricksWon, int? Points)
+{
+    /// <summary>Shown as a gold frame on the seat.</summary>
+    public bool IsPremium { get; init; }
+}
 
 /// <summary>The current deal as one player may see it: their own hand, and cards everyone has seen.</summary>
 public sealed record SantaseDealView(

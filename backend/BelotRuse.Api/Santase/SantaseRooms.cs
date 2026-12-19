@@ -20,6 +20,7 @@ internal sealed class SantaseMember(int seat, string name, string connectionId)
     // Set by the server from a signed-in player's account; never from what the client sends.
     public string? Photo { get; set; }
     public int? Rating { get; set; }
+    public DateTimeOffset? PremiumUntil { get; set; }
     // Used only to save results; never sent to clients.
     public Guid? UserId { get; set; }
     public DateTimeOffset? LastReactionAt { get; set; }
@@ -192,10 +193,11 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             var member = Member(room, connection);
             // A cup seat stays tied to the account that queued for the cup, so a failed token check can't lose its result.
             member.UserId = account?.UserId ?? (room.Cup is not null ? member.UserId : null);
-            if (member.Photo != account?.Photo || member.Rating != account?.SantaseRating)
+            if (member.Photo != account?.Photo || member.Rating != account?.SantaseRating || member.PremiumUntil != account?.PremiumUntil)
             {
                 member.Photo = account?.Photo;
                 member.Rating = account?.SantaseRating;
+                member.PremiumUntil = account?.PremiumUntil;
                 Changed(room);
             }
             return room.Code;
@@ -385,6 +387,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             var member = Member(room, connection);
             if (room.Match is null) throw new InvalidOperationException("Реакциите са само на масата.");
             var now = time.GetUtcNow();
+            TableReactions.CheckPremium(reaction, member.PremiumUntil > now);
             if (member.LastReactionAt is { } last && now - last < TableReactions.Interval)
                 throw new InvalidOperationException("Изчакай малко преди следващата реакция.");
             member.LastReactionAt = now;
@@ -737,7 +740,8 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             member.IsBot ? member.BotLevel.ToString() : null, member.IsBot ? null : member.Photo,
             member.IsBot ? null : member.Rating,
             deal?.Hand(member.Seat).Count ?? 0, deal?.TricksWon(member.Seat) ?? 0,
-            deal is not null && (dealOver || member.Seat == viewer.Seat) ? deal.Points(member.Seat) : null)).ToArray();
+            deal is not null && (dealOver || member.Seat == viewer.Seat) ? deal.Points(member.Seat) : null)
+            { IsPremium = !member.IsBot && member.PremiumUntil > time.GetUtcNow() }).ToArray();
 
         SantaseDealView? dealView = null;
         if (deal is not null)

@@ -8,7 +8,8 @@ import { loadSantaseSession } from "./services/santaseSession";
 import { routeFor } from "./services/routes";
 import type { Route } from "./services/routes";
 import { useSettings } from "./services/settings";
-import { applyTheme } from "./services/theme";
+import { allowedTheme, applyTheme } from "./services/theme";
+import { useAccount } from "./services/account";
 import { track, trackPage } from "./services/monitoring";
 import ServerWakeup from "./components/ui/ServerWakeup";
 import { wakeServer } from "./services/wakeup";
@@ -26,6 +27,7 @@ const ProfilePage = lazyPage(() => import("./components/ProfilePage"));
 const LeaderboardPage = lazyPage(() => import("./components/LeaderboardPage"));
 const FriendsPage = lazyPage(() => import("./components/FriendsPage"));
 const CupsPage = lazyPage(() => import("./components/CupsPage"));
+const PremiumPage = lazyPage(() => import("./components/PremiumPage"));
 const PrivacyPolicy = lazyPage(() => import("./components/legal/PrivacyPolicy"));
 const TermsOfUse = lazyPage(() => import("./components/legal/TermsOfUse"));
 const CookiePolicy = lazyPage(() => import("./components/legal/CookiePolicy"));
@@ -34,7 +36,10 @@ const games = { belote: BeloteApp, poker: PokerApp, santase: SantaseApp };
 const currentRoute = () => routeFor(window.location.hash);
 
 export default function App() {
-    const { felt, cardBack } = useSettings();
+    const settings = useSettings();
+    const account = useAccount();
+    // While the account loads, a saved premium theme stays, so it doesn't flash.
+    const { felt, cardBack } = allowedTheme(settings.felt, settings.cardBack, account.premium || account.status === "loading");
     useEffect(() => {
         applyTheme(felt, cardBack);
     }, [felt, cardBack]);
@@ -100,6 +105,7 @@ export default function App() {
         const back = () => window.history.length > 1 ? window.history.back() : navigate("dashboard");
         if (route === "leaderboard") return <LeaderboardPage onBack={back} />;
         if (route === "cups") return <ServerWakeup><CupsPage onBack={back} /></ServerWakeup>;
+        if (route === "premium") return <ServerWakeup><PremiumPage onBack={back} /></ServerWakeup>;
         if (route === "friends") return <FriendsPage onBack={back} />;
         if (route === "privacy") return <PrivacyPolicy onBack={back} />;
         if (route === "terms") return <TermsOfUse onBack={back} />;

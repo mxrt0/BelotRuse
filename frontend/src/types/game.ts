@@ -17,6 +17,8 @@ export interface RoomPlayerInfo {
     photo?: string | null;
     /** A signed-in player's Belote rating (public, shown as a rank badge), or null for guests and new players. */
     rating?: number | null;
+    /** A premium seat (gold frame). */
+    isPremium?: boolean;
     displayName: string;
     seat: string;
     isHost: boolean;

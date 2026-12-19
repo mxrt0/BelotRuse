@@ -29,7 +29,11 @@ public sealed class AccountTokens(AccountsOptions options, IConfigurationManager
 }
 
 /// <summary>A signed-in player as the rooms see them. BeloteRating is public (it's on the leaderboard); UserId never leaves the server.</summary>
-public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating = null, int? SantaseRating = null);
+public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating = null, int? SantaseRating = null)
+{
+    /// <summary>Premium (paid or a cup prize) runs until then; the seat shows it and unlocks premium reactions.</summary>
+    public DateTimeOffset? PremiumUntil { get; init; }
+}
 
 /// <summary>Identifies the player behind an access token that a game hub receives.</summary>
 public interface IPlayerAccounts
@@ -44,7 +48,8 @@ public sealed class NoPlayerAccounts : IPlayerAccounts
     public Task<PlayerAccount?> Identify(string? accessToken) => Task.FromResult<PlayerAccount?>(null);
 }
 
-public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore store, IMatchStore matches, ILogger<SupabasePlayerAccounts> logger) : IPlayerAccounts
+public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore store, IMatchStore matches, ILogger<SupabasePlayerAccounts> logger,
+    Billing.IPremiumStore? premium = null) : IPlayerAccounts
 {
     public async Task<PlayerAccount?> Identify(string? accessToken)
     {
@@ -54,7 +59,9 @@ public sealed class SupabasePlayerAccounts(AccountTokens tokens, IProfileStore s
             var version = await store.PhotoVersion(id, CancellationToken.None);
             var belote = await matches.Rating(id, MatchRecord.Belote, CancellationToken.None);
             var santase = await matches.Rating(id, MatchRecord.Santase, CancellationToken.None);
-            return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null, belote?.Rating, santase?.Rating);
+            var status = premium is null ? null : await premium.Status(id, CancellationToken.None);
+            return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null, belote?.Rating, santase?.Rating)
+                { PremiumUntil = status?.Until };
         }
         catch (Exception error)
         {

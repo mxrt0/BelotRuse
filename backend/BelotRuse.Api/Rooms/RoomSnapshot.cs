@@ -14,6 +14,8 @@ public sealed record RoomPlayerInfo(
     public string Color { get; init; } = "";
     public string? Photo { get; init; }
     public int? Rating { get; init; }
+    /// <summary>Shown as a gold frame on the seat; public, like the rating.</summary>
+    public bool IsPremium { get; init; }
 }
 
 public sealed record RoomSnapshot(

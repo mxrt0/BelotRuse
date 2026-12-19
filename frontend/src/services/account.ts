@@ -27,10 +27,12 @@ export interface AccountState {
     /** Google sign-in is turned on in Supabase. */
     google: boolean;
     prompt: AuthPrompt;
+    /** Premium is active (paid or a cup prize); the server decides, this only unlocks the menus. */
+    premium: boolean;
 }
 
 const listeners = new Set<() => void>();
-let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none" };
+let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none", premium: false };
 let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -101,7 +103,7 @@ async function applySession(event: string, session: Session | null) {
         accessToken = null;
         clearTimeout(saveTimer);
         // The first event for a guest is INITIAL_SESSION, which must not hide a "link failed" prompt.
-        setState({ status: "guest", email: null, displayName: "", photo: null, passwordLogin: true, ...(event === "SIGNED_OUT" ? { prompt: "none" as const } : {}) });
+        setState({ status: "guest", email: null, displayName: "", photo: null, passwordLogin: true, premium: false, ...(event === "SIGNED_OUT" ? { prompt: "none" as const } : {}) });
         return;
     }
     if (event === "PASSWORD_RECOVERY") setState({ prompt: "newPassword" });
@@ -109,6 +111,7 @@ async function applySession(event: string, session: Session | null) {
     accessToken = session.access_token;
     if (event === "USER_UPDATED" || firstLoad) setState({ passwordLogin: hasPasswordLogin(session.user.app_metadata) });
     if (!firstLoad) return; // A token refresh needs no new profile.
+    void refreshPremium();
     try {
         const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
         // A new Google account starts with the name on the Google profile.
@@ -292,11 +295,26 @@ export async function downloadMyData(): Promise<boolean> {
     }
 }
 
+/** Asks the server whether premium is active, after sign-in and after a checkout. */
+export async function refreshPremium(): Promise<boolean> {
+    if (!accessToken) return false;
+    try {
+        const response = await fetch(`${apiBase}/api/billing`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        if (!response.ok) return state.premium;
+        const billing = await response.json() as { premium?: { active?: boolean } | null };
+        setState({ premium: billing.premium?.active === true });
+    } catch {
+        // Keep what was known.
+    }
+    return state.premium;
+}
+
 /** Deletes the account for good, then signs out on this device. Returns an error message, or null on success. */
 export async function deleteAccount(): Promise<string | null> {
     if (!accessToken) return "Влезте в профила си.";
     try {
         const response = await fetch(`${apiBase}/api/profile`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
+        if (response.status === 409) return "Абонаментът за премиум още е активен. Откажете го от страницата „Премиум“ и после изтрийте профила.";
         if (!response.ok) return "Профилът не беше изтрит. Опитайте отново.";
     } catch {
         return "Няма връзка със сървъра.";

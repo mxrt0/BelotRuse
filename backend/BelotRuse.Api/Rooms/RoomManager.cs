@@ -222,6 +222,7 @@ public sealed partial class RoomManager
 
             var player = players[index];
             var now = _time.GetUtcNow();
+            TableReactions.CheckPremium(reaction, player.PremiumUntil > now);
             if (player.LastReactionAt is { } lastReaction && now - lastReaction < TableReactions.Interval)
                 throw new InvalidOperationException("Please wait before sending another reaction.");
 
@@ -285,7 +286,7 @@ public sealed partial class RoomManager
             var index = players.FindIndex(player => player.ConnectionId == connectionId);
             // A cup seat stays tied to the account that queued for the cup, so a failed token check can't lose its result.
             var userId = account?.UserId ?? (_cupRooms.ContainsKey(code) ? players[index].UserId : null);
-            var updated = players[index] with { Photo = account?.Photo, UserId = userId, Rating = account?.BeloteRating };
+            var updated = players[index] with { Photo = account?.Photo, UserId = userId, Rating = account?.BeloteRating, PremiumUntil = account?.PremiumUntil };
             if (updated == players[index]) return GetSnapshotInternal(code);
             players[index] = updated;
             IncrementVersion(code);
@@ -1854,7 +1855,8 @@ public sealed partial class RoomManager
                 Avatar = player.IsBot ? Appearance.BotAvatar : player.Avatar ?? Appearance.DefaultAvatar(player.Seat),
                 Color = player.Color ?? Appearance.DefaultColor(player.Seat),
                 Photo = player.IsBot ? null : player.Photo,
-                Rating = player.IsBot ? null : player.Rating
+                Rating = player.IsBot ? null : player.Rating,
+                IsPremium = !player.IsBot && player.PremiumUntil > _time.GetUtcNow()
             })
             .ToArray();
 

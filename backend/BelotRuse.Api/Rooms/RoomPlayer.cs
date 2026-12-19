@@ -22,4 +22,6 @@ public sealed record RoomPlayer(
     public Guid? UserId { get; init; }
     // The signed-in player's Belote rating when they joined, shown as a rank badge. Null for guests and new players.
     public int? Rating { get; init; }
+    // Premium runs until then (from the account); the seat shows it and may send premium reactions.
+    public DateTimeOffset? PremiumUntil { get; init; }
 }
