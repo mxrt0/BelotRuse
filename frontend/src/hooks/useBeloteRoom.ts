@@ -7,7 +7,7 @@ import type {
 import { clearSession, loadSession, saveSession } from "../services/session";
 import { getAccessToken, saveDisplayName, showPhotoOnSeat } from "../services/account";
 import { clearMutes, isMuted, markBlocked, setBlockedSeats } from "../services/mutes";
-import { calloutText } from "../services/callouts";
+import { addCallout, announcementKinds, calloutText } from "../services/callouts";
 import type { TableReaction } from "../services/callouts";
 import { localizedError } from "../services/localization";
 import { isSessionRejected, retryDelay } from "../services/connection";
@@ -19,7 +19,6 @@ import { leagueCodeOf } from "../services/leagues";
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 export type LobbyMethod = "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetHouseRule" | "SetListing";
 
-const announcementKinds = ["Sequence", "FourOfAKind", "Belote"];
 
 /**
  * Owns the Belote hub connection: reconnects with backoff, restores the saved seat,
@@ -165,12 +164,8 @@ export function useBeloteRoom() {
             const text = calloutText(call);
             if (!text) return;
             const id = crypto.randomUUID();
-            setCallouts(previous => [
-                ...previous.filter(item => item.seat !== call.seat || item.roomCode !== call.roomCode ||
-                    (item.kind === "Reaction") !== (call.kind === "Reaction") ||
-                    (announcementKinds.includes(call.kind) && announcementKinds.includes(item.kind))),
-                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, version: call.version, reaction: call.reaction, text }
-            ].slice(-12));
+            setCallouts(previous => addCallout(previous,
+                { id, roomCode: call.roomCode, seat: call.seat, kind: call.kind, contract: call.contract, version: call.version, reaction: call.reaction, text }));
             const timer = window.setTimeout(() => {
                 calloutTimers.delete(timer);
                 setCallouts(previous => previous.filter(item => item.id !== id));
