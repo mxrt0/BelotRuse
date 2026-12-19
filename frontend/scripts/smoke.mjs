@@ -153,6 +153,12 @@ try {
     assert.equal(cups.enabled, false);
     assert.equal((await fetch(`${base}/api/cups/trophies`, { signal: AbortSignal.timeout(10000) })).status, 401);
     await assert.rejects(() => seekers[0].connection.invoke("FindCupMatch", "Cup guest", null), /Влез в профила си/);
+    // Premium selling stays off without Paddle keys: no token is handed out and the webhook isn't there.
+    const billing = await (await fetch(`${base}/api/billing`, { signal: AbortSignal.timeout(10000) })).json();
+    assert.equal(billing.enabled, false);
+    assert.equal(billing.clientToken, null);
+    assert.equal((await fetch(`${base}/api/billing/paddle`, { method: "POST", body: "{}", signal: AbortSignal.timeout(10000) })).status, 404);
+    assert.doesNotMatch(page.headers.get("content-security-policy") ?? "", /paddle/);
     const noisy = client();
     await noisy.start();
     await noisy.invoke("CreateRoom", "Rate limit check");
@@ -168,7 +174,7 @@ try {
     assert.equal(await social.invoke("Hello", "not-a-token"), false);
     assert.deepEqual(await social.invoke("Statuses"), []);
     assert.equal(await social.invoke("Invite", "00000000-0000-4000-8000-000000000001"), "notSignedIn");
-    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
+    console.log("Passed health, account config, security headers, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, billing off, bidding history, scoring, next-deal, request-budget and friends-hub smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

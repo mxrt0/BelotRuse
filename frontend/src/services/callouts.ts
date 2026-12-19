@@ -9,7 +9,12 @@ export const tableEmojis = [
     { id: "Rage", text: "😡", label: "Яд" },
     { id: "GoldTooth", text: "😁", label: "Златен зъб" },
     { id: "ThumbsUp", text: "👍", label: "Палец нагоре" },
-    { id: "Cry", text: "😢", label: "Плач" }
+    { id: "Cry", text: "😢", label: "Плач" },
+    // The premium pack: the server lets only premium seats send these (TableReactions.Premium).
+    { id: "Crown", text: "👑", label: "Корона", premium: true },
+    { id: "Fire", text: "🔥", label: "Огън", premium: true },
+    { id: "Rocket", text: "🚀", label: "Ракета", premium: true },
+    { id: "Heart", text: "❤️", label: "Сърце", premium: true }
 ] as const;
 
 export const quickChats = [

@@ -3,21 +3,27 @@ import { quickChats, tableEmojis } from "../services/callouts";
 import type { TableReaction } from "../services/callouts";
 import { localizedError } from "../services/localization";
 import AnimatedEmoji from "./AnimatedEmoji";
+import { useAccount } from "../services/account";
 
 const menus = [
     { id: "emoji", label: "Емотикони" },
     { id: "chat", label: "Бързи реплики" }
 ] as const;
 
-export default function TableReactionMenu({ disabled, cutting, promptOpen, clearingDropButton, onSend }: {
+export default function TableReactionMenu({ disabled, cutting, promptOpen, clearingDropButton, premium = false, onSend }: {
     disabled: boolean;
     cutting: boolean;
     /** A prompt the player must answer (a declaration) is open: fold the panel away so it can't cover it. The buttons stay. */
     promptOpen: boolean;
     clearingDropButton: boolean;
+    /** This seat is premium (from the server): the premium pack is unlocked. */
+    premium?: boolean;
     onSend: (reaction: TableReaction) => Promise<void>;
 }) {
     const panelId = useId();
+    // The pack is shown locked only where accounts exist, since that is where premium can be had.
+    const accounts = useAccount().status;
+    const packShown = premium || accounts === "guest" || accounts === "signedIn";
     const root = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState<typeof menus[number]["id"] | null>(null);
@@ -91,13 +97,16 @@ export default function TableReactionMenu({ disabled, cutting, promptOpen, clear
             {visible && <div id={panelId} role="group" aria-label={open === "emoji" ? "Емотикони" : "Бързи реплики"}
                 className={`pointer-events-auto absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-xl border border-white/20 bg-[var(--felt-menu)] p-1.5 text-[#fff9eb] shadow-xl sm:bottom-full sm:left-0 sm:mb-2 sm:translate-x-0 ${open === "chat" ? "sm:max-lg:mb-[172px] sm:max-lg:max-w-[min(27rem,calc(100vw-4rem))] lg:max-w-[17.5rem]" : "sm:max-w-none"} ${panelOffset}`}>
                 {open === "emoji" ? <div className="flex flex-wrap justify-center sm:gap-0.5">
-                    {tableEmojis.map(reaction => (
-                        <button key={reaction.id} type="button" aria-label={reaction.label} title={reaction.label}
-                            disabled={sending} onClick={() => void send(reaction.id)}
-                            className="grid size-[34px] cursor-pointer sm:size-9 place-items-center rounded-md hover:bg-white/10 disabled:opacity-50">
-                            <AnimatedEmoji id={reaction.id} />
-                        </button>
-                    ))}
+                    {tableEmojis.filter(reaction => !("premium" in reaction) || packShown).map(reaction => {
+                        const locked = "premium" in reaction && !premium;
+                        return <button key={reaction.id} type="button" aria-label={locked ? `${reaction.label} (премиум)` : reaction.label}
+                            title={locked ? `${reaction.label} · премиум` : reaction.label}
+                            disabled={sending || locked} onClick={() => void send(reaction.id)}
+                            className="relative grid size-[34px] cursor-pointer sm:size-9 place-items-center rounded-md enabled:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50">
+                            {locked ? <span aria-hidden="true" className="text-[1.6rem] leading-none grayscale">{reaction.text}</span> : <AnimatedEmoji id={reaction.id} />}
+                            {locked && <span aria-hidden="true" className="absolute bottom-0 right-0 text-[10px] leading-none">🔒</span>}
+                        </button>;
+                    })}
                 </div> : <div className="flex flex-wrap justify-center gap-1">
                     {quickChats.map(reaction => (
                         <button key={reaction.id} type="button" disabled={sending} onClick={() => void send(reaction.id)}

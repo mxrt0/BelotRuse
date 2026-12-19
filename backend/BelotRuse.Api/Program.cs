@@ -1,3 +1,4 @@
+using BelotRuse.Api.Billing;
 using BelotRuse.Api.Cups;
 using BelotRuse.Api.Accounts;
 using BelotRuse.Api.Hubs;
@@ -96,6 +97,10 @@ builder.Services.AddHostedService<SantaseTimerService>();
 // Optional accounts: Supabase Auth issues the tokens, our Postgres tables hold the data.
 var accounts = AccountsOptions.From(builder.Configuration);
 builder.Services.AddSingleton(accounts);
+// Optional premium through Paddle; prize days from cups count even while selling is off.
+var billing = builder.Configuration.GetSection("Billing").Get<BillingOptions>() ?? new BillingOptions();
+builder.Services.AddSingleton(billing);
+builder.Services.AddHttpClient("paddle", client => client.Timeout = TimeSpan.FromSeconds(10));
 if (accounts.Enabled)
 {
     builder.Services.AddSingleton(NpgsqlDataSource.Create(accounts.ConnectionString!));
@@ -113,6 +118,7 @@ if (accounts.Enabled)
     builder.Services.AddSingleton<IBlockStore, PostgresBlockStore>();
     builder.Services.AddSingleton<IReportStore, PostgresReportStore>();
     builder.Services.AddSingleton<ICupStore, PostgresCupStore>();
+    builder.Services.AddSingleton<IPremiumStore, PostgresPremiumStore>();
     builder.Services.AddSingleton<CupBoard>();
     builder.Services.AddHostedService<CupFinalizer>();
     builder.Services.AddSingleton<SocialNotifier>();
@@ -150,7 +156,7 @@ if (!app.Environment.IsDevelopment())
     {
         var host = context.Request.Host.ToUriComponent();
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        context.Response.Headers.ContentSecurityPolicy = SecurityHeaders.ContentSecurityPolicy(host, accounts, monitoring);
+        context.Response.Headers.ContentSecurityPolicy = SecurityHeaders.ContentSecurityPolicy(host, accounts, monitoring, billing);
         context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         await next();
     });
@@ -179,6 +185,7 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapAccounts(accounts, monitoring);
 app.MapCups();
+app.MapBilling();
 
 app.MapHub<BelotHub>("/hubs/belot");
 app.MapHub<PokerHub>("/hubs/poker");

@@ -218,6 +218,20 @@ function Trophies() {
     </div>;
 }
 
+/** A row to the premium page: what it adds, or that it is on. */
+function PremiumLink() {
+    const account = useAccount();
+    return <a href="#/premium" className={`flex items-center gap-3.5 rounded-3xl border px-5 py-4 transition ${account.premium
+        ? "border-[#e5be78]/40 bg-[#e5be78]/[0.07] hover:bg-[#e5be78]/[0.11]" : "border-white/[0.07] bg-white/[0.03] hover:border-[#e5be78]/35"}`}>
+        <span aria-hidden="true" className="text-2xl">👑</span>
+        <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-[#f6f4eb]">{account.premium ? "Премиум е включен" : "Премиум"}</span>
+            <span className="block text-xs text-[#a9b8af]">{account.premium ? "Виж до кога и управлявай абонамента." : "Още маси, анимирани емотикони и цялата история."}</span>
+        </span>
+        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-[#e5be78]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
+    </a>;
+}
+
 function StatsCard() {
     const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
     useEffect(() => { void loadStats().then(setStats); }, []);
@@ -435,6 +449,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                 {account.status === "signedIn" && <div className="space-y-4">
                     <Identity notify={notify} />
                     <StatsCard />
+                    <PremiumLink />
                     <NameCard notify={notify} />
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
                         <p className="text-sm leading-6 text-[#a9b8af]">Влизате с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ви в Google.</p>

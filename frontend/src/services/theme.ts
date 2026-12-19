@@ -15,7 +15,16 @@ export const felts = [
     { id: "graphite", label: "Графит", swatch: "#41474d", vars: {
         "--felt-base": "#2f3438", "--felt-light": "#4a5157", "--felt-mid": "#30353a", "--felt-dark": "#15181b",
         "--felt-border": "#6f767c", "--felt-label": "rgb(36 40 44 / .85)", "--felt-panel": "#1c2023",
-        "--felt-panel-hover": "#2b3034", "--felt-panel-active": "#353b40", "--felt-menu": "#191c1f" } }
+        "--felt-panel-hover": "#2b3034", "--felt-panel-active": "#353b40", "--felt-menu": "#191c1f" } },
+    // Premium felts.
+    { id: "mahogany", label: "Махагон", swatch: "#6b3a1f", premium: true, vars: {
+        "--felt-base": "#4f2a16", "--felt-light": "#7d4524", "--felt-mid": "#522c18", "--felt-dark": "#26130a",
+        "--felt-border": "#9a7558", "--felt-label": "rgb(62 32 16 / .85)", "--felt-panel": "#2c170b",
+        "--felt-panel-hover": "#462512", "--felt-panel-active": "#552e17", "--felt-menu": "#25140a" } },
+    { id: "midnight", label: "Полунощ", swatch: "#2b2350", premium: true, vars: {
+        "--felt-base": "#211a3d", "--felt-light": "#3a2f6b", "--felt-mid": "#231c40", "--felt-dark": "#0f0b1f",
+        "--felt-border": "#77709a", "--felt-label": "rgb(30 24 56 / .85)", "--felt-panel": "#151029",
+        "--felt-panel-hover": "#241c45", "--felt-panel-active": "#2d2354", "--felt-menu": "#130f25" } }
 ] as const;
 
 export const cardBacks = [
@@ -30,7 +39,14 @@ export const cardBacks = [
         "--back-inner": "rgb(205 176 112 / .7)", "--back-icon": "#f5e2b5" } },
     { id: "forest", label: "Тъмнозелено", swatch: "#1c4636", vars: {
         "--back-bg": "#1c4636", "--back-stripe": "#3c6e59", "--back-border": "#9cc2b1",
-        "--back-inner": "rgb(130 170 152 / .7)", "--back-icon": "#cfe3d9" } }
+        "--back-inner": "rgb(130 170 152 / .7)", "--back-icon": "#cfe3d9" } },
+    // Premium card backs.
+    { id: "royal", label: "Кралско синьо", swatch: "#1d2f7a", premium: true, vars: {
+        "--back-bg": "#1a2a6c", "--back-stripe": "#3550b0", "--back-border": "#e5c88a",
+        "--back-inner": "rgb(229 200 138 / .75)", "--back-icon": "#f5e2b5" } },
+    { id: "onyx", label: "Черно-златно", swatch: "#17150f", premium: true, vars: {
+        "--back-bg": "#14120d", "--back-stripe": "#3a3220", "--back-border": "#d9b36a",
+        "--back-inner": "rgb(217 179 106 / .7)", "--back-icon": "#e9cf94" } }
 ] as const;
 
 export type FeltId = typeof felts[number]["id"];
@@ -42,6 +58,18 @@ export function isFelt(value: unknown): value is FeltId {
 
 export function isCardBack(value: unknown): value is CardBackId {
     return cardBacks.some(back => back.id === value);
+}
+
+export function isPremiumTheme(id: string): boolean {
+    return [...felts, ...cardBacks].some(item => item.id === id && "premium" in item && item.premium);
+}
+
+/** The felt and back to show: premium ones fall back to the defaults once premium ends. */
+export function allowedTheme(felt: FeltId, cardBack: CardBackId, premium: boolean): { felt: FeltId; cardBack: CardBackId } {
+    return {
+        felt: premium || !isPremiumTheme(felt) ? felt : "green",
+        cardBack: premium || !isPremiumTheme(cardBack) ? cardBack : "blue"
+    };
 }
 
 export function applyTheme(felt: FeltId, cardBack: CardBackId, root: HTMLElement = document.documentElement): void {

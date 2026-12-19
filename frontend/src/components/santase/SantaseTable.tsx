@@ -153,7 +153,8 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             </div>
 
             <TableReactionMenu disabled={disabled || state.isSpectator || state.phase === "Lobby"} cutting={false} promptOpen={false}
-                clearingDropButton={false} onSend={onReaction} />
+                clearingDropButton={false} onSend={onReaction}
+                premium={!!state.players.find(player => player.seat === state.yourSeat)?.isPremium} />
         </section>
     </>;
 }
@@ -195,7 +196,7 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
     const points = player.points;
     return <div className="relative flex min-w-0 items-center gap-2">
         <span className="relative size-11 shrink-0 sm:size-12">
-            <PlayerAvatar photo={player.photo} active={acting} />
+            <PlayerAvatar photo={player.photo} active={acting} premium={!!player.isPremium} />
             {said.length > 0 && <PlayerSpeechBubble callouts={said} name={player.name} position={bubbleAt} />}
         </span>
         <span className="min-w-0">

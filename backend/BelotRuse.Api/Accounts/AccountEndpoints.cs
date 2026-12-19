@@ -30,6 +30,8 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
     public IReadOnlyList<string> Blocked { get; init; } = [];
     public IReadOnlyList<Cups.CupResult> Cups { get; init; } = [];
     public IReadOnlyList<Cups.CupAward> CupTrophies { get; init; } = [];
+    /** Premium: until when, from a subscription or cup prizes. Payment details stay with Paddle. */
+    public Billing.PremiumStatus? Premium { get; init; }
     public IReadOnlyList<MadeReport> Reports { get; init; } = [];
 }
 
@@ -59,11 +61,12 @@ public static class AccountEndpoints
                     ? (IResult)TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge)
                     : await PutPhoto(user, store, body, cancel);
             });
-            profile.MapGet("/stats", (ClaimsPrincipal user, IMatchStore matches, CancellationToken cancel) => Stats(user, matches, cancel));
-            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, IReportStore reports, Cups.ICupStore cups, CancellationToken cancel) =>
-                Export(user, store, matches, time, cancel, friends, blocks, reports, cups));
-            profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, CancellationToken cancel) =>
-                DeleteAccount(user, store, matches, cancel));
+            profile.MapGet("/stats", (ClaimsPrincipal user, IMatchStore matches, Billing.IPremiumStore premium, TimeProvider time, CancellationToken cancel) =>
+                Stats(user, matches, cancel, premium, time));
+            profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, IReportStore reports, Cups.ICupStore cups, Billing.IPremiumStore premium, CancellationToken cancel) =>
+                Export(user, store, matches, time, cancel, friends, blocks, reports, cups, premium));
+            profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, Billing.IPremiumStore premium, CancellationToken cancel) =>
+                DeleteAccount(user, store, matches, cancel, premium));
             FriendEndpoints.Map(api);
             BlockEndpoints.Map(api);
             profile.MapDelete("/photo", (ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) => DeletePhoto(user, store, cancel));
@@ -118,11 +121,13 @@ public static class AccountEndpoints
     }
 
     public const int RecentMatches = 10;
+    /// <summary>Premium players see this many of their recent games.</summary>
+    public const int PremiumRecentMatches = 100;
     public const int ExportedMatches = 10_000;
 
     public static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> Export(
         ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel, IFriendStore? friends = null,
-        BlockList? blocks = null, IReportStore? reports = null, Cups.ICupStore? cups = null)
+        BlockList? blocks = null, IReportStore? reports = null, Cups.ICupStore? cups = null, Billing.IPremiumStore? premium = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var profile = await store.GetOrCreate(id, cancel);
@@ -140,7 +145,8 @@ public static class AccountEndpoints
             Blocked = blocked.Select(person => person.Name).ToArray(),
             Reports = reports is null ? [] : await reports.Made(id, cancel),
             Cups = cups is null ? [] : await cups.Results(id, cancel),
-            CupTrophies = cups is null ? [] : await cups.Awards(id, cancel)
+            CupTrophies = cups is null ? [] : await cups.Awards(id, cancel),
+            Premium = premium is null ? null : await premium.Status(id, cancel)
         };
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJson);
         return TypedResults.File(json, "application/json", "my-data.json");
@@ -149,10 +155,14 @@ public static class AccountEndpoints
     private static readonly System.Text.Json.JsonSerializerOptions ExportJson = new(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true };
 
     /// <summary>Deletes the account for good: unlinks its games, then removes the sign-in, profile and photo.</summary>
-    public static async Task<Results<NoContent, UnauthorizedHttpResult>> DeleteAccount(
-        ClaimsPrincipal user, IProfileStore store, IMatchStore matches, CancellationToken cancel)
+    public const string CancelSubscriptionFirst = "subscriptionActive";
+
+    public static async Task<Results<NoContent, UnauthorizedHttpResult, Conflict<string>>> DeleteAccount(
+        ClaimsPrincipal user, IProfileStore store, IMatchStore matches, CancellationToken cancel, Billing.IPremiumStore? premium = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
+        // Deleting the account would leave Paddle charging a card nobody can manage any more.
+        if (premium is not null && await premium.HasBillingSubscription(id, cancel)) return TypedResults.Conflict(CancelSubscriptionFirst);
         await matches.Forget(id, cancel);
         await store.DeleteAccount(id, cancel);
         return TypedResults.NoContent();
@@ -167,10 +177,12 @@ public static class AccountEndpoints
         return TypedResults.Ok(await leaderboard.Get(game, UserId(user), cancel));
     }
 
-    public static async Task<Results<Ok<StatsView>, UnauthorizedHttpResult>> Stats(ClaimsPrincipal user, IMatchStore matches, CancellationToken cancel)
+    public static async Task<Results<Ok<StatsView>, UnauthorizedHttpResult>> Stats(ClaimsPrincipal user, IMatchStore matches, CancellationToken cancel,
+        Billing.IPremiumStore? premium = null, TimeProvider? time = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
-        return TypedResults.Ok(await matches.Stats(id, RecentMatches, cancel));
+        var full = premium is not null && (await premium.Status(id, cancel)).IsActive((time ?? TimeProvider.System).GetUtcNow());
+        return TypedResults.Ok(await matches.Stats(id, full ? PremiumRecentMatches : RecentMatches, cancel));
     }
 
     public static async Task<IResult> ServePhoto(Guid userId, HttpContext context, IProfileStore store, CancellationToken cancel)

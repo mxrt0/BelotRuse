@@ -4,16 +4,18 @@ import SuitIcon from "./SuitIcon";
 
 // Fills its parent; the parent sets the size. Unknown avatars fall back to the silhouette.
 // A signed-in player's photo replaces the drawn avatar; the colour still frames it.
-export default function PlayerAvatar({ avatar, color, photo, active = false, className = "" }: {
+export default function PlayerAvatar({ avatar, color, photo, active = false, premium = false, className = "" }: {
     avatar?: string;
     color?: string;
     photo?: string | null;
     active?: boolean;
+    /** A premium seat: a gold frame, which the turn highlight replaces while it is their turn. */
+    premium?: boolean;
     className?: string;
 }) {
     const tint = colorHex(color);
     const art = avatars.find(item => item.id === avatar);
-    const ring = active ? "border-amber-300 ring-2 ring-amber-300/30" : "border-white/25";
+    const ring = active ? "border-amber-300 ring-2 ring-amber-300/30" : premium ? "border-[#e5be78] ring-2 ring-[#e5be78]/50" : "border-white/25";
     // A caller's own rounding (e.g. rounded-full in lists) replaces the default corner.
     const shape = /(^|\s)rounded-/.test(className) ? "" : "rounded-md";
     return (

@@ -1,7 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { updateSettings, useSettings } from "../services/settings";
 import { unlockAudio, playCardSound } from "../services/sound";
-import { cardBacks, felts } from "../services/theme";
+import { cardBacks, felts, isPremiumTheme } from "../services/theme";
+import { useAccount } from "../services/account";
+
+/** A small crown on premium swatches; locked ones are dimmed. */
+function PremiumMark({ locked }: { locked: boolean }) {
+    return <span aria-hidden="true" className={`pointer-events-none absolute -right-1 -top-1.5 text-[11px] leading-none ${locked ? "grayscale" : ""}`}>👑</span>;
+}
 
 type Toggle = "sound" | "vibration" | "ascending";
 
@@ -13,6 +19,9 @@ const options: { key: Toggle; label: string; on: string; off: string }[] = [
 
 // Card sorting only applies to Belote hands, so the poker table leaves it out.
 export default function SettingsMenu({ game = "belote" }: { game?: "belote" | "poker" | "santase" }) {
+    const account = useAccount();
+    // Premium themes only make sense where accounts exist.
+    const premiumShown = account.status === "signedIn" || account.status === "guest";
     const settings = useSettings();
     const panelId = useId();
     const root = useRef<HTMLDivElement>(null);
@@ -70,26 +79,34 @@ export default function SettingsMenu({ game = "belote" }: { game?: "belote" | "p
                     </button>
                 ))}
                 <div className="mt-1 border-t border-white/10 px-3 pb-2 pt-3">
+                    {premiumShown && !account.premium && <p className="mb-2 text-[11px] leading-4 text-muted">Със 👑 са за премиум играчи.</p>}
                     <p id={`${panelId}-felt`} className="mb-2 text-xs text-muted">Маса</p>
-                    <div role="radiogroup" aria-labelledby={`${panelId}-felt`} className="flex gap-2">
-                        {felts.map(felt => (
-                            <button key={felt.id} type="button" role="radio" aria-checked={settings.felt === felt.id}
-                                aria-label={felt.label} title={felt.label} onClick={() => updateSettings({ felt: felt.id })}
-                                className={`size-8 cursor-pointer rounded-full border-2 transition ${settings.felt === felt.id ? "border-white ring-2 ring-white/30" : "border-white/20 hover:scale-110"}`}
-                                style={{ background: `radial-gradient(circle at 40% 35%, ${felt.vars["--felt-light"]}, ${felt.vars["--felt-dark"]})` }} />
-                        ))}
+                    <div role="radiogroup" aria-labelledby={`${panelId}-felt`} className="flex flex-wrap gap-2">
+                        {felts.filter(felt => premiumShown || !isPremiumTheme(felt.id)).map(felt => {
+                            const locked = isPremiumTheme(felt.id) && !account.premium;
+                            return <button key={felt.id} type="button" role="radio" aria-checked={settings.felt === felt.id} disabled={locked}
+                                aria-label={locked ? `${felt.label} (премиум)` : felt.label} title={locked ? `${felt.label} · премиум` : felt.label}
+                                onClick={() => updateSettings({ felt: felt.id })}
+                                className={`relative size-8 cursor-pointer rounded-full border-2 transition disabled:cursor-not-allowed disabled:opacity-40 ${settings.felt === felt.id ? "border-white ring-2 ring-white/30" : "border-white/20 enabled:hover:scale-110"}`}
+                                style={{ background: `radial-gradient(circle at 40% 35%, ${felt.vars["--felt-light"]}, ${felt.vars["--felt-dark"]})` }}>
+                                {isPremiumTheme(felt.id) && <PremiumMark locked={locked} />}
+                            </button>;
+                        })}
                     </div>
                     <p id={`${panelId}-back`} className="mb-2 mt-3 text-xs text-muted">Гръб на картите</p>
-                    <div role="radiogroup" aria-labelledby={`${panelId}-back`} className="flex gap-2">
-                        {cardBacks.map(back => (
-                            <button key={back.id} type="button" role="radio" aria-checked={settings.cardBack === back.id}
-                                aria-label={back.label} title={back.label} onClick={() => updateSettings({ cardBack: back.id })}
-                                className={`h-10 w-7 cursor-pointer rounded border-2 p-0.5 transition ${settings.cardBack === back.id ? "ring-2 ring-white" : "hover:-translate-y-0.5"}`}
+                    <div role="radiogroup" aria-labelledby={`${panelId}-back`} className="flex flex-wrap gap-2">
+                        {cardBacks.filter(back => premiumShown || !isPremiumTheme(back.id)).map(back => {
+                            const locked = isPremiumTheme(back.id) && !account.premium;
+                            return <button key={back.id} type="button" role="radio" aria-checked={settings.cardBack === back.id} disabled={locked}
+                                aria-label={locked ? `${back.label} (премиум)` : back.label} title={locked ? `${back.label} · премиум` : back.label}
+                                onClick={() => updateSettings({ cardBack: back.id })}
+                                className={`relative h-10 w-7 cursor-pointer rounded border-2 p-0.5 transition disabled:cursor-not-allowed disabled:opacity-40 ${settings.cardBack === back.id ? "ring-2 ring-white" : "enabled:hover:-translate-y-0.5"}`}
                                 style={{ borderColor: back.vars["--back-border"], background: back.vars["--back-bg"] }}>
                                 <span aria-hidden="true" className="block h-full w-full rounded-sm"
                                     style={{ background: `repeating-linear-gradient(45deg, ${back.vars["--back-stripe"]} 0 1px, ${back.vars["--back-bg"]} 1px 4px)` }} />
-                            </button>
-                        ))}
+                                {isPremiumTheme(back.id) && <PremiumMark locked={locked} />}
+                            </button>;
+                        })}
                     </div>
                 </div>
             </div>}

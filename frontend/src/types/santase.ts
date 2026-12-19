@@ -27,6 +27,8 @@ export interface SantasePlayer {
     botLevel: BotLevel | null;
     photo: string | null;
     rating: number | null;
+    /** A premium seat (gold frame). */
+    isPremium?: boolean;
     cardCount: number;
     tricksWon: number;
     /** The player's own count toward 66: only for themselves during a deal, for everyone once it is over. */
