@@ -37,6 +37,11 @@ try {
     }
     await assert.rejects(() => players.get(1).invoke("Configure", 500, 5), /Only the host/);
     await host.invoke("Configure", 500, 5);
+    // Table chat: a seat writes and the host hears it; an over-long line is refused.
+    const heard = new Promise(resolve => host.on("ChatMessage", resolve));
+    await players.get(1).invoke("SendChat", "Успех на всички");
+    assert.deepEqual([(await heard).seat, (await host.invoke("GetChat")).length], ["1", 1]);
+    await assert.rejects(() => players.get(2).invoke("SendChat", "я".repeat(201)), /до 200 знака/);
     assert.equal((await players.get(1).invoke("SyncRoom")).startingChips, 500);
     await host.invoke("StartGame");
     assert.equal((await listed()).inGame, true);

@@ -19,6 +19,8 @@ import { startTitleAlert, unlockAudio } from "./services/sound";
 import { track } from "./services/monitoring";
 import { inviteCode, wantsAutoJoin, watchCode } from "./services/invite";
 import { loadPokerSession } from "./services/pokerSession";
+import TableChat, { ChatButton } from "./components/chat/TableChat";
+import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 
 export default function PokerApp() {
     const poker = usePokerRoom();
@@ -32,6 +34,9 @@ export default function PokerApp() {
         if (account.displayName && !name.trim()) setName(account.displayName);
     }
     const copy = useCopyFeedback();
+    const chatOpen = useChatOpen();
+    const chat = useTableChat({ getConnection: poker.getConnection, connected, room: state?.code ?? null, open: chatOpen.open,
+        seats: state?.players.map(player => ({ seat: String(player.seat), name: player.name, isBot: player.isBot })) ?? [] });
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
     const [createRequest, requestCreate] = useCreateRequest();
     // A friend's invite ("&join") or "Гледай" ("?watch=") acts once, unless a saved room is being restored.
@@ -82,7 +87,7 @@ export default function PokerApp() {
     }
 
     return (
-        <main lang="bg" className="min-h-dvh bg-felt-950 pb-5 text-ink">
+        <main lang="bg" className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
             <SiteTopbar active="poker" locked={!!state || savedPending}
                 create={!state && !savedPending ? { game: "poker", onCreate: requestCreate } : undefined} />
             <div className="mx-auto max-w-6xl px-3 sm:px-7">
@@ -111,6 +116,7 @@ export default function PokerApp() {
                             </button>}
                         </div>
                         <div className="flex items-center gap-1">
+                            <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} className="size-11" />
                             <SettingsMenu game="poker" />
                             <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
                                 title={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
@@ -129,6 +135,8 @@ export default function PokerApp() {
                             onReturn={() => send("ReturnToLobby")} />}
                 </>}
             </div>
+            {state && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
+                mySeat={state.isSpectator ? null : String(state.yourSeat)} canWrite={!state.isSpectator} onSend={chat.send} />}
         </main>
     );
 }

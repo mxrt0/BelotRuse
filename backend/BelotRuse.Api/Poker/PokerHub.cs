@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace BelotRuse.Api.Poker;
 
-public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts) : Hub
+public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts, TableChat chat) : Hub
 {
     /// <summary>
     /// A signed-in player sends their access token after joining. The server links the seat to the account,
@@ -14,6 +14,28 @@ public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts) : Hub
     {
         var account = await accounts.Identify(accessToken);
         await Execute(() => rooms.SetAccount(Context.ConnectionId, account));
+    }
+
+    /// <summary>Sends a line of table chat. Only seated players write; everyone at the table and every spectator reads it.</summary>
+    public async Task SendChat(string text)
+    {
+        ChatMessage message;
+        string code;
+        try
+        {
+            var sender = rooms.ChatSender(Context.ConnectionId);
+            code = sender.Code;
+            message = chat.Post("poker", sender.Code, sender.Seat, sender.Name, text);
+        }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
+        await Clients.Clients(rooms.ViewerConnections(code)).SendAsync("ChatMessage", message);
+    }
+
+    /// <summary>The table's recent chat, for a player or spectator who just arrived or reconnected.</summary>
+    public IReadOnlyList<ChatMessage> GetChat()
+    {
+        try { return chat.Log("poker", rooms.ChatRoom(Context.ConnectionId)); }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
     }
 
     public Task<PokerSession> CreateRoom(string name) => Connect(() => rooms.Create(Context.ConnectionId, name));

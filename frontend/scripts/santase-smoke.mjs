@@ -60,6 +60,11 @@ try {
     const watched = await watcher.invoke("Spectate", code);
     assert.equal(watched.isSpectator, true);
     assert.equal(watched.deal.yourHand.length, 0);
+    // Table chat: the spectator reads what a player writes but can't write.
+    const heard = new Promise(resolve => watcher.on("ChatMessage", resolve));
+    await guest.invoke("SendChat", "Хайде!");
+    assert.equal((await heard).text, "Хайде!");
+    await assert.rejects(() => watcher.invoke("SendChat", "здрасти"), /Зрителите могат само да четат чата/);
 
     // A dropped guest comes back with their token and the same hand.
     await guest.stop();

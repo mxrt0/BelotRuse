@@ -61,11 +61,18 @@ public sealed class ReportTests
     {
         Assert.Multiple(() =>
         {
-            foreach (var reason in new[] { "abuse", "name", "spam", "cheating" })
+            foreach (var reason in new[] { "abuse", "name", "spam", "cheating", "chat" })
                 Assert.That(() => ReportRules.Validate(reason), Throws.Nothing);
             Assert.That(() => ReportRules.Validate("other"), Throws.ArgumentException);
             Assert.That(() => ReportRules.Validate("ABUSE"), Throws.ArgumentException);
         });
+    }
+
+    [Test]
+    public void ChatReportsAreAllowedByALaterMigration()
+    {
+        var sql = DatabaseMigrator.Embedded().Single(migration => migration.Id == "012_chat_reports").Sql;
+        Assert.That(sql, Does.Contain("reason in ('abuse', 'name', 'spam', 'cheating', 'chat')"));
     }
 
     [Test]

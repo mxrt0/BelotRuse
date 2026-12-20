@@ -67,6 +67,9 @@ public sealed partial class RoomManager
     private readonly Dictionary<string, string> _spectators = [];
     public const int MaxSpectators = 8;
 
+    /// <summary>Raised under the room lock when a room is gone for good (its table chat goes with it).</summary>
+    public event Action<string>? RoomRemoved;
+
     public RoomManager(
         DealService dealService,
         BiddingService biddingService,
@@ -204,6 +207,30 @@ public sealed partial class RoomManager
             return GetSnapshotInternal(code);
         }
     }
+    /// <summary>The seated player sending table chat: room code, seat and name. Spectators only read.</summary>
+    public (string Code, string Seat, string Name) ChatSender(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (_connectionRooms.TryGetValue(connectionId, out var code) &&
+                _rooms[code].FirstOrDefault(player => player.ConnectionId == connectionId) is { } player)
+                return (code, player.Seat.ToString(), player.DisplayName);
+            if (_spectators.ContainsKey(connectionId)) throw new InvalidOperationException(TableChat.SpectatorsRead);
+            throw new InvalidOperationException("You are not in a room.");
+        }
+    }
+
+    /// <summary>The room whose chat the caller reads: their seat or the room they watch.</summary>
+    public string ChatRoom(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (_connectionRooms.TryGetValue(connectionId, out var code)) return code;
+            if (_spectators.TryGetValue(connectionId, out var watched)) return watched;
+            throw new InvalidOperationException("You are not in a room.");
+        }
+    }
+
     public PlayerCallout SendReaction(string connectionId, string reaction)
     {
         TableReactions.Validate(reaction);
@@ -666,6 +693,7 @@ public sealed partial class RoomManager
             {
                 if (_time.GetUtcNow() - since < _abandonedRetention) continue;
                 _rooms.Remove(code);
+                RoomRemoved?.Invoke(code);
                 _turnSeconds.Remove(code);
                 _ruleSets.Remove(code);
                 _houseRules.Remove(code);
@@ -1477,6 +1505,7 @@ public sealed partial class RoomManager
                     _dropReveals.Remove(code);
                     _deadlines.Remove(code);
                     _rooms.Remove(code);
+                    RoomRemoved?.Invoke(code);
                     _turnSeconds.Remove(code);
                     _ruleSets.Remove(code);
                     _houseRules.Remove(code);
@@ -1514,6 +1543,7 @@ public sealed partial class RoomManager
             if (players.Count == 0)
             {
                 _rooms.Remove(code);
+                RoomRemoved?.Invoke(code);
                 _turnSeconds.Remove(code);
                 _ruleSets.Remove(code);
                 _houseRules.Remove(code);

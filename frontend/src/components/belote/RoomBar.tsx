@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import SettingsMenu from "../SettingsMenu";
 import SpectatorChip from "../ui/SpectatorChip";
 import WatcherCount from "../ui/WatcherCount";
@@ -13,7 +14,7 @@ const leaveIcon = <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5"
  * The row above the lobby or the table: the room code (tap to copy), invite, score sheet, settings and leave.
  * In the lobby it is a large heading with buttons; during a game it shrinks to a slim toolbar.
  */
-export default function RoomBar({ room, inGame, spectating, isHost, disabled, onError, onToggleListing, onOpenScoreSheet, onLeave }: {
+export default function RoomBar({ room, inGame, spectating, isHost, disabled, onError, onToggleListing, onOpenScoreSheet, onLeave, chatButton }: {
     room: RoomSnapshot;
     inGame: boolean;
     spectating: boolean;
@@ -23,6 +24,8 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
     onToggleListing: () => void;
     onOpenScoreSheet: () => void;
     onLeave: () => void;
+    /** The table chat's button, shown before the score sheet. */
+    chatButton?: ReactNode;
 }) {
     const copy = useCopyFeedback();
     const watchers = room.spectatorCount ?? 0;
@@ -57,6 +60,7 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
             </button>}
         </div>
         <div className="flex gap-3">
+            {chatButton}
             <button type="button" onClick={onOpenScoreSheet} aria-label="Тефтер" title="Тефтер"
                 className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-white/5 hover:text-white">
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -73,6 +77,7 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
 
     // The code and the invite lead in the lobby; leaving is a small icon after them.
     return <RoomCodeCard code={room.code} game="belote">
+        {chatButton && <div className="grid min-h-14 w-12 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04]">{chatButton}</div>}
         <button type="button" onClick={onLeave} disabled={disabled} aria-label={leaveLabel} title={leaveLabel}
             className="grid min-h-14 w-12 shrink-0 cursor-pointer place-items-center rounded-xl border border-red-900/50 bg-red-950/40 text-red-300 transition hover:bg-red-950/80 disabled:cursor-not-allowed disabled:opacity-50">
             {leaveIcon}

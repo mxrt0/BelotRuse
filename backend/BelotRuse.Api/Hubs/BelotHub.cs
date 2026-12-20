@@ -89,6 +89,28 @@ public sealed class BelotHub : Hub
             _rooms.GetReconnectToken(Context.ConnectionId));
     }
 
+    /// <summary>Sends a line of table chat. Only seated players write; everyone at the table and every spectator reads it.</summary>
+    public async Task SendChat(string text)
+    {
+        ChatMessage message;
+        string code;
+        try
+        {
+            var sender = _rooms.ChatSender(Context.ConnectionId);
+            code = sender.Code;
+            message = _services.GetRequiredService<TableChat>().Post("belote", sender.Code, sender.Seat, sender.Name, text);
+        }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
+        await Clients.Group(code).SendAsync("ChatMessage", message);
+    }
+
+    /// <summary>The table's recent chat, for a player or spectator who just arrived or reconnected.</summary>
+    public IReadOnlyList<ChatMessage> GetChat()
+    {
+        try { return _services.GetRequiredService<TableChat>().Log("belote", _rooms.ChatRoom(Context.ConnectionId)); }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
+    }
+
     public async Task SendReaction(string reaction)
     {
         PlayerCallout callout;

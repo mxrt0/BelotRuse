@@ -112,6 +112,16 @@ try {
     assert.equal(watched.legalActions, null);
     assert.equal((await host.invoke("SyncRoom")).room.spectatorCount, 1);
     await assert.rejects(() => watcher.invoke("SendReaction", "Smile"));
+    // Table chat: a seat writes, the spectator reads it live and from the log, and the game's version stays put.
+    const version = (await host.invoke("SyncRoom")).version;
+    const heard = new Promise(resolve => watcher.on("ChatMessage", resolve));
+    await players.get("South").invoke("SendChat", "  Добър   ден!  ");
+    const line = await heard;
+    assert.deepEqual([line.seat, line.name, line.text], ["South", "Smoke South", "Добър ден!"]);
+    assert.deepEqual((await watcher.invoke("GetChat")).map(message => message.text), ["Добър ден!"]);
+    await assert.rejects(() => watcher.invoke("SendChat", "здрасти"), /Зрителите могат само да четат чата/);
+    await assert.rejects(() => players.get("East").invoke("SendChat", "я".repeat(201)), /до 200 знака/);
+    assert.equal((await host.invoke("SyncRoom")).version, version);
     await watcher.invoke("LeaveRoom");
     assert.equal((await host.invoke("SyncRoom")).room.spectatorCount, 0);
     const west = players.get("West");

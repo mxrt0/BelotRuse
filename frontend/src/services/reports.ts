@@ -4,7 +4,8 @@ export const reportReasons = [
     { id: "abuse", label: "Обиди или тормоз" },
     { id: "name", label: "Неприлично име или снимка" },
     { id: "spam", label: "Спам с реакции" },
-    { id: "cheating", label: "Нечестна игра" }
+    { id: "cheating", label: "Нечестна игра" },
+    { id: "chat", label: "Обиди в чата" }
 ] as const;
 
 export type ReportReason = typeof reportReasons[number]["id"];
