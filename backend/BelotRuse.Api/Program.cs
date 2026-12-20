@@ -129,6 +129,9 @@ if (accounts.Supabase)
     builder.Services.AddSingleton<CupBoard>();
     builder.Services.AddHostedService<CupFinalizer>();
     builder.Services.AddSingleton<SocialNotifier>();
+    builder.Services.AddSingleton<IMessageStore, PostgresMessageStore>();
+    builder.Services.AddSingleton<Messenger>();
+    builder.Services.AddHostedService<MessageCleanup>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());
@@ -159,6 +162,9 @@ else if (accounts.Dev)
     builder.Services.AddSingleton<CupBoard>();
     builder.Services.AddHostedService<CupFinalizer>();
     builder.Services.AddSingleton<SocialNotifier>();
+    builder.Services.AddSingleton<IMessageStore, InMemoryMessageStore>();
+    builder.Services.AddSingleton<Messenger>();
+    builder.Services.AddHostedService<MessageCleanup>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());

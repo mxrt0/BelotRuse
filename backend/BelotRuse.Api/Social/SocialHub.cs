@@ -32,6 +32,21 @@ public sealed class SocialHub(Presence presence, IPlayerAccounts accounts, IServ
         return Name(result);
     }
 
+    /// <summary>
+    /// Sends a message to a friend: stored for 30 days, pushed to the friend's open tabs and to the sender's other tabs.
+    /// </summary>
+    public async Task<DirectMessage> SendMessage(Guid friendId, string text)
+    {
+        if (presence.UserOf(Context.ConnectionId) is not { } id || services.GetService<Messenger>() is not { } messenger)
+            throw new HubException(MessageRules.NotFriends);
+        DirectMessage message;
+        try { message = await messenger.Send(id, friendId, text, Context.ConnectionAborted); }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
+        var others = presence.Connections(friendId).Concat(presence.Connections(id).Where(connection => connection != Context.ConnectionId)).ToArray();
+        if (others.Length > 0) await Clients.Clients(others).SendAsync("DirectMessage", message);
+        return message;
+    }
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         if (presence.Leave(Context.ConnectionId) is { } gone)

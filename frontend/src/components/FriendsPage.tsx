@@ -19,6 +19,9 @@ import SuitIcon from "./SuitIcon";
 import { useToast } from "./Toast";
 import RankBadge from "./ui/RankBadge";
 import Sheet from "./ui/Sheet";
+import ConversationSheet from "./friends/ConversationSheet";
+import { messageTime } from "../services/messages";
+import type { Conversation } from "../services/messages";
 
 type ShowToast = (tone: "ok" | "error", text: string) => void;
 
@@ -35,10 +38,20 @@ export default function FriendsPage() {
         window.history.replaceState(null, "", "#/friends");
     }, []);
     const closeFriend = useCallback(() => setSelected(null), []);
+    // A friend whose conversation is open; "#/friends?chat=ID" (the new-message card) opens one too.
+    const [chatting, setChatting] = useState<string | null>(() => chatFromHash(window.location.hash));
+    const closeChat = useCallback(() => {
+        setChatting(null);
+        if (chatFromHash(window.location.hash)) window.history.replaceState(null, "", "#/friends");
+    }, []);
 
     useEffect(() => { window.scrollTo(0, 0); }, []);
     useEffect(() => {
-        const onHash = () => setLinkCode(addCodeFromHash(window.location.hash));
+        const onHash = () => {
+            setLinkCode(addCodeFromHash(window.location.hash));
+            const chat = chatFromHash(window.location.hash);
+            if (chat) setChatting(chat);
+        };
         window.addEventListener("hashchange", onHash);
         return () => window.removeEventListener("hashchange", onHash);
     }, []);
@@ -47,6 +60,7 @@ export default function FriendsPage() {
     const groups = groupFriends(data?.friends ?? [], social.presence);
     const around = [...groups.playing, ...groups.online];
     const nothingYet = !!data && data.friends.length === 0 && data.incoming.length === 0 && data.outgoing.length === 0;
+    const chatFriend = chatting ? data?.friends.find(friend => friend.id === chatting) ?? null : null;
 
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
@@ -72,6 +86,7 @@ export default function FriendsPage() {
 
                     {data && <>
                         {data.incoming.length > 0 && <Requests people={data.incoming} onToast={showToast} />}
+                        <Messages conversations={social.conversations} friends={data.friends} onOpen={setChatting} />
 
                         {around.length > 0 && <section aria-label="Сега онлайн" className="mt-7">
                             <ul className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
@@ -128,11 +143,50 @@ export default function FriendsPage() {
                 <AddByCode onToast={showToast} onDone={closeLink} ownCode={data?.code ?? ""} initialCode={linkCode} />
             </Sheet>}
             {selected && <Sheet title={selected.name} onClose={closeFriend}>
-                <FriendDetails friend={selected} presence={social.presence[selected.id]} onToast={showToast} onDone={closeFriend} />
+                <FriendDetails friend={selected} presence={social.presence[selected.id]} onToast={showToast} onDone={closeFriend}
+                    onMessage={() => { setSelected(null); setChatting(selected.id); }} />
             </Sheet>}
+            {chatFriend && <ConversationSheet friend={chatFriend} onClose={closeChat} />}
             {toast}
         </main>
     );
+}
+
+function chatFromHash(hash: string): string | null {
+    const query = hash.split("?")[1];
+    return query ? new URLSearchParams(query).get("chat") : null;
+}
+
+/** Conversations with current friends, newest first, with unread counts. Hidden until there is one. */
+function Messages({ conversations, friends, onOpen }: { conversations: Conversation[]; friends: FriendPerson[]; onOpen: (id: string) => void }) {
+    const rows = conversations.flatMap(conversation => {
+        const friend = friends.find(person => person.id === conversation.friendId);
+        return friend ? [{ conversation, friend }] : [];
+    });
+    if (rows.length === 0) return null;
+    return <section className="mt-7">
+        <h2 className="text-sm font-semibold text-[#c9d4cd]">Съобщения</h2>
+        <ul className="mt-2">
+            {rows.map(({ conversation, friend }) => {
+                const mine = conversation.last.fromId !== friend.id;
+                return <li key={friend.id}>
+                    <button type="button" onClick={() => onOpen(friend.id)}
+                        className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-2xl px-2 py-2 text-left transition hover:bg-white/[0.04]">
+                        <span className="size-11 shrink-0"><PlayerAvatar avatar={friend.avatar ?? undefined} color={friend.color ?? undefined} photo={friend.photo} className="rounded-full" /></span>
+                        <span className="min-w-0 flex-1">
+                            <span className="flex items-baseline justify-between gap-2">
+                                <span className={`truncate text-sm ${conversation.unread ? "font-semibold text-[#f6f4eb]" : "text-[#e4e9e5]"}`}>{friend.name}</span>
+                                <span className="shrink-0 text-[11px] text-[#8fa197]">{messageTime(conversation.last.sentUtc)}</span>
+                            </span>
+                            <span className={`block truncate text-xs ${conversation.unread ? "text-[#e4e9e5]" : "text-[#8fa197]"}`}>{mine ? "Ти: " : ""}{conversation.last.text}</span>
+                        </span>
+                        {conversation.unread > 0 && <span aria-label={`${conversation.unread} непрочетени`}
+                            className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[#e5be78] px-1.5 text-[11px] font-bold text-[#17241d]">{conversation.unread}</span>}
+                    </button>
+                </li>;
+            })}
+        </ul>
+    </section>;
 }
 
 async function shareCode(code: string | null | undefined, showToast: ShowToast) {
@@ -384,7 +438,9 @@ function AddByCode({ onToast, onDone, ownCode, initialCode = "" }: { onToast: Sh
     );
 }
 
-function FriendDetails({ friend, presence, onToast, onDone }: { friend: FriendPerson; presence: FriendPresence | undefined; onToast: ShowToast; onDone: () => void }) {
+function FriendDetails({ friend, presence, onToast, onDone, onMessage }: {
+    friend: FriendPerson; presence: FriendPresence | undefined; onToast: ShowToast; onDone: () => void; onMessage: () => void;
+}) {
     const [confirming, setConfirming] = useState<"remove" | "block" | null>(null);
     const playing = presence?.state === "playing" && presence.game && presence.roomCode;
     async function remove() {
@@ -414,6 +470,11 @@ function FriendDetails({ friend, presence, onToast, onDone }: { friend: FriendPe
                     className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#e5be78] font-semibold text-[#17241d] transition hover:bg-[#f0cd8b]">
                     Гледай масата
                 </a>}
+                <button type="button" onClick={onMessage}
+                    className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full font-semibold transition ${playing
+                        ? "border border-white/15 text-[#f6f4eb] hover:bg-white/5" : "bg-[#e5be78] text-[#17241d] hover:bg-[#f0cd8b]"}`}>
+                    Напиши съобщение
+                </button>
                 {!confirming
                     ? <div className="grid grid-cols-2 gap-2">
                         <button type="button" onClick={() => setConfirming("remove")}
