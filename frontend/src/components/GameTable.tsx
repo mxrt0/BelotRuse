@@ -36,6 +36,7 @@ import { updateSettings, useSettings } from "../services/settings";
 import { handLayout } from "../services/handLayout";
 import { CUT_DURATION, DEAL_REVEAL_LEAD, FLIGHT_DURATION, planDeal } from "../services/dealing";
 import type { CutOrigin, DealBatch } from "../services/dealing";
+import TableFelt from "./table/TableFelt";
 
 type BidAction = "Pass" | "Bid" | "Contra" | "Recontra";
 
@@ -420,7 +421,7 @@ export default function GameTable({
                 disabled={reactionsDisabled} cutting={cutting} promptOpen={!!pendingCard && !declarationAccepted}
                 clearingDropButton={showDropButton} onSend={onReaction}
                 premium={!!state.room.players.find(player => player.seat === state.yourSeat)?.isPremium} />}
-            <div className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
+            <TableFelt />
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">
                     <MatchScorePanel state={state} beforeDealResult={scoring && (!showResults || showReveal)} />
