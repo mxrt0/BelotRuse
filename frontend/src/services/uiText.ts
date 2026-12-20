@@ -2,7 +2,7 @@
 export const labels = {
     quickGame: "Бърза игра",
     playWithFriends: "Игра с приятели",
-    createRoom: "Създай стая",
+    createRoom: "Създай маса",
     join: "Влез",
     watch: "Гледай",
     roomCode: "Код на стаята",

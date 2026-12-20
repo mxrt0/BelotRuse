@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+import Brand from "./Brand";
+import { brand } from "../../services/brand";
+import { siteNav } from "../../services/siteNav";
+import type { Section } from "../../services/siteNav";
+
+/**
+ * The topbar's layout without any account or social code, so the pre-rendered rules pages can use it too.
+ * Phones: a three-column grid that keeps the wordmark centred whatever the sides hold.
+ * Desktop (lg and up): wordmark, the sections, then the right-hand side.
+ */
+export default function TopbarFrame({ active, accounts, staticLinks = false, badges, menu, right, locked = false }: {
+    active?: Section;
+    /** Whether cups, friends and the leaderboard exist on this server. */
+    accounts: boolean;
+    /** Absolute "/#/..." links, for pages served outside the app. */
+    staticLinks?: boolean;
+    /** A count shown on a section (friend requests). */
+    badges?: Partial<Record<Section, number>>;
+    menu?: ReactNode;
+    right?: ReactNode;
+    /** At a lobby or a quick-match search: only the wordmark, so a stray tap can't leave the table. */
+    locked?: boolean;
+}) {
+    const href = (hash: string) => staticLinks ? `/${hash}` : hash;
+    const items = siteNav.filter(item => accounts || !item.accounts);
+
+    return <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.07] bg-[#0b1413]/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:px-6 lg:flex lg:h-[68px] lg:gap-8">
+            <div className="justify-self-start lg:hidden">{!locked && menu}</div>
+            {locked
+                ? <span className="lg:mr-auto"><Brand size="sm" /></span>
+                : <a href={href("#/")} aria-label={`${brand.name}, начало`} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400">
+                    <Brand size="sm" />
+                </a>}
+            {!locked && <nav aria-label="Раздели на сайта" className="hidden self-stretch lg:flex">
+                <ul className="flex">
+                    {items.map(item => {
+                        const current = item.id === active;
+                        const count = badges?.[item.id] ?? 0;
+                        return <li key={item.id} className={`flex ${item.wide ? "hidden xl:flex" : ""}`}>
+                            <a href={href(item.hash)} aria-current={current ? "page" : undefined}
+                                aria-label={count ? `${item.label}, ${count} нови` : undefined}
+                                className="group relative flex items-center gap-1.5 px-3 text-sm font-medium text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400 aria-[current=page]:text-ink">
+                                {item.label}
+                                {count > 0 && <span aria-hidden="true" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gold-500 px-1 text-[11px] font-bold tabular-nums text-felt-950">{count}</span>}
+                                <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full transition-opacity ${current
+                                    ? "bg-gold-500 opacity-100 shadow-[0_-2px_14px_2px_#34d39966]"
+                                    : "bg-white/30 opacity-0 group-hover:opacity-100"}`} />
+                            </a>
+                        </li>;
+                    })}
+                </ul>
+            </nav>}
+            <div className="flex min-w-0 items-center justify-self-end gap-2 lg:ml-auto lg:gap-3">{!locked && right}</div>
+        </div>
+    </header>;
+}

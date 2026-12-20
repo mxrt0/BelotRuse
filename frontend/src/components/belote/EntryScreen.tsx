@@ -13,6 +13,7 @@ export default function EntryScreen({ onQuickMatch, ...props }: {
     onCreate: (listing: { isPublic: boolean; name: string }) => void;
     onJoin: (code: string) => void;
     onWatch: (code: string) => void;
+    createRequest?: number;
 }) {
     return <GameEntry title="Белот" rulesHref="#/belote/rules" onQuickMatch={onQuickMatch} {...props} />;
 }

@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Wordmark } from "../ui/Brand";
+import TopbarFrame from "../ui/TopbarFrame";
+import type { GameSection } from "../../services/siteNav";
 
 export interface RulesSection<Id extends string> { id: Id; title: string }
 
 // In the app the sections fold and the nav scrolls. With staticPage (the pre-rendered /pravila/... pages,
 // served without app JavaScript) everything is open and the nav uses plain anchor links.
-export default function RulesLayout<Id extends string>({ sections, render, title, intro, backLabel, playLabel, playHref, pageHref, onBack, staticPage = false }: {
+export default function RulesLayout<Id extends string>({ sections, render, title, intro, section, playLabel, playHref, pageHref, topbar, staticPage = false }: {
     sections: readonly RulesSection<Id>[];
     render: (id: Id) => ReactNode;
     title: string;
     intro: string;
-    backLabel: string;
+    /** The game these rules belong to, marked in the topbar. */
+    section: GameSection;
     /** The call to action on the static page, e.g. "Играй белот онлайн". */
     playLabel: string;
     playHref: string;
     /** The pre-rendered page with the same rules, linked from the app. */
     pageHref: string;
-    onBack?: () => void;
+    /** The app's topbar (with the account); the pre-rendered page draws a plain one instead. */
+    topbar?: ReactNode;
     staticPage?: boolean;
 }) {
     const [wide] = useState(() => staticPage || window.matchMedia("(min-width: 1024px)").matches);
@@ -58,14 +61,9 @@ export default function RulesLayout<Id extends string>({ sections, render, title
     return (
         <main className="min-h-dvh bg-felt-950 text-[#f6f4eb] selection:bg-amber-400/30">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
+            {topbar ?? <TopbarFrame active={section} accounts staticLinks={staticPage}
+                right={<a href={playHref} className="inline-flex min-h-10 items-center rounded-full bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400">Играй</a>} />}
             <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
-                <header className="flex h-20 items-center justify-between border-b border-felt-700">
-                    {staticPage
-                        ? <a href="/" className={backClass}><span aria-hidden="true">←</span> Начало</a>
-                        : <button type="button" onClick={onBack} className={backClass}><span aria-hidden="true">←</span> {backLabel}</button>}
-                    <span className="text-xl font-bold tracking-tight"><Wordmark /></span>
-                    <a href={playHref} className="rounded-lg bg-gold-500 px-3 py-2 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">Играй</a>
-                </header>
 
                 <div className="py-8 sm:py-12">
                     <p className="text-sm font-semibold uppercase tracking-[0.2em] text-gold-500">Научи правилата</p>
@@ -76,7 +74,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                         : <a href={pageHref} className="mt-3 inline-flex min-h-6 items-center text-sm text-gold-400 underline-offset-4 hover:underline">Отвори като отделна страница</a>}
                 </div>
 
-                <nav aria-label="Раздели" className="sticky top-0 z-10 -mx-4 mb-6 overflow-x-auto border-b border-felt-700 bg-felt-950/95 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+                <nav aria-label="Раздели" className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 -mx-4 mb-6 overflow-x-auto border-b border-felt-700 bg-felt-950/95 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
                     <ul className="flex gap-1.5">
                         {sections.map(section => (
                             <li key={section.id}>
@@ -91,7 +89,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
 
                 <div className="grid gap-10 pb-20 lg:grid-cols-[220px_1fr]">
                     <nav aria-label="Раздели" className="hidden lg:block">
-                        <ol className="sticky top-6 space-y-1 border-l border-felt-700">
+                        <ol className="sticky top-24 space-y-1 border-l border-felt-700">
                             {sections.map((section, index) => (
                                 <li key={section.id}>
                                     <NavLink staticPage={staticPage} id={section.id} current={active === section.id} onShow={show}
@@ -109,7 +107,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                             return (
                                 <section key={section.id} id={`rules-${section.id}`} aria-labelledby={`rules-${section.id}-title`}
                                     ref={element => { if (element) refs.current.set(section.id, element); else refs.current.delete(section.id); }}
-                                    className="scroll-mt-16 rounded-2xl border border-felt-700 bg-felt-800/80 shadow-xl shadow-black/10 lg:scroll-mt-6">
+                                    className="scroll-mt-32 rounded-2xl border border-felt-700 bg-felt-800/80 shadow-xl shadow-black/10 lg:scroll-mt-24">
                                     <h2 id={`rules-${section.id}-title`}>
                                         {staticPage
                                             ? <span className="flex w-full items-center gap-4 px-5 py-4 sm:px-7 sm:py-5">
@@ -136,7 +134,6 @@ export default function RulesLayout<Id extends string>({ sections, render, title
     );
 }
 
-const backClass = "inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted transition hover:bg-white/5 hover:text-white";
 
 function SectionNumber({ index }: { index: number }) {
     return <span className="grid size-8 shrink-0 place-items-center rounded-full bg-gold-500/15 text-sm font-bold tabular-nums text-gold-400">{index + 1}</span>;

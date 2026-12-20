@@ -1,3 +1,4 @@
+import SiteTopbar from "./ui/SiteTopbar";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useAccount } from "../services/account";
@@ -12,7 +13,6 @@ import PlayerAvatar from "./PlayerAvatar";
 import StandingRow from "./ui/StandingRow";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
-import { Wordmark } from "./ui/Brand";
 
 const gold = "inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-[#e5be78] px-6 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-default disabled:opacity-60";
 const outline = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-[#e5be78]/45 px-5 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-60";
@@ -233,7 +233,7 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
     </>;
 }
 
-export default function LeaguesPage({ onBack }: { onBack: () => void }) {
+export default function LeaguesPage() {
     const account = useAccount();
     const code = useHashCode();
     const [signIn, setSignIn] = useState(false);
@@ -243,15 +243,13 @@ export default function LeaguesPage({ onBack }: { onBack: () => void }) {
     const close = () => { window.location.hash = "#/leagues"; };
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] px-4 pb-16 text-[#f6f4eb] sm:px-7">
-            <div className="mx-auto max-w-md">
-                <header className="relative flex h-16 items-center justify-center">
-                    <button type="button" onClick={code ? close : onBack} aria-label="Назад"
-                        className="absolute left-0 grid size-10 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
-                        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-                    </button>
-                    <span className="text-lg font-bold"><Wordmark accent="text-[#e5be78]" /></span>
-                </header>
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
+            <SiteTopbar />
+            <div className="mx-auto max-w-md px-4 sm:px-7">
+                {code && <button type="button" onClick={close}
+                    className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-[#a9b8af] transition hover:bg-white/5 hover:text-[#f6f4eb]">
+                    <span aria-hidden="true">←</span> Всички лиги
+                </button>}
 
                 {account.status === "loading" ? <LoadingBlock className="py-12" />
                     : account.status === "off" ? <p className="py-12 text-center text-sm text-[#8fa197]">Лигите са за играчи с профил, а профилите още не са включени.</p>

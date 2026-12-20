@@ -94,6 +94,7 @@ builder.Services.AddSingleton<PokerRooms>();
 builder.Services.AddSingleton<Presence>();
 builder.Services.AddHostedService<PokerTimerService>();
 builder.Services.AddSingleton<SantaseRooms>();
+builder.Services.AddRoomDirectory();
 builder.Services.AddHostedService<SantaseTimerService>();
 
 // Optional accounts: Supabase Auth issues the tokens, our Postgres tables hold the data.
@@ -212,6 +213,7 @@ app.UseStaticFiles(StaticDelivery.Options());
 
 app.UseRouting();
 app.UseCors("ReactClient");
+app.UseRateLimiter();
 
 if (accounts.Enabled) app.UseAuthentication();
 app.UseAuthorization();
@@ -219,6 +221,7 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapAccounts(accounts, monitoring);
 app.MapCups();
+app.MapRoomDirectory();
 app.MapBilling();
 if (accounts.Dev) app.MapDevAccounts();
 if (app.Services.GetService<BelotRuse.Api.Leagues.ILeagueStore>() is not null) BelotRuse.Api.Leagues.LeagueEndpoints.MapLeagues(app);

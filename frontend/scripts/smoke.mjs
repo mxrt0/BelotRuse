@@ -53,6 +53,14 @@ try {
     const session = await host.invoke("CreateRoom", "Smoke North");
     players.set("North", host);
 
+    // "Влез с код" and "Маси": a code names its game, an unknown one is 404, and private rooms stay off the list.
+    const lookup = await fetch(`${base}/api/rooms/${session.room.code.toLowerCase()}`, { signal: AbortSignal.timeout(10000) });
+    assert.deepEqual(await lookup.json(), { game: "belote" });
+    assert.equal((await fetch(`${base}/api/rooms/ZZZZZ2`, { signal: AbortSignal.timeout(10000) })).status, 404);
+    const tables = await (await fetch(`${base}/api/rooms/public`, { signal: AbortSignal.timeout(10000) })).json();
+    assert.deepEqual(Object.keys(tables).sort(), ["belote", "poker", "santase"]);
+    assert.ok(!tables.belote.some(room => room.code === session.room.code));
+
     // Rooms start private: a visitor's public list must not show it until the host lists it.
     const visitor = client();
     await visitor.start();
@@ -192,7 +200,7 @@ try {
     assert.equal(await social.invoke("Hello", "not-a-token"), false);
     assert.deepEqual(await social.invoke("Statuses"), []);
     assert.equal(await social.invoke("Invite", "00000000-0000-4000-8000-000000000001"), "notSignedIn");
-    console.log("Passed health, account config, security headers, compressed and cached files, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, billing off, bidding history, scoring, last-deal review, next-deal, request-budget and friends-hub smoke checks.");
+    console.log("Passed health, account config, security headers, compressed and cached files, four-player deal, session takeover, private hand, spectator, quick match, cups for guests, billing off, room directory, bidding history, scoring, last-deal review, next-deal, request-budget and friends-hub smoke checks.");
 } finally {
     await Promise.allSettled(connections.map(connection => connection.stop()));
 }

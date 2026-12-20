@@ -250,6 +250,12 @@ select:focus-visible {
 .calling-card { transform: rotate(-1.5deg); animation: calling-card-turn 700ms cubic-bezier(0.25, 0.8, 0.25, 1) 120ms both; }
 @media (min-width: 640px) { .sheet-panel { animation-name: sheet-pop; animation-duration: 200ms; } }
 
+/* Drawers slide in from their edge. */
+@keyframes drawer-from-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes drawer-from-right { from { transform: translateX(100%); } to { transform: none; } }
+.drawer-left { animation: drawer-from-left 240ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+.drawer-right { animation: drawer-from-right 240ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+
 @media (prefers-reduced-motion: reduce) {
-    .sheet-panel, .sheet-backdrop, .invite-in, .calling-card { animation: none; }
+    .sheet-panel, .sheet-backdrop, .invite-in, .calling-card, .drawer-left, .drawer-right { animation: none; }
 }

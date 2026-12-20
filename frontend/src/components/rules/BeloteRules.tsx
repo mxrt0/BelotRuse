@@ -18,7 +18,7 @@ const sections = [
     { id: "declarations", title: "Анонси и белот" },
     { id: "scoring", title: "Точкуване" },
     { id: "classic", title: "Класически правила — разлики" },
-    { id: "house", title: "Домашни правила" },
+    { id: "house", title: "Настройки на правилата" },
     { id: "table", title: "Сваляне, време и ботове" }
 ] as const;
 
@@ -178,13 +178,13 @@ function content(id: SectionId): ReactNode {
             </Prose>;
         }
         case "house": return <Prose>
-            <p>Всеки град и всяка компания играят малко по-различно. След като избере русенски или класически правила, домакинът може да промени поотделно три правила в настройките на стаята:</p>
+            <p>Всеки град и всяка компания играят малко по-различно. След като избере русенски или класически правила, домакинът може да промени поотделно три правила в „Настройки на правилата“:</p>
             <ul className="list-disc space-y-1 pl-5">
                 <li><strong>Кертик</strong> — включен или изключен. Изключен означава без наказание за „вътре“ и за капо, както в класическите правила.</li>
                 <li><strong>Четири аса в Без коз</strong> — броят ли се (+{ruleSetScoring.ruse.fourAcesNoTrump}) или не.</li>
                 <li><strong>Капо в Без коз</strong> — {noTrumpCapotPoints("ruse")} : 0 или {noTrumpCapotPoints("classic")} : 0.</li>
             </ul>
-            <p>Всичко останало остава по избраните правила. Маса с променено правило е отбелязана като <strong>„Домашни“</strong>; мачовете на нея се пазят в историята, но не влизат в рейтинга. Бързата игра е винаги по русенски правила.</p>
+            <p>Всичко останало остава по избраните правила. Маса с променено правило е отбелязана като <strong>„Персонализирани“</strong>; мачовете на нея се пазят в историята, но не влизат в рейтинга. Бързата игра е винаги по русенски правила.</p>
         </Prose>;
         case "table": return <Prose>
             <p><strong>Сваляне.</strong> Ако в началото на ръка (след първата) е сигурно, че ще вземеш всички останали ръце, при какъвто и да е ход на другите, можеш да натиснеш <strong>„Свали!“</strong>. Картите на всички се показват за 4 секунди и раздаването се довършва. Не може, докато някой държи необявен белот.</p>
@@ -195,8 +195,8 @@ function content(id: SectionId): ReactNode {
 }
 
 
-export default function BeloteRules({ onBack, staticPage }: { onBack?: () => void; staticPage?: boolean }) {
-    return <RulesLayout sections={sections} render={content} onBack={onBack} staticPage={staticPage} backLabel="Белот"
+export default function BeloteRules({ topbar, staticPage }: { topbar?: ReactNode; staticPage?: boolean }) {
+    return <RulesLayout sections={sections} render={content} topbar={topbar} staticPage={staticPage} section="belote"
         playLabel="Играй белот онлайн" playHref="/#/belote" pageHref={rulesPages.belote.path}
         title="Правила на белота" intro="Всичко, по което играта брои точките — от обявяването до последната ръка. Описани са русенските правила; класическите се различават само в точкуването." />;
 }

@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { serverAwake, stopWatchingWake, wakeServer } from "../../services/wakeup";
-import Brand from "./Brand";
+import SiteTopbar from "./SiteTopbar";
+import type { Section } from "../../services/siteNav";
 
-/** Shows the game once the API answers, and a "waking up" screen if the free server was asleep. */
-export default function ServerWakeup({ children }: { children: ReactNode }) {
+/**
+ * Shows the page once the API answers, and a "waking up" screen if the free server was asleep.
+ * The topbar stays in place throughout, so nothing jumps when the page appears.
+ */
+export default function ServerWakeup({ children, section }: { children: ReactNode; section?: Section }) {
     const [state, setState] = useState<"checking" | "waking" | "ready">(() => serverAwake() ? "ready" : "checking");
 
     useEffect(() => {
@@ -16,10 +20,10 @@ export default function ServerWakeup({ children }: { children: ReactNode }) {
     }, []);
 
     if (state === "ready") return children;
-    return <main lang="bg" className="grid min-h-dvh place-items-center bg-felt-950 px-6 text-center text-ink">
-        {state === "waking" && <div role="status" className="w-full max-w-sm">
-            <div className="flex justify-center"><Brand /></div>
-            <h1 className="mt-8 text-xl font-semibold">Събуждаме сървъра…</h1>
+    return <main lang="bg" className="flex min-h-dvh flex-col bg-felt-950 text-ink">
+        <SiteTopbar active={section} />
+        {state === "waking" && <div role="status" className="m-auto w-full max-w-sm px-6 pb-16 text-center">
+            <h1 className="text-xl font-semibold">Събуждаме сървъра…</h1>
             <p className="mt-2 text-sm leading-6 text-soft">Когато никой не играе, сървърът заспива. Първото влизане след пауза отнема до минута.</p>
             <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-felt-800" aria-hidden="true">
                 <div className="wake-progress h-full rounded-full bg-gold-500" />

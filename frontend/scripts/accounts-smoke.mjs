@@ -56,7 +56,15 @@ async function playOut(hubs) {
         for (const [index, view] of latest.entries()) {
             if (handled.has(view)) continue;
             const card = view.phase === "Playing" ? view.deal?.legal?.plays?.[0] : null;
-            if (card) { handled.add(view); await hubs[index].invoke("Act", "Play", card.suit, card.rank); }
+            // A long match can pass the hub's 240 calls a minute on one connection: wait for the bucket to refill.
+            if (card) {
+                handled.add(view);
+                await hubs[index].invoke("Act", "Play", card.suit, card.rank).catch(async error => {
+                    if (!/Too many requests/.test(error.message)) throw error;
+                    handled.delete(view);
+                    await delay(5000);
+                });
+            }
             else if (view.phase === "DealOver") { handled.add(view); await hubs[index].invoke("NextDeal").catch(() => {}); }
         }
         await delay(20);

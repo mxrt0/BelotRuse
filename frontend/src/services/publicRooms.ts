@@ -19,7 +19,7 @@ export const roomNameLimit = 30;
 export const listRefreshMs = 5000;
 
 export function roomTitle(room: Pick<PublicRoom, "name" | "hostName">): string {
-    return room.name ?? `Стаята на ${room.hostName}`;
+    return room.name ?? `Масата на ${room.hostName}`;
 }
 
 // "2/4 · 1 бот": everyone seated out of the table size, with the bots called out.

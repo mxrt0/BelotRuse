@@ -1,3 +1,4 @@
+import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { changePassword, deleteAccount, downloadMyData, getAccessToken, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
@@ -21,7 +22,6 @@ import type { ToastTone } from "./Toast";
 import { LoadingBlock } from "./ui/Loading";
 import { listBlocked, unblockPlayer } from "../services/social";
 import type { FriendPerson } from "../services/friends";
-import { Wordmark } from "./ui/Brand";
 
 type Notify = (tone: ToastTone, text: string) => void;
 
@@ -427,15 +427,9 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
     useEffect(() => { window.scrollTo(0, 0); }, []);
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] px-4 pb-28 text-[#f6f4eb] sm:px-7">
-            <div className="mx-auto max-w-md">
-                <header className="relative flex h-16 items-center justify-center">
-                    <button type="button" onClick={onBack} aria-label="Назад"
-                        className="absolute left-0 grid size-10 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
-                        <Icon name="back" className="size-5" />
-                    </button>
-                    <span className="text-lg font-bold"><Wordmark accent="text-[#e5be78]" /></span>
-                </header>
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-28 text-[#f6f4eb]">
+            <SiteTopbar />
+            <div className="mx-auto max-w-md px-4 sm:px-7">
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}
                 {account.status === "off" && <p className="mt-16 text-center text-sm text-[#8fa197]">Профилите не са включени на този сайт. Можете да играете като гост.</p>}

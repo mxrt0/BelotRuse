@@ -230,6 +230,12 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         }
     }
 
+    /// <summary>Whether a room with this (upper-case) code exists, for the room directory.</summary>
+    public bool HasRoom(string code)
+    {
+        lock (_lock) return _rooms.ContainsKey(code);
+    }
+
     public IReadOnlyList<PublicRoomView> ListPublic()
     {
         lock (_lock)

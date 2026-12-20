@@ -1,3 +1,4 @@
+import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useState } from "react";
 import { loadLeaderboard, useAccount } from "../services/account";
 import { leaderboardMinimumGames, winRate } from "../services/stats";
@@ -7,7 +8,6 @@ import SiteFooter from "./ui/SiteFooter";
 import RankBadge from "./ui/RankBadge";
 import { track } from "../services/monitoring";
 import { LoadingBlock } from "./ui/Loading";
-import { Wordmark } from "./ui/Brand";
 
 const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }, { id: "santase", label: "Сантасе" }];
 const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
@@ -43,7 +43,7 @@ function Row({ entry }: { entry: LeaderboardEntry }) {
     );
 }
 
-export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
+export default function LeaderboardPage() {
     const account = useAccount();
     const [game, setGame] = useState<GameKind>("belote");
     const [loaded, setLoaded] = useState<{ game: GameKind; entries: LeaderboardEntry[] | null }>();
@@ -59,15 +59,9 @@ export default function LeaderboardPage({ onBack }: { onBack: () => void }) {
     }, [game, account.status]);
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] px-4 pb-16 text-[#f6f4eb] sm:px-7">
-            <div className="mx-auto max-w-md">
-                <header className="relative flex h-16 items-center justify-center">
-                    <button type="button" onClick={onBack} aria-label="Назад"
-                        className="absolute left-0 grid size-10 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
-                        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-                    </button>
-                    <span className="text-lg font-bold"><Wordmark accent="text-[#e5be78]" /></span>
-                </header>
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
+            <SiteTopbar active="leaderboard" />
+            <div className="mx-auto max-w-md px-4 sm:px-7">
 
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Класиране</h1>
                 <p className="mt-1.5 text-center text-xs text-[#8fa197]">

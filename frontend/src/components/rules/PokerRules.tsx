@@ -163,8 +163,8 @@ function content(id: SectionId): ReactNode {
 }
 
 
-export default function PokerRules({ onBack, staticPage }: { onBack?: () => void; staticPage?: boolean }) {
-    return <RulesLayout sections={sections} render={content} onBack={onBack} staticPage={staticPage} backLabel="Покер"
+export default function PokerRules({ topbar, staticPage }: { topbar?: ReactNode; staticPage?: boolean }) {
+    return <RulesLayout sections={sections} render={content} topbar={topbar} staticPage={staticPage} section="poker"
         playLabel="Играй покер онлайн" playHref="/#/poker" pageHref={rulesPages.poker.path}
         title="Покер: Texas Hold’em" intro="Правилата, по които играе масата — от blinds и входа до разделянето на пота." />;
 }

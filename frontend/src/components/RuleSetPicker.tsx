@@ -35,7 +35,7 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
                 })}
             </div>
 
-            <ul className="mt-2 divide-y divide-white/5 rounded-xl border border-white/10 bg-black/15 px-3" aria-label="Домашни правила">
+            <ul className="mt-2 divide-y divide-white/5 rounded-xl border border-white/10 bg-black/15 px-3" aria-label="Настройки на правилата">
                 <SwitchRow label="Кертик" detail="Наказание за паднала игра и капо"
                     checked={houseRules.kertik} changed={houseRules.kertik !== houseRuleDefaults[ruleSet].kertik}
                     onToggle={on => onHouseRule("kertik", on ? 1 : 0)} />
@@ -63,7 +63,7 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
             </ul>
 
             <p className="mt-2 text-center text-xs text-muted">
-                {isCustom ? "Домашни правила: мачът не влиза в рейтинга." : "Промени правило, за да играете като вкъщи."}
+                {isCustom ? "Персонализирани правила: мачът не влиза в рейтинга." : "Промени отделно правило, за да персонализираш масата."}
                 {!isHost && " Домакинът избира правилата."}
             </p>
         </fieldset>
@@ -98,12 +98,12 @@ function ChangedDot({ show }: { show: boolean }) {
     return <span title="Променено спрямо правилата" className="ml-1.5 inline-block size-1.5 rounded-full bg-amber-300 align-middle" />;
 }
 
-/** A small marker for Classic and house-rule tables; plain Ruse is the default and needs none. */
+/** A small marker for Classic and personalised tables; plain Ruse is the default and needs none. */
 export function RuleSetChip({ rules, className = "" }: { rules: TableRules; className?: string }) {
     if (rules === "ruse") return null;
     const custom = rules === "custom";
-    return <span title={custom ? "Домашни правила" : "Класически правила"}
+    return <span title={custom ? "Персонализирани правила" : "Класически правила"}
         className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${custom ? "bg-amber-300/15 text-amber-200" : "bg-sky-400/15 text-sky-200"} ${className}`}>
-        {custom ? "Домашни" : "Класически"}
+        {custom ? "Персонализирани" : "Класически"}
     </span>;
 }
