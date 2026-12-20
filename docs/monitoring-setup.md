@@ -1,6 +1,6 @@
 # Setting up Sentry and Umami (step by step)
 
-BelotRuse can use two free services:
+Kartarena can use two free services:
 
 - **Sentry** collects **errors**: crashes in the browser and on the server, with the
   stack trace and the browser or OS. You get an email when something new breaks.
@@ -26,7 +26,7 @@ for the two new accounts.
 
 1. Go to **https://sentry.io/signup/**.
 2. Sign up with email, Google or GitHub, whichever you prefer.
-3. Sentry asks for an **organization name**. Type `BelotRuse` (or your own name).
+3. Sentry asks for an **organization name**. Type `Kartarena` (or your own name).
 4. If it asks where to store data (**Data Storage Location**), choose
    **European Union (EU)**. Your players are in the EU, and the privacy page
    says data stays in the EU where possible. **This can't be changed later.**
@@ -48,7 +48,7 @@ Sentry shows "Create your first project" (if not: left menu → **Projects** →
 ### 1.3 Copy the DSN
 
 The next page shows setup instructions with code. **Ignore the code**, because
-BelotRuse already contains it. You only need the **DSN**: a line that looks like
+The site already contains it. You only need the **DSN**: a line that looks like
 this:
 
 ```
@@ -132,18 +132,18 @@ using `Sentry__Dsn`.
 
 1. After you sign in, open **Websites** (top menu, or **Settings** → **Websites**).
 2. Click **+ Add website**.
-   - **Name:** `BelotRuse`
+   - **Name:** `Kartarena`
    - **Domain:** the address people use, **without** `https://` and without a
      slash, for example `belotruse-web.onrender.com` or your own domain.
 3. Click **Save**.
 
 ### 2.3 Copy the Website ID
 
-1. In the website list, click **Edit** (or the gear icon) next to **BelotRuse**.
+1. In the website list, click **Edit** (or the gear icon) next to **Kartarena**.
 2. The **Details** tab shows the **Website ID**: a long code like
    `94db1cb1-74f4-4a40-ad6c-962362670409`. Click **Copy** next to it.
    - The **Tracking code** tab shows the same ID inside a `<script ...>` line,
-     after `data-website-id=`. **Don't paste that script anywhere**; BelotRuse
+     after `data-website-id=`. **Don't paste that script anywhere**; the site
      adds it itself. Only the ID is needed.
 
 ### 2.4 Put it into Render
@@ -165,11 +165,11 @@ deploy once.
    `"umamiScriptUrl":"https://cloud.umami.is/script.js"`.
 2. Open your site in a normal browser window with no ad blocker. Click
    **Игра с приятели** and go back.
-3. In Umami, open **BelotRuse** → **Realtime**. Within a minute it shows a
+3. In Umami, open **Kartarena** → **Realtime**. Within a minute it shows a
    visitor and the pages `/` and `/belote`. The normal dashboard shows today's
    visitors.
 4. The **Events** tab (or the events section at the bottom of the dashboard)
-   lists the actions BelotRuse sends:
+   lists the actions the site sends:
 
    | Event | When |
    | --- | --- |

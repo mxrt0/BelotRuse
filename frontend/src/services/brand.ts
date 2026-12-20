@@ -3,9 +3,9 @@
 // at build time (scripts/site.ts). Internal keys (belotruse_* storage, hub paths) stay as they are.
 export const brand = {
     /** The name as written everywhere: titles, share sheets, the manifest. */
-    name: "BelotRuse",
+    name: "Kartarena",
     /** The wordmark in two parts; the second is drawn in gold. */
-    wordmark: ["Belot", "Ruse"] as const,
+    wordmark: ["Karta", "rena"] as const,
     /** Shown after the name in the home page title. */
     tagline: "Белот онлайн с приятели, по русенски или класически",
     /** A short description for the installed app. */

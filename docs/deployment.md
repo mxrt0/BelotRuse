@@ -134,7 +134,7 @@ knows:
    that asked for it.
 3. **Google sign-in** (optional; the button appears only once it is on):
    - In Google Cloud Console → APIs & Services, configure the OAuth consent
-     screen (External, app name BelotRuse, your contact email) and publish it.
+     screen (External, app name Kartarena, your contact email) and publish it.
    - Credentials → Create credentials → OAuth client ID → **Web application**.
      Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`
      (Supabase shows the exact address on its Google provider page).
@@ -300,10 +300,63 @@ API in the background as soon as it loads.
    working too, which is how the Docker smoke tests run.
 
 `VITE_*` values are baked in at build time, so after you change one, redeploy
-the static site. If you add a custom domain, put it in both `VITE_SITE_URL` and
+the static site. If you add a custom domain (see "Custom domain" below), put it in both `VITE_SITE_URL` and
 `Cors__AllowedOrigins__0`, then redeploy both services.
 
 The static site sends its own security headers (see `render.yaml`). Its
 Content-Security-Policy allows any `https:`/`wss:` connection, because the API,
 Supabase and Sentry are on other hosts. Scripts are still limited to the site
 itself and Umami Cloud.
+
+## Custom domain (kartarena.bg)
+
+The domain goes on the static site, `belotruse-web`. The API keeps its
+`onrender.com` address; players never see it. A `.bg` name can only be pointed
+once the registry shows it as **active**, not while it is pending.
+
+1. **Render:** open `belotruse-web` → **Settings → Custom Domains → Add**, and
+   enter `kartarena.bg`. Render adds `www.kartarena.bg` too and redirects it to
+   the bare name. It then shows the DNS records it expects.
+2. **At the registrar** (its DNS or zone editor), add:
+
+   | Type | Name | Value |
+   |------|------|-------|
+   | `A` | `@` (the bare name) | `216.24.57.1` |
+   | `CNAME` | `www` | `belotruse-web.onrender.com` |
+
+   - If the registrar offers `ALIAS`/`ANAME` for the bare name, you can use it
+     instead of the `A` record, pointing at `belotruse-web.onrender.com`.
+   - Delete any other `A`, `AAAA` or `CNAME` records on `@` and `www`, such as
+     the registrar's parking page. Render does not serve IPv6, so a leftover
+     `AAAA` record breaks the site for some visitors.
+   - If there is a `CAA` record, it must allow `letsencrypt.org` and
+     `pki.goog`.
+   - Leave `MX`/`TXT` records alone; email (step 2 of "Email for launch") adds
+     its own.
+   - If the registrar has no DNS editor, move the nameservers to Cloudflare's
+     free plan and add the same records there, with the proxy off (grey cloud).
+   - Use Render's own page if its values differ from the ones above.
+3. Back in Render, click **Verify** next to each domain. DNS can take from
+   minutes to a few hours. Render then issues the HTTPS certificate on its own.
+4. **Point everything at the new address**, then redeploy:
+   - `belotruse-web` → `VITE_SITE_URL` = `https://kartarena.bg`. Redeploy the
+     static site, since the value is baked in at build time.
+   - `belotruse` → `Cors__AllowedOrigins__0` = `https://kartarena.bg`. Add
+     `Cors__AllowedOrigins__1` = `https://belotruse-web.onrender.com` if the
+     old address should keep working. Redeploy the API.
+   - **Supabase → Authentication → URL Configuration:** set Site URL to
+     `https://kartarena.bg` and add `https://kartarena.bg/**` to the Redirect
+     URLs. Keep the old ones until nobody uses them.
+   - **Google Cloud → OAuth consent screen:** add `kartarena.bg` to Authorized
+     domains, and the home page, privacy and terms links on `kartarena.bg`.
+     The redirect URI stays the Supabase callback.
+   - **Paddle:** request website approval for `kartarena.bg`, and set the
+     default payment link to `https://kartarena.bg/#/premium`. The webhook
+     still calls the API's own address.
+   - **Umami:** change the website's domain to `kartarena.bg`. **Sentry** needs
+     nothing.
+   - **Email:** if you set up custom SMTP, use `mail.kartarena.bg` as its
+     domain.
+5. Check `https://kartarena.bg` and `https://www.kartarena.bg` (it should
+   redirect), sign in with Google and play a deal. Then refresh the share
+   preview in Facebook's Sharing Debugger.
