@@ -6,7 +6,7 @@ namespace BelotRuse.Api.Accounts;
 public static class ReportRules
 {
     /// <summary>Insults or harassment, an offensive name or photo, reaction spam, unfair play.</summary>
-    public static readonly IReadOnlySet<string> Reasons = new HashSet<string>(StringComparer.Ordinal) { "abuse", "name", "spam", "cheating" };
+    public static readonly IReadOnlySet<string> Reasons = new HashSet<string>(StringComparer.Ordinal) { "abuse", "name", "spam", "cheating", "chat" };
 
     /// <summary>Reports one player may make in a day; a repeat about the same person that day is ignored.</summary>
     public const int DailyLimit = 10;

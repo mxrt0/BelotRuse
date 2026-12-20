@@ -23,7 +23,9 @@ import { leagueCodeOf, leagueMatchFromHash } from "./services/leagues";
 import { loadSantaseSession } from "./services/santaseSession";
 import { callText } from "./services/santase";
 import { quickChats } from "./services/callouts";
-import { isMuted } from "./services/mutes";
+import { isMuted, useMutes } from "./services/mutes";
+import TableChat, { ChatButton } from "./components/chat/TableChat";
+import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 
 const bubbleMs = 2600;
 
@@ -65,6 +67,13 @@ export default function SantaseApp() {
             : wantsCupMatch(window.location.hash) ? { mode: "cup" as const, code: "" }
                 : wantsQuickMatch(window.location.hash) ? { mode: "quick" as const, code: "" } : null);
     const { enter, watch, findMatch } = santase;
+
+    const chatOpen = useChatOpen();
+    const chat = useTableChat({ getConnection: santase.getConnection, connected, room: state?.code ?? null, open: chatOpen.open,
+        seats: state?.players.map(player => ({ seat: String(player.seat), name: player.name, isBot: player.isBot })) ?? [] });
+    useMutes();
+    const chatCode = state?.code;
+    const hiddenInChat = useCallback((seat: string, sender: string) => isMuted("santase", chatCode, seat, sender), [chatCode]);
     useEffect(() => {
         const pending = tablePending.current;
         if (!pending || !connected || state || restoring) return;
@@ -136,7 +145,7 @@ export default function SantaseApp() {
     }
 
     return (
-        <main lang="bg" className="min-h-dvh bg-felt-950 pb-5 text-ink">
+        <main lang="bg" className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
             <SiteTopbar active="santase" locked={!!state || savedPending || !!queue}
                 create={!state && !savedPending && !queue ? { game: "santase", onCreate: requestCreate } : undefined} />
             <div className="mx-auto max-w-6xl px-3 sm:px-7">
@@ -161,6 +170,7 @@ export default function SantaseApp() {
                                 <WatcherCount count={state.spectatorCount} />
                             </div>
                             <div className="flex items-center gap-1">
+                                <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} className="size-11" />
                                 <SettingsMenu game="santase" />
                                 <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
                                     title={state.isSpectator ? "Спри да гледаш" : state.phase === "Playing" || state.phase === "DealOver" ? "Напусни: бот ще довърши играта вместо теб" : "Напусни стаята"}
@@ -183,6 +193,8 @@ export default function SantaseApp() {
                                 onBlock={santase.block} onReport={santase.report} signedIn={account.status === "signedIn"} />}
                     </>}
             </div>
+            {state && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
+                mySeat={state.isSpectator ? null : String(state.yourSeat)} canWrite={!state.isSpectator} hidden={hiddenInChat} onSend={chat.send} />}
         </main>
     );
 }

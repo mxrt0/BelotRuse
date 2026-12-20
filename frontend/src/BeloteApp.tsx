@@ -19,6 +19,9 @@ import { loadSession } from "./services/session";
 import { useSettings } from "./services/settings";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { track } from "./services/monitoring";
+import TableChat, { ChatButton } from "./components/chat/TableChat";
+import { useChatOpen, useTableChat } from "./hooks/useTableChat";
+import { isMuted, useMutes } from "./services/mutes";
 
 function BeloteApp() {
     const belote = useBeloteRoom();
@@ -70,6 +73,13 @@ function BeloteApp() {
     const isHost = me?.isHost ?? false;
     const name = displayName.trim();
 
+    const chatOpen = useChatOpen();
+    const chat = useTableChat({ getConnection, connected, room: room?.code ?? null, open: chatOpen.open,
+        seats: room?.players.map(player => ({ seat: player.seat, name: player.displayName, isBot: !!player.isBot })) ?? [] });
+    useMutes();
+    const hiddenInChat = useCallback((seat: string, sender: string) => isMuted("belote", roomCode, seat, sender), [roomCode]);
+    const chatButton = <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} />;
+
     // Count each finished match once, from the seat of a player who played it.
     const finished = !spectating && room && roomState?.matchScore?.matchWinner ? `${room.code}:${roomState.dealHistory?.length ?? 0}` : "";
     const counted = useRef("");
@@ -96,7 +106,7 @@ function BeloteApp() {
     }, [connected, name, account.displayName, room, belote.queue, findMatch]);
 
     return (
-        <main className={`${game ? "fixed inset-x-0 top-0 h-dvh overflow-clip" : "min-h-screen"} bg-felt-950 text-ink selection:bg-amber-400/30`}>
+        <main className={`${game ? "fixed inset-x-0 top-0 h-dvh overflow-clip" : "min-h-screen"} ${room && chatOpen.open ? "xl:pr-80" : ""} bg-felt-950 text-ink selection:bg-amber-400/30`}>
             <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
             {/* In a lobby or a search only the wordmark shows, so a stray tap can't leave the table. */}
             {!game && <SiteTopbar active="belote" locked={!!room || !!belote.queue}
@@ -119,7 +129,7 @@ function BeloteApp() {
                 ) : (
                     <section className={game ? "flex min-h-0 flex-1 flex-col py-2" : "py-10 sm:py-14"}>
                         <RoomBar room={room} inGame={!!game} spectating={spectating} isHost={isHost} disabled={disabled}
-                            onError={setError} onOpenScoreSheet={openScoreSheet}
+                            onError={setError} onOpenScoreSheet={openScoreSheet} chatButton={chatButton}
                             onToggleListing={() => void belote.lobbyAction("SetListing", !room.isPublic, room.roomName)}
                             onLeave={() => void belote.leaveRoom()} />
 
@@ -154,6 +164,8 @@ function BeloteApp() {
                     </section>
                 )}
             </div>
+            {room && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
+                mySeat={spectating ? null : roomState!.yourSeat} canWrite={!spectating} hidden={hiddenInChat} onSend={chat.send} />}
             {pickerOpen && <AvatarPicker name={name || me?.displayName || ""} current={me} onClose={closePicker} />}
         </main>
     );

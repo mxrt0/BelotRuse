@@ -81,6 +81,14 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, SantaseRoom> _rooms = [];
+
+    /// <summary>Raised under the room lock when a room is gone for good (its table chat goes with it).</summary>
+    public event Action<string>? RoomRemoved;
+
+    private void RemoveRoom(string code)
+    {
+        if (_rooms.Remove(code)) RoomRemoved?.Invoke(code);
+    }
     private readonly Dictionary<string, SantaseRoom> _connections = [];
     private readonly Dictionary<string, SantaseRoom> _watching = [];
     private readonly List<QuickEntry> _queue = [];
@@ -384,6 +392,39 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         }
     }
 
+    /// <summary>The seated player sending table chat: room code, seat and name. Spectators only read.</summary>
+    public (string Code, string Seat, string Name) ChatSender(string connection)
+    {
+        lock (_lock)
+        {
+            if (_connections.TryGetValue(connection, out var room) &&
+                room.Members.FirstOrDefault(member => !member.IsBot && member.ConnectionId == connection) is { } member)
+                return (room.Code, member.Seat.ToString(), member.Name);
+            if (_watching.ContainsKey(connection)) throw new InvalidOperationException(TableChat.SpectatorsRead);
+            throw new InvalidOperationException("Не си на маса за сантасе.");
+        }
+    }
+
+    /// <summary>The room whose chat the caller reads: their seat or the room they watch.</summary>
+    public string ChatRoom(string connection)
+    {
+        lock (_lock)
+        {
+            if (_connections.TryGetValue(connection, out var room)) return room.Code;
+            if (_watching.TryGetValue(connection, out var watched)) return watched.Code;
+            throw new InvalidOperationException("Не си на маса за сантасе.");
+        }
+    }
+
+    /// <summary>Everyone who sees the room: seated people and spectators.</summary>
+    public IReadOnlyList<string> ViewerConnections(string code)
+    {
+        lock (_lock)
+            return _rooms.TryGetValue(code, out var room)
+                ? [.. room.Members.Where(member => !member.IsBot && member.Connected).Select(member => member.ConnectionId).Concat(room.Spectators.Keys)]
+                : [];
+    }
+
     public (string Code, SantaseReaction Reaction) SendReaction(string connection, string reaction)
     {
         TableReactions.Validate(reaction);
@@ -428,7 +469,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                     room.HostSeat = room.Members.FirstOrDefault(other => !other.IsBot)?.Seat ?? room.HostSeat;
             }
             // Bots never keep a room alive on their own.
-            if (room.Members.All(other => other.IsBot)) _rooms.Remove(room.Code);
+            if (room.Members.All(other => other.IsBot)) RemoveRoom(room.Code);
             Changed(room);
             return room.Code;
         }
@@ -446,7 +487,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 var humansAway = room.Members.All(member => member.IsBot || !member.Connected);
                 if (humansAway && now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
                 {
-                    _rooms.Remove(room.Code);
+                    RemoveRoom(room.Code);
                     foreach (var member in room.Members.Where(member => !member.IsBot)) _connections.Remove(member.ConnectionId);
                     continue;
                 }

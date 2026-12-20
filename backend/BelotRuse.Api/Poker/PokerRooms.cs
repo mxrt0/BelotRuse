@@ -80,6 +80,14 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, PokerRoom> _rooms = [];
+
+    /// <summary>Raised under the room lock when a room is gone for good (its table chat goes with it).</summary>
+    public event Action<string>? RoomRemoved;
+
+    private void RemoveRoom(string code)
+    {
+        if (_rooms.Remove(code)) RoomRemoved?.Invoke(code);
+    }
     private readonly Dictionary<string, PokerRoom> _connections = [];
     private readonly Dictionary<string, PokerRoom> _watching = [];
     public const int MaxSpectators = 8;
@@ -168,6 +176,39 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             _connections.Add(connection, room);
             Changed(room);
             return new PokerSession(member.Token, Snapshot(room, member));
+        }
+    }
+
+    /// <summary>The seated player sending table chat: room code, seat and name. Spectators only read.</summary>
+    public (string Code, string Seat, string Name) ChatSender(string connection)
+    {
+        lock (_lock)
+        {
+            if (_connections.TryGetValue(connection, out var room) &&
+                room.Members.FirstOrDefault(member => !member.IsBot && !member.Left && member.ConnectionId == connection) is { } member)
+                return (room.Code, member.Seat.ToString(), member.Name);
+            if (_watching.ContainsKey(connection)) throw new InvalidOperationException(TableChat.SpectatorsRead);
+            throw new InvalidOperationException("You are not in a poker room.");
+        }
+    }
+
+    /// <summary>Everyone who sees the room: seated people and spectators.</summary>
+    public IReadOnlyList<string> ViewerConnections(string code)
+    {
+        lock (_lock)
+            return _rooms.TryGetValue(code, out var room)
+                ? [.. room.Members.Where(member => !member.IsBot && !member.Left && member.Connected).Select(member => member.ConnectionId).Concat(room.Spectators.Keys)]
+                : [];
+    }
+
+    /// <summary>The room whose chat the caller reads: their seat or the room they watch.</summary>
+    public string ChatRoom(string connection)
+    {
+        lock (_lock)
+        {
+            if (_connections.TryGetValue(connection, out var room)) return room.Code;
+            if (_watching.TryGetValue(connection, out var watched)) return watched.Code;
+            throw new InvalidOperationException("You are not in a poker room.");
         }
     }
 
@@ -427,7 +468,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 room.HostSeat = room.Members.FirstOrDefault(other => !other.IsBot && other.Connected && !other.Left)?.Seat
                     ?? room.Members.FirstOrDefault(other => !other.IsBot && !other.Left)?.Seat ?? -1;
             // Bots never keep a room alive on their own.
-            if (room.Members.All(other => other.IsBot || other.Left)) _rooms.Remove(room.Code);
+            if (room.Members.All(other => other.IsBot || other.Left)) RemoveRoom(room.Code);
             Changed(room);
             return room.Code;
         }
@@ -445,7 +486,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 if (humansAway &&
                     now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
                 {
-                    _rooms.Remove(room.Code);
+                    RemoveRoom(room.Code);
                     continue;
                 }
                 var host = room.Members.SingleOrDefault(member => member.Seat == room.HostSeat);

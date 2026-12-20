@@ -94,6 +94,7 @@ builder.Services.AddSingleton<PokerRooms>();
 builder.Services.AddSingleton<Presence>();
 builder.Services.AddHostedService<PokerTimerService>();
 builder.Services.AddSingleton<SantaseRooms>();
+builder.Services.AddSingleton<TableChat>();
 builder.Services.AddRoomDirectory();
 builder.Services.AddHostedService<SantaseTimerService>();
 
@@ -173,6 +174,14 @@ else
 }
 
 var app = builder.Build();
+
+// Table chat lives in memory beside the rooms and is forgotten with each room.
+{
+    var chat = app.Services.GetRequiredService<TableChat>();
+    app.Services.GetRequiredService<RoomManager>().RoomRemoved += code => chat.Remove("belote", code);
+    app.Services.GetRequiredService<PokerRooms>().RoomRemoved += code => chat.Remove("poker", code);
+    app.Services.GetRequiredService<SantaseRooms>().RoomRemoved += code => chat.Remove("santase", code);
+}
 if (accounts.Dev)
     app.Logger.LogWarning("Test accounts are on (DevAccounts:Enabled): anyone can sign in as anyone and nothing is saved. Never use this in production.");
 
