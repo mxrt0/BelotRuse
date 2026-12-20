@@ -127,7 +127,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                 {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-[#e5be78]">Ниво {state.blindLevel} · Следващи {number(state.nextSmallBlind)}/{number(state.nextSmallBlind * 2)} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
             </div>}
             <section aria-label="Покер маса" className="relative h-[clamp(460px,calc(100dvh-340px),560px)] overflow-hidden rounded-3xl border border-white/10 bg-[#171a19] sm:min-h-[520px]">
-                <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[var(--felt-dark)] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_45px_#000a,0_8px_20px_#0005] sm:inset-x-12 sm:rounded-[42%]" />
+                <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[var(--felt-dark)] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_45px_#000a,0_8px_20px_#0005] ring-1 ring-[#e5be78]/40 sm:inset-x-12 sm:rounded-[42%]" />
                 <div className="absolute inset-x-0 top-[35%] flex flex-col items-center">
                     <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-black/45 px-4 py-1.5 text-sm">
                         <span className="text-[#d6d0c4]">Пот</span><strong className="tabular-nums text-[#f1d39a]">{number(state.pot)}</strong>

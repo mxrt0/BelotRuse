@@ -14,6 +14,7 @@ import { primaryButton } from "../ui/styles";
 import PlayerMenu, { MutedIcon } from "../ui/PlayerMenu";
 import type { ReportReason } from "../../services/reports";
 import { isMuted, useMutes } from "../../services/mutes";
+import TableFelt from "../table/TableFelt";
 
 const smallCard = "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]";
 const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
@@ -80,7 +81,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     return <>
         <Scoreboard state={state} names={names} bottomSeat={bottomSeat} />
         <section aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-3xl sm:px-5 sm:pb-20">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)]" />
+            <TableFelt accent="teal" />
 
             {/* Opponent */}
             <div className="flex items-start justify-between gap-2">
@@ -107,7 +108,10 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                             </div>
                         </div>;
                     })}
-                    {!trick.length && status && <p className="rounded-full bg-[var(--felt-label)] px-3 py-1 text-sm font-semibold text-white/90">{status}</p>}
+                    {/* Whose turn shows on the plates; only the marriage rule stays visible, since it limits the play. */}
+                    {!trick.length && status && (yourTurn && deal?.announcedMarriage
+                        ? <p className="rounded-full bg-[var(--felt-label)] px-3 py-1 text-sm font-semibold text-white/90">{status}</p>
+                        : <p className="sr-only">{status}</p>)}
                 </div>
                 {state.phase === "DealOver" && deal?.result && <DealResult state={state} names={names} bottomSeat={bottomSeat} receivedAt={receivedAt} disabled={disabled} onNext={onNext} />}
                 {state.phase === "Complete" && <MatchResult state={state} names={names} bottomSeat={bottomSeat} disabled={disabled} onReturn={onReturn} onQuickAgain={onQuickAgain} />}
