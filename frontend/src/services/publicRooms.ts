@@ -34,3 +34,18 @@ export function joinBlocker(room: Pick<PublicRoom, "joinable" | "inGame">, hasNa
     if (!hasName) return "Въведете име, за да влезете";
     return null;
 }
+
+/** The lobby's filter chips: everything, tables with a free seat, games in progress, or one Belote rule set. */
+export type RoomFilter = "all" | "open" | "playing" | TableRules;
+
+/** Rooms matching the search text (title, host or code) and the chosen chip, in the server's order. */
+export function filterRooms(rooms: PublicRoom[], query: string, filter: RoomFilter): PublicRoom[] {
+    const text = query.trim().toLocaleLowerCase("bg");
+    return rooms.filter(room => {
+        if (filter === "open" && !room.joinable) return false;
+        if (filter === "playing" && !room.inGame) return false;
+        if (filter !== "all" && filter !== "open" && filter !== "playing" && (room.ruleSet ?? "ruse") !== filter) return false;
+        if (!text) return true;
+        return [roomTitle(room), room.hostName, room.code].some(value => value.toLocaleLowerCase("bg").includes(text));
+    });
+}

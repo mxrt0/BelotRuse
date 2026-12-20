@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useLatest } from "../hooks/useLatest";
 import type { ReactNode } from "react";
-import PublicRooms from "./PublicRooms";
+import FriendsPanel from "./FriendsPanel";
+import RoomBrowser from "./RoomBrowser";
 import { NewRoomVisibility } from "./RoomListing";
 import type { PublicRoom } from "../services/publicRooms";
+import type { GameSection } from "../services/siteNav";
 import { labels } from "../services/uiText";
 import { Spinner } from "./ui/Loading";
 import { panel, primaryButton, secondaryButton, textField } from "./ui/styles";
 
 /**
- * The start screen both games share: name, then quick game (Belote only), create a room, or join by code.
- * Watching and public rooms stay secondary. Buttons stay enabled without a name and say what is missing instead.
+ * The lobby every game shares. A side column holds the name, quick game (Belote and Santase), create and join by code,
+ * then the friends panel; the main area lists the game's public tables. On phones the two stack, the controls first.
+ * Buttons stay enabled without a name and say what is missing instead.
  */
-export default function GameEntry({ title, rulesHref, name, onName, invitedCode, publicRooms, disabled, busy, onQuickMatch, onCreate, onJoin, onWatch, createRequest = 0 }: {
+export default function GameEntry({ game, title, rulesHref, name, onName, invitedCode, publicRooms, disabled, busy, onQuickMatch, onCreate, onJoin, onWatch, createRequest = 0 }: {
+    game: GameSection;
     title: ReactNode;
     /** Left out while a game has no rules page yet. */
     rulesHref?: string;
@@ -61,14 +65,16 @@ export default function GameEntry({ title, rulesHref, name, onName, invitedCode,
     }, [createRequest, disabled, create]);
     const watch = (listed?: string) => withCode(listed, onWatch);
 
-    return <section className="mx-auto max-w-md py-6 sm:py-10">
-        <div className="mb-4 flex items-baseline justify-between gap-3 px-1">
+    return <section className="mx-auto max-w-md py-6 sm:py-8 lg:max-w-6xl">
+        <div className="mb-4 flex items-baseline justify-between gap-3 px-1 lg:max-w-[22rem]">
             <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
             {rulesHref && <a href={rulesHref} className="inline-flex min-h-11 items-center text-sm text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
                 {labels.rules}
             </a>}
         </div>
 
+        <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+        <div className="grid gap-4">
         <div className={`${panel} p-4 shadow-2xl shadow-black/20 sm:p-6`}>
             {invitedCode && <p className="mb-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2.5 text-sm text-gold-400">
                 Покана за стая <span className="font-mono font-bold tracking-widest">{invitedCode}</span>
@@ -116,10 +122,11 @@ export default function GameEntry({ title, rulesHref, name, onName, invitedCode,
                     {labels.watch} без място
                 </button>
             </div>
-
-            <div className="mt-2 border-t border-felt-700 pt-2">
-                <PublicRooms rooms={publicRooms} hasName={hasName} busy={disabled} onJoin={join} onWatch={watch} />
-            </div>
+        </div>
+        <FriendsPanel className="hidden lg:block" />
+        </div>
+        <RoomBrowser game={game} rooms={publicRooms} busy={disabled} onJoin={code => join(code)} onWatch={code => watch(code)} onCreate={() => create.current()} />
+        <FriendsPanel className="lg:hidden" />
         </div>
     </section>;
 }

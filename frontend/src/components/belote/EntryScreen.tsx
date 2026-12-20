@@ -15,5 +15,5 @@ export default function EntryScreen({ onQuickMatch, ...props }: {
     onWatch: (code: string) => void;
     createRequest?: number;
 }) {
-    return <GameEntry title="Белот" rulesHref="#/belote/rules" onQuickMatch={onQuickMatch} {...props} />;
+    return <GameEntry game="belote" title="Белот" rulesHref="#/belote/rules" onQuickMatch={onQuickMatch} {...props} />;
 }
