@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLatest } from "../hooks/useLatest";
 import type { ReactNode } from "react";
 import PublicRooms from "./PublicRooms";
 import { NewRoomVisibility } from "./RoomListing";
@@ -11,7 +12,7 @@ import { panel, primaryButton, secondaryButton, textField } from "./ui/styles";
  * The start screen both games share: name, then quick game (Belote only), create a room, or join by code.
  * Watching and public rooms stay secondary. Buttons stay enabled without a name and say what is missing instead.
  */
-export default function GameEntry({ title, rulesHref, name, onName, invitedCode, publicRooms, disabled, busy, onQuickMatch, onCreate, onJoin, onWatch }: {
+export default function GameEntry({ title, rulesHref, name, onName, invitedCode, publicRooms, disabled, busy, onQuickMatch, onCreate, onJoin, onWatch, createRequest = 0 }: {
     title: ReactNode;
     /** Left out while a game has no rules page yet. */
     rulesHref?: string;
@@ -25,6 +26,8 @@ export default function GameEntry({ title, rulesHref, name, onName, invitedCode,
     onCreate: (listing: { isPublic: boolean; name: string }) => void;
     onJoin: (code: string) => void;
     onWatch: (code: string) => void;
+    /** Bumped by the topbar's create button or a "?create" link: runs the create flow once connected. */
+    createRequest?: number;
 }) {
     const [code, setCode] = useState(invitedCode ?? "");
     const [createPublic, setCreatePublic] = useState(false);
@@ -47,6 +50,15 @@ export default function GameEntry({ title, rulesHref, name, onName, invitedCode,
         codeInput.current?.focus();
     };
     const join = (listed?: string) => withName(() => withCode(listed, onJoin));
+    const createButton = useRef<HTMLButtonElement>(null);
+    const create = useLatest(() => withName(() => onCreate({ isPublic: createPublic, name: roomName })));
+    const handledCreate = useRef(0);
+    useEffect(() => {
+        if (!createRequest || createRequest === handledCreate.current || disabled) return;
+        handledCreate.current = createRequest;
+        createButton.current?.scrollIntoView({ block: "center" });
+        create.current();
+    }, [createRequest, disabled, create]);
     const watch = (listed?: string) => withCode(listed, onWatch);
 
     return <section className="mx-auto max-w-md py-6 sm:py-10">
@@ -77,7 +89,7 @@ export default function GameEntry({ title, rulesHref, name, onName, invitedCode,
                     {busy ? <Spinner label="Изчакайте" /> : <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>}
                     {labels.quickGame}
                 </button>}
-                <button type="button" disabled={disabled} onClick={() => withName(() => onCreate({ isPublic: createPublic, name: roomName }))}
+                <button ref={createButton} type="button" disabled={disabled} onClick={() => create.current()}
                     className={onQuickMatch ? secondaryButton : primaryButton}>
                     {labels.createRoom}
                 </button>

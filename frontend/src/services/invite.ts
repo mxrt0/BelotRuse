@@ -37,6 +37,21 @@ export function watchCode(hash: string): string | null {
     return codePattern.test(code) ? code : null;
 }
 
+// "#/belote?create" (the home page's "Създай маса") opens the game's create flow.
+export function wantsCreate(hash: string): boolean {
+    const query = hash.split("?")[1];
+    return !!query && new URLSearchParams(query).has("create");
+}
+
+/** The same hash without "create", so the flow runs once. */
+export function withoutCreate(hash: string): string {
+    const [route, query = ""] = hash.split("?");
+    const params = new URLSearchParams(query);
+    params.delete("create");
+    const rest = params.toString();
+    return rest ? `${route}?${rest}` : route;
+}
+
 // "#/belote?room=ABC234&join" joins at once with the saved name (an accepted friend invite).
 export function wantsAutoJoin(hash: string): boolean {
     const query = hash.split("?")[1];

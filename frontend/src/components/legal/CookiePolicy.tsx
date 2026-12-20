@@ -12,8 +12,8 @@ const stored = [
     { name: "belotruse.auth-code-verifier", where: "localStorage", why: "Еднократен ключ, който пази входа с Google и линка за нова парола. Изтрива се, щом се върнете на сайта." }
 ];
 
-export default function CookiePolicy({ onBack }: { onBack: () => void }) {
-    return <LegalLayout page="cookies" title="Бисквитки и съхранение" onBack={onBack}
+export default function CookiePolicy() {
+    return <LegalLayout page="cookies" title="Бисквитки и съхранение"
         intro={`${brand.name} не използва рекламни бисквитки и не ви проследява из други сайтове. Пазим в браузъра ви само нещата, без които сайтът не може да работи, затова не ви питаме за съгласие с банер.`}>
         <Clause title="1. Какво пазим в браузъра ви">
             <dl className="divide-y divide-felt-700 rounded-xl border border-felt-700">

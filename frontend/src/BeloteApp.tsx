@@ -7,7 +7,8 @@ import EntryScreen from "./components/belote/EntryScreen";
 import LobbyScreen from "./components/belote/LobbyScreen";
 import RoomBar from "./components/belote/RoomBar";
 import QuickMatchSearch from "./components/belote/QuickMatchSearch";
-import GameHeader from "./components/ui/GameHeader";
+import SiteTopbar from "./components/ui/SiteTopbar";
+import { useCreateRequest } from "./hooks/useCreateRequest";
 import { ConnectionNotice } from "./components/ui/Loading";
 import ErrorBanner from "./components/ui/ErrorBanner";
 import { useBeloteRoom } from "./hooks/useBeloteRoom";
@@ -19,7 +20,7 @@ import { useSettings } from "./services/settings";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { track } from "./services/monitoring";
 
-function BeloteApp({ onHome }: { onHome: () => void }) {
+function BeloteApp() {
     const belote = useBeloteRoom();
     const { status, roomState, busy, error, setError, getConnection } = belote;
     const connected = status === "connected";
@@ -40,6 +41,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
         if (account.displayName && !displayName.trim()) setDisplayName(account.displayName);
     }
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
+    const [createRequest, requestCreate] = useCreateRequest();
     // "#/belote?quick" (the home page's quick-match button) or "?cup" (the cups page) starts searching at once for signed-in players.
     // "?league=CODE" (a league page's "Играй в лигата") looks for a game in that league.
     const quickPending = useRef<"quick" | "cup" | { league: string } | null>(leagueMatchFromHash(window.location.hash)
@@ -96,9 +98,11 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
     return (
         <main className={`${game ? "fixed inset-x-0 top-0 h-dvh overflow-clip" : "min-h-screen"} bg-felt-950 text-ink selection:bg-amber-400/30`}>
             <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
+            {/* In a lobby or a search only the wordmark shows, so a stray tap can't leave the table. */}
+            {!game && <SiteTopbar active="belote" locked={!!room || !!belote.queue}
+                create={!room && !belote.queue ? { game: "belote", onCreate: requestCreate } : undefined} />}
 
             <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7"}`}>
-                {!game && <GameHeader onHome={!room && !belote.queue ? onHome : undefined} account={!room} />}
 
                 <ErrorBanner message={error} onClose={() => setError(null)} />
                 {!game && <ConnectionNotice connected={connected} className="mt-3" />}
@@ -106,7 +110,7 @@ function BeloteApp({ onHome }: { onHome: () => void }) {
                 {!room && belote.queue ? (
                     <QuickMatchSearch queue={belote.queue} busy={busy} onCancel={() => void belote.cancelMatch()} />
                 ) : !room ? (
-                    <EntryScreen name={displayName} onName={setDisplayName} invitedCode={invitedCode}
+                    <EntryScreen name={displayName} onName={setDisplayName} invitedCode={invitedCode} createRequest={createRequest}
                         publicRooms={publicRooms} disabled={disabled} busy={busy}
                         onQuickMatch={() => void belote.findMatch(name)}
                         onCreate={listing => void belote.createRoom(name, listing)}

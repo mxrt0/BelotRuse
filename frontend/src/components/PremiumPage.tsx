@@ -1,3 +1,4 @@
+import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useState } from "react";
 import { getAccessToken, refreshPremium, useAccount } from "../services/account";
 import { loadBilling, loadPaddle, loadPrices, onCheckoutCompleted, openCheckout, portalUrl, premiumDate, premiumPerks } from "../services/premium";
@@ -6,7 +7,6 @@ import { track } from "../services/monitoring";
 import AccountDialog from "./AccountDialog";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
-import { Wordmark } from "./ui/Brand";
 
 const plans: { id: Plan; title: string; period: string; note?: string }[] = [
     { id: "monthly", title: "Месечно", period: "на месец" },
@@ -46,7 +46,7 @@ function Status({ billing }: { billing: BillingView }) {
     </section>;
 }
 
-export default function PremiumPage({ onBack }: { onBack: () => void }) {
+export default function PremiumPage() {
     const account = useAccount();
     const signedIn = account.status === "signedIn";
     const [billing, setBilling] = useState<BillingView | null | undefined>();
@@ -106,15 +106,9 @@ export default function PremiumPage({ onBack }: { onBack: () => void }) {
     const premiumActive = !!billing?.premium?.active;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#2a2a1b_0%,#0b1413_55%)] px-4 pb-16 text-[#f6f4eb] sm:px-7">
-            <div className="mx-auto max-w-md">
-                <header className="relative flex h-16 items-center justify-center">
-                    <button type="button" onClick={onBack} aria-label="Назад"
-                        className="absolute left-0 grid size-10 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
-                        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-                    </button>
-                    <span className="text-lg font-bold"><Wordmark accent="text-[#e5be78]" /></span>
-                </header>
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#2a2a1b_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
+            <SiteTopbar />
+            <div className="mx-auto max-w-md px-4 sm:px-7">
 
                 <h1 className="mt-6 text-center text-3xl font-semibold tracking-tight">Премиум</h1>
                 <p className="mx-auto mt-2 max-w-xs text-center text-sm leading-6 text-[#a9b8af]">

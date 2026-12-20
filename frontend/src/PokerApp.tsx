@@ -5,7 +5,8 @@ import PokerTable from "./components/poker/PokerTable";
 import PokerEntry from "./components/poker/PokerEntry";
 import PokerLobby from "./components/poker/PokerLobby";
 import SettingsMenu from "./components/SettingsMenu";
-import GameHeader from "./components/ui/GameHeader";
+import SiteTopbar from "./components/ui/SiteTopbar";
+import { useCreateRequest } from "./hooks/useCreateRequest";
 import RoomCodeCard from "./components/ui/RoomCodeCard";
 import { ConnectionNotice } from "./components/ui/Loading";
 import SpectatorChip from "./components/ui/SpectatorChip";
@@ -19,7 +20,7 @@ import { track } from "./services/monitoring";
 import { inviteCode, wantsAutoJoin, watchCode } from "./services/invite";
 import { loadPokerSession } from "./services/pokerSession";
 
-export default function PokerApp({ onHome }: { onHome: () => void }) {
+export default function PokerApp() {
     const poker = usePokerRoom();
     const { state, connected, restoring, busy, error, setError, send } = poker;
     const [name, setName] = useState("");
@@ -32,6 +33,7 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
     }
     const copy = useCopyFeedback();
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
+    const [createRequest, requestCreate] = useCreateRequest();
     // A friend's invite ("&join") or "Гледай" ("?watch=") acts once, unless a saved room is being restored.
     const tablePending = useRef(loadPokerSession() ? null : watchCode(window.location.hash)
         ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
@@ -80,15 +82,16 @@ export default function PokerApp({ onHome }: { onHome: () => void }) {
     }
 
     return (
-        <main lang="bg" className="min-h-dvh bg-felt-950 px-3 pb-5 text-ink sm:px-7">
-            <div className="mx-auto max-w-6xl">
-                <GameHeader onHome={!state && !savedPending ? onHome : undefined} account={!state && !savedPending} />
+        <main lang="bg" className="min-h-dvh bg-felt-950 pb-5 text-ink">
+            <SiteTopbar active="poker" locked={!!state || savedPending}
+                create={!state && !savedPending ? { game: "poker", onCreate: requestCreate } : undefined} />
+            <div className="mx-auto max-w-6xl px-3 sm:px-7">
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
                     {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}
                 <ConnectionNotice connected={connected} className="mt-3" />
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p> : (
-                    <PokerEntry name={name} onName={setName} invitedCode={invitedCode} publicRooms={publicRooms} disabled={disabled} busy={busy}
+                    <PokerEntry name={name} onName={setName} invitedCode={invitedCode} createRequest={createRequest} publicRooms={publicRooms} disabled={disabled} busy={busy}
                         onCreate={listing => void poker.enter("CreateRoom", name.trim(), "", listing)}
                         onJoin={code => void poker.enter("JoinRoom", name.trim(), code)}
                         onWatch={code => void poker.watch(code)} />

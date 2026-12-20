@@ -1,19 +1,22 @@
-import type { ReactNode } from "react";
-import { labels } from "../services/uiText";
+import { useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { rulesPages } from "../services/rulesPages";
-import AccountButton from "./AccountButton";
-import FriendsLink from "./FriendsLink";
 import PlayingCard from "./PlayingCard";
+import CardBack from "./CardBack";
+import PlayerAvatar from "./PlayerAvatar";
 import SiteFooter from "./ui/SiteFooter";
-import SiteMenu from "./ui/SiteMenu";
+import SiteTopbar from "./ui/SiteTopbar";
 import { useAccount } from "../services/account";
-import { Wordmark } from "./ui/Brand";
 import CupBanner from "./CupBanner";
+import { createHash } from "../services/siteNav";
+import type { GameSection } from "../services/siteNav";
+import { findRoom } from "../services/roomLookup";
+import { tableHash } from "../services/invite";
 
 const jacks = ["Clubs", "Diamonds", "Hearts", "Spades"].map(suit => ({ suit, rank: "Jack" }));
 
 function PokerChipStack({ color, className }: { color: string; className: string }) {
-    return <svg viewBox="0 0 100 80" className={className} fill={color}>
+    return <svg viewBox="0 0 100 80" aria-hidden="true" className={className} fill={color}>
         {[52, 44, 36, 28].map(y => <g key={y}>
             <ellipse cx="50" cy={y + 5} rx="43" ry="19" fill="#100e17" opacity=".5" />
             <ellipse cx="50" cy={y} rx="43" ry="19" stroke="#f7e9d0" strokeWidth="2" />
@@ -24,58 +27,108 @@ function PokerChipStack({ color, className }: { color: string; className: string
     </svg>;
 }
 
-// Small art for each game card. Motion only on hover, and none at all with reduced motion.
-const beloteArt = <div className="relative h-[84px] w-[124px] transition-transform duration-300 motion-safe:group-hover:-translate-y-1 sm:h-28 sm:w-40">
-    {jacks.map((card, index) => <div key={card.suit} className="absolute left-1/2 top-0 -ml-[27px] origin-[50%_140%] sm:-ml-8"
-        style={{ transform: `translateX(${(index - 1.5) * 18}px) rotate(${(index - 1.5) * 11}deg)` }}>
+/**
+ * The hero's table: an oval with four seats, a trick in the middle and a hand at the bottom edge,
+ * with a chip stack and a 66 token for the other two games. Illustration only: no names, no numbers.
+ */
+function HeroTable() {
+    const seat = (avatar: string, color: string, place: string, backs: string) => <div className={`absolute ${place}`}>
+        <div className={`absolute ${backs} flex`}>
+            {[0, 1, 2].map(index => <span key={index} className="-ml-3 block h-9 w-6 first:ml-0 sm:h-11 sm:w-7" style={{ transform: `rotate(${(index - 1) * 9}deg)` }}><CardBack /></span>)}
+        </div>
+        <span className="relative block size-11 sm:size-14"><PlayerAvatar avatar={avatar} color={color} className="rounded-full shadow-[0_6px_18px_#0009]" /></span>
+    </div>;
+
+    return <div aria-hidden="true" className="relative mx-auto aspect-[16/11] w-full max-w-[560px] select-none">
+        {/* Rim, gold rail and felt. */}
+        <div className="absolute inset-x-[3%] inset-y-[9%] rounded-[50%] bg-[linear-gradient(#252d2a,#0d1311)] shadow-[0_30px_70px_#000c,inset_0_2px_0_#ffffff1a]" />
+        <div className="absolute inset-x-[5.5%] inset-y-[13%] rounded-[50%] border border-gold-500/45" />
+        <div className="absolute inset-x-[7%] inset-y-[15.5%] rounded-[50%] bg-[radial-gradient(ellipse_at_50%_40%,var(--felt-light),var(--felt-base)_55%,var(--felt-dark))] shadow-[inset_0_6px_24px_#0008]" />
+        <div className="absolute inset-x-[13%] inset-y-[24%] rounded-[50%] border border-white/[0.07]" />
+
+        {seat("owl", "sapphire", "left-1/2 top-[3%] -translate-x-1/2", "left-full top-1 ml-2")}
+        {seat("panda", "emerald", "left-[1%] top-1/2 -translate-y-1/2", "left-1/2 top-full -translate-x-1/2 mt-1.5")}
+        {seat("cat", "ruby", "right-[1%] top-1/2 -translate-y-1/2", "left-1/2 top-full -translate-x-1/2 mt-1.5")}
+
+        {/* The trick. */}
+        <div className="absolute left-1/2 top-[47%] -translate-x-1/2 -translate-y-1/2">
+            <div className="relative h-[92px] w-[150px] sm:h-[110px] sm:w-[190px]">
+                {[
+                    { card: { suit: "Spades", rank: "Ace" }, style: "left-0 top-2 -rotate-12" },
+                    { card: { suit: "Hearts", rank: "Ten" }, style: "left-[24%] top-0 -rotate-3" },
+                    { card: { suit: "Spades", rank: "Jack" }, style: "left-[48%] top-1 rotate-6" },
+                    { card: { suit: "Diamonds", rank: "Nine" }, style: "right-0 top-3 rotate-12" }
+                ].map(({ card, style }) => <div key={card.suit + card.rank} className={`absolute ${style}`}><PlayingCard card={card} small /></div>)}
+            </div>
+        </div>
+
+        {/* Poker and Santase cues. */}
+        <PokerChipStack color="#bd914d" className="absolute right-[19%] top-[60%] w-10 drop-shadow-lg sm:w-14" />
+        <PokerChipStack color="#a3475d" className="absolute right-[25%] top-[66%] w-9 drop-shadow-lg sm:w-12" />
+        <span className="absolute left-[19%] top-[62%] grid size-9 place-items-center rounded-full border-2 border-[#f7e9d0] bg-[#2f6f86] text-sm font-black text-[#f7e9d0] shadow-lg sm:size-11 sm:text-base">66</span>
+
+        {/* The hand, over the bottom edge. */}
+        <div className="absolute bottom-[-2%] left-1/2 flex -translate-x-1/2">
+            {[{ suit: "Hearts", rank: "King" }, { suit: "Hearts", rank: "Queen" }, { suit: "Clubs", rank: "Ace" }, { suit: "Spades", rank: "Nine" }].map((card, index) =>
+                <div key={card.suit + card.rank} className="-ml-6 first:ml-0 sm:-ml-7" style={{ transform: `translateY(${Math.abs(index - 1.5) * 6}px) rotate(${(index - 1.5) * 8}deg)` }}>
+                    <PlayingCard card={card} small />
+                </div>)}
+        </div>
+    </div>;
+}
+
+// Small art for each game card.
+const beloteArt = <div className="relative h-[70px] w-[92px]">
+    {jacks.map((card, index) => <div key={card.suit} className="absolute left-1/2 top-0 -ml-[27px] origin-[50%_140%] scale-[.82]"
+        style={{ transform: `translateX(${(index - 1.5) * 13}px) rotate(${(index - 1.5) * 10}deg) scale(.82)` }}>
         <PlayingCard card={card} small />
     </div>)}
 </div>;
 
-const pokerArt = <div className="relative h-[84px] w-[124px] transition-transform duration-300 motion-safe:group-hover:-translate-y-1 sm:h-28 sm:w-40">
-    <div className="absolute left-[30px] top-0 -rotate-12 sm:left-[38px]"><PlayingCard card={{ suit: "Hearts", rank: "Ace" }} small /></div>
-    <div className="absolute left-[62px] top-0 rotate-12 sm:left-[78px]"><PlayingCard card={{ suit: "Clubs", rank: "Ace" }} small /></div>
-    <PokerChipStack color="#a3475d" className="absolute -left-1 bottom-[-6px] w-16 drop-shadow-lg sm:w-20" />
-    <PokerChipStack color="#bd914d" className="absolute bottom-[-12px] left-8 w-16 drop-shadow-lg sm:left-10 sm:w-20" />
+const pokerArt = <div className="relative h-[70px] w-[92px]">
+    <div className="absolute left-[18px] top-0 -rotate-12 scale-[.82]"><PlayingCard card={{ suit: "Hearts", rank: "Ace" }} small /></div>
+    <div className="absolute left-[42px] top-0 rotate-12 scale-[.82]"><PlayingCard card={{ suit: "Clubs", rank: "Ace" }} small /></div>
+    <PokerChipStack color="#bd914d" className="absolute -left-1 bottom-[-6px] w-12 drop-shadow-lg" />
 </div>;
 
-const santaseArt = <div className="relative h-[84px] w-[124px] transition-transform duration-300 motion-safe:group-hover:-translate-y-1 sm:h-28 sm:w-40">
-    <div className="absolute left-[24px] top-0 -rotate-[10deg] sm:left-[30px]"><PlayingCard card={{ suit: "Hearts", rank: "King" }} small /></div>
-    <div className="absolute left-[54px] top-1 rotate-[8deg] sm:left-[68px]"><PlayingCard card={{ suit: "Hearts", rank: "Queen" }} small /></div>
-    <span className="absolute -bottom-1 left-0 grid size-11 place-items-center rounded-full border-2 border-[#f7e9d0] bg-[#2f5d86] text-base font-black text-[#f7e9d0] shadow-lg sm:size-12">66</span>
+const santaseArt = <div className="relative h-[70px] w-[92px]">
+    <div className="absolute left-[14px] top-0 -rotate-[10deg] scale-[.82]"><PlayingCard card={{ suit: "Hearts", rank: "King" }} small /></div>
+    <div className="absolute left-[38px] top-1 rotate-[8deg] scale-[.82]"><PlayingCard card={{ suit: "Hearts", rank: "Queen" }} small /></div>
+    <span className="absolute -bottom-1 left-0 grid size-9 place-items-center rounded-full border-2 border-[#f7e9d0] bg-[#2f6f86] text-sm font-black text-[#f7e9d0] shadow-lg">66</span>
 </div>;
 
-function GameCard({ title, subtitle, art, tone, onClick, onPrepare }: {
+const tones: Record<GameSection, string> = {
+    belote: "hover:border-emerald-400/50 [--glow:#3fb67f33]",
+    poker: "hover:border-rose-300/45 [--glow:#ad657c33]",
+    santase: "hover:border-teal-300/50 [--glow:#3bb3b833]"
+};
+
+function GameCard({ game, title, badge, subtitle, art, children, onPrepare }: {
+    game: GameSection;
     title: string;
+    badge: string;
     subtitle: string;
     art: ReactNode;
-    tone: "belote" | "poker" | "santase";
-    onClick: () => void;
+    children?: ReactNode;
     onPrepare?: () => void;
 }) {
-    const colors = {
-        belote: "border-[#6d8c72] bg-[#174733] hover:bg-[#1b5039] [--glow:#41835b55]",
-        poker: "border-[#956473] bg-[#39232c] hover:bg-[#42282f] [--glow:#ad657c55]",
-        santase: "border-[#5f7f9c] bg-[#1c3346] hover:bg-[#213b51] [--glow:#4f86b455]"
-    }[tone];
-    return <button type="button" onClick={onClick} onPointerDown={onPrepare} onFocus={onPrepare} aria-label={`${title}. ${subtitle}`}
-        className={`group relative flex min-h-36 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left shadow-xl transition-colors duration-200 hover:border-gold-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 md:min-h-72 md:flex-col md:items-stretch md:rounded-3xl md:p-6 ${colors}`}>
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_30%,var(--glow),transparent_70%)]" />
-        <span aria-hidden="true" className="relative order-last flex shrink-0 justify-center md:order-none md:flex-1 md:items-center">{art}</span>
-        <span className="relative flex min-w-0 flex-1 items-end justify-between gap-3 md:flex-none">
-            <span className="min-w-0">
-                <span className="block text-2xl font-semibold lg:text-3xl">{title}</span>
-                <span className="mt-1 block text-sm text-soft">{subtitle}</span>
+    return <a href={`#/${game}`} onPointerDown={onPrepare} onFocus={onPrepare}
+        className={`group relative flex min-h-32 gap-4 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111d19] p-4 shadow-[0_14px_40px_#0007] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-5 ${tones[game]}`}>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_15%_20%,var(--glow),transparent_65%)]" />
+        <span aria-hidden="true" className="relative shrink-0">{art}</span>
+        <span className="relative min-w-0 flex-1">
+            <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="text-xl font-semibold">{title}</span>
+                <span className="rounded-full border border-gold-500/35 px-2 py-0.5 text-[11px] font-semibold text-gold-400">{badge}</span>
             </span>
-            <span aria-hidden="true" className="hidden size-11 shrink-0 place-items-center rounded-full bg-gold-500 text-felt-950 transition-transform duration-200 motion-safe:group-hover:translate-x-1 md:grid">
-                <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-            </span>
+            <span className="mt-1 block text-sm leading-6 text-soft">{subtitle}</span>
+            {children}
         </span>
-    </button>;
+    </a>;
 }
 
 const benefits = [
-    { icon: "♣", title: "Твоите правила", text: "Русенски или класически, избира домакинът." },
+    { icon: "♣", title: "Избери правилата", text: "Русенски, класически или персонализирани. Домакинът настройва масата." },
     { icon: "♦", title: "Маса с приятели", text: "Прати код или линк. Може и само да гледат." },
     { icon: "♥", title: "Ботове на три нива", text: "Лесен, нормален и труден за празните места." }
 ];
@@ -83,76 +136,130 @@ const benefits = [
 const steps = ["Въведи име", "Седни на маса", "Покани приятели"];
 
 const questions = [
-    { q: "Безплатно ли е?", a: "Да. Няма такси, абонамент или залози с истински пари." },
+    { q: "Безплатно ли е?", a: "Да. Няма такси за игра и залози с истински пари." },
     { q: "За какво ми е профил?", a: "Профилът пази снимка, настройки, статистика и място в класирането. Без него играеш като гост." },
-    { q: "Русенски или класически правила?", a: "Русенските са с кертик, капо 44 в Без коз и 400 за четири аса. Класическите са без тях. Бързата игра е по русенски.", link: { href: rulesPages.belote.path, text: "Виж правилата" } },
+    { q: "Русенски, класически или персонализирани правила?", a: "Русенските са с кертик, капо 44 в Без коз и 400 за четири аса. Класическите са без тях. В настройките на правилата домакинът може да смени и всяко поотделно. Бързата игра е по русенски.", link: { href: rulesPages.belote.path, text: "Виж правилата" } },
     { q: "Какво е сантасе?", a: "Игра на 66 за двама с 24 карти: с обяви 20 и 40, затваряне и мач до 11. Играй срещу приятел или бот.", link: { href: rulesPages.santase.path, text: "Виж правилата" } },
     { q: "Какво става, ако връзката прекъсне?", a: "Приложението се свързва отново и те връща на мястото ти." }
 ];
 
-const primaryCta = "inline-flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gold-500 px-5 font-bold text-felt-950 shadow-[0_8px_24px_#e5be7833] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:flex-none sm:px-7";
-const secondaryCta = "inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-gold-500/60 px-5 font-semibold text-gold-400 transition hover:border-gold-400 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:flex-none sm:px-7";
+const gameNames: Record<GameSection, string> = { belote: "Белот", poker: "Покер", santase: "Сантасе" };
 
-/** The home page: a short hero, the three games, three benefits, how to start, a collapsed FAQ and the footer. */
-export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseSantase, onPrepare }: {
-    onChooseBelote: () => void;
-    onChoosePoker: () => void;
-    onChooseSantase: () => void;
+const primaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gold-500 px-6 font-bold text-felt-950 shadow-[0_8px_24px_#e5be7833] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
+const secondaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-emerald-400/40 bg-emerald-400/[0.06] px-6 font-semibold text-emerald-200 transition hover:border-emerald-300/70 hover:bg-emerald-400/10 aria-expanded:border-emerald-300/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
+
+/** "Влез с код": finds which game the code belongs to and opens it there. */
+function JoinByCode({ signedIn }: { signedIn: boolean }) {
+    const [code, setCode] = useState("");
+    const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+
+    async function submit(event: FormEvent) {
+        event.preventDefault();
+        const target = code.trim().toUpperCase();
+        if (!/^[A-Z0-9]{6}$/.test(target)) { setState({ busy: false, error: "Кодът е 6 знака." }); return; }
+        setState({ busy: true, error: null });
+        const found = await findRoom(target);
+        if (found.game) {
+            // A saved name joins at once; a guest lands on the game's screen with the code filled in.
+            window.location.hash = signedIn ? tableHash(found.game, target, "join") : `#/${found.game}?room=${encodeURIComponent(target)}`;
+            return;
+        }
+        setState({ busy: false, error: found.error });
+    }
+
+    return <form onSubmit={event => void submit(event)} className="mt-3 max-w-sm">
+        <label htmlFor="hero-code" className="sr-only">Код на масата</label>
+        <div className="flex gap-2">
+            <input id="hero-code" autoFocus maxLength={6} value={code} inputMode="text" autoCapitalize="characters" spellCheck={false} autoComplete="off"
+                aria-invalid={!!state.error} aria-describedby="hero-code-hint"
+                onChange={event => { setCode(event.target.value.toUpperCase()); setState({ busy: false, error: null }); }}
+                placeholder="ABC234"
+                className="min-h-12 min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-4 font-mono text-lg uppercase tracking-[0.25em] text-ink outline-none transition placeholder:text-[#8a9e93] focus:border-gold-500 aria-invalid:border-red-400" />
+            <button type="submit" disabled={state.busy} className={`${primaryCta} px-5 disabled:cursor-wait disabled:opacity-70`}>
+                {state.busy ? "Търсим…" : "Влез"}
+            </button>
+        </div>
+        <p id="hero-code-hint" role={state.error ? "alert" : undefined} className={`mt-1.5 min-h-5 text-sm ${state.error ? "text-red-300" : "text-muted"}`}>
+            {state.error ?? "Кодът е в поканата от домакина."}
+        </p>
+    </form>;
+}
+
+/** The home page: hero with the table, the three games, why play here, how to start, questions and the footer. */
+export default function GameDashboard({ onPrepare }: {
     /** Starts loading a game before the tap finishes. */
-    onPrepare?: (game: "belote" | "poker" | "santase") => void;
+    onPrepare?: (game: GameSection) => void;
 }) {
     const account = useAccount();
     const accounts = account.status !== "off" && account.status !== "loading";
-    return (
-        <main className="min-h-dvh overflow-x-clip bg-[#0b1413] px-4 pb-[env(safe-area-inset-bottom)] text-ink selection:bg-amber-400/30 sm:px-8">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
-            <div className="relative mx-auto max-w-4xl">
-                {/* The sides are absolutely placed, so the wordmark stays centred whatever they hold. */}
-                <header className="relative flex h-16 items-center justify-center border-b border-line/60 pt-[env(safe-area-inset-top)] sm:h-20">
-                    {accounts && <div className="absolute left-0 hidden items-center gap-2 sm:flex">
-                        <a href="#/leaderboard" className="flex min-h-10 items-center gap-2 rounded-full border border-white/10 px-3 text-sm font-medium text-soft transition hover:border-gold-500/50 hover:text-ink">
-                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-[18px] text-gold-500" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M6 3.5h8v4a4 4 0 0 1-8 0Zm0 1.5H3.5v1A2.5 2.5 0 0 0 6 8.5M14 5h2.5v1A2.5 2.5 0 0 1 14 8.5M10 11.5V14m-3 2.5h6M8 14h4v2.5H8Z" />
-                            </svg>
-                            Класиране
-                        </a>
-                        <FriendsLink />
-                    </div>}
-                    <AccountButton className="absolute right-0" />
-                    <SiteMenu className="!absolute left-0 sm:hidden" />
-                    <span className="text-xl font-bold tracking-tight sm:text-2xl">
-                        <span aria-hidden="true" className="mr-2 text-gold-500">♠</span><Wordmark />
-                    </span>
-                </header>
+    const [open, setOpen] = useState<"create" | "code" | null>(null);
+    const toggle = (panel: "create" | "code") => setOpen(current => current === panel ? null : panel);
 
-                <section aria-labelledby="hero-title" className="pb-8 pt-8 text-center sm:pb-12 sm:pt-14">
-                    <p className="text-xs font-medium text-gold-400 sm:text-sm">Без регистрация · Работи на телефон и компютър</p>
-                    <h1 id="hero-title" className="mx-auto mt-3 max-w-2xl text-balance text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
-                        Играй Белот, Покер и Сантасе онлайн
-                    </h1>
-                    <p className="mx-auto mt-3 max-w-md text-pretty text-base leading-7 text-soft">
-                        Създай маса, покани приятели или започни бърза игра с ботове.
-                    </p>
-                    <div className="mx-auto mt-6 flex max-w-md flex-col gap-3 min-[380px]:flex-row sm:max-w-none sm:justify-center">
-                        <a href="#/belote?quick" className={primaryCta}>
-                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>
-                            {labels.quickGame}
+    return (
+        <main className="min-h-dvh overflow-x-clip bg-[#0a1210] pb-[env(safe-area-inset-bottom)] text-ink selection:bg-amber-400/30">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[720px] bg-[radial-gradient(ellipse_60%_55%_at_72%_32%,#17503a_0%,transparent_70%),radial-gradient(ellipse_50%_40%_at_10%_0%,#13261f_0%,transparent_70%)]" />
+            <SiteTopbar />
+            <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
+                <section aria-labelledby="hero-title" className="grid items-center gap-8 pb-10 pt-8 sm:pt-12 lg:grid-cols-[1fr_1.05fr] lg:gap-6 lg:pb-16 lg:pt-16">
+                    <div className="max-w-xl">
+                        <h1 id="hero-title" className="text-balance text-[2.5rem] font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-[4.25rem]">
+                            Играй карти с приятели
+                        </h1>
+                        <p className="mt-5 max-w-md text-pretty text-lg leading-8 text-soft">
+                            Белот, Покер и Сантасе на една платформа. Създай маса, покани приятели и започни веднага.
+                        </p>
+                        <div className="mt-7 flex flex-col gap-3 min-[400px]:flex-row">
+                            <button type="button" aria-expanded={open === "create"} aria-controls="hero-create" onClick={() => toggle("create")} className={primaryCta}>
+                                <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
+                                Създай маса
+                            </button>
+                            <button type="button" aria-expanded={open === "code"} aria-controls="hero-code-panel" onClick={() => toggle("code")} className={secondaryCta}>
+                                <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="7" cy="12.5" r="3.5" /><path d="m9.5 10 6.5-6.5M13.5 6l2 2" /></svg>
+                                Влез с код
+                            </button>
+                        </div>
+                        {open === "create" && <div id="hero-create" className="mt-3 max-w-sm">
+                            <p className="mb-2 text-sm text-muted">За коя игра е масата?</p>
+                            <ul className="grid grid-cols-3 gap-2">
+                                {(["belote", "poker", "santase"] as const).map(game => <li key={game}>
+                                    <a href={createHash(game)} onPointerDown={() => onPrepare?.(game)}
+                                        className="flex min-h-12 items-center justify-center rounded-xl border border-white/12 bg-white/[0.04] text-sm font-semibold transition hover:border-gold-500/60 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-gold-400">
+                                        {gameNames[game]}
+                                    </a>
+                                </li>)}
+                            </ul>
+                        </div>}
+                        {open === "code" && <div id="hero-code-panel"><JoinByCode signedIn={account.status === "signedIn" && !!account.displayName} /></div>}
+                        <a href="#/belote?quick" onPointerDown={() => onPrepare?.("belote")}
+                            className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:decoration-gold-400">
+                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>
+                            Или бърза игра на белот
                         </a>
-                        <a href="#/belote" className={secondaryCta}>{labels.playWithFriends}</a>
                     </div>
+                    <HeroTable />
                 </section>
 
                 {/* Cups need accounts, so a guest-only site has none. */}
                 {accounts && <CupBanner />}
-                <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5">
-                    <GameCard title="Белот" subtitle="Русенски или класически правила" art={beloteArt} tone="belote" onClick={onChooseBelote} onPrepare={() => onPrepare?.("belote")} />
-                    <GameCard title="Покер" subtitle="Texas Hold’em с приятели" art={pokerArt} tone="poker" onClick={onChoosePoker} onPrepare={() => onPrepare?.("poker")} />
-                    <GameCard title="Сантасе" subtitle="66 за двама, с приятел или бот" art={santaseArt} tone="santase" onClick={onChooseSantase} onPrepare={() => onPrepare?.("santase")} />
+
+                <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4">
+                    <GameCard game="belote" title="Белот" badge="32 карти" art={beloteArt} onPrepare={() => onPrepare?.("belote")}
+                        subtitle="Русенски, класически или персонализирани правила">
+                        <span className="mt-2.5 block text-xs font-medium text-emerald-200/90">Избери правилата, които предпочитате.</span>
+                    </GameCard>
+                    <GameCard game="poker" title="Покер" badge="Texas Hold’em" art={pokerArt} onPrepare={() => onPrepare?.("poker")}
+                        subtitle="Texas Hold’em с приятели" />
+                    <GameCard game="santase" title="Сантасе" badge="24 карти" art={santaseArt} onPrepare={() => onPrepare?.("santase")}
+                        subtitle="Бърза игра за двама" />
                 </section>
+
+                <p className="mt-6 border-y border-white/[0.06] py-4 text-center text-sm text-muted">
+                    Безплатна игра без залози, на телефона и на компютъра. Като гост или с профил.
+                </p>
 
                 <section aria-label="Защо тук" className="mt-10 sm:mt-14">
                     <ul className="grid gap-3 sm:grid-cols-3 sm:gap-5">
-                        {benefits.map(benefit => <li key={benefit.title} className="flex items-start gap-3 sm:flex-col sm:gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] p-4">
+                        {benefits.map(benefit => <li key={benefit.title} className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-4 sm:flex-col sm:gap-2">
                             <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-gold-500/10 text-lg text-gold-500">{benefit.icon}</span>
                             <span>
                                 <span className="block font-semibold">{benefit.title}</span>
@@ -162,32 +269,34 @@ export default function GameDashboard({ onChooseBelote, onChoosePoker, onChooseS
                     </ul>
                 </section>
 
-                <section aria-labelledby="steps-title" className="mt-10 sm:mt-14">
-                    <h2 id="steps-title" className="text-lg font-semibold sm:text-xl">Как се играе</h2>
-                    <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-5">
-                        {steps.map((step, index) => <li key={step} className="flex flex-col items-center gap-2 text-center text-sm sm:flex-row sm:text-left sm:text-base">
-                            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full border border-gold-500/50 font-bold text-gold-400">{index + 1}</span>
-                            <span className="font-medium">{step}</span>
-                        </li>)}
-                    </ol>
-                </section>
+                <div className="mx-auto max-w-4xl">
+                    <section aria-labelledby="steps-title" className="mt-10 sm:mt-14">
+                        <h2 id="steps-title" className="text-lg font-semibold sm:text-xl">Как се играе</h2>
+                        <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-5">
+                            {steps.map((step, index) => <li key={step} className="flex flex-col items-center gap-2 text-center text-sm sm:flex-row sm:text-left sm:text-base">
+                                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full border border-gold-500/50 font-bold text-gold-400">{index + 1}</span>
+                                <span className="font-medium">{step}</span>
+                            </li>)}
+                        </ol>
+                    </section>
 
-                <section aria-labelledby="faq-title" className="mt-10 sm:mt-14">
-                    <h2 id="faq-title" className="text-lg font-semibold sm:text-xl">Въпроси</h2>
-                    <div className="mt-4 divide-y divide-line/50 rounded-xl border border-white/[0.06]">
-                        {questions.map(item => <details key={item.q} className="group px-4">
-                            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-soft transition hover:text-ink sm:text-base [&::-webkit-details-marker]:hidden">
-                                {item.q}
-                                <span aria-hidden="true" className="text-lg text-gold-500 transition-transform group-open:rotate-45">+</span>
-                            </summary>
-                            <p className="pb-4 text-sm leading-6 text-soft">
-                                {item.a}
-                                {item.link && <> <a href={item.link.href} className="text-gold-400 underline underline-offset-4">{item.link.text}</a></>}
-                            </p>
-                        </details>)}
-                    </div>
-                </section>
-                <SiteFooter />
+                    <section aria-labelledby="faq-title" className="mt-10 sm:mt-14">
+                        <h2 id="faq-title" className="text-lg font-semibold sm:text-xl">Въпроси</h2>
+                        <div className="mt-4 divide-y divide-line/50 rounded-xl border border-white/[0.06]">
+                            {questions.map(item => <details key={item.q} className="group px-4">
+                                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-soft transition hover:text-ink sm:text-base [&::-webkit-details-marker]:hidden">
+                                    {item.q}
+                                    <span aria-hidden="true" className="text-lg text-gold-500 transition-transform group-open:rotate-45">+</span>
+                                </summary>
+                                <p className="pb-4 text-sm leading-6 text-soft">
+                                    {item.a}
+                                    {item.link && <> <a href={item.link.href} className="text-gold-400 underline underline-offset-4">{item.link.text}</a></>}
+                                </p>
+                            </details>)}
+                        </div>
+                    </section>
+                    <SiteFooter />
+                </div>
             </div>
         </main>
     );

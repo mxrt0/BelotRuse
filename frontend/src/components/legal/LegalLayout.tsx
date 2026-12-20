@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
-import Brand from "../ui/Brand";
+import SiteTopbar from "../ui/SiteTopbar";
 import SiteFooter from "../ui/SiteFooter";
 import { legal, legalDetailsMissing, legalPages } from "../../services/legal";
 import type { LegalPage } from "../../services/legal";
@@ -16,25 +16,17 @@ export function Clause({ title, children }: { title: string; children: ReactNode
 }
 
 /** The shared frame for the privacy, terms and cookie pages. */
-export default function LegalLayout({ page, title, intro, children, onBack }: {
+export default function LegalLayout({ page, title, intro, children }: {
     page: LegalPage;
     title: string;
     intro: string;
     children: ReactNode;
-    onBack: () => void;
 }) {
     useEffect(() => { window.scrollTo(0, 0); }, [page]);
     return <main className="min-h-dvh bg-felt-950 text-ink selection:bg-amber-400/30">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
+        <SiteTopbar />
         <div className="relative mx-auto max-w-3xl px-5 sm:px-8">
-            <header className="flex h-20 items-center justify-between border-b border-felt-700">
-                <button type="button" onClick={onBack}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted transition hover:bg-white/5 hover:text-white">
-                    <span aria-hidden="true">←</span> Назад
-                </button>
-                <a href="#/" aria-label="Начало"><Brand size="sm" /></a>
-                <span className="w-16" aria-hidden="true" />
-            </header>
 
             <nav aria-label="Правни страници" className="mt-6 flex flex-wrap gap-2">
                 {legalPages.map(item => <a key={item.id} href={item.href} aria-current={item.id === page ? "page" : undefined}

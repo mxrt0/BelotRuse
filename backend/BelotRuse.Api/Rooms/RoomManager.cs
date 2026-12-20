@@ -431,6 +431,12 @@ public sealed partial class RoomManager
         }
     }
 
+    /// <summary>Whether a room with this (upper-case) code exists, for the room directory.</summary>
+    public bool HasRoom(string code)
+    {
+        lock (_lock) return _rooms.ContainsKey(code);
+    }
+
     public IReadOnlyList<PublicRoomView> ListPublicRooms()
     {
         lock (_lock)

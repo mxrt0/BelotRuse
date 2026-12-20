@@ -12,6 +12,7 @@ export default function PokerEntry({ invitedCode = null, ...props }: {
     onCreate: (listing: { isPublic: boolean; name: string }) => void;
     onJoin: (code: string) => void;
     onWatch: (code: string) => void;
+    createRequest?: number;
 }) {
     return <GameEntry title="Покер" rulesHref="#/poker/rules" invitedCode={invitedCode} {...props} busy={props.busy ?? false} />;
 }

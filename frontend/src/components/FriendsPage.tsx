@@ -1,3 +1,4 @@
+import SiteTopbar from "./ui/SiteTopbar";
 import { useCallback, useEffect, useState } from "react";
 import { LoadingBlock } from "./ui/Loading";
 import type { ReactNode } from "react";
@@ -21,7 +22,7 @@ import Sheet from "./ui/Sheet";
 
 type ShowToast = (tone: "ok" | "error", text: string) => void;
 
-export default function FriendsPage({ onBack }: { onBack: () => void }) {
+export default function FriendsPage() {
     const account = useAccount();
     const social = useSocial();
     const [toast, showToast] = useToast();
@@ -48,19 +49,16 @@ export default function FriendsPage({ onBack }: { onBack: () => void }) {
     const nothingYet = !!data && data.friends.length === 0 && data.incoming.length === 0 && data.outgoing.length === 0;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] px-4 pb-16 text-[#f6f4eb] sm:px-7">
-            <div className="mx-auto max-w-md">
-                <header className="relative flex h-16 items-center justify-center">
-                    <button type="button" onClick={onBack} aria-label="Назад"
-                        className="absolute left-0 grid size-11 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
-                        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-                    </button>
-                    <h1 className="text-lg font-semibold">Приятели</h1>
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
+            <SiteTopbar active="friends" />
+            <div className="mx-auto max-w-md px-4 sm:px-7">
+                <div className="relative mt-6 flex min-h-11 items-center justify-center">
+                    <h1 className="text-2xl tracking-tight font-semibold">Приятели</h1>
                     {account.status === "signedIn" && <button type="button" onClick={() => setAdding(true)} aria-label="Добави приятел"
                         className="absolute right-0 grid size-11 cursor-pointer place-items-center rounded-full bg-[#e5be78] text-[#17241d] shadow-[0_6px_20px_#e5be7840] transition hover:bg-[#f0cd8b]">
                         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
                     </button>}
-                </header>
+                </div>
 
                 {account.status === "loading" && <LoadingBlock className="py-16" />}
                 {account.status === "off" && <Notice title="Приятелите са изключени" text="Този сървър работи без профили, затова няма списък с приятели." />}

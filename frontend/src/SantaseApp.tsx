@@ -7,7 +7,8 @@ import QuickMatchSearch from "./components/belote/QuickMatchSearch";
 import SantaseLobby from "./components/santase/SantaseLobby";
 import SantaseTable from "./components/santase/SantaseTable";
 import SettingsMenu from "./components/SettingsMenu";
-import GameHeader from "./components/ui/GameHeader";
+import SiteTopbar from "./components/ui/SiteTopbar";
+import { useCreateRequest } from "./hooks/useCreateRequest";
 import RoomCodeCard from "./components/ui/RoomCodeCard";
 import { ConnectionNotice } from "./components/ui/Loading";
 import SpectatorChip from "./components/ui/SpectatorChip";
@@ -26,7 +27,7 @@ import { isMuted } from "./services/mutes";
 
 const bubbleMs = 2600;
 
-export default function SantaseApp({ onHome }: { onHome: () => void }) {
+export default function SantaseApp() {
     // Speech bubbles: table calls from the snapshot and reactions from the hub, each shown for a few seconds.
     const [bubbles, setBubbles] = useState<VisibleCallout[]>([]);
     const say = useCallback((bubble: VisibleCallout) => {
@@ -55,6 +56,7 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
     }
     const copy = useCopyFeedback();
     const [invitedCode] = useState(() => inviteCode(window.location.hash));
+    const [createRequest, requestCreate] = useCreateRequest();
     // A friend's invite ("&join"), "Гледай" ("?watch=") or the home page's "?quick" acts once, unless a saved room is being restored.
     const tablePending = useRef(loadSantaseSession() ? null : watchCode(window.location.hash)
         ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
@@ -134,16 +136,17 @@ export default function SantaseApp({ onHome }: { onHome: () => void }) {
     }
 
     return (
-        <main lang="bg" className="min-h-dvh bg-felt-950 px-3 pb-5 text-ink sm:px-7">
-            <div className="mx-auto max-w-6xl">
-                <GameHeader onHome={!state && !savedPending && !queue ? onHome : undefined} account={!state && !savedPending} />
+        <main lang="bg" className="min-h-dvh bg-felt-950 pb-5 text-ink">
+            <SiteTopbar active="santase" locked={!!state || savedPending || !!queue}
+                create={!state && !savedPending && !queue ? { game: "santase", onCreate: requestCreate } : undefined} />
+            <div className="mx-auto max-w-6xl px-3 sm:px-7">
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
                     {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}
                 <ConnectionNotice connected={connected} className="mt-3" />
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p>
                     : queue ? <QuickMatchSearch queue={queue} busy={busy} seats={2} onCancel={() => void santase.cancelMatch()} />
-                        : <GameEntry title="Сантасе" rulesHref="#/santase/rules" name={name} onName={setName} invitedCode={invitedCode}
+                        : <GameEntry title="Сантасе" rulesHref="#/santase/rules" name={name} onName={setName} invitedCode={invitedCode} createRequest={createRequest}
                             publicRooms={publicRooms} disabled={disabled} busy={busy}
                             onQuickMatch={() => void findMatch(name.trim())}
                             onCreate={listing => void enter("CreateRoom", name.trim(), "", listing)}

@@ -31,12 +31,13 @@ export default function AccountButton({ className = "" }: { className?: string }
 
     const pill = "flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-[#e5be78]/45 bg-[#0b1812]/70 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10";
 
-    // Phones only have room beside the logo for one button; the sign-in form links to sign-up.
+    // Phones only have room beside the logo for one button, and the topbar's sections need the room on small
+    // desktops; the sign-in form links to sign-up.
     if (account.status === "guest") return (
         <div className={`flex items-center gap-2 ${className}`}>
             <button type="button" onClick={() => setDialog("signIn")} className={`${pill} px-3.5`}>Вход</button>
             <button type="button" onClick={() => setDialog("signUp")}
-                className="hidden min-h-9 cursor-pointer items-center rounded-full bg-[#e5be78] px-3.5 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] sm:flex">
+                className="hidden min-h-9 cursor-pointer items-center rounded-full bg-[#e5be78] px-3.5 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] md:flex lg:hidden xl:flex">
                 Регистрация
             </button>
             {dialog && <AccountDialog initialMode={dialog} onClose={() => setDialog(null)} />}
@@ -47,10 +48,13 @@ export default function AccountButton({ className = "" }: { className?: string }
     return (
         // The caller's className positions the button (usually absolute); without one it stays relative for the menu.
         <div ref={root} className={className || "relative"}>
-            <button type="button" aria-haspopup="true" aria-expanded={menu} aria-label={`Профил: ${shownName}`}
+            <button type="button" aria-haspopup="true" aria-expanded={menu} aria-label={`Профил: ${shownName}${account.premium ? ", премиум" : ""}`}
                 onClick={() => setMenu(open => !open)}
                 className={`${pill} p-1 sm:max-w-44 sm:pr-3`}>
-                <span className="size-7 shrink-0"><PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full" /></span>
+                <span className="relative size-7 shrink-0">
+                    <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full" />
+                    {account.premium && <span aria-hidden="true" title="Премиум" className="absolute -right-1 -top-1.5 text-[11px] leading-none drop-shadow">👑</span>}
+                </span>
                 <span className="hidden truncate sm:inline">{shownName}</span>
             </button>
             {menu && <div role="dialog" aria-label="Профил"

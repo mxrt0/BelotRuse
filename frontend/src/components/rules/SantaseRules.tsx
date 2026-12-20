@@ -87,8 +87,8 @@ function content(id: SectionId): ReactNode {
     }
 }
 
-export default function SantaseRules({ onBack, staticPage }: { onBack?: () => void; staticPage?: boolean }) {
-    return <RulesLayout sections={sections} render={content} onBack={onBack} staticPage={staticPage} backLabel="Сантасе"
+export default function SantaseRules({ topbar, staticPage }: { topbar?: ReactNode; staticPage?: boolean }) {
+    return <RulesLayout sections={sections} render={content} topbar={topbar} staticPage={staticPage} section="santase"
         playLabel="Играй сантасе онлайн" playHref="/#/santase" pageHref={rulesPages.santase.path}
         title="Сантасе (66)" intro="Правилата за двама, по които играе масата — от обявите и затварянето до 66 и мача до 11." />;
 }

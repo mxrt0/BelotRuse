@@ -1,9 +1,9 @@
 import LegalLayout, { Clause } from "./LegalLayout";
 import { legal } from "../../services/legal";
 
-export default function PrivacyPolicy({ onBack }: { onBack: () => void }) {
+export default function PrivacyPolicy() {
     const mail = <a href={`mailto:${legal.contactEmail}`}>{legal.contactEmail}</a>;
-    return <LegalLayout page="privacy" title="Политика за поверителност" onBack={onBack}
+    return <LegalLayout page="privacy" title="Политика за поверителност"
         intro="Тук обясняваме какви данни пазим, защо и колко дълго, и как да ги видите или изтриете. Можете да играете и без профил: тогава не пазим нищо, което да ви идентифицира, след като стаята приключи.">
         <Clause title="1. Кой отговаря за данните">
             <p>Администратор на личните данни е <strong>{legal.operatorName}</strong>. За всякакви въпроси и искания, свързани с данните ви, пишете на {mail}.</p>

@@ -66,4 +66,4 @@ export function tableRulesOf(room: { ruleSet?: RuleSet | null; isCustomRules?: b
     return room?.isCustomRules ? "custom" : ruleSetOf(room);
 }
 
-export const tableRulesNames: Record<TableRules, string> = { ...ruleSetNames, custom: "Домашни правила" };
+export const tableRulesNames: Record<TableRules, string> = { ...ruleSetNames, custom: "Персонализирани" };

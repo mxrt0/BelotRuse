@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { joinBlocker, roomTitle, seatsLabel } from "../src/services/publicRooms.ts";
 
 test("an unnamed room is called after its host", () => {
-    assert.equal(roomTitle({ name: null, hostName: "Иван" }), "Стаята на Иван");
+    assert.equal(roomTitle({ name: null, hostName: "Иван" }), "Масата на Иван");
     assert.equal(roomTitle({ name: "Петъчна игра", hostName: "Иван" }), "Петъчна игра");
 });
 

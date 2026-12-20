@@ -1,3 +1,4 @@
+import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useState } from "react";
 import { getAccessToken, useAccount } from "../services/account";
 import { clockOffset, countdown, ordinal, cupHoursLabel, cupHref, cupGameNames, cupPoints, cupStartLabel, cupTitles, loadCups } from "../services/cups";
@@ -9,7 +10,6 @@ import AccountDialog from "./AccountDialog";
 import StandingRow from "./ui/StandingRow";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
-import { Wordmark } from "./ui/Brand";
 
 const PollMs = 10_000;
 /** Ticks once a second, on the server's clock. */
@@ -76,7 +76,7 @@ function YourResult({ game, row, final }: { game: CupGame; row: CupRow; final: b
     </div>;
 }
 
-export default function CupsPage({ onBack }: { onBack: () => void }) {
+export default function CupsPage() {
     const account = useAccount();
     const signedIn = account.status === "signedIn";
     const [game, setGame] = useState<CupGame>("belote");
@@ -106,15 +106,9 @@ export default function CupsPage({ onBack }: { onBack: () => void }) {
     const shownId = cup?.current?.id ?? cup?.previous?.id;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] px-4 pb-16 text-[#f6f4eb] sm:px-7">
-            <div className="mx-auto max-w-md">
-                <header className="relative flex h-16 items-center justify-center">
-                    <button type="button" onClick={onBack} aria-label="Назад"
-                        className="absolute left-0 grid size-10 cursor-pointer place-items-center rounded-full text-[#e5be78] transition hover:bg-white/5">
-                        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-                    </button>
-                    <span className="text-lg font-bold"><Wordmark accent="text-[#e5be78]" /></span>
-                </header>
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
+            <SiteTopbar active="cups" />
+            <div className="mx-auto max-w-md px-4 sm:px-7">
 
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Седмични купи</h1>
                 <p className="mx-auto mt-1.5 max-w-xs text-center text-xs leading-5 text-[#8fa197]">
@@ -159,7 +153,7 @@ export default function CupsPage({ onBack }: { onBack: () => void }) {
                         <li>При равни точки по-напред е този с повече победи, после с по-малко игри.</li>
                         <li>Игра, започнала преди края, се брои, дори да завърши след него.</li>
                         <li>Първите трима получават трофей в профила си.</li>
-                        <li>Купата е по русенски правила, без домашни правила. Участието е безплатно.</li>
+                        <li>Купата е по русенски правила, без персонализирани правила. Участието е безплатно.</li>
                     </ul>
                 </section>
                 <SiteFooter />
