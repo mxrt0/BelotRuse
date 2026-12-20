@@ -4,6 +4,7 @@ import Drawer from "./Drawer";
 import TopbarFrame from "./TopbarFrame";
 import { useAccount } from "../../services/account";
 import { useSocial } from "../../services/social";
+import { unreadTotal } from "../../services/messages";
 import { createLabels, moreNav, siteNav } from "../../services/siteNav";
 import type { GameSection, Section } from "../../services/siteNav";
 
@@ -20,7 +21,8 @@ export default function SiteTopbar({ active, create, locked = false }: {
     locked?: boolean;
 }) {
     const account = useAccount();
-    const requests = useSocial().data?.incoming.length ?? 0;
+    const social = useSocial();
+    const requests = (social.data?.incoming.length ?? 0) + unreadTotal(social.conversations);
     const [menu, setMenu] = useState(false);
     const accounts = account.status !== "off";
 

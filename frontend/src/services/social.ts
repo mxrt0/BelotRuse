@@ -5,6 +5,8 @@ import { apiBase } from "./apiBase.ts";
 import { getAccessToken } from "./account.ts";
 import { playTurnChime, vibrate } from "./sound.ts";
 import type { FriendPerson, FriendPresence, FriendRequestResult, FriendsData, InviteResult, TableInvite } from "./friends.ts";
+import { receiveMessage } from "./messages.ts";
+import type { Conversation, DirectMessage } from "./messages.ts";
 
 // Friends for signed-in players: the list comes from /api/friends, online status and invites from the
 // social hub. Nothing here runs for guests or when the site has no accounts.
@@ -16,9 +18,17 @@ export interface SocialState {
     loaded: boolean;
     presence: Record<string, FriendPresence>;
     invites: TableInvite[];
+    /** Friends you have messages with, newest first. */
+    conversations: Conversation[];
+    /** The friend whose conversation is open in this tab; their new messages are read at once. */
+    openChat: string | null;
+    /** The latest message from a friend while their conversation is closed, for a short card. */
+    messageCard: DirectMessage | null;
 }
 
-const empty: SocialState = { ready: false, data: null, loaded: false, presence: {}, invites: [] };
+const empty: SocialState = { ready: false, data: null, loaded: false, presence: {}, invites: [], conversations: [], openChat: null, messageCard: null };
+const messageListeners = new Set<(message: DirectMessage) => void>();
+let cardTimer: number | undefined;
 let state: SocialState = empty;
 const listeners = new Set<() => void>();
 let connection: HubConnection | null = null;
@@ -140,6 +150,77 @@ export async function inviteFriend(id: string): Promise<InviteResult | null> {
     catch { return null; }
 }
 
+/** Conversations with unread counts; only current friends appear. */
+export async function refreshConversations(): Promise<void> {
+    try {
+        const { status, data } = await api<Conversation[]>("GET", "", undefined, "/api/messages");
+        if (status === 200 && data) setState({ conversations: data });
+    } catch { /* Kept as it was; the next message or visit refreshes it. */ }
+}
+
+/** A page of messages with a friend, oldest first; null when they are no longer a friend or the server is unreachable. */
+export async function loadDirectMessages(friendId: string, before?: number): Promise<DirectMessage[] | null> {
+    try {
+        const { status, data } = await api<DirectMessage[]>("GET", `/${friendId}${before ? `?before=${before}` : ""}`, undefined, "/api/messages");
+        return status === 200 ? data ?? [] : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function markDirectRead(friendId: string): Promise<void> {
+    setState({ conversations: state.conversations.map(item => item.friendId === friendId ? { ...item, unread: 0 } : item) });
+    try { await api("POST", `/${friendId}/read`, undefined, "/api/messages"); } catch { /* Read again next time it opens. */ }
+}
+
+/** Sends a message. Resolves to the stored message, or to the reason it was refused. */
+export async function sendDirectMessage(friendId: string, text: string): Promise<{ message: DirectMessage } | { error: string }> {
+    const hub = connection;
+    if (!connected(hub)) return { error: "Няма връзка. Опитай отново след малко." };
+    try {
+        const message = await hub.invoke<DirectMessage>("SendMessage", friendId, text);
+        setState({ conversations: receiveMessage(state.conversations, message, message.fromId, state.openChat) });
+        return { message };
+    } catch (error) {
+        const text = error instanceof Error ? error.message : "";
+        return { error: text.includes("HubException:") ? text.split("HubException:").at(-1)!.trim() : "Съобщението не беше изпратено." };
+    }
+}
+
+/** The conversation sheet tells the store which friend is open, so their messages don't count as unread. */
+export function setOpenChat(friendId: string | null) {
+    setState({ openChat: friendId, messageCard: friendId && state.messageCard && fromFriend(state.messageCard) === friendId ? null : state.messageCard });
+}
+
+/** Live messages for an open conversation. */
+export function onDirectMessage(listener: (message: DirectMessage) => void): () => void {
+    messageListeners.add(listener);
+    return () => { messageListeners.delete(listener); };
+}
+
+export function dismissMessageCard() {
+    window.clearTimeout(cardTimer);
+    setState({ messageCard: null });
+}
+
+// Your own message from another tab has your friend as the recipient; a friend's has them as the sender.
+function fromFriend(message: DirectMessage): string {
+    return state.data?.friends.some(friend => friend.id === message.fromId) ? message.fromId : message.toId;
+}
+
+function onMessage(message: DirectMessage) {
+    const friendId = fromFriend(message);
+    const mine = friendId !== message.fromId;
+    setState({ conversations: receiveMessage(state.conversations, message, mine ? message.fromId : message.toId, state.openChat) });
+    messageListeners.forEach(listener => listener(message));
+    if (mine) return;
+    if (state.openChat === friendId) { void markDirectRead(friendId); return; }
+    window.clearTimeout(cardTimer);
+    setState({ messageCard: message });
+    cardTimer = window.setTimeout(() => setState({ messageCard: null }), 6000);
+    vibrate([40]);
+}
+
 export function dismissInvite(invite: TableInvite) {
     setState({ invites: state.invites.filter(item => item !== invite) });
 }
@@ -168,7 +249,8 @@ function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/sign
         .build();
     connection = hub;
     hub.on("PresenceChanged", (presence: FriendPresence) => setState({ presence: { ...state.presence, [presence.id]: presence } }));
-    hub.on("FriendsChanged", () => { void refreshFriends(); void refreshPresence(); });
+    hub.on("FriendsChanged", () => { void refreshFriends(); void refreshPresence(); void refreshConversations(); });
+    hub.on("DirectMessage", onMessage);
     hub.on("Invited", (invite: TableInvite) => {
         // One card per friend: a repeated invite replaces the older one.
         setState({ invites: [...state.invites.filter(item => item.fromId !== invite.fromId), invite].slice(-3) });
@@ -179,7 +261,7 @@ function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/sign
         const ready = await hub.invoke<boolean>("Hello", getAccessToken());
         if (connection !== hub) return;
         setState({ ready });
-        if (ready) { void refreshPresence(); void refreshFriends(); }
+        if (ready) { void refreshPresence(); void refreshFriends(); void refreshConversations(); }
     };
     hub.onreconnected(() => void hello().catch(() => undefined));
     hub.onreconnecting(() => setState({ ready: false }));
@@ -194,6 +276,7 @@ function onVisible() {
 
 export function stopSocial() {
     generation++;
+    window.clearTimeout(cardTimer);
     starting = false;
     window.clearInterval(pollTimer);
     document.removeEventListener("visibilitychange", onVisible);

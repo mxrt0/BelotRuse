@@ -1,5 +1,5 @@
 // Signed-in features against a server with test accounts on (DevAccounts:Enabled, never in Production):
-// profiles, friends, premium, a private league and a cup, with two accounts playing Santase against each other.
+// profiles, friends and messages, premium, a private league and a cup, with two accounts playing Santase against each other.
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
@@ -22,6 +22,14 @@ async function api(path, name, init = {}) {
     });
     const text = await response.text();
     return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+async function social(name) {
+    const hub = new HubConnectionBuilder().withUrl(`${base}/hubs/social`).configureLogging(LogLevel.Error).build();
+    connections.push(hub);
+    await hub.start();
+    assert.equal(await hub.invoke("Hello", token(name)), true);
+    return hub;
 }
 
 async function santase() {
@@ -106,6 +114,22 @@ try {
     assert.deepEqual(incoming.map(person => person.name), [boyan]);
     assert.ok((await api(`/api/friends/${incoming[0].id}/accept`, ana, { method: "POST" })).status < 300);
     assert.deepEqual((await api("/api/friends", boyan)).body.friends.map(person => person.name), [ana]);
+    const anaId = (await api("/api/friends", boyan)).body.friends[0].id;
+    const boyanId = incoming[0].id;
+
+    // Friend messages: delivered live, counted as unread until read, and kept for both.
+    const anaSocial = await social(ana);
+    const boyanSocial = await social(boyan);
+    const delivered = new Promise(resolve => boyanSocial.on("DirectMessage", resolve));
+    const sent = await anaSocial.invoke("SendMessage", boyanId, "  Ще играеш ли довечера?  ");
+    assert.equal(sent.text, "Ще играеш ли довечера?");
+    assert.equal((await delivered).id, sent.id);
+    const inbox = (await api("/api/messages", boyan)).body;
+    assert.deepEqual(inbox.map(item => [item.friendId, item.unread]), [[anaId, 1]]);
+    assert.equal((await api(`/api/messages/${anaId}/read`, boyan, { method: "POST" })).status, 204);
+    assert.equal((await api("/api/messages", boyan)).body[0].unread, 0);
+    assert.deepEqual((await api(`/api/messages/${boyanId}`, ana)).body.map(message => message.text), ["Ще играеш ли довечера?"]);
+    await assert.rejects(() => anaSocial.invoke("SendMessage", boyanId, "я".repeat(501)), /до 500 знака/);
 
     // Leagues need premium; the test endpoint grants it like a cup prize.
     const league = { name: `Лига ${run}`, game: "santase" };
@@ -154,6 +178,15 @@ try {
     assert.equal(paused.season.standings.length, 2);
     const hub = await santase();
     await assert.rejects(() => hub.invoke("FindLeagueMatch", code, boyan, token(boyan)));
+
+    // A block ends the friendship: messages stop and the conversation is hidden from both.
+    assert.equal((await api(`/api/blocks/${anaId}`, boyan, { method: "POST" })).status, 204);
+    await assert.rejects(() => anaSocial.invoke("SendMessage", boyanId, "Още ли си там?"), /само на приятели/);
+    assert.deepEqual((await api("/api/messages", ana)).body, []);
+    assert.equal((await api(`/api/messages/${boyanId}`, ana)).status, 404);
+    // The data export still lists the messages the player sent or received.
+    const exported = (await api("/api/profile/export", ana)).body;
+    assert.deepEqual(exported.messages.map(message => message.text), ["Ще играеш ли довечера?"]);
 
     console.log("Accounts smoke passed.");
 } finally {
