@@ -1,4 +1,6 @@
-# BelotRuse
+# Kartarena
+
+The code still uses its first name, BelotRuse (repository, projects, storage keys); players see Kartarena.
 
 A multiplayer card-game site in Bulgarian. Play with friends, strangers or bots, in the browser, on a phone or a computer, with no sign-up needed.
 

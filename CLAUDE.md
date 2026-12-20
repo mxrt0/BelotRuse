@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A private multiplayer card-game site: four-player Belot with Ruse or classic scoring rules (the main game, with optional bots) and a separate Texas Hold'em poker table. The backend is ASP.NET Core (.NET 10) with SignalR. The frontend is React 19 + TypeScript + Vite 8 + Tailwind 4. All UI text is Bulgarian.
+Kartarena (the code and repository keep the name BelotRuse; the visible name lives only in `services/brand.ts`), a multiplayer card-game site: four-player Belot with Ruse or classic scoring rules (the main game, with optional bots) and a separate Texas Hold'em poker table. The backend is ASP.NET Core (.NET 10) with SignalR. The frontend is React 19 + TypeScript + Vite 8 + Tailwind 4. All UI text is Bulgarian.
 
 ## Commands
 

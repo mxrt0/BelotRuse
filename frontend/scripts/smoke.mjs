@@ -25,7 +25,7 @@ try {
     // Without Sentry or Umami settings the page may only load scripts from itself.
     if (!process.env.SMOKE_EXPECT_ACCOUNTS) assert.match(page.headers.get("content-security-policy") ?? "", /script-src 'self';/);
     const pageHtml = await page.text();
-    assert.match(pageHtml, /BelotRuse/);
+    assert.match(pageHtml, /Kartarena/);
     assert.equal(page.headers.get("cache-control"), "no-cache", "pages are checked again on every visit");
     // Built files go out precompressed (Brotli, else gzip), and hashed assets are kept for a year.
     const entry = pageHtml.match(/<script type="module"[^>]*src="([^"]+)"/)[1];
