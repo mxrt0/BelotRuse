@@ -39,7 +39,8 @@ const icons = {
     back: <path d="M12.5 4.5 7 10l5.5 5.5" />,
     chart: <path d="M4 16V9m4 7V4m4 12v-5m4 5V7" />,
     shield: <><path d="M10 2.5 4 5v4.5c0 3.7 2.6 6.6 6 8 3.4-1.4 6-4.3 6-8V5Z" /><path d="m7.5 10 1.8 1.8 3.4-3.6" /></>,
-    block: <><circle cx="10" cy="10" r="6.5" /><path d="m5.4 5.4 9.2 9.2" /></>
+    block: <><circle cx="10" cy="10" r="6.5" /><path d="m5.4 5.4 9.2 9.2" /></>,
+    trophy: <><path d="M6.5 3.5h7v4a3.5 3.5 0 0 1-7 0Z" /><path d="M6.5 5H4a2 2 0 0 0 2.5 3M13.5 5H16a2 2 0 0 1-2.5 3M10 11v3m-3 2.5h6" /></>
 };
 
 function Icon({ name, className = "size-[18px]" }: { name: keyof typeof icons; className?: string }) {
@@ -61,7 +62,7 @@ function Card({ icon, title, hint, children }: { icon: keyof typeof icons; title
     );
 }
 
-function Identity({ notify }: { notify: Notify }) {
+function Identity({ notify, rating }: { notify: Notify; rating: number | null }) {
     const account = useAccount();
     const settings = useSettings();
     const [pending, setPending] = useState<PreparedPhoto | null>(null);
@@ -102,7 +103,7 @@ function Identity({ notify }: { notify: Notify }) {
                 <div className="size-28 overflow-hidden rounded-full shadow-[0_0_0_4px_#0b1413,0_0_0_6px_#e5be7840,0_18px_40px_#00000080] sm:size-32">
                     {pending
                         ? <img src={pending.preview} alt="Новата снимка" className="h-full w-full object-cover" />
-                        : <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full" />}
+                        : <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} premium={account.premium} className="rounded-full" />}
                 </div>
                 {!pending && <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}
                     aria-label={account.photo ? "Смени снимката" : "Качи снимка"} title={account.photo ? "Смени снимката" : "Качи снимка"}
@@ -112,6 +113,10 @@ function Identity({ notify }: { notify: Notify }) {
             </div>
 
             <h1 className="mt-5 max-w-full truncate text-2xl font-semibold tracking-tight">{account.displayName || "Без име"}</h1>
+            {(rating !== null || account.premium) && <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                {rating !== null && <RankBadge rating={rating} />}
+                {account.premium && <a href="#/premium" className="rounded-full bg-[#e5be78]/15 px-2.5 py-1 text-xs font-semibold text-[#e5be78] ring-1 ring-[#e5be78]/30 transition hover:bg-[#e5be78]/25">👑 Премиум</a>}
+            </div>}
 
             {pending ? <div className="mt-4 flex items-center gap-2">
                 <button type="button" disabled={busy} onClick={() => setPending(null)} className={quiet}>Отказ</button>
@@ -154,68 +159,68 @@ function NameCard({ notify }: { notify: Notify }) {
     );
 }
 
-function Tile({ title, stats }: { title: string; stats: MatchStats }) {
+/** Win rate, rating and rank for one game, from the real stats only. */
+function GameCard({ title, stats, rating, accent, unrated }: {
+    title: string; stats: MatchStats; rating?: PlayerRating | null; accent: string; unrated: string;
+}) {
     const rate = winRate(stats);
+    const next = rating ? nextRank(rating.rating) : null;
     return (
-        <div className="min-w-0 rounded-2xl border border-white/[0.06] bg-black/15 px-3 py-3 sm:px-4 sm:py-3.5">
-            <p className="text-xs font-medium text-[#a9b8af]">{title}</p>
-            <p className="mt-1 text-2xl font-semibold leading-none tabular-nums text-[#f6f4eb] sm:text-[28px]">
-                {rate ?? "—"}{rate !== null && <span className="ml-0.5 text-base font-medium text-[#8fa197]">%</span>}
-            </p>
-            <p className="mt-2 text-[11px] leading-4 tabular-nums text-[#8fa197] sm:text-xs">{stats.wins} от {stats.played} {stats.played === 1 ? "игра" : "игри"}</p>
-        </div>
+        <section className={`relative min-w-0 overflow-hidden rounded-3xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.015] p-5`}>
+            <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 ${accent}`} />
+            <div className="flex items-start justify-between gap-3">
+                <h3 className="text-[15px] font-semibold text-[#f6f4eb]">{title}</h3>
+                {rating && <RankBadge rating={rating.rating} />}
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+                <div>
+                    <p className="text-xs text-[#a9b8af]">Победи</p>
+                    <p className="mt-1 text-[28px] font-semibold leading-none tabular-nums text-[#f6f4eb]">
+                        {rate ?? "—"}{rate !== null && <span className="ml-0.5 text-base font-medium text-[#8fa197]">%</span>}
+                    </p>
+                    <p className="mt-1.5 text-xs tabular-nums text-[#8fa197]">{stats.wins} от {stats.played} {stats.played === 1 ? "игра" : "игри"}</p>
+                </div>
+                <div>
+                    <p className="text-xs text-[#a9b8af]">Рейтинг</p>
+                    {rating ? <>
+                        <p className="mt-1 text-[28px] font-semibold leading-none tabular-nums text-[#f6f4eb]">{rating.rating}</p>
+                        <p className="mt-1.5 text-xs tabular-nums text-[#8fa197]">Връх {rating.peak} · {rating.games} {rating.games === 1 ? "мач" : "мача"}</p>
+                    </> : <p className="mt-1.5 text-xs leading-5 text-[#8fa197]">{unrated}</p>}
+                </div>
+            </div>
+            {next && <div className="mt-4">
+                <div className="h-1.5 overflow-hidden rounded-full bg-black/30" role="progressbar" aria-label={`До ${next.rank.name}`}
+                    aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(next.progress * 100)}>
+                    <div className="h-full rounded-full bg-[#e5be78] transition-[width] duration-700" style={{ width: `${Math.max(4, next.progress * 100)}%` }} />
+                </div>
+                <p className="mt-1.5 text-xs text-[#8fa197]">Още <span className="tabular-nums text-[#c9d4cd]">{next.missing}</span> до {next.rank.name}</p>
+            </div>}
+            {rating && !next && <p className="mt-3 text-xs text-[#e5be78]">Най-високият ранг: {rankFor(rating.rating).name}.</p>}
+        </section>
     );
-}
-
-function RatingPanel({ rating, title }: { rating: PlayerRating | null | undefined; title: string }) {
-    if (!rating) {
-        return <div className="mb-4 rounded-2xl border border-dashed border-white/10 px-4 py-4 text-center">
-            <p className="text-sm font-medium text-[#f6f4eb]">{title}</p>
-            <p className="mt-1 text-xs leading-5 text-[#8fa197]">Изиграйте мач без ботове, докато сте влезли, и ще получите рейтинг и ранг.</p>
-        </div>;
-    }
-    const next = nextRank(rating.rating);
-    return <div className="mb-4 rounded-2xl bg-gradient-to-br from-[#e5be78]/[0.12] to-transparent p-4 ring-1 ring-[#e5be78]/20">
-        <div className="flex items-center justify-between gap-3">
-            <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-[#a9b8af]">{title}</p>
-                <p className="mt-1 text-3xl font-bold tabular-nums leading-none text-[#f6f4eb]">{rating.rating}</p>
-            </div>
-            <div className="text-right">
-                <RankBadge rating={rating.rating} />
-                <p className="mt-1.5 text-xs tabular-nums text-[#8fa197]">Връх {rating.peak} · {rating.games} {rating.games === 1 ? "мач" : "мача"}</p>
-            </div>
-        </div>
-        {next && <div className="mt-4">
-            <div className="h-1.5 overflow-hidden rounded-full bg-black/30" role="progressbar" aria-label={`До ${next.rank.name}`}
-                aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(next.progress * 100)}>
-                <div className="h-full rounded-full bg-[#e5be78] transition-[width] duration-700" style={{ width: `${Math.max(4, next.progress * 100)}%` }} />
-            </div>
-            <p className="mt-1.5 text-xs text-[#8fa197]">Още <span className="tabular-nums text-[#c9d4cd]">{next.missing}</span> до {next.rank.name}</p>
-        </div>}
-        {!next && <p className="mt-3 text-xs text-[#e5be78]">Най-високият ранг — {rankFor(rating.rating).name}.</p>}
-    </div>;
 }
 
 const trophyColors = ["", "from-[#e5be78]/25 text-[#e5be78]", "from-[#c9d1d6]/20 text-[#c9d1d6]", "from-[#c08a5b]/25 text-[#d9a273]"];
 
-/** Top-three places in the weekly cups. Hidden until there is one. */
-function Trophies() {
+/** "Постижения": top-three places in the weekly cups, the only achievements the site has. */
+function Achievements() {
     const [awards, setAwards] = useState<CupAward[] | null>(null);
     useEffect(() => { void loadTrophies(getAccessToken()).then(setAwards); }, []);
-    if (!awards?.length) return null;
-    return <div className="mb-4">
-        <h3 className="mb-2 text-xs font-medium text-[#a9b8af]">Трофеи от купите</h3>
-        <ul className="flex gap-2 overflow-x-auto pb-1">
-            {awards.map(award => <li key={award.cupId}
-                className={`w-28 shrink-0 rounded-2xl bg-gradient-to-b to-transparent px-3 py-3 text-center ring-1 ring-white/[0.06] ${trophyColors[award.place]}`}>
-                <span aria-hidden="true" className="block text-2xl">{award.place === 1 ? "🏆" : award.place === 2 ? "🥈" : "🥉"}</span>
-                <span className="mt-1 block text-xs font-semibold">{placeNames[award.place]}</span>
-                <span className="block truncate text-[11px] text-[#c9d4cd]" title={cupTitles[award.game]}>{cupGameNames[award.game]}</span>
-                <span className="block text-[11px] tabular-nums text-[#8fa197]">{cupDateLabel(award.startsAt)}</span>
-            </li>)}
-        </ul>
-    </div>;
+    return <Card icon="trophy" title="Постижения" hint="Места в топ 3 на седмичните купи.">
+        {awards === null ? <LoadingBlock className="py-4" />
+            : awards.length === 0 ? <p className="text-sm leading-6 text-[#a9b8af]">
+                Още няма. Влез в купа и завърши в първите трима. <a href="#/cups" className="font-medium text-[#e5be78] underline-offset-2 hover:underline">Виж купите</a>
+            </p>
+                : <ul className="flex gap-2 overflow-x-auto pb-1">
+                    {awards.map(award => <li key={award.cupId}
+                        className={`w-28 shrink-0 rounded-2xl bg-gradient-to-b to-transparent px-3 py-3 text-center ring-1 ring-white/[0.06] ${trophyColors[award.place]}`}>
+                        <span aria-hidden="true" className="block text-2xl">{award.place === 1 ? "🏆" : award.place === 2 ? "🥈" : "🥉"}</span>
+                        <span className="mt-1 block text-xs font-semibold">{placeNames[award.place]}</span>
+                        <span className="block truncate text-[11px] text-[#c9d4cd]" title={cupTitles[award.game]}>{cupGameNames[award.game]}</span>
+                        <span className="block text-[11px] tabular-nums text-[#8fa197]">{cupDateLabel(award.startsAt)}</span>
+                    </li>)}
+                </ul>}
+    </Card>;
 }
 
 /** A row to the premium page: what it adds, or that it is on. */
@@ -232,56 +237,52 @@ function PremiumLink() {
     </a>;
 }
 
-function StatsCard() {
-    const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
-    useEffect(() => { void loadStats().then(setStats); }, []);
+const rateHint = "Още няма. Играй мач без ботове.";
 
-    return (
-        <Card icon="chart" title="Статистика" hint="Процентът брои само игри без ботове.">
-            {stats === undefined && <LoadingBlock className="py-6" />}
-            {stats === null && <p className="py-6 text-center text-sm text-[#8fa197]">Статистиката не можа да се зареди.</p>}
-            {stats && <>
-                <RatingPanel rating={stats.beloteRating} title="Рейтинг на белот" />
-                {stats.santaseRating && <RatingPanel rating={stats.santaseRating} title="Рейтинг на сантасе" />}
-                <Trophies />
-                <div className="grid grid-cols-3 gap-2">
-                    <Tile title="Белот" stats={stats.belote} />
-                    <Tile title="Покер" stats={stats.poker} />
-                    <Tile title="Сантасе" stats={stats.santase ?? { played: 0, wins: 0 }} />
-                </div>
-                <h3 className="mb-1 mt-6 text-xs font-medium uppercase tracking-wider text-[#93a99d]">Последни игри</h3>
-                {stats.recent.length === 0
-                    ? <p className="py-4 text-sm text-[#8fa197]">Още няма завършени игри. Изиграйте една докрай, докато сте влезли.</p>
-                    : <ul className="divide-y divide-white/[0.05]">
-                        {stats.recent.map((match, index) => {
-                            const score = scoreLine(match);
-                            return (
-                                <li key={index} className="flex items-center gap-3 py-3">
-                                    <span className={`w-[5.25rem] shrink-0 rounded-lg px-2 py-1 text-center text-xs font-semibold ${isWin(match)
-                                        ? "bg-emerald-400/10 text-emerald-300" : "bg-white/[0.05] text-[#a9b8af]"}`}>{resultLabel(match)}</span>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm text-[#f6f4eb]">
-                                            {gameLabels[match.game]}
-                                            {score && <span className="ml-2 tabular-nums text-[#a9b8af]">{score}</span>}
-                                        </p>
-                                        <p className="truncate text-xs text-[#8fa197]">{matchDetails(match)}</p>
-                                    </div>
-                                    <div className="shrink-0 text-right">
-                                        {match.ratingChange != null && <p className={`text-xs font-semibold tabular-nums ${match.ratingChange >= 0
-                                            ? "text-emerald-300" : "text-red-300"}`}>{ratingChangeLabel(match.ratingChange)}</p>}
-                                        <p className="text-xs tabular-nums text-[#8fa197]">{shortDate(match.finishedAt)}</p>
-                                        {match.hasBots && <p className="mt-0.5 text-[11px] text-[#93a99d]">с ботове</p>}
-                                    </div>
-                                </li>
-                            );
-                        })}
-                    </ul>}
-                <a href="#/leaderboard" className="mt-3 flex min-h-11 items-center justify-center rounded-xl text-sm font-medium text-[#e5be78] transition hover:bg-white/5">
-                    Виж класирането →
-                </a>
-            </>}
+/** The game cards, achievements and recent games. Every number comes from /api/profile/stats. */
+function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
+    if (stats === undefined) return <LoadingBlock className="py-10" />;
+    if (stats === null) return <p className="rounded-3xl border border-white/[0.07] py-8 text-center text-sm text-[#8fa197]">Статистиката не можа да се зареди.</p>;
+    return <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+            <GameCard title="Белот" stats={stats.belote} rating={stats.beloteRating} accent="bg-[#e5be78]" unrated={rateHint} />
+            <GameCard title="Покер" stats={stats.poker} accent="bg-[#d98a6a]" unrated="Покерът се класира по победи." />
+            <GameCard title="Сантасе" stats={stats.santase ?? { played: 0, wins: 0 }} rating={stats.santaseRating} accent="bg-[#5fc4b0]" unrated={rateHint} />
+        </div>
+        <p className="px-1 text-xs text-[#8fa197]">Процентът брои само игри без ботове.</p>
+        <Achievements />
+        <Card icon="chart" title="Последни игри">
+            {stats.recent.length === 0
+                ? <p className="text-sm text-[#8fa197]">Още няма завършени игри. Изиграй една докрай, докато си влязъл.</p>
+                : <ul className="divide-y divide-white/[0.05]">
+                    {stats.recent.map((match, index) => {
+                        const score = scoreLine(match);
+                        return (
+                            <li key={index} className="flex items-center gap-3 py-3">
+                                <span className={`w-[5.25rem] shrink-0 rounded-lg px-2 py-1 text-center text-xs font-semibold ${isWin(match)
+                                    ? "bg-emerald-400/10 text-emerald-300" : "bg-white/[0.05] text-[#a9b8af]"}`}>{resultLabel(match)}</span>
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm text-[#f6f4eb]">
+                                        {gameLabels[match.game]}
+                                        {score && <span className="ml-2 tabular-nums text-[#a9b8af]">{score}</span>}
+                                    </p>
+                                    <p className="truncate text-xs text-[#8fa197]">{matchDetails(match)}</p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                    {match.ratingChange != null && <p className={`text-xs font-semibold tabular-nums ${match.ratingChange >= 0
+                                        ? "text-emerald-300" : "text-red-300"}`}>{ratingChangeLabel(match.ratingChange)}</p>}
+                                    <p className="text-xs tabular-nums text-[#8fa197]">{shortDate(match.finishedAt)}</p>
+                                    {match.hasBots && <p className="mt-0.5 text-[11px] text-[#93a99d]">с ботове</p>}
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>}
+            <a href="#/leaderboard" className="mt-3 flex min-h-11 items-center justify-center rounded-xl text-sm font-medium text-[#e5be78] transition hover:bg-white/5">
+                Виж класирането
+            </a>
         </Card>
-    );
+    </div>;
 }
 
 /** People you blocked. Shown only when there is someone in it, so most players never see it. */
@@ -423,13 +424,18 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
     const account = useAccount();
     const [dialog, setDialog] = useState(false);
     const [toast, notify] = useToast();
+    const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
+    const signedIn = account.status === "signedIn";
+    useEffect(() => { if (signedIn) void loadStats().then(setStats); }, [signedIn]);
+    // The header shows the better of the two real ratings, so a Santase-only player still gets a rank.
+    const best = Math.max(stats?.beloteRating?.rating ?? -1, stats?.santaseRating?.rating ?? -1);
 
     useEffect(() => { window.scrollTo(0, 0); }, []);
 
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-28 text-[#f6f4eb]">
             <SiteTopbar />
-            <div className="mx-auto max-w-md px-4 sm:px-7">
+            <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-md sm:max-w-2xl lg:max-w-6xl" : "max-w-md"}`}>
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}
                 {account.status === "off" && <p className="mt-16 text-center text-sm text-[#8fa197]">Профилите не са включени на този сайт. Можете да играете като гост.</p>}
@@ -440,9 +446,11 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <button type="button" onClick={() => setDialog(true)} className={`${primary} mt-6 w-full`}>Вход</button>
                     {dialog && <AccountDialog onClose={() => setDialog(false)} />}
                 </div>}
-                {account.status === "signedIn" && <div className="space-y-4">
-                    <Identity notify={notify} />
-                    <StatsCard />
+                {signedIn && <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pt-6">
+                <div className="space-y-4">
+                    <Identity notify={notify} rating={best >= 0 ? best : null} />
+                    <div className="lg:hidden"><StatsArea stats={stats} /></div>
+                    <h2 className="px-1 pt-4 text-sm font-semibold text-[#c9d4cd]">Акаунт</h2>
                     <PremiumLink />
                     <NameCard notify={notify} />
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
@@ -457,6 +465,8 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                         <Icon name="logout" />
                         Изход
                     </button>
+                </div>
+                <div className="hidden lg:block"><StatsArea stats={stats} /></div>
                 </div>}
                 <SiteFooter />
             </div>
