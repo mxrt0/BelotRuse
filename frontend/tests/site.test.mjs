@@ -49,7 +49,7 @@ test("the brand fills index.html, the manifest and the pre-rendered pages", asyn
     assert.doesNotMatch(index, new RegExp(brand.name), "index.html should use %BRAND_NAME%, not the name itself");
     const filled = brandHtml(index);
     assert.doesNotMatch(filled, /%BRAND_/);
-    assert.match(filled, new RegExp(`<title>${brand.name} — ${brand.tagline}</title>`));
+    assert.match(filled, new RegExp(`<title>${brand.title}</title>`));
 
     const manifest = JSON.parse(webManifest());
     assert.equal(manifest.name, brand.name);

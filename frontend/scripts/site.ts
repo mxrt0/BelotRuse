@@ -39,9 +39,9 @@ export function siteFiles(value: string | undefined, pages: readonly string[] = 
   return files
 }
 
-/** index.html with the brand placeholders (%BRAND_NAME%, %BRAND_TAGLINE%) filled in. */
+/** index.html with the brand placeholders (%BRAND_NAME%, %BRAND_TITLE%) filled in. */
 export function brandHtml(html: string): string {
-  return html.replaceAll('%BRAND_NAME%', escapeAttr(brand.name)).replaceAll('%BRAND_TAGLINE%', escapeAttr(brand.tagline))
+  return html.replaceAll('%BRAND_NAME%', escapeAttr(brand.name)).replaceAll('%BRAND_TITLE%', escapeAttr(brand.title))
 }
 
 /** The installed-app manifest. PNG icons are what Android and iOS use for "add to home screen". */

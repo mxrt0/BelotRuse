@@ -310,19 +310,26 @@ itself and Umami Cloud.
 
 ## Custom domain (kartarena.bg)
 
-The domain goes on the static site, `belotruse-web`. The API keeps its
-`onrender.com` address; players never see it. A `.bg` name can only be pointed
-once the registry shows it as **active**, not while it is pending.
+The bare name goes on the static site, `belotruse-web`, and `api.kartarena.bg`
+on the API, `belotruse`. Players only see the first; the API address appears in
+network requests, the Paddle webhook and the smoke tests. A `.bg` name can only
+be pointed once the registry shows it as **active**, not while it is pending.
 
-1. **Render:** open `belotruse-web` → **Settings → Custom Domains → Add**, and
-   enter `kartarena.bg`. Render adds `www.kartarena.bg` too and redirects it to
-   the bare name. It then shows the DNS records it expects.
+1. **Render:**
+   - Open `belotruse-web` → **Settings → Custom Domains → Add**, and enter
+     `kartarena.bg`. Render adds `www.kartarena.bg` too and redirects it to
+     the bare name.
+   - Open `belotruse` → **Settings → Custom Domains → Add**, and enter
+     `api.kartarena.bg`.
+
+   Each page then shows the DNS records it expects.
 2. **At the registrar** (its DNS or zone editor), add:
 
    | Type | Name | Value |
    |------|------|-------|
    | `A` | `@` (the bare name) | `216.24.57.1` |
    | `CNAME` | `www` | `belotruse-web.onrender.com` |
+   | `CNAME` | `api` | `belotruse.onrender.com` |
 
    - If the registrar offers `ALIAS`/`ANAME` for the bare name, you can use it
      instead of the `A` record, pointing at `belotruse-web.onrender.com`.
@@ -339,24 +346,29 @@ once the registry shows it as **active**, not while it is pending.
 3. Back in Render, click **Verify** next to each domain. DNS can take from
    minutes to a few hours. Render then issues the HTTPS certificate on its own.
 4. **Point everything at the new address**, then redeploy:
-   - `belotruse-web` → `VITE_SITE_URL` = `https://kartarena.bg`. Redeploy the
-     static site, since the value is baked in at build time.
    - `belotruse` → `Cors__AllowedOrigins__0` = `https://kartarena.bg`. Add
      `Cors__AllowedOrigins__1` = `https://belotruse-web.onrender.com` if the
-     old address should keep working. Redeploy the API.
+     old address should keep working. Redeploy the API first.
+   - `belotruse-web` → `VITE_SITE_URL` = `https://kartarena.bg` and
+     `VITE_API_URL` = `https://api.kartarena.bg` (no trailing slash). Then
+     redeploy the static site, since both are baked in at build time.
    - **Supabase → Authentication → URL Configuration:** set Site URL to
      `https://kartarena.bg` and add `https://kartarena.bg/**` to the Redirect
-     URLs. Keep the old ones until nobody uses them.
+     URLs (also `https://api.kartarena.bg/**`, since the API serves the site
+     too). Keep the old ones until nobody uses them.
    - **Google Cloud → OAuth consent screen:** add `kartarena.bg` to Authorized
      domains, and the home page, privacy and terms links on `kartarena.bg`.
      The redirect URI stays the Supabase callback.
    - **Paddle:** request website approval for `kartarena.bg`, and set the
-     default payment link to `https://kartarena.bg/#/premium`. The webhook
-     still calls the API's own address.
+     default payment link to `https://kartarena.bg/#/premium`. Change the
+     webhook destination's URL to `https://api.kartarena.bg/api/billing/paddle`
+     (the secret stays the same).
    - **Umami:** change the website's domain to `kartarena.bg`. **Sentry** needs
      nothing.
    - **Email:** if you set up custom SMTP, use `mail.kartarena.bg` as its
      domain.
-5. Check `https://kartarena.bg` and `https://www.kartarena.bg` (it should
-   redirect), sign in with Google and play a deal. Then refresh the share
+5. Check `https://api.kartarena.bg/health`, then `https://kartarena.bg` and
+   `https://www.kartarena.bg` (it should redirect). Sign in with Google and play
+   a deal; the browser's network tab should show calls going to
+   `api.kartarena.bg`. Then refresh the share
    preview in Facebook's Sharing Debugger.
