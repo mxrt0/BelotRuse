@@ -20,3 +20,24 @@ test("the join button explains why it is off", () => {
     assert.equal(joinBlocker({ joinable: false, inGame: true }, true), "Играта тече");
     assert.equal(joinBlocker({ joinable: false, inGame: false }, true), "Стаята е пълна");
 });
+
+test("lobby filters: search by title, host or code, then the chosen chip", async () => {
+    const { filterRooms } = await import("../src/services/publicRooms.ts");
+    const room = (code, extra) => ({ code, name: null, hostName: "Иван", humans: 1, bots: 0, maxPlayers: 4, inGame: false, joinable: true, ruleSet: null, ...extra });
+    const rooms = [
+        room("AAAAAA", { name: "Вечерна маса" }),
+        room("BBBBBB", { hostName: "Мария", inGame: true, joinable: false, ruleSet: "classic" }),
+        room("CCCCCC", { inGame: true, joinable: true, ruleSet: "custom" })
+    ];
+    const codes = list => list.map(item => item.code);
+    assert.deepEqual(codes(filterRooms(rooms, "", "all")), ["AAAAAA", "BBBBBB", "CCCCCC"]);
+    assert.deepEqual(codes(filterRooms(rooms, "  вечерна ", "all")), ["AAAAAA"]);
+    assert.deepEqual(codes(filterRooms(rooms, "мария", "all")), ["BBBBBB"]);
+    assert.deepEqual(codes(filterRooms(rooms, "cccc", "all")), ["CCCCCC"]);
+    assert.deepEqual(codes(filterRooms(rooms, "", "open")), ["AAAAAA", "CCCCCC"]);
+    assert.deepEqual(codes(filterRooms(rooms, "", "playing")), ["BBBBBB", "CCCCCC"]);
+    assert.deepEqual(codes(filterRooms(rooms, "", "ruse")), ["AAAAAA"]);
+    assert.deepEqual(codes(filterRooms(rooms, "", "classic")), ["BBBBBB"]);
+    assert.deepEqual(codes(filterRooms(rooms, "", "custom")), ["CCCCCC"]);
+    assert.deepEqual(codes(filterRooms(rooms, "иван", "playing")), ["CCCCCC"]);
+});

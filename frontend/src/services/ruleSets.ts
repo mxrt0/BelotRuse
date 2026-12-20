@@ -67,3 +67,5 @@ export function tableRulesOf(room: { ruleSet?: RuleSet | null; isCustomRules?: b
 }
 
 export const tableRulesNames: Record<TableRules, string> = { ...ruleSetNames, custom: "Персонализирани" };
+/** The lobby's three choices, in order. */
+export const tableRuleChoices: TableRules[] = ["ruse", "classic", "custom"];
