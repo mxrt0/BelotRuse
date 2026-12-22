@@ -5,11 +5,8 @@ import CreateMenu from "./CreateMenu";
 import { createButton as createStyle, PlusIcon } from "./topbarStyles";
 import Drawer from "./Drawer";
 import SiteMenu, { MenuCreate } from "./SiteMenu";
-import PlayerAvatar from "../PlayerAvatar";
 import TopbarFrame from "./TopbarFrame";
 import { useAccount } from "../../services/account";
-import { defaultLook } from "../../services/appearance";
-import { useSettings } from "../../services/settings";
 import { useSocial } from "../../services/social";
 import { unreadTotal } from "../../services/messages";
 import { createHash, createLabels, gameOf } from "../../services/siteNav";
@@ -31,7 +28,6 @@ export default function SiteTopbar({ active, create, locked = false }: {
     const [menu, setMenu] = useState(false);
     const accounts = account.status !== "off";
 
-    const settings = useSettings();
     const game = create?.game ?? gameOf(active);
     const createClass = `${createStyle} hidden lg:inline-flex`;
 
@@ -47,10 +43,6 @@ export default function SiteTopbar({ active, create, locked = false }: {
                 : game ? <a href={createHash(game)} className={createClass}><PlusIcon />{createLabels[game]}</a> : <CreateMenu />}<AccountButton /></>} />
 
         {menu && <Drawer title="Меню" heading={<Brand />} onClose={() => setMenu(false)}
-            headerAction={account.status === "signedIn" && <a href="#/profile" onClick={() => setMenu(false)} aria-label="Профил и настройки"
-                className="grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-gold-400">
-                <span className="relative size-8"><PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full" /></span>
-            </a>}
             footer={<MenuCreate active={create?.game ?? active} onCreate={create && (() => { setMenu(false); create.onCreate(); })} onNavigate={() => setMenu(false)} />}>
             <SiteMenu active={active} accounts={accounts} premium={account.status === "signedIn" && account.premium} requests={requests} onNavigate={() => setMenu(false)} />
         </Drawer>}
