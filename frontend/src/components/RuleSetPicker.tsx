@@ -6,41 +6,48 @@ import {
 
 /**
  * Lobby control for the scoring rules: "Правила на масата" offers Русенски, Класически or Персонализирани.
- * Персонализирани opens "Настройки на правилата": the preset it starts from and the three single rules on top.
+ * "Настройки на правилата" (the preset it starts from and the three single rules on top) stays folded until opened,
+ * or until Персонализирани is picked.
  * Picking Русенски or Класически again restores that preset's own rules (SetRuleSet resets the single rules).
  * The host switches; everyone else sees the same controls, read-only. Quick rooms always play Ruse rules.
  */
-export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, busy, onChange, onHouseRule }: {
+export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, busy, inForm = false, onChange, onHouseRule }: {
     ruleSet: RuleSet;
     houseRules: HouseRules;
     isCustom: boolean;
     isHost: boolean;
     busy: boolean;
+    /** In the create form: left-aligned, without the lobby's top margin. */
+    inForm?: boolean;
     onChange: (ruleSet: RuleSet) => void;
     onHouseRule: (rule: HouseRule, value: number) => void;
 }) {
     // The host may open the settings before changing anything; the table only becomes custom once a rule differs.
     const [editing, setEditing] = useState(false);
+    // Opened or closed by hand; until then it follows the choice.
+    const [opened, setOpened] = useState<boolean | null>(null);
     const custom = isCustom || editing;
+    const showSettings = opened ?? custom;
     const choice: TableRules = custom ? "custom" : ruleSet;
     const pick = (option: TableRules) => {
+        setOpened(null);
         if (option === "custom") { setEditing(true); return; }
         setEditing(false);
         if (option !== ruleSet || isCustom) onChange(option);
     };
 
     return (
-        <fieldset className="mt-4" disabled={!isHost || busy}>
-            <legend className="w-full text-center text-sm font-medium text-slate-200">Правила на масата</legend>
-            <p className="mb-2.5 mt-0.5 text-center text-xs text-muted">Избери готов вариант или настрой отделните правила.</p>
+        <fieldset className={`min-w-0 ${inForm ? "" : "mt-4"}`} disabled={!isHost || busy}>
+            <legend className={`w-full text-sm font-medium text-slate-200 ${inForm ? "" : "text-center"}`}>Правила на масата</legend>
+            <p className={`mb-2.5 mt-0.5 text-xs text-muted ${inForm ? "" : "text-center"}`}>Избери готов вариант или настрой отделните правила.</p>
             <div role="radiogroup" aria-label="Правила на масата"
-                className="grid grid-cols-3 gap-1 rounded-xl border border-felt-700 bg-felt-900 p-1">
+                className="grid grid-cols-[1fr_1fr_1.4fr] gap-1 rounded-xl border border-felt-700 bg-felt-900 p-1">
                 {tableRuleChoices.map(option => {
                     const selected = option === choice;
                     return (
                         <button key={option} type="button" role="radio" aria-checked={selected}
                             onClick={() => { if (!selected) pick(option); }}
-                            className={`min-h-11 rounded-lg px-1 text-[13px] font-semibold transition sm:text-sm ${selected
+                            className={`min-h-11 rounded-lg px-0.5 text-xs font-semibold transition min-[360px]:text-[13px] ${selected
                                 ? "bg-gold-500 text-felt-950"
                                 : "text-slate-300 enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
                             {tableRulesNames[option]}
@@ -49,12 +56,18 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
                 })}
             </div>
 
-            {custom && <section aria-label="Настройки на правилата" className="mt-2.5 rounded-xl border border-white/10 bg-black/15 px-3 pb-1 pt-2.5">
-                <h3 className="text-xs font-semibold text-soft">Настройки на правилата</h3>
-                <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
+            {/* A summary, unlike a button, still opens inside the disabled fieldset, so guests can read the rules. */}
+            <details open={showSettings} className="group/rules mt-2.5 rounded-xl border border-white/10 bg-black/15">
+                <summary onClick={event => { event.preventDefault(); setOpened(!showSettings); }}
+                    className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 text-sm font-semibold text-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-gold-400 [&::-webkit-details-marker]:hidden">
+                    Настройки на правилата
+                    <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-open/rules:rotate-180 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7.5 5 5 5-5" /></svg>
+                </summary>
+                <div className="px-3 pb-1">
+                <div className="flex min-h-11 items-center justify-between gap-3">
                     <span className="min-w-0">
                         <span className="block text-sm text-ink">Точкуване</span>
-                        <span className="block text-xs text-muted">Основата, върху която променяш</span>
+                        <span className="block text-xs text-muted">Базов вариант</span>
                     </span>
                     <span role="radiogroup" aria-label="Точкуване" className="flex shrink-0 gap-1 rounded-lg bg-felt-900 p-0.5">
                         {ruleSets.map(option => {
@@ -95,13 +108,14 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
                         </span>
                     </li>
                 </ul>
-            </section>}
+                </div>
+            </details>
 
-            <p className="mt-2 text-center text-xs text-muted">
+            {(!inForm || custom) && <p className={`mt-2 text-xs text-muted ${inForm ? "" : "text-center"}`}>
                 {isCustom ? "Персонализирани правила: мачът не влиза в рейтинга."
                     : custom ? "Промени отделно правило, за да персонализираш масата." : `${ruleSetNames[ruleSet]} правила, както в описанието.`}
                 {!isHost && " Домакинът избира правилата."}
-            </p>
+            </p>}
         </fieldset>
     );
 }
