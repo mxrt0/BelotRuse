@@ -41,3 +41,13 @@ test("lobby filters: search by title, host or code, then the chosen chip", async
     assert.deepEqual(codes(filterRooms(rooms, "", "custom")), ["CCCCCC"]);
     assert.deepEqual(codes(filterRooms(rooms, "иван", "playing")), ["CCCCCC"]);
 });
+
+test("the join button says whether a free place or a bot's place is taken", async () => {
+    const { freeSeats, joinLabel } = await import("../src/services/publicRooms.ts");
+    const room = extra => ({ humans: 1, bots: 0, maxPlayers: 4, inGame: false, joinable: true, ...extra });
+    assert.equal(freeSeats(room({ bots: 1 })), 2);
+    assert.equal(joinLabel(room({})), "Влез в масата");
+    assert.equal(joinLabel(room({ bots: 3 })), "Замени бот");
+    assert.equal(joinLabel(room({ bots: 3, inGame: true })), "Замени бот");
+    assert.equal(joinLabel(room({ humans: 4, joinable: false })), null);
+});

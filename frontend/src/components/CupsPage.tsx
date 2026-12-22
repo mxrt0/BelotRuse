@@ -108,7 +108,7 @@ export default function CupsPage() {
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
             <SiteTopbar active="cups" />
-            <div className="mx-auto max-w-md px-4 sm:px-7">
+            <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-5xl">
 
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Седмични купи</h1>
                 <p className="mx-auto mt-1.5 max-w-xs text-center text-xs leading-5 text-[#8fa197]">
@@ -125,6 +125,7 @@ export default function CupsPage() {
                     ))}
                 </div>}
 
+                <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
                 <section className="mt-6" aria-live="polite">
                     {view === undefined && <LoadingBlock className="py-12" />}
                     {view === null && <p className="py-12 text-center text-sm text-[#8fa197]">Купите не можаха да се заредят.</p>}
@@ -145,7 +146,7 @@ export default function CupsPage() {
                     </>}
                 </section>
 
-                <section className="mt-10 rounded-3xl border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-[#c9d4cd]">
+                <section className="mt-10 rounded-3xl lg:mt-[4.25rem] lg:rounded-2xl border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-[#c9d4cd]">
                     <h2 className="text-base font-semibold text-[#f6f4eb]">Как се играе</h2>
                     <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-[#e5be78]">
                         <li>Натисни „Играй в купата“, докато купата е отворена. Сядаш с други участници, а празните места заемат ботове.</li>
@@ -156,6 +157,7 @@ export default function CupsPage() {
                         <li>Купата е по русенски правила, без персонализирани правила. Участието е безплатно.</li>
                     </ul>
                 </section>
+                </div>
                 <SiteFooter />
             </div>
             {signIn && <AccountDialog initialMode="signIn" onClose={() => setSignIn(false)} />}

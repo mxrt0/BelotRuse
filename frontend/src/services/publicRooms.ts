@@ -35,6 +35,17 @@ export function joinBlocker(room: Pick<PublicRoom, "joinable" | "inGame">, hasNa
     return null;
 }
 
+/** Free places at the table right now; bots count as taken. */
+export function freeSeats(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayers">): number {
+    return Math.max(0, room.maxPlayers - room.humans - room.bots);
+}
+
+/** What the join button does: takes a free place, or a bot's place when none is free. Null when nobody can join. */
+export function joinLabel(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayers" | "joinable" | "inGame">): string | null {
+    if (!room.joinable) return null;
+    return room.inGame || freeSeats(room) === 0 ? "Замени бот" : "Влез в масата";
+}
+
 /** The lobby's filter chips: everything, tables with a free seat, games in progress, or one Belote rule set. */
 export type RoomFilter = "all" | "open" | "playing" | TableRules;
 

@@ -112,7 +112,7 @@ function BeloteApp() {
             {!game && <SiteTopbar active="belote" locked={!!room || !!belote.queue}
                 create={!room && !belote.queue ? { game: "belote", onCreate: requestCreate } : undefined} />}
 
-            <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7"}`}>
+            <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7 lg:max-w-page lg:px-8"}`}>
 
                 <ErrorBanner message={error} onClose={() => setError(null)} />
                 {!game && <ConnectionNotice connected={connected} className="mt-3" />}

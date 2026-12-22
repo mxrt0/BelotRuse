@@ -61,7 +61,7 @@ export default function LeaderboardPage() {
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
             <SiteTopbar active="leaderboard" />
-            <div className="mx-auto max-w-md px-4 sm:px-7">
+            <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-3xl">
 
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Класиране</h1>
                 <p className="mt-1.5 text-center text-xs text-[#8fa197]">

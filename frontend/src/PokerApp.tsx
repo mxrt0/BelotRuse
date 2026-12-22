@@ -87,10 +87,11 @@ export default function PokerApp() {
     }
 
     return (
-        <main lang="bg" className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
-            <SiteTopbar active="poker" locked={!!state || savedPending}
-                create={!state && !savedPending ? { game: "poker", onCreate: requestCreate } : undefined} />
-            <div className="mx-auto max-w-6xl px-3 sm:px-7">
+        <main lang="bg" className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && state.phase !== "Lobby" ? "lg:bg-[radial-gradient(ellipse_70%_60%_at_50%_45%,#17392c,#0b1413)] lg:pb-2" : ""} ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
+            {/* At the table the room bar is enough on desktop, as in Belote: the height goes to the felt. */}
+            <div className={state && state.phase !== "Lobby" ? "lg:hidden" : "contents"}><SiteTopbar active="poker" locked={!!state || savedPending}
+                create={!state && !savedPending ? { game: "poker", onCreate: requestCreate } : undefined} /></div>
+            <div className="mx-auto max-w-6xl px-3 sm:px-7 lg:max-w-page lg:px-8">
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
                     {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}

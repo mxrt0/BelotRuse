@@ -245,7 +245,7 @@ export default function LeaguesPage() {
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
             <SiteTopbar />
-            <div className="mx-auto max-w-md px-4 sm:px-7">
+            <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-2xl">
                 {code && <button type="button" onClick={close}
                     className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-[#a9b8af] transition hover:bg-white/5 hover:text-[#f6f4eb]">
                     <span aria-hidden="true">←</span> Всички лиги

@@ -1,5 +1,5 @@
 import SiteTopbar from "./ui/SiteTopbar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { LoadingBlock } from "./ui/Loading";
 import type { ReactNode } from "react";
 import { useAccount } from "../services/account";
@@ -65,11 +65,11 @@ export default function FriendsPage() {
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
             <SiteTopbar active="friends" />
-            <div className="mx-auto max-w-md px-4 sm:px-7">
-                <div className="relative mt-6 flex min-h-11 items-center justify-center">
-                    <h1 className="text-2xl tracking-tight font-semibold">Приятели</h1>
+            <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-page lg:px-8">
+                <div className="relative mt-6 flex min-h-11 items-center justify-center lg:justify-start">
+                    <h1 className="text-2xl tracking-tight font-semibold lg:text-3xl">Приятели</h1>
                     {account.status === "signedIn" && <button type="button" onClick={() => setAdding(true)} aria-label="Добави приятел"
-                        className="absolute right-0 grid size-11 cursor-pointer place-items-center rounded-full bg-[#e5be78] text-[#17241d] shadow-[0_6px_20px_#e5be7840] transition hover:bg-[#f0cd8b]">
+                        className="absolute right-0 grid size-11 lg:hidden cursor-pointer place-items-center rounded-full bg-[#e5be78] text-[#17241d] shadow-[0_6px_20px_#e5be7840] transition hover:bg-[#f0cd8b]">
                         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
                     </button>}
                 </div>
@@ -78,17 +78,26 @@ export default function FriendsPage() {
                 {account.status === "off" && <Notice title="Приятелите са изключени" text="Този сървър работи без профили, затова няма списък с приятели." />}
                 {account.status === "guest" && <GuestPrompt />}
 
-                {account.status === "signedIn" && <>
+                {account.status === "signedIn" && <div className="lg:mt-5 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+                    <div className="lg:grid lg:gap-4">
                     <CallingCard code={data?.code ?? null} onShare={() => void shareCode(data?.code, showToast)} onCopy={() => void copyCode(data?.code, showToast)} />
+                    {data && <section aria-label="Добави приятел" className="hidden rounded-2xl border border-gold-500/30 bg-[#111d19]/90 p-5 lg:block">
+                        <h2 className="font-semibold">Добави приятел</h2>
+                        <AddByCode key={data.friends.length + data.outgoing.length} inline onToast={showToast} onDone={() => { /* the page updates itself */ }} ownCode={data.code} />
+                        <p className="mt-4 border-t border-white/[0.07] pt-3 text-xs leading-5 text-[#8fa197]">Можеш и да пратиш своя код или линк. Щом другият приеме, виждаш кога е онлайн и на коя маса седи.</p>
+                    </section>}
+                    </div>
 
+                    <div className="min-w-0">
                     {!social.loaded && <LoadingBlock className="py-12" />}
                     {social.loaded && !data && <Notice title="Приятелите не се заредиха" text="Проверете връзката и опреснете страницата." />}
 
-                    {data && <>
-                        {data.incoming.length > 0 && <Requests people={data.incoming} onToast={showToast} />}
+                    {data && <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:gap-x-5">
+                        {data.incoming.length > 0 && <div className="lg:col-span-2 lg:mb-5"><Requests people={data.incoming} onToast={showToast} /></div>}
                         <Messages conversations={social.conversations} friends={data.friends} onOpen={setChatting} />
 
-                        {around.length > 0 && <section aria-label="Сега онлайн" className="mt-7">
+                        <div className="lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5 lg:col-start-1 lg:row-span-4 lg:row-start-2 lg:flex lg:flex-col lg:gap-5 lg:self-start">
+                        {around.length > 0 && <section aria-label="Сега онлайн" className="mt-7 lg:hidden">
                             <ul className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                                 {around.map(friend => <li key={friend.id} className="shrink-0">
                                     <button type="button" onClick={() => setSelected(friend)} className="flex w-[68px] cursor-pointer flex-col items-center gap-1.5 rounded-2xl text-center">
@@ -103,17 +112,18 @@ export default function FriendsPage() {
 
                         {nothingYet && <EmptyFriends onShare={() => void shareCode(data.code, showToast)} onAdd={() => setAdding(true)} />}
 
-                        <FriendGroup title="На маса" friends={groups.playing} presence={social.presence} onOpen={setSelected} />
-                        <FriendGroup title="Онлайн" friends={groups.online} presence={social.presence} onOpen={setSelected} />
-                        <FriendGroup title="Офлайн" friends={groups.offline} presence={social.presence} onOpen={setSelected} />
+                        <FriendGroup title="На маса" friends={groups.playing} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
+                        <FriendGroup title="Онлайн" friends={groups.online} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
+                        <FriendGroup title="Офлайн" friends={groups.offline} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
+                        </div>
 
-                        {data.suggestions.length > 0 && <section className="mt-9">
+                        {data.suggestions.length > 0 && <section className="mt-9 lg:col-start-2 lg:row-start-3 lg:mb-5 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
                             <h2 className="text-sm font-semibold text-[#c9d4cd]">Играхте заедно</h2>
                             <p className="mt-0.5 text-xs text-[#8fa197]">Играчи с профил от последните ви игри.</p>
                             <Suggestions people={data.suggestions} onToast={showToast} />
                         </section>}
 
-                        {data.outgoing.length > 0 && <section className="mt-9">
+                        {data.outgoing.length > 0 && <section className="mt-9 lg:col-start-2 lg:row-start-4 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
                             <h2 className="text-sm font-semibold text-[#c9d4cd]">Изпратени покани</h2>
                             <ul className="mt-2">
                                 {data.outgoing.map(person => <li key={person.id} className="flex items-center gap-3 py-2">
@@ -127,8 +137,9 @@ export default function FriendsPage() {
                                 </li>)}
                             </ul>
                         </section>}
-                    </>}
-                </>}
+                    </div>}
+                    </div>
+                </div>}
             </div>
 
             {adding && <Sheet title="Добави приятел" onClose={closeAdd}>
@@ -163,8 +174,11 @@ function Messages({ conversations, friends, onOpen }: { conversations: Conversat
         const friend = friends.find(person => person.id === conversation.friendId);
         return friend ? [{ conversation, friend }] : [];
     });
-    if (rows.length === 0) return null;
-    return <section className="mt-7">
+    if (rows.length === 0) return <section className="hidden lg:col-start-2 lg:row-start-2 lg:mb-5 lg:block lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
+        <h2 className="text-sm font-semibold text-[#c9d4cd]">Съобщения</h2>
+        <p className="mt-2 text-sm leading-6 text-[#8fa197]">Още няма разговори. Натисни „Съобщение“ до приятел, за да му пишеш.</p>
+    </section>;
+    return <section className="mt-7 lg:col-start-2 lg:row-start-2 lg:mb-5 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
         <h2 className="text-sm font-semibold text-[#c9d4cd]">Съобщения</h2>
         <ul className="mt-2">
             {rows.map(({ conversation, friend }) => {
@@ -213,8 +227,8 @@ function CallingCard({ code, onShare, onCopy }: { code: string | null; onShare: 
     const settings = useSettings();
     const name = account.displayName || account.email?.split("@")[0] || "Вие";
     return (
-        <section aria-label="Вашият код за приятели" className="mt-4">
-            <div className="relative mx-auto max-w-[340px] [perspective:900px]">
+        <section aria-label="Вашият код за приятели" className="mt-4 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
+            <div className="relative mx-auto max-w-[340px] [perspective:900px] lg:max-w-[240px]">
                 <div aria-hidden="true" className="absolute inset-0 translate-x-2 translate-y-1.5 rotate-[3deg] rounded-[18px] border border-[var(--back-border)] bg-[var(--back-bg)] shadow-lg" />
                 <div className="calling-card relative aspect-[1.6] rounded-[18px] bg-[#f7f1e1] p-4 text-[#17362a] shadow-[0_18px_40px_#00000070] ring-1 ring-black/10">
                     <span aria-hidden="true" className="absolute left-3 top-2.5 flex flex-col items-center leading-none">
@@ -228,14 +242,14 @@ function CallingCard({ code, onShare, onCopy }: { code: string | null; onShare: 
                             <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full border-0" />
                         </span>
                         <p className="mt-1.5 max-w-full truncate text-sm font-semibold">{name}</p>
-                        <p className="mt-2 font-mono text-[26px] font-bold leading-none tracking-[0.14em] tabular-nums text-[#0f2a20] sm:text-[28px]">
+                        <p className="mt-2 font-mono text-[26px] font-bold leading-none tracking-[0.14em] tabular-nums text-[#0f2a20] sm:text-[28px] lg:text-[19px]">
                             {code ? spacedCode(code) : "···· ····"}
                         </p>
                         <p className="mt-1.5 text-[11px] text-[#93a99d]">Кодът ви за приятели</p>
                     </div>
                 </div>
             </div>
-            <div className="mx-auto mt-5 flex max-w-[340px] gap-2.5">
+            <div className="mx-auto mt-5 flex max-w-[340px] gap-2.5 lg:[&>button]:rounded-xl">
                 <button type="button" disabled={!code} onClick={onShare}
                     className="flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#e5be78] text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:opacity-50">
                     <svg viewBox="0 0 20 20" aria-hidden="true" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v9M6.5 6.5 10 3l3.5 3.5M5 10v5.5A1.5 1.5 0 0 0 6.5 17h7a1.5 1.5 0 0 0 1.5-1.5V10" /></svg>
@@ -268,12 +282,13 @@ function PresenceRing({ presence, size = "size-[60px]", children }: { presence: 
     );
 }
 
-function FriendGroup({ title, friends, presence, onOpen }: {
+function FriendGroup({ title, friends, presence, onOpen, onMessage }: {
     title: string; friends: FriendPerson[]; presence: Record<string, FriendPresence>; onOpen: (friend: FriendPerson) => void;
+    onMessage: (id: string) => void;
 }) {
     if (friends.length === 0) return null;
     return (
-        <section className="mt-8">
+        <section className="mt-8 lg:mt-0">
             <h2 className="flex items-baseline gap-2 text-sm font-semibold text-[#c9d4cd]">
                 {title}<span className="text-xs font-normal tabular-nums text-[#93a99d]">{friends.length}</span>
             </h2>
@@ -281,10 +296,10 @@ function FriendGroup({ title, friends, presence, onOpen }: {
                 {friends.map(friend => {
                     const status = presence[friend.id];
                     const playing = status?.state === "playing" && status.game && status.roomCode;
-                    return <li key={friend.id} className="flex items-center gap-1">
+                    return <li key={friend.id} className="flex items-center gap-1 lg:gap-2 lg:border-t lg:border-white/[0.06] lg:py-1">
                         <button type="button" onClick={() => onOpen(friend)}
                             className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl py-2 pl-1 pr-2 text-left transition hover:bg-white/[0.04]">
-                            <span className="relative size-12 shrink-0">
+                            <span className="relative size-12 shrink-0 lg:size-10">
                                 <PlayerAvatar avatar={friend.avatar ?? undefined} color={friend.color ?? undefined} photo={friend.photo}
                                     className={`rounded-full ${status?.state === "offline" || !status ? "opacity-60 saturate-50" : ""}`} />
                                 {status && status.state !== "offline" && <span aria-hidden="true"
@@ -300,11 +315,19 @@ function FriendGroup({ title, friends, presence, onOpen }: {
                                 </span>
                             </span>
                         </button>
-                        {playing && <a href={tableHash(status.game!, status.roomCode!, "watch")} aria-label={`Гледай масата на ${friend.name}`}
-                            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 text-sm font-medium text-[#f6f4eb] transition hover:bg-white/[0.12]">
+                        {playing && <a href={tableHash(status.game!, status.roomCode!, status.started ? "watch" : "join")} aria-label={`${status.started ? "Гледай масата" : "Влез в масата"} на ${friend.name}`}
+                            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 text-sm font-medium lg:rounded-lg lg:border lg:border-gold-500/45 lg:bg-transparent text-[#f6f4eb] transition hover:bg-white/[0.12]">
                             <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-[#e5be78]" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" /><circle cx="10" cy="10" r="2.5" /></svg>
-                            Гледай
+                            {status.started ? "Гледай" : "Влез"}
                         </a>}
+                        <button type="button" onClick={() => onMessage(friend.id)} aria-label={`Напиши съобщение на ${friend.name}`}
+                            className="hidden min-h-10 cursor-pointer items-center rounded-lg border border-white/12 px-3.5 text-sm font-medium text-[#e4e9e5] transition hover:border-white/25 hover:bg-white/5 lg:flex">
+                            Съобщение
+                        </button>
+                        <button type="button" onClick={() => onOpen(friend)} aria-label={`Още за ${friend.name}: премахни или блокирай`} title="Премахни или блокирай"
+                            className="hidden size-10 cursor-pointer place-items-center rounded-lg text-[#a9b8af] transition hover:bg-white/5 hover:text-white lg:grid">
+                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><circle cx="4.5" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="15.5" cy="10" r="1.6" /></svg>
+                        </button>
                     </li>;
                 })}
             </ul>
@@ -328,7 +351,7 @@ function Requests({ people, onToast }: { people: FriendPerson[]; onToast: ShowTo
         else if (answer === "block") { onToast("ok", `Блокирахте ${person.name}. Може да го отмените от профила си.`); track("player_blocked", { game: "friends" }); }
     }
     return (
-        <section className="mt-6 overflow-hidden rounded-[22px] bg-[#e5be78]/[0.09] ring-1 ring-[#e5be78]/30">
+        <section className="mt-6 overflow-hidden rounded-[22px] lg:mt-0 lg:rounded-2xl bg-[#e5be78]/[0.09] ring-1 ring-[#e5be78]/30">
             <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}
                 className="flex w-full cursor-pointer items-center gap-3 p-3.5 text-left">
                 <span className="flex -space-x-3">
@@ -381,7 +404,7 @@ function Suggestions({ people, onToast }: { people: FriendPerson[]; onToast: Sho
         }
     }
     return (
-        <ul className="-mx-4 mt-3 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+        <ul className="-mx-4 mt-3 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:px-0 [scrollbar-width:none]">
             {people.map(person => <li key={person.id} className="w-[132px] shrink-0 snap-start rounded-[20px] bg-white/[0.04] p-3 text-center ring-1 ring-white/[0.06]">
                 <span className="mx-auto block size-14"><PlayerAvatar avatar={person.avatar ?? undefined} color={person.color ?? undefined} photo={person.photo} className="rounded-full" /></span>
                 <span className="mt-2 block truncate text-sm font-medium">{person.name}</span>
@@ -399,7 +422,8 @@ function Suggestions({ people, onToast }: { people: FriendPerson[]; onToast: Sho
     );
 }
 
-function AddByCode({ onToast, onDone, ownCode, initialCode = "" }: { onToast: ShowToast; onDone: () => void; ownCode: string; initialCode?: string }) {
+function AddByCode({ onToast, onDone, ownCode, initialCode = "", inline = false }: { inline?: boolean; onToast: ShowToast; onDone: () => void; ownCode: string; initialCode?: string }) {
+    const messageId = useId();
     const [code, setCode] = useState(initialCode);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
@@ -423,15 +447,15 @@ function AddByCode({ onToast, onDone, ownCode, initialCode = "" }: { onToast: Sh
             <label className="block">
                 <span className="text-sm text-[#a9b8af]">Код на приятеля</span>
                 <input value={spacedCode(code)} onChange={event => { setCode(cleanFriendCode(event.target.value)); setMessage(null); }}
-                    autoFocus={!initialCode} autoCapitalize="characters" autoComplete="off" spellCheck={false} inputMode="text"
-                    placeholder="ABCD EFGH" aria-describedby="friend-code-message"
-                    className="mt-2 w-full rounded-2xl border border-white/10 bg-black/25 px-4 py-4 text-center font-mono text-2xl font-bold tracking-[0.2em] text-[#f6f4eb] outline-none transition placeholder:text-[#8a9e93] focus:border-[#e5be78]" />
+                    autoFocus={!initialCode && !inline} autoCapitalize="characters" autoComplete="off" spellCheck={false} inputMode="text"
+                    placeholder="ABCD EFGH" aria-describedby={messageId}
+                    className={`mt-2 w-full border border-white/10 bg-black/25 px-4 text-center font-mono font-bold tracking-[0.2em] ${inline ? "rounded-xl py-2.5 text-lg" : "rounded-2xl py-4 text-2xl"} text-[#f6f4eb] outline-none transition placeholder:text-[#8a9e93] focus:border-[#e5be78]`} />
             </label>
-            <p id="friend-code-message" role={message ? "alert" : undefined} className={`mt-2 min-h-5 text-sm ${message ? "text-red-300" : "text-[#8fa197]"}`}>
-                {message ?? "Приятелят ви вижда кода си на тази страница."}
+            <p id={messageId} role={message ? "alert" : undefined} className={`mt-2 min-h-5 text-sm lg:empty:hidden ${message ? "text-red-300" : "text-[#8fa197]"}`}>
+                {message ?? (inline ? "" : "Приятелят ви вижда кода си на тази страница.")}
             </p>
             <button type="submit" disabled={!complete || busy}
-                className="mt-3 min-h-12 w-full cursor-pointer rounded-full bg-[#e5be78] font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-not-allowed disabled:opacity-40">
+                className="mt-3 min-h-12 w-full cursor-pointer rounded-full lg:rounded-xl bg-[#e5be78] font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-not-allowed disabled:opacity-40">
                 {busy ? "Изпращане…" : "Изпрати покана"}
             </button>
         </form>
@@ -506,7 +530,7 @@ function FriendDetails({ friend, presence, onToast, onDone, onMessage }: {
 
 function EmptyFriends({ onShare, onAdd }: { onShare: () => void; onAdd: () => void }) {
     return (
-        <section className="mt-10 text-center">
+        <section className="mt-10 text-center lg:my-10">
             <div aria-hidden="true" className="relative mx-auto h-24 w-40">
                 {(["Clubs", "Hearts", "Spades"] as const).map((suit, index) => (
                     <span key={suit} className="absolute left-1/2 top-2 grid h-20 w-14 place-items-center rounded-lg bg-[#f7f1e1] shadow-lg ring-1 ring-black/10"

@@ -26,14 +26,14 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
     const items = siteNav.filter(item => accounts || !item.accounts);
 
     return <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.07] bg-[#0b1413]/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:px-6 lg:flex lg:h-[68px] lg:gap-8">
+        <div className="mx-auto grid h-16 max-w-page grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:px-6 lg:flex lg:h-[68px] lg:gap-6 lg:px-8">
             <div className="justify-self-start lg:hidden">{!locked && menu}</div>
             {locked
                 ? <span className="lg:mr-auto"><Brand /></span>
                 : <a href={href("#/")} aria-label={`${brand.name}, начало`} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400">
                     <Brand />
                 </a>}
-            {!locked && <nav aria-label="Раздели на сайта" className="hidden self-stretch lg:flex">
+            {!locked && <nav aria-label="Раздели на сайта" className="hidden self-stretch border-l border-white/[0.08] pl-3 lg:flex">
                 <ul className="flex">
                     {items.map(item => {
                         const current = item.id === active;
@@ -41,12 +41,12 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
                         return <li key={item.id} className={`flex ${item.wide ? "hidden xl:flex" : ""}`}>
                             <a href={href(item.hash)} aria-current={current ? "page" : undefined}
                                 aria-label={count ? `${item.label}, ${count} нови` : undefined}
-                                className="group relative flex items-center gap-1.5 px-3 text-sm font-medium text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400 aria-[current=page]:text-ink">
+                                className="group relative flex items-center gap-1.5 px-3 text-sm font-medium text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400 aria-[current=page]:bg-gradient-to-t aria-[current=page]:from-emerald-400/[0.16] aria-[current=page]:to-transparent aria-[current=page]:text-ink">
                                 {item.label}
                                 {count > 0 && <span aria-hidden="true" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gold-500 px-1 text-[11px] font-bold tabular-nums text-felt-950">{count}</span>}
-                                <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full transition-opacity ${current
-                                    ? "bg-gold-500 opacity-100 shadow-[0_-2px_14px_2px_#34d39966]"
-                                    : "bg-white/30 opacity-0 group-hover:opacity-100"}`} />
+                                <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-0.5 transition-opacity ${current
+                                    ? "bg-emerald-400 opacity-100"
+                                    : "bg-white/20 opacity-0 group-hover:opacity-100"}`} />
                             </a>
                         </li>;
                     })}
