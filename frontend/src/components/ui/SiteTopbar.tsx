@@ -1,11 +1,13 @@
 import { useState } from "react";
 import AccountButton from "../AccountButton";
+import Brand from "./Brand";
 import Drawer from "./Drawer";
+import SiteMenu from "./SiteMenu";
 import TopbarFrame from "./TopbarFrame";
 import { useAccount } from "../../services/account";
 import { useSocial } from "../../services/social";
 import { unreadTotal } from "../../services/messages";
-import { createLabels, moreNav, siteNav } from "../../services/siteNav";
+import { createLabels } from "../../services/siteNav";
 import type { GameSection, Section } from "../../services/siteNav";
 
 const plus = <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>;
@@ -32,8 +34,6 @@ export default function SiteTopbar({ active, create, locked = false }: {
         {plus}{createLabels[create.game]}
     </button>;
 
-    const link = "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-soft transition hover:bg-white/[0.06] hover:text-ink aria-[current=page]:bg-gold-500/12 aria-[current=page]:text-gold-400";
-
     return <>
         <TopbarFrame active={active} accounts={accounts} badges={{ friends: requests }} locked={locked}
             menu={<button type="button" onClick={() => setMenu(true)} aria-expanded={menu}
@@ -44,23 +44,8 @@ export default function SiteTopbar({ active, create, locked = false }: {
             </button>}
             right={<>{createButton("hidden lg:inline-flex")}<AccountButton /></>} />
 
-        {menu && <Drawer title="Меню" onClose={() => setMenu(false)} footer={create ? createButton("flex w-full min-h-12") : undefined}>
-            <nav aria-label="Раздели на сайта">
-                <ul className="grid gap-0.5">
-                    {siteNav.filter(item => accounts || !item.accounts).map(item => <li key={item.id}>
-                        <a href={item.hash} onClick={() => setMenu(false)} aria-current={item.id === active ? "page" : undefined} className={link}>
-                            {item.label}
-                            {item.id === "friends" && requests > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-gold-500 px-1.5 text-xs font-bold tabular-nums text-felt-950">{requests}</span>}
-                        </a>
-                    </li>)}
-                </ul>
-                <div className="my-3 h-px bg-white/[0.06]" />
-                <ul className="grid gap-0.5">
-                    {moreNav.filter(item => accounts || !item.accounts).map(item => <li key={item.hash}>
-                        <a href={item.hash} onClick={() => setMenu(false)} className={`${link} text-[13px]`}>{item.label}</a>
-                    </li>)}
-                </ul>
-            </nav>
+        {menu && <Drawer title="Меню" heading={<Brand />} onClose={() => setMenu(false)} footer={create ? createButton("flex w-full min-h-12") : undefined}>
+            <SiteMenu active={active} accounts={accounts} requests={requests} onNavigate={() => setMenu(false)} />
         </Drawer>}
     </>;
 }

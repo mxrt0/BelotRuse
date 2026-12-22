@@ -22,13 +22,19 @@ export const siteNav: readonly NavItem[] = [
     { id: "leaderboard", label: "Класиране", hash: "#/leaderboard", accounts: true, wide: true }
 ];
 
-/** The menu's second group: places that don't earn a topbar slot. */
-export const moreNav: readonly { label: string; hash: string; accounts?: boolean }[] = [
-    { label: "Лиги", hash: "#/leagues", accounts: true },
-    { label: "Премиум", hash: "#/premium", accounts: true },
-    { label: "Правила на белота", hash: "#/belote/rules" },
-    { label: "Правила на покера", hash: "#/poker/rules" },
-    { label: "Правила на сантасето", hash: "#/santase/rules" }
+export type MoreSection = "leagues" | "premium";
+
+/** Menu-only places that don't earn a topbar slot. Both need accounts. */
+export const moreNav: readonly { id: MoreSection; label: string; hash: string }[] = [
+    { id: "leagues", label: "Лиги", hash: "#/leagues" },
+    { id: "premium", label: "Премиум", hash: "#/premium" }
+];
+
+/** The menu's rules links; `of` completes "Правила на …" for screen readers. */
+export const rulesNav: readonly { label: string; of: string; hash: string }[] = [
+    { label: "Белот", of: "белота", hash: "#/belote/rules" },
+    { label: "Покер", of: "покера", hash: "#/poker/rules" },
+    { label: "Сантасе", of: "сантасето", hash: "#/santase/rules" }
 ];
 
 /** Each game's own create action; there is no create that ignores the game. */

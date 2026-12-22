@@ -1,5 +1,6 @@
 import { legalPages } from "../../services/legal";
 import { rulesPages } from "../../services/rulesPages";
+import { LogoMark } from "./Brand";
 import { brand } from "../../services/brand";
 
 const links = [
@@ -17,6 +18,7 @@ const links = [
 /** Links at the bottom of the home, profile, leaderboard and legal pages. */
 export default function SiteFooter() {
     return <footer className="mt-12 border-t border-felt-700/70 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-xs text-muted">
+        <LogoMark className="mx-auto mb-5 size-12" />
         <nav aria-label="Връзки">
             <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
                 {links.map(link => <li key={link.href}>

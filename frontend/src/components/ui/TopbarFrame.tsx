@@ -29,9 +29,9 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
         <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:px-6 lg:flex lg:h-[68px] lg:gap-8">
             <div className="justify-self-start lg:hidden">{!locked && menu}</div>
             {locked
-                ? <span className="lg:mr-auto"><Brand size="sm" /></span>
+                ? <span className="lg:mr-auto"><Brand /></span>
                 : <a href={href("#/")} aria-label={`${brand.name}, начало`} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400">
-                    <Brand size="sm" />
+                    <Brand />
                 </a>}
             {!locked && <nav aria-label="Раздели на сайта" className="hidden self-stretch lg:flex">
                 <ul className="flex">

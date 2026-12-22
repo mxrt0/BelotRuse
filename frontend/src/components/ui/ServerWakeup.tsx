@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { serverAwake, stopWatchingWake, wakeServer } from "../../services/wakeup";
+import { LogoMark } from "./Brand";
 import SiteTopbar from "./SiteTopbar";
 import type { Section } from "../../services/siteNav";
 
@@ -23,6 +24,7 @@ export default function ServerWakeup({ children, section }: { children: ReactNod
     return <main lang="bg" className="flex min-h-dvh flex-col bg-felt-950 text-ink">
         <SiteTopbar active={section} />
         {state === "waking" && <div role="status" className="m-auto w-full max-w-sm px-6 pb-16 text-center">
+            <LogoMark className="mx-auto mb-5 size-20" />
             <h1 className="text-xl font-semibold">Събуждаме сървъра…</h1>
             <p className="mt-2 text-sm leading-6 text-soft">Когато никой не играе, сървърът заспива. Първото влизане след пауза отнема до минута.</p>
             <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-felt-800" aria-hidden="true">
