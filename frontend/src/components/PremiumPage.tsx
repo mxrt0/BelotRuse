@@ -108,7 +108,7 @@ export default function PremiumPage() {
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#2a2a1b_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
             <SiteTopbar />
-            <div className="mx-auto max-w-md px-4 sm:px-7">
+            <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-2xl">
 
                 <h1 className="mt-6 text-center text-3xl font-semibold tracking-tight">Премиум</h1>
                 <p className="mx-auto mt-2 max-w-xs text-center text-sm leading-6 text-[#a9b8af]">

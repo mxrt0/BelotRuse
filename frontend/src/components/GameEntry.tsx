@@ -65,17 +65,16 @@ export default function GameEntry({ game, title, rulesHref, name, onName, invite
     }, [createRequest, disabled, create]);
     const watch = (listed?: string) => withCode(listed, onWatch);
 
-    return <section className="mx-auto max-w-md py-6 sm:py-8 lg:max-w-6xl">
-        <div className="mb-4 flex items-baseline justify-between gap-3 px-1 lg:max-w-[22rem]">
+    return <section className="mx-auto max-w-md py-6 sm:py-8 lg:max-w-none lg:py-7">
+        <div className="grid gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div className="grid gap-4">
+        <div className="flex items-baseline justify-between gap-3 px-1 lg:-mb-1">
             <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
             {rulesHref && <a href={rulesHref} className="inline-flex min-h-11 items-center text-sm text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400 hover:decoration-gold-500">
                 {labels.rules}
             </a>}
         </div>
-
-        <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-        <div className="grid gap-4">
-        <div className={`${panel} p-4 shadow-2xl shadow-black/20 sm:p-6`}>
+        <div className={`${panel} p-4 shadow-2xl shadow-black/20 sm:p-6 lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-4 lg:shadow-none`}>
             {invitedCode && <p className="mb-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2.5 text-sm text-gold-400">
                 Покана за стая <span className="font-mono font-bold tracking-widest">{invitedCode}</span>
             </p>}
@@ -85,33 +84,33 @@ export default function GameEntry({ game, title, rulesHref, name, onName, invite
                 aria-invalid={missing === "name"} aria-describedby="display-name-hint"
                 onChange={event => { onName(event.target.value); if (missing === "name") setMissing(null); }}
                 placeholder="Как да те виждат на масата" className={`${textField} aria-invalid:border-red-400`} />
-            <p id="display-name-hint" className={`mt-1.5 min-h-4 text-xs ${missing === "name" ? "text-red-300" : "text-muted"}`}>
+            <p id="display-name-hint" className={`mt-1.5 min-h-4 text-xs lg:empty:hidden ${missing === "name" ? "text-red-300" : "text-muted"}`}>
                 {missing === "name" ? labels.needName : hasName ? "" : "Нужно за игра. Гледането става и без име."}
             </p>
 
             <div className="mt-3 grid gap-2.5">
                 {onQuickMatch && <button type="button" disabled={disabled} onClick={() => withName(onQuickMatch)}
-                    className={`${primaryButton} inline-flex items-center justify-center gap-2`}>
+                    className={`${primaryButton} inline-flex items-center justify-center gap-2 lg:py-2.5`}>
                     {busy ? <Spinner label="Изчакайте" /> : <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>}
                     {labels.quickGame}
                 </button>}
                 <button ref={createButton} type="button" disabled={disabled} onClick={() => create.current()}
-                    className={onQuickMatch ? secondaryButton : primaryButton}>
+                    className={`${onQuickMatch ? secondaryButton : primaryButton} lg:py-2.5`}>
                     {labels.createRoom}
                 </button>
             </div>
             <NewRoomVisibility isPublic={createPublic} name={roomName} onToggle={setCreatePublic} onName={setRoomName} />
 
-            <div className="my-5 h-px bg-felt-700" />
+            <div className="my-5 h-px bg-felt-700 lg:my-4 lg:bg-white/[0.08]" />
 
-            <label htmlFor="room-code" className="mb-1.5 block text-sm font-medium text-ink">{labels.roomCode}</label>
+            <label htmlFor="room-code" className="mb-1.5 block text-sm font-medium text-ink">Влез с код</label>
             <div className="flex gap-2">
                 <input id="room-code" ref={codeInput} maxLength={6} value={code} inputMode="text" autoCapitalize="characters" spellCheck={false}
                     aria-invalid={missing === "code"} aria-describedby="room-code-hint"
                     onChange={event => { setCode(event.target.value.toUpperCase()); if (missing === "code") setMissing(null); }}
                     onKeyDown={event => { if (event.key === "Enter") join(); }}
                     placeholder="ABC123" className={`${textField} min-w-0 flex-1 font-mono uppercase tracking-[0.2em] aria-invalid:border-red-400`} />
-                <button type="button" disabled={disabled} onClick={() => join()} className={`${secondaryButton} shrink-0 px-5`}>{labels.join}</button>
+                <button type="button" disabled={disabled} onClick={() => join()} className={`${secondaryButton} shrink-0 px-5 lg:py-2.5`}>{labels.join}</button>
             </div>
             <div className="mt-1 flex min-h-11 items-center justify-between gap-3">
                 <p id="room-code-hint" className={`text-xs ${missing === "code" ? "text-red-300" : "text-muted"}`}>
@@ -119,7 +118,7 @@ export default function GameEntry({ game, title, rulesHref, name, onName, invite
                 </p>
                 <button type="button" disabled={disabled} onClick={() => watch()}
                     className="min-h-11 shrink-0 cursor-pointer rounded-lg px-2 text-sm font-medium text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400 disabled:cursor-not-allowed disabled:opacity-50">
-                    {labels.watch} без място
+                    Наблюдавай с код
                 </button>
             </div>
         </div>

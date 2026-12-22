@@ -1,6 +1,8 @@
 import { useState } from "react";
 import AccountButton from "../AccountButton";
 import Brand from "./Brand";
+import CreateMenu from "./CreateMenu";
+import { createButton as createStyle, PlusIcon } from "./topbarStyles";
 import Drawer from "./Drawer";
 import SiteMenu from "./SiteMenu";
 import TopbarFrame from "./TopbarFrame";
@@ -10,10 +12,8 @@ import { unreadTotal } from "../../services/messages";
 import { createLabels } from "../../services/siteNav";
 import type { GameSection, Section } from "../../services/siteNav";
 
-const plus = <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>;
-
 /**
- * The site's topbar: sections, the open game's own create action, and the account.
+ * The site's topbar: sections, the open game's own create action (elsewhere a chooser that names each game), and the account.
  * On phones the sections move into a drawer, and the create action sits at the top of the lobby instead.
  */
 export default function SiteTopbar({ active, create, locked = false }: {
@@ -30,8 +30,8 @@ export default function SiteTopbar({ active, create, locked = false }: {
 
     const createButton = (className: string) => create && <button type="button"
         onClick={() => { setMenu(false); create.onCreate(); }}
-        className={`min-h-10 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gold-500 px-4 text-sm font-bold text-felt-950 shadow-[0_6px_22px_#e5be7840] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 ${className}`}>
-        {plus}{createLabels[create.game]}
+        className={`${createStyle} ${className}`}>
+        <PlusIcon />{createLabels[create.game]}
     </button>;
 
     return <>
@@ -42,7 +42,7 @@ export default function SiteTopbar({ active, create, locked = false }: {
                 <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" /></svg>
                 {requests > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-gold-500 ring-2 ring-[#0b1413]" />}
             </button>}
-            right={<>{createButton("hidden lg:inline-flex")}<AccountButton /></>} />
+            right={<>{create ? createButton("hidden lg:inline-flex") : <CreateMenu />}<AccountButton /></>} />
 
         {menu && <Drawer title="Меню" heading={<Brand />} onClose={() => setMenu(false)} footer={create ? createButton("flex w-full min-h-12") : undefined}>
             <SiteMenu active={active} accounts={accounts} requests={requests} onNavigate={() => setMenu(false)} />

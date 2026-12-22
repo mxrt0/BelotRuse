@@ -49,7 +49,7 @@ function Icon({ name, className = "size-[18px]" }: { name: keyof typeof icons; c
 
 function Card({ icon, title, hint, children }: { icon: keyof typeof icons; title: string; hint?: string; children: ReactNode }) {
     return (
-        <section className="rounded-3xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 shadow-[0_1px_0_#ffffff0d_inset] sm:p-6">
+        <section className="rounded-3xl lg:rounded-2xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 shadow-[0_1px_0_#ffffff0d_inset] sm:p-6">
             <div className="flex items-start gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e5be78]/10 text-[#e5be78]"><Icon name={icon} /></span>
                 <div className="min-w-0">
@@ -62,7 +62,7 @@ function Card({ icon, title, hint, children }: { icon: keyof typeof icons; title
     );
 }
 
-function Identity({ notify, rating }: { notify: Notify; rating: number | null }) {
+function Identity({ notify, rating, stats }: { notify: Notify; rating: number | null; stats: PlayerStats | null | undefined }) {
     const account = useAccount();
     const settings = useSettings();
     const [pending, setPending] = useState<PreparedPhoto | null>(null);
@@ -98,8 +98,8 @@ function Identity({ notify, rating }: { notify: Notify; rating: number | null })
     }
 
     return (
-        <section className="flex flex-col items-center px-2 pb-2 pt-4 text-center">
-            <div className="relative">
+        <section className="flex flex-col items-center px-2 pb-2 pt-4 text-center lg:flex-row lg:gap-7 lg:rounded-2xl lg:border lg:border-gold-500/40 lg:bg-[radial-gradient(ellipse_at_55%_50%,#17503a,#12291f_55%,#111d19)] lg:p-6 lg:text-left">
+            <div className="relative shrink-0">
                 <div className="size-28 overflow-hidden rounded-full shadow-[0_0_0_4px_#0b1413,0_0_0_6px_#e5be7840,0_18px_40px_#00000080] sm:size-32">
                     {pending
                         ? <img src={pending.preview} alt="Новата снимка" className="h-full w-full object-cover" />
@@ -112,7 +112,8 @@ function Identity({ notify, rating }: { notify: Notify; rating: number | null })
                 </button>}
             </div>
 
-            <h1 className="mt-5 max-w-full truncate text-2xl font-semibold tracking-tight">{account.displayName || "Без име"}</h1>
+            <div className="flex max-w-full flex-col items-center lg:min-w-0 lg:flex-1 lg:items-start">
+            <h1 className="mt-5 max-w-full truncate lg:mt-0 lg:text-3xl text-2xl font-semibold tracking-tight">{account.displayName || "Без име"}</h1>
             {(rating !== null || account.premium) && <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                 {rating !== null && <RankBadge rating={rating} />}
                 {account.premium && <a href="#/premium" className="rounded-full bg-[#e5be78]/15 px-2.5 py-1 text-xs font-semibold text-[#e5be78] ring-1 ring-[#e5be78]/30 transition hover:bg-[#e5be78]/25">👑 Премиум</a>}
@@ -127,9 +128,27 @@ function Identity({ notify, rating }: { notify: Notify; rating: number | null })
                         className="cursor-pointer font-medium text-[#c9d4cd] underline decoration-white/25 underline-offset-2 transition hover:text-white disabled:opacity-50">Премахни</button></>
                     : "Добавете снимка, която всички на масата ще виждат"}
             </p>}
+            </div>
+            {stats && <Summary stats={stats} rating={rating} />}
             <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={event => void choose(event)} />
         </section>
     );
+}
+
+/** The header's totals over the three games, desktop only; the cards below hold the same numbers per game. */
+function Summary({ stats, rating }: { stats: PlayerStats; rating: number | null }) {
+    const games = [stats.belote, stats.poker, stats.santase ?? { played: 0, wins: 0 }];
+    const items = [
+        { label: "Игри без ботове", value: games.reduce((sum, game) => sum + game.played, 0) },
+        { label: "Победи", value: games.reduce((sum, game) => sum + game.wins, 0) },
+        ...(rating !== null ? [{ label: "Най-добър рейтинг", value: rating }] : [])
+    ];
+    return <dl className="hidden shrink-0 gap-3 lg:flex">
+        {items.map(item => <div key={item.label} className="min-w-32 rounded-xl border border-white/10 bg-black/25 px-4 py-3">
+            <dt className="text-xs text-[#a9b8af]">{item.label}</dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums">{item.value}</dd>
+        </div>)}
+    </dl>;
 }
 
 function NameCard({ notify }: { notify: Notify }) {
@@ -166,7 +185,7 @@ function GameCard({ title, stats, rating, accent, unrated }: {
     const rate = winRate(stats);
     const next = rating ? nextRank(rating.rating) : null;
     return (
-        <section className={`relative min-w-0 overflow-hidden rounded-3xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.015] p-5`}>
+        <section className={`relative min-w-0 overflow-hidden rounded-3xl lg:rounded-2xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.015] p-5`}>
             <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-0.5 ${accent}`} />
             <div className="flex items-start justify-between gap-3">
                 <h3 className="text-[15px] font-semibold text-[#f6f4eb]">{title}</h3>
@@ -226,7 +245,7 @@ function Achievements() {
 /** A row to the premium page: what it adds, or that it is on. */
 function PremiumLink() {
     const account = useAccount();
-    return <a href="#/premium" className={`flex items-center gap-3.5 rounded-3xl border px-5 py-4 transition ${account.premium
+    return <a href="#/premium" className={`flex items-center gap-3.5 rounded-3xl lg:rounded-2xl border px-5 py-4 transition ${account.premium
         ? "border-[#e5be78]/40 bg-[#e5be78]/[0.07] hover:bg-[#e5be78]/[0.11]" : "border-white/[0.07] bg-white/[0.03] hover:border-[#e5be78]/35"}`}>
         <span aria-hidden="true" className="text-2xl">👑</span>
         <span className="min-w-0 flex-1">
@@ -244,13 +263,14 @@ function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
     if (stats === undefined) return <LoadingBlock className="py-10" />;
     if (stats === null) return <p className="rounded-3xl border border-white/[0.07] py-8 text-center text-sm text-[#8fa197]">Статистиката не можа да се зареди.</p>;
     return <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3 lg:gap-4">
             <GameCard title="Белот" stats={stats.belote} rating={stats.beloteRating} accent="bg-[#e5be78]" unrated={rateHint} />
             <GameCard title="Покер" stats={stats.poker} accent="bg-[#d98a6a]" unrated="Покерът се класира по победи." />
             <GameCard title="Сантасе" stats={stats.santase ?? { played: 0, wins: 0 }} rating={stats.santaseRating} accent="bg-[#5fc4b0]" unrated={rateHint} />
         </div>
         <p className="px-1 text-xs text-[#8fa197]">Процентът брои само игри без ботове.</p>
-        <Achievements />
+        <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-4 lg:space-y-0">
+        <div className="lg:order-last"><Achievements /></div>
         <Card icon="chart" title="Последни игри">
             {stats.recent.length === 0
                 ? <p className="text-sm text-[#8fa197]">Още няма завършени игри. Изиграй една докрай, докато си влязъл.</p>
@@ -282,6 +302,7 @@ function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
                 Виж класирането
             </a>
         </Card>
+        </div>
     </div>;
 }
 
@@ -435,7 +456,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
     return (
         <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-28 text-[#f6f4eb]">
             <SiteTopbar />
-            <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-md sm:max-w-2xl lg:max-w-6xl" : "max-w-md"}`}>
+            <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-md sm:max-w-2xl lg:max-w-page lg:px-8" : "max-w-md"}`}>
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}
                 {account.status === "off" && <p className="mt-16 text-center text-sm text-[#8fa197]">Профилите не са включени на този сайт. Можете да играете като гост.</p>}
@@ -446,11 +467,11 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <button type="button" onClick={() => setDialog(true)} className={`${primary} mt-6 w-full`}>Вход</button>
                     {dialog && <AccountDialog onClose={() => setDialog(false)} />}
                 </div>}
-                {signedIn && <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:pt-6">
-                <div className="space-y-4">
-                    <Identity notify={notify} rating={best >= 0 ? best : null} />
-                    <div className="lg:hidden"><StatsArea stats={stats} /></div>
-                    <h2 className="px-1 pt-4 text-sm font-semibold text-[#c9d4cd]">Акаунт</h2>
+                {signedIn && <div className="space-y-4 lg:pt-7">
+                    <Identity notify={notify} rating={best >= 0 ? best : null} stats={stats} />
+                    <StatsArea stats={stats} />
+                    <h2 className="px-1 pt-4 text-sm font-semibold text-[#c9d4cd] lg:text-lg lg:text-ink">Акаунт</h2>
+                    <div className="space-y-4 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-4 lg:[&>*]:break-inside-avoid">
                     <PremiumLink />
                     <NameCard notify={notify} />
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
@@ -460,13 +481,12 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     </Card>}
                     <BlockedCard notify={notify} />
                     <DataCard notify={notify} onDeleted={onBack} />
+                    </div>
                     <button type="button" onClick={() => { void signOut(); onBack(); }}
-                        className="mt-2 flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-red-400/25 bg-red-500/[0.07] text-sm font-semibold text-red-300 transition hover:border-red-400/40 hover:bg-red-500/[0.14] hover:text-red-200">
+                        className="mt-2 flex min-h-12 w-full cursor-pointer lg:w-56 items-center justify-center gap-2 rounded-2xl border border-red-400/25 bg-red-500/[0.07] text-sm font-semibold text-red-300 transition hover:border-red-400/40 hover:bg-red-500/[0.14] hover:text-red-200">
                         <Icon name="logout" />
                         Изход
                     </button>
-                </div>
-                <div className="hidden lg:block"><StatsArea stats={stats} /></div>
                 </div>}
                 <SiteFooter />
             </div>

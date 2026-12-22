@@ -77,9 +77,9 @@ export default function TableChat({ open, onClose, messages, notices, mySeat, ca
         <button type="button" aria-label="Затвори чата" tabIndex={-1} onClick={onClose}
             className="fixed inset-0 z-[65] cursor-default bg-black/40 xl:hidden" />
         <aside role="complementary" aria-labelledby={titleId}
-            className="chat-panel fixed inset-x-0 bottom-0 z-[66] flex h-[70dvh] flex-col rounded-t-[24px] border-t border-white/10 bg-[#13211b] text-ink shadow-[0_-20px_60px_#00000080] xl:inset-x-auto xl:right-0 xl:top-0 xl:h-dvh xl:w-80 xl:rounded-none xl:border-l xl:border-t-0 xl:shadow-none">
+            className="chat-panel fixed inset-x-0 bottom-0 z-[66] flex h-[70dvh] flex-col rounded-t-[24px] border-t border-white/10 bg-[#13211b] text-ink shadow-[0_-20px_60px_#00000080] xl:inset-x-auto xl:bottom-3 xl:right-3 xl:top-3 xl:h-auto xl:w-[18.75rem] xl:rounded-2xl xl:border xl:border-white/[0.09] xl:bg-[#111a16] xl:shadow-[0_16px_40px_#0007]">
             <div aria-hidden="true" className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-white/15 xl:hidden" />
-            <header className="flex shrink-0 items-center justify-between gap-3 px-4 py-2 xl:pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <header className="flex shrink-0 items-center justify-between gap-3 px-4 py-2 xl:border-b xl:border-white/[0.07]">
                 <h2 id={titleId} className="font-semibold">Чат на масата</h2>
                 <button type="button" aria-label="Затвори чата" onClick={onClose}
                     className="grid size-10 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-white">
@@ -88,12 +88,12 @@ export default function TableChat({ open, onClose, messages, notices, mySeat, ca
             </header>
 
             <div ref={list} role="log" aria-live="polite" aria-label="Съобщения"
-                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3">
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 xl:pt-3">
                 {items.length === 0
                     ? <p className="mt-6 text-center text-sm text-muted">{canWrite ? "Още няма съобщения. Кажи здрасти на масата." : "Още няма съобщения."}</p>
                     : <ol className="flex flex-col gap-2">
                         {items.map(item => item.kind === "notice"
-                            ? <li key={item.key} className="text-center text-xs italic text-muted">{item.text}</li>
+                            ? <li key={item.key} className="text-center text-xs italic text-muted xl:self-center xl:rounded-md xl:bg-black/25 xl:px-2.5 xl:py-1 xl:not-italic">{item.text}</li>
                             : <li key={item.key} className={`flex flex-col gap-1 ${item.mine ? "items-end" : "items-start"}`}>
                                 {item.time !== null && <span className="self-center text-[11px] text-muted">{chatTime(item.time)}</span>}
                                 {!item.mine && <span className="px-1 text-xs font-semibold text-gold-400">{item.name}</span>}

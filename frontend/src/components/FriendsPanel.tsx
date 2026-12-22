@@ -58,9 +58,9 @@ export default function FriendsPanel({ className = "" }: { className?: string })
                     <span className={`block truncate text-xs ${state === "playing" ? "text-gold-400" : state === "online" ? "text-emerald-300" : "text-muted"}`}>{presenceLabel(status)}</span>
                 </span>
                 {table && <a href={tableHash(table.game, table.code, table.started ? "watch" : "join")}
-                    aria-label={`${table.started ? "Гледай масата" : "Седни на масата"} на ${friend.name}`}
-                    className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-gold-500/45 px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10">
-                    {table.started ? "Гледай" : "Седни"}
+                    aria-label={`${table.started ? "Наблюдавай масата" : "Влез в масата"} на ${friend.name}`}
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-lg border border-gold-500/45 px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10">
+                    {table.started ? "Гледай" : "Влез"}
                 </a>}
             </li>;
         })}

@@ -2,6 +2,8 @@
 export type Section = "tables" | "belote" | "poker" | "santase" | "cups" | "friends" | "leaderboard";
 export type GameSection = "belote" | "poker" | "santase";
 
+export const gameNames: Record<GameSection, string> = { belote: "Белот", poker: "Покер", santase: "Сантасе" };
+
 export interface NavItem {
     id: Section;
     label: string;

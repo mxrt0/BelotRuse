@@ -8,7 +8,7 @@ import SiteFooter from "./ui/SiteFooter";
 import SiteTopbar from "./ui/SiteTopbar";
 import { useAccount } from "../services/account";
 import CupBanner from "./CupBanner";
-import { createHash } from "../services/siteNav";
+import { createHash, gameNames } from "../services/siteNav";
 import type { GameSection } from "../services/siteNav";
 import { findRoom } from "../services/roomLookup";
 import { tableHash } from "../services/invite";
@@ -36,15 +36,15 @@ function HeroTable() {
         <div className={`absolute ${backs} flex`}>
             {[0, 1, 2].map(index => <span key={index} className="-ml-3 block h-9 w-6 first:ml-0 sm:h-11 sm:w-7" style={{ transform: `rotate(${(index - 1) * 9}deg)` }}><CardBack /></span>)}
         </div>
-        <span className="relative block size-11 sm:size-14"><PlayerAvatar avatar={avatar} color={color} className="rounded-full shadow-[0_6px_18px_#0009]" /></span>
+        <span className="relative block size-11 sm:size-14 lg:size-[68px]"><PlayerAvatar avatar={avatar} color={color} className="rounded-full shadow-[0_6px_18px_#0009]" /></span>
     </div>;
 
-    return <div aria-hidden="true" className="relative mx-auto aspect-[16/11] w-full max-w-[560px] select-none">
+    return <div aria-hidden="true" className="relative mx-auto aspect-[16/11] w-full max-w-[560px] select-none lg:aspect-[16/10] lg:max-w-[660px]">
         {/* Rim, gold rail and felt. */}
-        <div className="absolute inset-x-[3%] inset-y-[9%] rounded-[50%] bg-[linear-gradient(#252d2a,#0d1311)] shadow-[0_30px_70px_#000c,inset_0_2px_0_#ffffff1a]" />
-        <div className="absolute inset-x-[5.5%] inset-y-[13%] rounded-[50%] border border-gold-500/45" />
-        <div className="absolute inset-x-[7%] inset-y-[15.5%] rounded-[50%] bg-[radial-gradient(ellipse_at_50%_40%,var(--felt-light),var(--felt-base)_55%,var(--felt-dark))] shadow-[inset_0_6px_24px_#0008]" />
-        <div className="absolute inset-x-[13%] inset-y-[24%] rounded-[50%] border border-white/[0.07]" />
+        <div className="absolute inset-x-[3%] inset-y-[9%] rounded-[50%] lg:rounded-full bg-[linear-gradient(#252d2a,#0d1311)] shadow-[0_30px_70px_#000c,inset_0_2px_0_#ffffff1a]" />
+        <div className="absolute inset-x-[5.5%] inset-y-[13%] rounded-[50%] lg:rounded-full border border-gold-500/45" />
+        <div className="absolute inset-x-[7%] inset-y-[15.5%] rounded-[50%] lg:rounded-full bg-[radial-gradient(ellipse_at_50%_40%,var(--felt-light),var(--felt-base)_55%,var(--felt-dark))] shadow-[inset_0_6px_24px_#0008]" />
+        <div className="absolute inset-x-[13%] inset-y-[24%] rounded-[50%] lg:rounded-full border border-white/[0.07]" />
 
         {seat("owl", "sapphire", "left-1/2 top-[3%] -translate-x-1/2", "left-full top-1 ml-2")}
         {seat("panda", "emerald", "left-[1%] top-1/2 -translate-y-1/2", "left-1/2 top-full -translate-x-1/2 mt-1.5")}
@@ -78,7 +78,7 @@ function HeroTable() {
 }
 
 // Small art for each game card.
-const beloteArt = <div className="relative h-[70px] w-[92px]">
+const beloteArt = <div className="relative h-[70px] w-[92px] lg:-translate-y-9">
     {jacks.map((card, index) => <div key={card.suit} className="absolute left-1/2 top-0 -ml-[27px] origin-[50%_140%] scale-[.82]"
         style={{ transform: `translateX(${(index - 1.5) * 13}px) rotate(${(index - 1.5) * 10}deg) scale(.82)` }}>
         <PlayingCard card={card} small />
@@ -113,7 +113,7 @@ function GameCard({ game, title, badge, subtitle, art, children, onPrepare }: {
     onPrepare?: () => void;
 }) {
     return <a href={`#/${game}`} onPointerDown={onPrepare} onFocus={onPrepare}
-        className={`group relative flex min-h-32 gap-4 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111d19] p-4 shadow-[0_14px_40px_#0007] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-5 ${tones[game]}`}>
+        className={`group relative flex min-h-32 gap-4 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111d19] p-4 shadow-[0_14px_40px_#0007] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-5 lg:items-center lg:gap-7 lg:pr-16 lg:hover:bg-[#14241e] ${tones[game]}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_15%_20%,var(--glow),transparent_65%)]" />
         <span aria-hidden="true" className="relative shrink-0">{art}</span>
         <span className="relative min-w-0 flex-1">
@@ -123,6 +123,9 @@ function GameCard({ game, title, badge, subtitle, art, children, onPrepare }: {
             </span>
             <span className="mt-1 block text-sm leading-6 text-soft">{subtitle}</span>
             {children}
+        </span>
+        <span aria-hidden="true" className="absolute right-4 top-1/2 hidden size-9 -translate-y-1/2 place-items-center rounded-full border border-white/12 text-soft transition group-hover:border-gold-500 group-hover:bg-gold-500 group-hover:text-felt-950 group-focus-visible:border-gold-500 group-focus-visible:text-gold-400 lg:grid">
+            <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
         </span>
     </a>;
 }
@@ -142,8 +145,6 @@ const questions = [
     { q: "Какво е сантасе?", a: "Игра на 66 за двама с 24 карти: с обяви 20 и 40, затваряне и мач до 11. Играй срещу приятел или бот.", link: { href: rulesPages.santase.path, text: "Виж правилата" } },
     { q: "Какво става, ако връзката прекъсне?", a: "Приложението се свързва отново и те връща на мястото ти." }
 ];
-
-const gameNames: Record<GameSection, string> = { belote: "Белот", poker: "Покер", santase: "Сантасе" };
 
 const primaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gold-500 px-6 font-bold text-felt-950 shadow-[0_8px_24px_#e5be7833] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
 const secondaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-emerald-400/40 bg-emerald-400/[0.06] px-6 font-semibold text-emerald-200 transition hover:border-emerald-300/70 hover:bg-emerald-400/10 aria-expanded:border-emerald-300/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
@@ -199,8 +200,8 @@ export default function GameDashboard({ onPrepare }: {
         <main className="min-h-dvh overflow-x-clip bg-[#0a1210] pb-[env(safe-area-inset-bottom)] text-ink selection:bg-amber-400/30">
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[720px] bg-[radial-gradient(ellipse_60%_55%_at_72%_32%,#17503a_0%,transparent_70%),radial-gradient(ellipse_50%_40%_at_10%_0%,#13261f_0%,transparent_70%)]" />
             <SiteTopbar />
-            <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
-                <section aria-labelledby="hero-title" className="grid items-center gap-8 pb-10 pt-8 sm:pt-12 lg:grid-cols-[1fr_1.05fr] lg:gap-6 lg:pb-16 lg:pt-16">
+            <div className="relative mx-auto max-w-6xl px-4 sm:px-8 lg:max-w-page">
+                <section aria-labelledby="hero-title" className="grid items-center gap-8 pb-10 pt-8 sm:pt-12 lg:grid-cols-2 lg:gap-10 lg:pb-12 lg:pt-10">
                     <div className="max-w-xl">
                         <h1 id="hero-title" className="text-balance text-[2.5rem] font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-[4.25rem]">
                             Играй карти с приятели
@@ -239,21 +240,23 @@ export default function GameDashboard({ onPrepare }: {
                     <HeroTable />
                 </section>
 
-                {/* Cups need accounts, so a guest-only site has none. */}
-                {accounts && <CupBanner />}
+                <div className="flex flex-col">
+                {/* Cups need accounts, so a guest-only site has none. On desktop the strip follows the games. */}
+                {accounts && <CupBanner className="lg:order-last lg:mb-0 lg:mt-4" />}
 
                 <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4">
                     <GameCard game="belote" title="Белот" badge="32 карти" art={beloteArt} onPrepare={() => onPrepare?.("belote")}
                         subtitle="Русенски, класически или персонализирани правила">
-                        <span className="mt-2.5 block text-xs font-medium text-emerald-200/90">Избери правилата, които предпочитате.</span>
+                        <span className="mt-2.5 block text-xs font-medium text-emerald-200/90 lg:hidden">Избери правилата, които предпочитате.</span>
                     </GameCard>
                     <GameCard game="poker" title="Покер" badge="Texas Hold’em" art={pokerArt} onPrepare={() => onPrepare?.("poker")}
                         subtitle="Texas Hold’em с приятели" />
                     <GameCard game="santase" title="Сантасе" badge="24 карти" art={santaseArt} onPrepare={() => onPrepare?.("santase")}
                         subtitle="Бърза игра за двама" />
                 </section>
+                </div>
 
-                <p className="mt-6 border-y border-white/[0.06] py-4 text-center text-sm text-muted">
+                <p className="mt-6 border-y border-white/[0.06] py-4 text-center text-sm text-muted lg:mt-8">
                     Безплатна игра без залози, на телефона и на компютъра. Като гост или с профил.
                 </p>
 
@@ -269,11 +272,11 @@ export default function GameDashboard({ onPrepare }: {
                     </ul>
                 </section>
 
-                <div className="mx-auto max-w-4xl">
+                <div className="mx-auto max-w-4xl lg:grid lg:max-w-none lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-x-12">
                     <section aria-labelledby="steps-title" className="mt-10 sm:mt-14">
                         <h2 id="steps-title" className="text-lg font-semibold sm:text-xl">Как се играе</h2>
-                        <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-5">
-                            {steps.map((step, index) => <li key={step} className="flex flex-col items-center gap-2 text-center text-sm sm:flex-row sm:text-left sm:text-base">
+                        <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-5 lg:grid-cols-1 lg:gap-3">
+                            {steps.map((step, index) => <li key={step} className="flex flex-col items-center gap-2 text-center text-sm sm:flex-row sm:text-left sm:text-base lg:gap-3 lg:rounded-xl lg:border lg:border-white/[0.06] lg:bg-white/[0.025] lg:p-3.5">
                                 <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full border border-gold-500/50 font-bold text-gold-400">{index + 1}</span>
                                 <span className="font-medium">{step}</span>
                             </li>)}
@@ -295,8 +298,8 @@ export default function GameDashboard({ onPrepare }: {
                             </details>)}
                         </div>
                     </section>
-                    <SiteFooter />
                 </div>
+                <div className="mx-auto max-w-4xl lg:max-w-none"><SiteFooter /></div>
             </div>
         </main>
     );

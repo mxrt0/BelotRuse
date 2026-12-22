@@ -4,8 +4,6 @@ export const labels = {
     playWithFriends: "Игра с приятели",
     createRoom: "Създай маса",
     join: "Влез",
-    watch: "Гледай",
-    roomCode: "Код на стаята",
     name: "Име",
     allGames: "Всички игри",
     rules: "Правила",

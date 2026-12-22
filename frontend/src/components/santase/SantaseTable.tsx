@@ -79,12 +79,12 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             : `Ход на ${names[deal.toAct]}`;
 
     return <>
-        <Scoreboard state={state} names={names} bottomSeat={bottomSeat} />
-        <section aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-3xl sm:px-5 sm:pb-20">
-            <TableFelt accent="teal" />
+        <div className="lg:hidden"><Scoreboard state={state} names={names} bottomSeat={bottomSeat} /></div>
+        <section aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-3xl sm:px-5 sm:pb-20 lg:h-[clamp(540px,calc(100dvh-5.5rem),820px)] lg:max-w-5xl 2xl:max-w-6xl lg:border-0 lg:bg-transparent lg:px-2 lg:pt-1 lg:pb-3 lg:shadow-none">
+            <TableFelt accent="teal" bare className="inset-x-1.5 inset-y-2 sm:inset-x-6 sm:inset-y-4 lg:inset-x-0 lg:bottom-[72px] lg:top-8 lg:!rounded-full" />
 
             {/* Opponent */}
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start justify-between gap-2 lg:flex-col lg:items-center lg:gap-1.5">
                 <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="below"
                     onOpenMenu={!state.isSpectator && opponent && !opponent.isBot ? () => setMenuOpen(true) : undefined} canBlock={signedIn && !!onBlock} />
                 {menuOpen && opponent && <PlayerMenu game="santase" code={state.code} seat={String(opponent.seat)} name={opponent.name}
@@ -96,7 +96,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             </div>
 
             {/* Talon and trick */}
-            <div className="relative my-3 grid min-h-[170px] grid-cols-[auto_1fr] items-center gap-2 sm:min-h-[210px]">
+            <div className="relative my-3 grid min-h-[170px] grid-cols-[auto_1fr] items-center gap-2 sm:min-h-[210px] lg:my-0 lg:min-h-[180px] lg:flex-1 lg:grid-cols-[1fr_15rem_1fr] lg:gap-6">
                 {deal && <Talon state={state} />}
                 <div className="relative flex h-full min-h-[150px] items-center justify-center" aria-live="polite" aria-label="Ръката на масата">
                     {trick.map(({ seat, card }) => {
@@ -113,15 +113,16 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                         ? <p className="rounded-full bg-[var(--felt-label)] px-3 py-1 text-sm font-semibold text-white/90">{status}</p>
                         : <p className="sr-only">{status}</p>)}
                 </div>
+                <MatchScore state={state} names={names} bottomSeat={bottomSeat} />
                 {state.phase === "DealOver" && deal?.result && <DealResult state={state} names={names} bottomSeat={bottomSeat} receivedAt={receivedAt} disabled={disabled} onNext={onNext} />}
                 {state.phase === "Complete" && <MatchResult state={state} names={names} bottomSeat={bottomSeat} disabled={disabled} onReturn={onReturn} onQuickAgain={onQuickAgain} />}
             </div>
 
             {/* You */}
-            <div>
-                <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-                    <PlayerPlate player={me} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="above" showPoints />
-                    {yourTurn && legal && <div role="group" aria-label="Обяви" className="flex flex-wrap justify-end gap-1.5">
+            <div className="lg:grid lg:grid-cols-[1fr_auto_1fr] lg:grid-rows-[2.75rem_auto] lg:items-end lg:gap-x-4 lg:gap-y-2">
+                <div className="mb-2 flex flex-wrap items-end justify-between gap-2 lg:contents">
+                    <div className="min-w-0 lg:row-start-2 lg:mb-5 lg:justify-self-end"><PlayerPlate player={me} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="above" showPoints /></div>
+                    {yourTurn && legal && <div role="group" aria-label="Обяви" className="flex flex-wrap justify-end gap-1.5 lg:col-span-3 lg:row-start-1 lg:flex-nowrap lg:justify-center lg:gap-2.5 lg:[&>button]:min-w-24 lg:[&>button]:px-4 lg:[&>button]:shadow-[0_6px_18px_#0006]">
                         {legal.marriages.map(suit => {
                             const points = suit === deal!.trump ? 40 : 20;
                             return <button key={suit} type="button" disabled={disabled} onClick={() => void onAct("Marriage", suit)}
@@ -146,19 +147,22 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                         </button>}
                     </div>}
                 </div>
-                <div className="flex justify-center" aria-label="Твоите карти">
+                <div className="flex justify-center lg:col-start-2 lg:row-start-2" aria-label="Твоите карти">
                     {state.yourSeat < 0
                         ? <OpponentCards count={me?.cardCount ?? 0} known={[]} />
-                        : hand.map((card, index) => <div key={`${card.suit}-${card.rank}`} className={index ? "-ml-5 sm:-ml-2" : ""}>
+                        : hand.map((card, index) => <div key={`${card.suit}-${card.rank}`} className={index ? "-ml-5 sm:-ml-2 lg:-ml-4" : ""}>
                             <PlayingCard card={card} playable={yourTurn && playable(card)} disabled={disabled}
                                 onClick={yourTurn ? () => void onAct("Play", card.suit, card.rank) : undefined} />
                         </div>)}
                 </div>
             </div>
 
+            {/* On desktop your plate stands at the left of the hand, so the reactions move to its right. */}
+            <div className="pointer-events-none lg:absolute lg:bottom-3 lg:left-[calc(50%+16.5rem)] lg:right-0 lg:h-14">
             <TableReactionMenu disabled={disabled || state.isSpectator || state.phase === "Lobby"} cutting={false} promptOpen={false}
                 clearingDropButton={false} onSend={onReaction}
                 premium={!!state.players.find(player => player.seat === state.yourSeat)?.isPremium} />
+            </div>
         </section>
     </>;
 }
@@ -176,6 +180,20 @@ function Scoreboard({ state, names, bottomSeat }: { state: SantaseSnapshot; name
             <span className="truncate text-soft">{label(seats[1])}</span>
         </p>
         <span className="shrink-0 text-xs text-muted">до {state.winningScore} · раздаване {state.history.length + (state.phase === "Playing" ? 1 : 0)}</span>
+    </div>;
+}
+
+/** Desktop: the match score opposite the talon, so the felt is balanced and nothing sits above the table. */
+function MatchScore({ state, names, bottomSeat }: { state: SantaseSnapshot; names: [string, string]; bottomSeat: number }) {
+    return <div className="hidden w-44 rounded-xl bg-black/25 px-4 py-3 text-sm text-white lg:block">
+        <p className="text-xs text-white/65">Мач до {state.winningScore}</p>
+        <dl className="mt-1.5 grid gap-1">
+            {[1 - bottomSeat, bottomSeat].map(seat => <div key={seat} className="flex items-baseline justify-between gap-3">
+                <dt className="truncate text-white/85">{state.yourSeat === seat ? "Ти" : names[seat]}</dt>
+                <dd className="text-xl font-bold leading-tight tabular-nums">{state.score[seat]}</dd>
+            </div>)}
+        </dl>
+        <p className="mt-1.5 text-xs text-white/65">Раздаване {state.history.length + (state.phase === "Playing" ? 1 : 0)}</p>
     </div>;
 }
 
@@ -198,9 +216,10 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
     const marriages = deal?.marriages.filter(marriage => marriage.seat === player.seat) ?? [];
     const said = bubbles.filter(bubble => bubble.seat === String(player.seat));
     const points = player.points;
-    return <div className="relative flex min-w-0 items-center gap-2">
+    return <div className={`relative flex min-w-0 items-center gap-2 lg:min-w-40 lg:gap-3 lg:rounded-2xl lg:border lg:bg-[#0e1714]/95 lg:py-1.5 lg:pl-1.5 lg:pr-4 ${acting
+        ? "lg:border-gold-400 lg:shadow-[0_0_0_3px_#e5be7833,0_0_28px_#e5be7855]" : "lg:border-white/12 lg:shadow-[0_8px_22px_#0008]"}`}>
         <span className="relative size-11 shrink-0 sm:size-12">
-            <PlayerAvatar photo={player.photo} active={acting} premium={!!player.isPremium} />
+            <PlayerAvatar avatar={player.isBot ? "robot" : undefined} photo={player.photo} active={acting} premium={!!player.isPremium} />
             {said.length > 0 && <PlayerSpeechBubble callouts={said} name={player.name} position={bubbleAt} />}
         </span>
         <span className="min-w-0">
@@ -211,6 +230,7 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
                         <span className="truncate">{player.name}</span>{muted && <MutedIcon />}
                     </button>
                     : <span className="max-w-[9rem] truncate rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white">{player.name}</span>}
+                {acting && <span className="hidden text-xs font-semibold text-gold-400 lg:inline">{player.seat === state.yourSeat ? "Твой ред" : "На ход"}</span>}
                 {!player.connected && <span className="text-xs text-red-200">без връзка</span>}
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-white/75">
@@ -258,17 +278,21 @@ function Talon({ state }: { state: SantaseSnapshot }) {
     const backs = Math.max(0, deal.talonCount - (deal.trumpCard ? 1 : 0));
     const label = closed ? `Затворено от ${state.players.find(player => player.seat === deal.closedBy)?.name ?? ""}. Коз ${suitNames[deal.trump]}`
         : deal.talonCount ? `Тесте: ${deal.talonCount} карти. Коз ${suitNames[deal.trump]}` : `Тестето свърши. Коз ${suitNames[deal.trump]}`;
-    return <div aria-label={label} className="relative flex w-[88px] flex-col items-center gap-1 sm:w-[110px]">
-        <div className="relative h-[80px] w-[80px] sm:h-[96px] sm:w-[100px]">
+    return <div aria-label={label} className="relative flex w-[88px] flex-col items-center gap-1 sm:w-[110px] lg:w-auto lg:flex-row lg:gap-3 lg:justify-self-end">
+        <div className="relative h-[80px] w-[80px] shrink-0 sm:h-[96px] sm:w-[100px] lg:mr-8">
             {deal.trumpCard && !closed && <div className="absolute top-1/2 left-1/2 -translate-y-1/2 rotate-90"><PlayingCard card={deal.trumpCard} small /></div>}
             {backs > 0 && <span className={`${smallCard} absolute top-0 left-0 block ${closed ? "rotate-90 translate-x-3" : ""}`}>
                 {backs > 1 && <span className={`${smallCard} absolute top-0.5 left-0.5 block`}><CardBack /></span>}
                 <span className={`${smallCard} absolute block`}><CardBack /></span>
             </span>}
         </div>
-        <span className="flex items-center gap-1 rounded-full bg-[var(--felt-label)] px-2 py-0.5 text-xs font-semibold text-white">
+        <span className="flex items-center gap-1 rounded-full bg-[var(--felt-label)] px-2 py-0.5 text-xs font-semibold text-white lg:hidden">
             <SuitIcon suit={deal.trump} className="size-3.5 text-white" />
             {closed ? "Затворено" : deal.talonCount ? deal.talonCount : "Коз"}
+        </span>
+        <span className="hidden rounded-xl bg-black/25 px-3 py-2 text-white lg:block">
+            <span className="flex items-center gap-1.5 text-sm font-semibold">Коз <SuitIcon suit={deal.trump} colored className="size-4 rounded-sm bg-[#fff9eb] p-0.5" /></span>
+            <span className="mt-0.5 block whitespace-nowrap text-xs text-white/75">{closed ? "Затворено" : deal.talonCount ? `${deal.talonCount} в тестето` : "Тестето свърши"}</span>
         </span>
     </div>;
 }
