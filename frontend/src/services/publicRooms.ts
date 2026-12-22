@@ -1,4 +1,11 @@
-import type { TableRules } from "./ruleSets";
+import type { NewTableRules, TableRules } from "./ruleSets";
+
+/** The create form's choices. Rooms start private; `rules` is Belote's. */
+export interface NewRoom {
+    isPublic: boolean;
+    name: string;
+    rules?: NewTableRules;
+}
 
 // A public room as the server lists it (BelotRuse.Api.Rooms.PublicRoomView).
 export interface PublicRoom {

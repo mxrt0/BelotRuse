@@ -1,5 +1,5 @@
 import GameEntry from "../GameEntry";
-import type { PublicRoom } from "../../services/publicRooms";
+import type { NewRoom, PublicRoom } from "../../services/publicRooms";
 
 /** The poker start screen: name, then create a room, or join or watch by code. */
 export default function PokerEntry({ invitedCode = null, ...props }: {
@@ -9,7 +9,7 @@ export default function PokerEntry({ invitedCode = null, ...props }: {
     publicRooms: PublicRoom[] | null;
     disabled: boolean;
     busy?: boolean;
-    onCreate: (listing: { isPublic: boolean; name: string }) => void;
+    onCreate: (listing: NewRoom) => void;
     onJoin: (code: string) => void;
     onWatch: (code: string) => void;
     createRequest?: number;

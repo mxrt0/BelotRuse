@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { capotChoices, houseRuleDefaults, houseRulesOf, noTrumpCapotPoints, ruleSetHint, ruleSetOf, ruleSetScoring, tableRulesOf } from "../src/services/ruleSets.ts";
+import { capotChoices, defaultTableRules, differsFromPreset, houseRuleDefaults, houseRulesOf, noTrumpCapotPoints, ruleCalls, ruleSetHint, ruleSetOf, ruleSetScoring, tableRulesOf, withHouseRule } from "../src/services/ruleSets.ts";
 
 const scoring = new URL("../../backend/BelotRuse.Game/Scoring/", import.meta.url);
 const defaults = readFileSync(new URL("RuseScoringOptions.cs", scoring), "utf8");
@@ -68,4 +68,14 @@ test("tables with changed rules are custom; older servers fall back to the prese
     assert.deepEqual(houseRulesOf({ ruleSet: "classic" }), houseRuleDefaults.classic);
     const custom = { kertik: false, fourAces: true, noTrumpCapot: 44 };
     assert.deepEqual(houseRulesOf({ ruleSet: "ruse", houseRules: custom }), custom);
+});
+
+test("the create form's rules become the lobby's own calls, preset first", () => {
+    assert.deepEqual(ruleCalls(defaultTableRules), []);
+    const classic = { ruleSet: "classic", houseRules: houseRuleDefaults.classic };
+    assert.deepEqual(ruleCalls(classic), [["SetRuleSet", "classic"]]);
+    assert.equal(differsFromPreset(classic), false);
+    const custom = { ruleSet: "classic", houseRules: withHouseRule(withHouseRule(houseRuleDefaults.classic, "kertik", 1), "capot", 44) };
+    assert.equal(differsFromPreset(custom), true);
+    assert.deepEqual(ruleCalls(custom), [["SetRuleSet", "classic"], ["SetHouseRule", "kertik", 1], ["SetHouseRule", "capot", 44]]);
 });

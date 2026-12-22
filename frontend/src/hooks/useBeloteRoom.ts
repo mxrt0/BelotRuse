@@ -14,6 +14,8 @@ import { isSessionRejected, retryDelay } from "../services/connection";
 import { playAnnouncementSound, playBidSound, preloadVoiceClips, unlockAudio } from "../services/sound";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
+import { defaultTableRules, ruleCalls } from "../services/ruleSets";
+import type { NewRoom } from "../services/publicRooms";
 import { leagueCodeOf } from "../services/leagues";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
@@ -316,9 +318,12 @@ export function useBeloteRoom() {
         versionRef.current = -1;
     };
 
-    const createRoom = (name: string, listing: { isPublic: boolean; name: string }) => perform(async () => {
+    const createRoom = (name: string, listing: NewRoom) => perform(async () => {
         takeSeat(await invoke<RoomSession>("CreateRoom", name), name);
         track("room_created", { game: "belote" });
+        // The picked rules go first, so a public table is listed with them.
+        try { for (const [method, ...args] of ruleCalls(listing.rules ?? defaultTableRules)) await invoke(method, ...args); }
+        catch (err) { setError(localizedError(err)); }
         // Rooms are created private; list it straight away if the creator asked for a public room.
         if (listing.isPublic) {
             try { await invoke("SetListing", true, listing.name.trim() || null); }

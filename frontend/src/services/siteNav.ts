@@ -4,6 +4,9 @@ export type GameSection = "belote" | "poker" | "santase";
 
 export const gameNames: Record<GameSection, string> = { belote: "Белот", poker: "Покер", santase: "Сантасе" };
 
+/** The section as a game, or undefined for pages outside one. */
+export const gameOf = (section?: Section): GameSection | undefined => section && section in gameNames ? section as GameSection : undefined;
+
 export interface NavItem {
     id: Section;
     label: string;
@@ -46,5 +49,5 @@ export const createLabels: Record<GameSection, string> = {
     santase: "Създай маса за Сантасе"
 };
 
-/** The address that opens a game and starts its create flow (name first, if it is missing). */
+/** The address that opens a game with its create form ready. */
 export const createHash = (game: GameSection) => `#/${game}?create`;

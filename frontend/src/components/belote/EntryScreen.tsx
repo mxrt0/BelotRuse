@@ -1,5 +1,5 @@
 import GameEntry from "../GameEntry";
-import type { PublicRoom } from "../../services/publicRooms";
+import type { NewRoom, PublicRoom } from "../../services/publicRooms";
 
 /** The Belote start screen: name, then quick game, create a room, or join or watch by code. */
 export default function EntryScreen({ onQuickMatch, ...props }: {
@@ -10,7 +10,7 @@ export default function EntryScreen({ onQuickMatch, ...props }: {
     disabled: boolean;
     busy: boolean;
     onQuickMatch: () => void;
-    onCreate: (listing: { isPublic: boolean; name: string }) => void;
+    onCreate: (listing: NewRoom) => void;
     onJoin: (code: string) => void;
     onWatch: (code: string) => void;
     createRequest?: number;

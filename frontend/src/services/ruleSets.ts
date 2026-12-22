@@ -59,6 +59,35 @@ export function houseRulesOf(room: { ruleSet?: RuleSet | null; houseRules?: Hous
     return room?.houseRules ?? houseRuleDefaults[ruleSetOf(room)];
 }
 
+/** The rules picked before a table exists; applied through the lobby's own calls once it does. */
+export interface NewTableRules {
+    ruleSet: RuleSet;
+    houseRules: HouseRules;
+}
+
+export const defaultTableRules: NewTableRules = { ruleSet: "ruse", houseRules: houseRuleDefaults.ruse };
+
+/** One single rule changed; the capot is a number, the others are switches (0 or 1), as SetHouseRule takes them. */
+export function withHouseRule(rules: HouseRules, rule: HouseRule, value: number): HouseRules {
+    return rule === "capot" ? { ...rules, noTrumpCapot: value } : { ...rules, [rule]: value === 1 };
+}
+
+export function differsFromPreset({ ruleSet, houseRules }: NewTableRules): boolean {
+    const preset = houseRuleDefaults[ruleSet];
+    return houseRules.kertik !== preset.kertik || houseRules.fourAces !== preset.fourAces || houseRules.noTrumpCapot !== preset.noTrumpCapot;
+}
+
+/** The hub calls that turn a new table (Ruse by default) into the picked rules: the preset first, as it resets single rules. */
+export function ruleCalls({ ruleSet, houseRules }: NewTableRules): (["SetRuleSet", RuleSet] | ["SetHouseRule", HouseRule, number])[] {
+    const preset = houseRuleDefaults[ruleSet];
+    return [
+        ...(ruleSet !== "ruse" ? [["SetRuleSet", ruleSet] as ["SetRuleSet", RuleSet]] : []),
+        ...(["kertik", "fourAces"] as const).filter(rule => houseRules[rule] !== preset[rule])
+            .map(rule => ["SetHouseRule", rule, houseRules[rule] ? 1 : 0] as ["SetHouseRule", HouseRule, number]),
+        ...(houseRules.noTrumpCapot !== preset.noTrumpCapot ? [["SetHouseRule", "capot", houseRules.noTrumpCapot] as ["SetHouseRule", HouseRule, number]] : [])
+    ];
+}
+
 /** What a table plays as one word: its preset, or "custom" once the host changed a single rule. */
 export type TableRules = RuleSet | "custom";
 

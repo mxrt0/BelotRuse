@@ -54,7 +54,7 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
     );
 }
 
-// The "public room" choice under the create button; rooms are private unless switched on.
+// The "public room" choice in the create form; rooms are private unless switched on.
 export function NewRoomVisibility({ isPublic, name, onToggle, onName }: {
     isPublic: boolean;
     name: string;
@@ -62,16 +62,16 @@ export function NewRoomVisibility({ isPublic, name, onToggle, onName }: {
     onName: (name: string) => void;
 }) {
     return (
-        <div className="mt-3 text-left">
+        <div className="text-left">
             <button type="button" role="switch" aria-checked={isPublic} aria-label="Публична стая" onClick={() => onToggle(!isPublic)}
-                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-1 py-1.5 text-left text-sm text-slate-200">
+                className="flex w-full cursor-pointer items-center justify-between min-h-11 gap-3 rounded-lg py-1 text-left text-sm text-slate-200">
                 <span>Публична стая <span className="block text-xs text-slate-400">{isPublic ? "Ще се вижда в списъка по-долу." : "Само с код или покана."}</span></span>
                 <span aria-hidden="true" className={`relative h-6 w-11 shrink-0 rounded-full transition ${isPublic ? "bg-[#e5be78]" : "bg-white/15"}`}>
                     <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${isPublic ? "left-[22px]" : "left-0.5"}`} />
                 </span>
             </button>
             {isPublic && <label className="mt-2 block text-xs text-slate-300">
-                Име на стаята (по желание)
+                Име на масата (по желание)
                 <input value={name} maxLength={roomNameLimit} onChange={event => onName(event.target.value)}
                     className="mt-1 block w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-slate-100 outline-none focus:border-[#e5be78]" />
             </label>}
