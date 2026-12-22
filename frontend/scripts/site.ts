@@ -87,7 +87,7 @@ export function staticPageHtml(indexHtml: string, page: StaticPage, body: string
     '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
     `<title>${escapeAttr(page.title)}</title>`,
     `<meta name="description" content="${escapeAttr(page.description)}" />`,
-    '<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=belot" />',
+    '<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=kartarena" />',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
     '<meta name="theme-color" content="#0b1413" />',
     '<meta property="og:type" content="article" />',

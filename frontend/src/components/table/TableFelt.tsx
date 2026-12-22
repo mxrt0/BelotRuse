@@ -1,3 +1,5 @@
+import { LogoMark } from "../ui/Brand";
+
 /**
  * The oval table drawn behind a game: a dark surround, a raised rim with a thin rail, and the themed felt
  * (the `--felt-*` variables from services/theme.ts, so premium felts still apply). It is one background layer:
@@ -12,7 +14,9 @@ export default function TableFelt({ accent = "gold", className = "inset-x-1.5 in
     const rail = accent === "teal" ? "ring-teal-300/45" : "ring-[#e5be78]/40";
     return <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-[radial-gradient(ellipse_at_50%_40%,color-mix(in_srgb,var(--felt-dark)_70%,#0c100e),#0b0e0d_75%)]">
         <div className={`absolute rounded-[46%/28%] bg-[linear-gradient(180deg,#2b2621,#15120f_60%,#0d0b09)] p-[7px] shadow-[0_18px_44px_#000c,inset_0_1px_0_#ffffff1f] sm:rounded-[48%/44%] sm:p-[11px] ${className}`}>
-            <div className={`h-full w-full rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_56px_#000b] ring-1 ${rail}`} />
+            <div className={`grid h-full w-full place-items-center rounded-[inherit] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_56px_#000b] ring-1 ${rail}`}>
+                <LogoMark mono className="size-44 text-white/[0.07] sm:size-60" />
+            </div>
         </div>
     </div>;
 }
