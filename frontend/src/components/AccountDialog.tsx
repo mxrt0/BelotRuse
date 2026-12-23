@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { devSignIn, sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
 import { devNameMax, minPasswordLength, validEmail } from "../services/accountText";
 import { useLatest } from "../hooks/useLatest";
+import DialogOverlay from "./ui/DialogOverlay";
 
 export type AccountDialogMode = "signIn" | "signUp" | "forgot";
 type Mode = AccountDialogMode;
@@ -47,11 +48,9 @@ function TestSignIn({ onClose }: { onClose: () => void }) {
         else setError(result.error);
     }
     return (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
-            <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
-                className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
+        <DialogOverlay onClose={onClose}>
             <section role="dialog" aria-modal="true" aria-labelledby="test-account-title"
-                className="score-sheet-enter relative w-full max-w-sm rounded-t-2xl border border-amber-400/40 bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
+                className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-amber-400/40 bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
                 <h2 id="test-account-title" className="text-lg font-semibold">Тестов вход</h2>
                 <p className="mt-0.5 text-xs leading-5 text-amber-200/90">Сървърът е с тестови профили: името е целият профил, без парола, и всичко изчезва при рестарт.</p>
                 <form onSubmit={event => void submit(event)} className="mt-4 space-y-3">
@@ -64,7 +63,7 @@ function TestSignIn({ onClose }: { onClose: () => void }) {
                         className="min-h-11 w-full cursor-pointer rounded-lg bg-[#e5be78] font-semibold text-[#17241d] disabled:opacity-60">Влез</button>
                 </form>
             </section>
-        </div>
+        </DialogOverlay>
     );
 }
 
@@ -127,11 +126,9 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
     }
 
     return (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
-            <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
-                className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
+        <DialogOverlay onClose={onClose}>
             <section role="dialog" aria-modal="true" aria-labelledby="account-title"
-                className="score-sheet-enter relative w-full max-w-sm rounded-t-2xl border border-[#29463b] bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
+                className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-[#29463b] bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <div>
                         <h2 id="account-title" className="text-lg font-semibold">{titles[mode]}</h2>
@@ -194,6 +191,6 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                     Продължи като гост
                 </button>}
             </section>
-        </div>
+        </DialogOverlay>
     );
 }

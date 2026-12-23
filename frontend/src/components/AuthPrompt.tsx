@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { closeAuthPrompt, setNewPassword, useAccount } from "../services/account";
 import { minPasswordLength } from "../services/accountText";
 import AccountDialog from "./AccountDialog";
+import DialogOverlay from "./ui/DialogOverlay";
 
 const input = "mt-1.5 min-h-11 w-full rounded-lg border border-[#466052] bg-[#0b1812] px-3 text-[#f6f4eb] outline-none transition focus:border-[#e5be78]";
 const primary = "min-h-11 w-full cursor-pointer rounded-xl bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-wait disabled:opacity-60";
@@ -81,11 +82,9 @@ function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle
     }, [onClose]);
 
     return (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
-            <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
-                className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
+        <DialogOverlay onClose={onClose}>
             <section role="dialog" aria-modal="true" aria-labelledby="auth-prompt-title"
-                className="score-sheet-enter relative w-full max-w-sm rounded-t-2xl border border-[#29463b] bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
+                className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-[#29463b] bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <div>
                         <h2 id="auth-prompt-title" className="text-lg font-semibold">{title}</h2>
@@ -96,6 +95,6 @@ function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle
                 </div>
                 {children}
             </section>
-        </div>
+        </DialogOverlay>
     );
 }
