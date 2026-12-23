@@ -66,11 +66,22 @@ public sealed class AccountsOptions
         return builder.ConnectionString;
     }
 
+    /// <summary>Supabase's free pooler takes 15 connections in all, and a deploy briefly runs two servers. Npgsql's default is 100.</summary>
+    public const int MaxPoolSize = 7;
+
+    /// <summary>Limits the pool unless the connection string sets its own size.</summary>
+    public static string WithPoolLimit(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        if (builder.MaxPoolSize == new NpgsqlConnectionStringBuilder().MaxPoolSize) builder.MaxPoolSize = MaxPoolSize;
+        return builder.ConnectionString;
+    }
+
     public static AccountsOptions From(IConfiguration configuration) => new()
     {
         SupabaseUrl = configuration["Supabase:Url"],
         PublishableKey = configuration["Supabase:PublishableKey"],
-        ConnectionString = configuration.GetConnectionString("Accounts") is { Length: > 0 } connection ? ToNpgsql(connection) : null,
+        ConnectionString = configuration.GetConnectionString("Accounts") is { Length: > 0 } connection ? WithPoolLimit(ToNpgsql(connection)) : null,
         DevAccounts = configuration.GetValue("DevAccounts:Enabled", false)
     };
 }

@@ -1,0 +1,119 @@
+using BelotRuse.Api.Accounts;
+using BelotRuse.Api.Billing;
+using BelotRuse.Api.Cups;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+
+namespace BelotRuse.Tests.Accounts;
+
+/// <summary>
+/// Runs the migrations and the busiest queries against a real, disposable Postgres. CI provides one through
+/// TEST_DATABASE; without it these are skipped. Only a database on this machine is accepted, never the live one.
+/// </summary>
+[TestFixture]
+public sealed class PostgresTests
+{
+    private static readonly DateTimeOffset Now = new(2030, 1, 6, 12, 0, 0, TimeSpan.Zero);
+    private NpgsqlDataSource _database = null!;
+
+    [OneTimeSetUp]
+    public async Task Migrate()
+    {
+        var connection = Environment.GetEnvironmentVariable("TEST_DATABASE");
+        if (string.IsNullOrEmpty(connection)) Assert.Ignore("TEST_DATABASE is not set.");
+        Assert.That(new NpgsqlConnectionStringBuilder(connection).Host, Is.AnyOf("localhost", "127.0.0.1"));
+        _database = NpgsqlDataSource.Create(AccountsOptions.WithPoolLimit(connection!));
+
+        // Supabase provides auth.users; the tables only refer to its id.
+        await Run("create schema if not exists auth; create table if not exists auth.users (id uuid primary key)");
+        foreach (var round in new[] { "first start", "restart" })
+        {
+            using var migrator = new DatabaseMigrator(_database, NullLogger<DatabaseMigrator>.Instance);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await migrator.StartAsync(limit.Token);
+            await migrator.ExecuteTask!.WaitAsync(limit.Token);
+            Assert.That(await Count("select count(*) from public.schema_migrations"), Is.EqualTo(DatabaseMigrator.Embedded().Count), round);
+        }
+    }
+
+    [OneTimeTearDown]
+    public async Task Close()
+    {
+        if (_database is not null) await _database.DisposeAsync();
+    }
+
+    private async Task Run(string sql, params object[] values)
+    {
+        await using var command = _database.CreateCommand(sql);
+        foreach (var value in values) command.Parameters.Add(new() { Value = value });
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private async Task<long> Count(string sql)
+    {
+        await using var command = _database.CreateCommand(sql);
+        return (long)(await command.ExecuteScalarAsync())!;
+    }
+
+    private async Task<Guid> Account()
+    {
+        var id = Guid.NewGuid();
+        await Run("insert into auth.users (id) values ($1)", id);
+        return id;
+    }
+
+    [Test]
+    public async Task AGameIsSavedForTheOthersWhenOnePlayerDeletedTheirAccount()
+    {
+        var (winner, loser, gone) = (await Account(), await Account(), Guid.NewGuid());
+        var match = new MatchRecord(MatchRecord.Belote, HasBots: false,
+        [
+            new MatchSeat(0, winner, "Ана", false, 0, 1), new MatchSeat(1, loser, "Борис", false, 1, 2),
+            new MatchSeat(2, gone, "Вики", false, 0, 1), new MatchSeat(3, null, "Гост", false, 1, 2)
+        ], [151, 90]) { RuleSet = "ruse" };
+        var store = new PostgresMatchStore(_database);
+        await store.Save(match, default);
+
+        var stats = await store.Stats(winner, 10, default);
+        Assert.Multiple(() =>
+        {
+            Assert.That(stats.Recent, Has.Count.EqualTo(1));
+            Assert.That(stats.BeloteRating, Is.Not.Null);
+        });
+
+        var cups = new PostgresCupStore(_database);
+        var cup = new CupWindow($"test-{Guid.NewGuid():N}", "belote", Now, Now.AddMinutes(90));
+        await cups.Record(cup, match, default);
+        await cups.Record(cup, match, default);
+        var standings = await cups.Standings(cup.Id, 10, default);
+        Assert.Multiple(() =>
+        {
+            Assert.That(standings.Select(standing => standing.UserId), Is.EqualTo(new[] { winner, loser }));
+            Assert.That(standings[0].Points, Is.EqualTo(CupScoring.Win + CupScoring.StreakWin));
+            Assert.That(standings[0].Games, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task ACancelledSubscriptionKeepsItsPaidTimeAndPrizeDaysFollowIt()
+    {
+        var user = await Account();
+        var store = new PostgresPremiumStore(_database);
+        var (subscription, cup) = ($"sub_{user:N}", $"test-{user:N}");
+        await Run("insert into public.cups (id, game, starts_at, ends_at) values ($1, 'belote', $2, $2)", cup, Now);
+        await Run("insert into public.cup_awards (cup_id, user_id, place, prize_days, awarded_at) values ($1, $2, 2, 7, $3)", cup, user, Now.AddDays(10));
+
+        SubscriptionEvent Event(int number, string status, DateTimeOffset at, DateTimeOffset? periodEnds, DateTimeOffset? ended) =>
+            new($"evt_{number}_{user:N}", $"subscription.{status}", at, subscription, "ctm_1", status, user, "pri_month", periodEnds, null, Now, ended);
+
+        Assert.That(await store.Apply(Event(1, "active", Now, Now.AddDays(30), null), default), Is.True);
+        Assert.That((await store.Status(user, default)).Until, Is.EqualTo(Now.AddDays(37)));
+        Assert.That(await store.Apply(Event(2, "canceled", Now.AddDays(30), null, Now.AddDays(30)), default), Is.True);
+        Assert.That((await store.Status(user, default)).Until, Is.EqualTo(Now.AddDays(37)));
+
+        // A later change to a cancelled subscription doesn't move the day it ended.
+        await store.Apply(Event(3, "canceled", Now.AddDays(33), null, Now.AddDays(33)), default);
+        Assert.That((await store.Status(user, default)).Until, Is.EqualTo(Now.AddDays(37)));
+        Assert.That(await store.Apply(Event(3, "canceled", Now.AddDays(33), null, null), default), Is.False, "the same notification again");
+    }
+}

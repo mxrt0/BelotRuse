@@ -16,13 +16,14 @@ const levelStyles: Record<BotLevel, string> = {
     Hard: "bg-red-500/15 text-red-300 hover:bg-red-500/25"
 };
 
-export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onSetBotLevel, onEditAppearance }: {
+export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onRemovePlayer, onSetBotLevel, onEditAppearance }: {
     room: RoomSnapshot;
     yourSeat: string;
     busy: boolean;
     isHost: boolean;
     onChooseSeat: (seat: string) => Promise<void>;
     onSetBot: (seat: string, enabled: boolean) => Promise<void>;
+    onRemovePlayer: (seat: string) => Promise<void>;
     onSetBotLevel: (seat: string, level: BotLevel) => Promise<void>;
     onEditAppearance: () => void;
 }) {
@@ -52,6 +53,12 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                         onClick={() => void onSetBot(seat, true)}
                         className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
                         Добави бот
+                    </button>}
+                    {isHost && player && !player.isBot && !player.isConnected && <button type="button" disabled={busy}
+                        aria-label={`Освободи мястото на ${player.displayName}`}
+                        onClick={() => void onRemovePlayer(seat)}
+                        className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+                        Освободи мястото
                     </button>}
                     {isHost && player?.isBot && <div className="absolute inset-x-0 bottom-0 flex min-h-9 gap-1">
                         <button type="button" disabled={busy}

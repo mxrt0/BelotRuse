@@ -14,6 +14,8 @@ public sealed record RoomPlayer(
     public bool IsBot { get; init; }
     public BotLevel BotLevel { get; init; } = BotLevel.Normal;
     public DateTimeOffset? LastReactionAt { get; init; }
+    // Set while the player is offline, for handing over an absent host's room.
+    public DateTimeOffset? DisconnectedAt { get; init; }
     public string? Avatar { get; init; }
     public string? Color { get; init; }
     // Set by the server from a signed-in player's account; never from what the client sends.

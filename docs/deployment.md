@@ -1,9 +1,13 @@
 # First public beta on Render
 
-The repository includes a combined frontend/API Docker image and a
-`render.yaml` Blueprint for one Free web service in Frankfurt. The service uses
-Render's HTTPS address, so buying a domain is optional. The app and SignalR
-share the same origin.
+The `render.yaml` Blueprint describes two Free services in Frankfurt and on
+Render's CDN: the API (`belotruse`, a Docker image that also contains a copy of
+the site) and the static site players open (`belotruse-web`, see
+[Static frontend](#static-frontend-instant-first-load)). Both get an HTTPS
+address from Render, so buying a domain is optional.
+
+Once `Cors__AllowedOrigins__0` names the static site, the API sends
+`X-Robots-Tag: noindex`, so search engines list only the real site.
 
 ## Connect and deploy
 
@@ -11,8 +15,8 @@ share the same origin.
    Grant Render access to this repository.
 2. After the production branch is reviewed and merged, create a Blueprint
    from `mxrt0/BelotRuse`, using `main` and the root `render.yaml`.
-3. Review the resources before confirming. The Blueprint requests only one
-   Free web service. It creates no database or paid disk.
+3. Review the resources before confirming. The Blueprint requests one Free
+   web service and one static site. It creates no database or paid disk.
 4. Use the generated HTTPS address after the deployment becomes healthy.
    The application listens on port 8080 and Render checks `/health`.
 5. Open four browser tabs and complete a deal. Refresh one tab mid-deal and

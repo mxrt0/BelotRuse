@@ -19,7 +19,7 @@ import type { NewRoom } from "../services/publicRooms";
 import { leagueCodeOf } from "../services/leagues";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
-export type LobbyMethod = "ChooseSeat" | "SetBot" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetHouseRule" | "SetListing";
+export type LobbyMethod = "ChooseSeat" | "SetBot" | "RemovePlayer" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetHouseRule" | "SetListing";
 
 
 /**
@@ -32,6 +32,7 @@ export function useBeloteRoom() {
     const versionRef = useRef(-1);
     const syncRunningRef = useRef(false);
     const syncPendingRef = useRef(false);
+    const syncFailedRef = useRef(false);
     const shownSnapshotRef = useRef<RoomSyncSnapshot | null>(null);
     const redealTimerRef = useRef<number | null>(null);
     const pendingRedealRef = useRef<{ snapshot: RoomSyncSnapshot; receivedAt: number } | null>(null);
@@ -134,9 +135,12 @@ export function useBeloteRoom() {
                 // Only accept a response from the active connection.
                 if (connectionRef.current !== connection) return;
                 applySnapshot(snapshot);
-                setError(null);
+                // Clears only a failed sync: why an action was refused must stay readable.
+                if (syncFailedRef.current) setError(null);
+                syncFailedRef.current = false;
             }
         } catch (err) {
+            syncFailedRef.current = true;
             setError(localizedError(err));
         } finally {
             syncRunningRef.current = false;

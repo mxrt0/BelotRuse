@@ -64,7 +64,7 @@ internal sealed class SantaseRoom(string code)
 /// public listings and quick match. One lock guards everything, like poker; bot moves run under it.
 /// </summary>
 public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecycle, ActionTimingOptions timing,
-    IMatchRecorder? matches = null, BlockList? blocks = null)
+    IMatchRecorder? matches = null, BlockList? blocks = null, ILogger<SantaseRooms>? logger = null)
 {
     private sealed record QuickEntry(string ConnectionId, string Name, DateTimeOffset JoinedAt, Guid? UserId, Cups.CupWindow? Cup = null);
 
@@ -484,43 +484,54 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             var now = time.GetUtcNow();
             foreach (var room in _rooms.Values.ToArray())
             {
-                var humansAway = room.Members.All(member => member.IsBot || !member.Connected);
-                if (humansAway && now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
+                try { TickRoom(room, now, changed); }
+                catch (Exception error)
                 {
-                    RemoveRoom(room.Code);
-                    foreach (var member in room.Members.Where(member => !member.IsBot)) _connections.Remove(member.ConnectionId);
-                    continue;
+                    // One broken room must not stop the others; it is tried again a little later.
+                    logger?.LogError(error, "Could not advance Santase room {Code}.", room.Code);
+                    room.Deadline = now.AddSeconds(5);
                 }
-                var host = room.Members.SingleOrDefault(member => member.Seat == room.HostSeat);
-                if (host is null || host.IsBot || host.DisconnectedAt is { } away && now - away >= TimeSpan.FromSeconds(30))
-                {
-                    var replacement = room.Members.FirstOrDefault(member => !member.IsBot && member.Connected && member.Seat != room.HostSeat);
-                    if (replacement is not null)
-                    {
-                        room.HostSeat = replacement.Seat;
-                        room.Version++;
-                        changed.Add(room.Code);
-                    }
-                }
-                if (room.Deadline is not { } deadline || now < deadline || room.Match is not { } match) continue;
-                if (room.Phase == "DealOver") StartNextDeal(room);
-                else if (room.Phase == "Playing")
-                {
-                    var seat = match.Deal.ToAct;
-                    var actor = room.Members.Single(member => member.Seat == seat);
-                    if (actor.IsBot)
-                    {
-                        // Bots wait while every human is away.
-                        if (humansAway) continue;
-                        Apply(room, seat, SantaseBot.Decide(match.Deal.Observe(seat), actor.BotLevel));
-                    }
-                    else Apply(room, seat, TimeoutPlay(match.Deal));
-                }
-                room.Version++;
-                if (!changed.Contains(room.Code)) changed.Add(room.Code);
             }
             return changed;
         }
+    }
+
+    private void TickRoom(SantaseRoom room, DateTimeOffset now, List<string> changed)
+    {
+        var humansAway = room.Members.All(member => member.IsBot || !member.Connected);
+        if (humansAway && now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
+        {
+            RemoveRoom(room.Code);
+            foreach (var member in room.Members.Where(member => !member.IsBot)) _connections.Remove(member.ConnectionId);
+            return;
+        }
+        var host = room.Members.SingleOrDefault(member => member.Seat == room.HostSeat);
+        if (host is null || host.IsBot || host.DisconnectedAt is { } away && now - away >= TimeSpan.FromSeconds(30))
+        {
+            var replacement = room.Members.FirstOrDefault(member => !member.IsBot && member.Connected && member.Seat != room.HostSeat);
+            if (replacement is not null)
+            {
+                room.HostSeat = replacement.Seat;
+                room.Version++;
+                changed.Add(room.Code);
+            }
+        }
+        if (room.Deadline is not { } deadline || now < deadline || room.Match is not { } match) return;
+        if (room.Phase == "DealOver") StartNextDeal(room);
+        else if (room.Phase == "Playing")
+        {
+            var seat = match.Deal.ToAct;
+            var actor = room.Members.Single(member => member.Seat == seat);
+            if (actor.IsBot)
+            {
+                // Bots wait while every human is away.
+                if (humansAway) return;
+                Apply(room, seat, SantaseBot.Decide(match.Deal.Observe(seat), actor.BotLevel));
+            }
+            else Apply(room, seat, TimeoutPlay(match.Deal));
+        }
+        room.Version++;
+        if (!changed.Contains(room.Code)) changed.Add(room.Code);
     }
 
     public IReadOnlyList<(string Connection, SantaseSnapshot Snapshot)> Views(string code)

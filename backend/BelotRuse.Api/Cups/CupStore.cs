@@ -55,7 +55,7 @@ public sealed class PostgresCupStore(NpgsqlDataSource database) : ICupStore
             var won = seat.Place == 1;
             batch.BatchCommands.Add(new NpgsqlBatchCommand("""
                 insert into public.cup_entries as e (cup_id, user_id, points, games, wins, streak, last_game_at)
-                values ($1, $2, $3, 1, $4, $4, now())
+                select $1, $2, $3, 1, $4, $4, now() where exists (select 1 from auth.users u where u.id = $2)
                 on conflict (cup_id, user_id) do update set
                     points = e.points + case when $5 then case when e.streak > 0 then $6 else $3 end else 0 end,
                     games = e.games + 1,

@@ -41,6 +41,12 @@ export default function GameEntry({ game, title, rulesHref, name, onName, invite
     createRequest?: number;
 }) {
     const [code, setCode] = useState(invitedCode ?? "");
+    // An invite followed while this screen is open fills in its code.
+    const [invited, setInvited] = useState(invitedCode);
+    if (invitedCode !== invited) {
+        setInvited(invitedCode);
+        if (invitedCode) setCode(invitedCode);
+    }
     const [createPublic, setCreatePublic] = useState(false);
     const [roomName, setRoomName] = useState("");
     const [rules, setRules] = useState(defaultTableRules);

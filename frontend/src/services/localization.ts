@@ -34,6 +34,7 @@ const errors: Record<string, string> = {
     "Room names can have at most 30 characters.": "Името на стаята е до 30 знака.",
     "The room is full.": "Стаята е пълна.",
     "Room is full.": "Стаята е пълна.",
+    "This room is full.": "Стаята е пълна.",
     "It is not this player's turn.": "Не си на ход.",
     "It is not your turn to cut the deck.": "Не е твой ред да цепиш.",
     "Your action time has expired.": "Времето за хода изтече.",

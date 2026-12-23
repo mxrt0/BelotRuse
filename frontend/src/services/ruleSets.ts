@@ -26,13 +26,6 @@ export function noTrumpCapotPoints(ruleSet: RuleSet): number {
     return (260 + ruleSetScoring[ruleSet].noTrumpCapotBonus) / 10;
 }
 
-/** One line under the lobby switch that says what the choice changes. */
-export function ruleSetHint(ruleSet: RuleSet): string {
-    return ruleSet === "classic"
-        ? `Без кертик и без четири аса в Без коз. Капо в Без коз е ${noTrumpCapotPoints("classic")} на 0.`
-        : `С кертик, ${ruleSetScoring.ruse.fourAcesNoTrump} за четири аса в Без коз и капо ${noTrumpCapotPoints("ruse")} на 0.`;
-}
-
 /** Older servers don't send the field; they only played Ruse rules. */
 export function ruleSetOf(value: { ruleSet?: RuleSet | null } | null | undefined): RuleSet {
     return value?.ruleSet === "classic" ? "classic" : "ruse";

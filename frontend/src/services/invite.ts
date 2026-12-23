@@ -13,10 +13,6 @@ export function inviteCode(hash: string): string | null {
     return codePattern.test(code) ? code : null;
 }
 
-export function inviteLink(code: string, location: Pick<Location, "origin" | "pathname">): string {
-    return `${location.origin}${location.pathname}#/belote?room=${encodeURIComponent(code)}`;
-}
-
 // "#/belote?quick" asks the Belote screen to start looking for a quick match.
 export function wantsQuickMatch(hash: string): boolean {
     const query = hash.split("?")[1];

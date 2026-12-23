@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
 import { loadConfig } from "./config.ts";
+import { retryDelay } from "./connection.ts";
 import { track } from "./monitoring.ts";
 import { authErrorText, devNameMax, devToken, minPasswordLength, parseAccountConfig, wantsDevAccounts } from "./accountText.ts";
 import { authReturnUrl, cleanAuthUrl, hasPasswordLogin, nameFromProfile, readAuthRedirect } from "./authRedirect.ts";
@@ -39,6 +40,9 @@ let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let started = false;
+// Set once the saved profile has loaded. Until then nothing is saved, or this browser's settings would replace the account's.
+let profileLoaded = false;
+let profileRetry: ReturnType<typeof setTimeout> | undefined;
 let pendingName = ""; // The name typed at sign-up, saved once the new profile loads.
 
 function setState(change: Partial<AccountState>) {
@@ -110,7 +114,7 @@ async function loadProviders(url: string, key: string) {
 async function applySession(event: string, session: Session | null) {
     if (!session) {
         accessToken = null;
-        clearTimeout(saveTimer);
+        forgetProfile();
         // The first event for a guest is INITIAL_SESSION, which must not hide a "link failed" prompt.
         setState({ status: "guest", email: null, displayName: "", photo: null, passwordLogin: true, premium: false, ...(event === "SIGNED_OUT" ? { prompt: "none" as const } : {}) });
         return;
@@ -140,22 +144,36 @@ export async function devSignIn(name: string): Promise<AccountResult> {
 }
 
 /** After any sign-in: the profile (and a first name for a new account), settings and premium. */
-async function loadSignedIn(email: string | null, fallbackName: string) {
+async function loadSignedIn(email: string | null, fallbackName: string, attempt = 0) {
+    if (attempt === 0) forgetProfile();
     void refreshPremium();
     try {
         const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
+        if (accessToken === null) return; // Signed out while it loaded.
         // A new Google account starts with the name on the Google profile.
-        const displayName = profile.displayName || pendingName || fallbackName;
+        let displayName = profile.displayName || pendingName || fallbackName;
         pendingName = "";
-        if (isBlankRemote(profile.settings) || displayName !== profile.displayName) {
-            if (!isBlankRemote(profile.settings)) updateSettings(mergeSettings(getSettings(), profile.settings));
-            await saveNow(displayName);
-        } else updateSettings(mergeSettings(getSettings(), profile.settings));
+        const blank = isBlankRemote(profile.settings);
+        if (!blank) updateSettings(mergeSettings(getSettings(), profile.settings));
+        profileLoaded = true;
+        if (blank || displayName !== profile.displayName) {
+            // A name the filter refuses is dropped; anything else is saved with the next change.
+            try { await saveNow(displayName); }
+            catch (error) { if (error instanceof Error && error.message === nameRejected) displayName = profile.displayName; }
+        }
         setState({ status: "signedIn", email, displayName, photo: profile.photo ?? null });
     } catch {
-        // The profile could not load (for example the database is waking up); stay signed in with local settings.
+        if (accessToken === null) return;
+        // The profile could not load (for example the database is waking up): stay signed in with local settings and try again.
         setState({ status: "signedIn", email });
+        profileRetry = setTimeout(() => { if (accessToken !== null) void loadSignedIn(email, fallbackName, attempt + 1); }, retryDelay(attempt + 1));
     }
+}
+
+function forgetProfile() {
+    profileLoaded = false;
+    clearTimeout(profileRetry);
+    clearTimeout(saveTimer);
 }
 
 async function request<T>(method: "GET" | "PUT", body?: unknown): Promise<T> {
@@ -179,7 +197,7 @@ async function saveNow(displayName = state.displayName) {
 
 // While signed in, settings changes are saved about a second after the last one.
 subscribeSettings(() => {
-    if (state.status !== "signedIn") return;
+    if (state.status !== "signedIn" || !profileLoaded) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void saveNow().catch(() => undefined), 1000);
 });
@@ -243,6 +261,7 @@ export async function signOut(): Promise<void> {
 function devSignOut() {
     localStorage.removeItem(devKey);
     accessToken = null;
+    forgetProfile();
     setState({ status: "guest", email: null, displayName: "", photo: null, premium: false });
 }
 
@@ -255,7 +274,7 @@ export const nameRejected = "Please choose a different name.";
  */
 export async function saveDisplayName(name: string): Promise<"saved" | "rejected" | "failed"> {
     const displayName = name.trim().slice(0, 24);
-    if (!accessToken) return "failed";
+    if (!accessToken || !profileLoaded) return "failed";
     if (displayName === state.displayName) return "saved";
     try {
         await saveNow(displayName);

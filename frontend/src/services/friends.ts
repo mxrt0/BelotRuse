@@ -57,7 +57,7 @@ export const requestResultText: Record<FriendRequestResult, string> = {
     alreadyFriends: "Вече сте приятели.",
     notFound: "Няма играч с този код.",
     self: "Това е твоят собствен код.",
-    tooManyFriends: "Достигнахте най-много 200 приятели.",
+    tooManyFriends: "Вече имаш 200 приятели, повече не може.",
     tooManyRequests: "Имаш 20 чакащи покани. Изчакай някой да отговори."
 };
 

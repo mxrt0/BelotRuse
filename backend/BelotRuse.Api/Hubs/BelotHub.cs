@@ -129,6 +129,14 @@ public sealed class BelotHub : Hub
         await PublishRoomChanged(room.Code);
     }
 
+    public async Task RemovePlayer(string seat)
+    {
+        RoomSnapshot room;
+        try { room = _rooms.RemovePlayer(Context.ConnectionId, seat); }
+        catch (InvalidOperationException error) { throw new HubException(error.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
     public async Task SetTurnTimer(int seconds)
     {
         RoomSnapshot room;
@@ -433,17 +441,6 @@ public sealed class BelotHub : Hub
             throw new HubException(ex.Message);
         }
 
-        foreach (var (connectionId, snapshot) in snapshots)
-        {
-            if (connectionId == Context.ConnectionId)
-            {
-                continue;
-            }
-
-            await Clients.Client(connectionId)
-                .SendAsync("GameStarted", snapshot);
-        }
-
         await PublishRoomChanged(
             snapshots.Values.First().RoomCode);
 
@@ -464,19 +461,6 @@ public sealed class BelotHub : Hub
         {
             throw new HubException(ex.Message);
         }
-
-        if (result.PrivateSnapshots is not null)
-        {
-            foreach (var (connectionId, snapshot)
-                     in result.PrivateSnapshots)
-            {
-                await Clients.Client(connectionId)
-                    .SendAsync("GameStateUpdated", snapshot);
-            }
-        }
-
-        await Clients.Group(result.PublicState.RoomCode)
-            .SendAsync("BiddingUpdated", result.PublicState);
 
         if (result.Callout is { } callout)
             await Clients.Group(callout.RoomCode).SendAsync("PlayerCalled", callout);
@@ -504,16 +488,10 @@ public sealed class BelotHub : Hub
 
         await PublishRoomChanged(result.PublicState.RoomCode);
 
-        await Clients.Caller.SendAsync("GameStateUpdated", result.PrivateSnapshot);
-        await Clients.Group(result.PublicState.RoomCode).SendAsync("TrickUpdated", result.PublicState);
-
         foreach (var announcement in result.Announcements)
-        {
-            await Clients.Group(announcement.RoomCode).SendAsync("AnnouncementDeclared", announcement);
             await Clients.Group(announcement.RoomCode).SendAsync("PlayerCalled",
                 new PlayerCallout(announcement.RoomCode, announcement.Seat, announcement.Kind,
                     CardCount: announcement.Cards.Count, Version: result.Version));
-        }
 
         if (result.PublicState.BeloteAnnounced)
             await Clients.Group(result.PublicState.RoomCode).SendAsync("PlayerCalled",
@@ -536,35 +514,6 @@ public sealed class BelotHub : Hub
         }
 
         await PublishRoomChanged(room.Code);
-    }
-
-    public async Task<AnnouncementUpdate> DeclareAnnouncement(
-    AnnouncementRequest request)
-    {
-        AnnouncementUpdate update;
-
-        try
-        {
-            update = _rooms.SubmitAnnouncement(
-                Context.ConnectionId,
-                request);
-        }
-        catch (Exception ex) when (
-            ex is ArgumentException or InvalidOperationException)
-        {
-            throw new HubException(ex.Message);
-        }
-
-        await Clients.Group(update.RoomCode)
-            .SendAsync("AnnouncementDeclared", update);
-
-        await Clients.Group(update.RoomCode).SendAsync("PlayerCalled",
-            new PlayerCallout(update.RoomCode, update.Seat, update.Kind,
-                update.Kind == "Sequence" ? update.Cards[0].Suit : null, update.Cards.Count));
-
-        await PublishRoomChanged(update.RoomCode);
-
-        return update;
     }
 
     public async Task CutDeck(int position)

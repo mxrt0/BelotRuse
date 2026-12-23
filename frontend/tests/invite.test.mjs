@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hashRoute, inviteCode, inviteLink } from "../src/services/invite.ts";
+import { hashRoute, inviteCode } from "../src/services/invite.ts";
+import { tableLink } from "../src/services/tableLink.ts";
 
 test("invite hashes keep their route and expose the room code", () => {
     assert.equal(hashRoute("#/belote?room=AX7GPM"), "#/belote");
@@ -16,7 +17,13 @@ test("missing or malformed room codes are ignored", () => {
     assert.equal(inviteCode("#/belote?room=<script>"), null);
 });
 
-test("invite links point at the Belote route on the current site", () => {
-    assert.equal(inviteLink("AX7GPM", { origin: "https://belot.example", pathname: "/" }),
-        "https://belot.example/#/belote?room=AX7GPM");
+test("a link says what the game page should do at once", () => {
+    assert.deepEqual(tableLink("#/belote?room=AX7GPM&join"), { mode: "join", code: "AX7GPM" });
+    assert.deepEqual(tableLink("#/poker?watch=AX7GPM"), { mode: "watch", code: "AX7GPM" });
+    assert.deepEqual(tableLink("#/santase?cup"), { mode: "cup" });
+    assert.deepEqual(tableLink("#/belote?quick"), { mode: "quick" });
+    assert.equal(tableLink("#/belote?league=ABCDEFGH").mode, "league");
+    assert.equal(tableLink("#/belote?room=AX7GPM"), null, "a shared link only fills in the code");
+    assert.equal(tableLink("#/belote?room=bad&join"), null);
+    assert.equal(tableLink("#/belote"), null);
 });

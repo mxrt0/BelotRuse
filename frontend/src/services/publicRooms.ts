@@ -29,19 +29,6 @@ export function roomTitle(room: Pick<PublicRoom, "name" | "hostName">): string {
     return room.name ?? `Масата на ${room.hostName}`;
 }
 
-// "2/4 · 1 бот": everyone seated out of the table size, with the bots called out.
-export function seatsLabel(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayers">): string {
-    const seated = `${room.humans + room.bots}/${room.maxPlayers}`;
-    return room.bots ? `${seated} · ${room.bots} ${room.bots === 1 ? "бот" : "бота"}` : seated;
-}
-
-// Why the join button is off, or null when it can be pressed.
-export function joinBlocker(room: Pick<PublicRoom, "joinable" | "inGame">, hasName: boolean): string | null {
-    if (!room.joinable) return room.inGame ? "Играта тече" : "Стаята е пълна";
-    if (!hasName) return "Въведи име, за да влезеш";
-    return null;
-}
-
 /** Free places at the table right now; bots count as taken. */
 export function freeSeats(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayers">): number {
     return Math.max(0, room.maxPlayers - room.humans - room.bots);

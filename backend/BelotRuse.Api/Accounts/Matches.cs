@@ -121,42 +121,28 @@ public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRe
     {
         await foreach (var match in _queue.Reader.ReadAllAsync(stoppingToken))
         {
-            for (var attempt = 1; ; attempt++)
-            {
-                try
-                {
-                    await store.Save(match, stoppingToken);
-                    break;
-                }
-                catch (Exception error) when (error is not OperationCanceledException)
-                {
-                    if (attempt == 3)
-                    {
-                        logger.LogError(error, "Could not save a finished {Game} game.", match.Game);
-                        break;
-                    }
-                    await Task.Delay(TimeSpan.FromSeconds(5 * attempt), stoppingToken);
-                }
-            }
-            if (match.Cup is { } cup && cups is not null) await RecordCup(cup, match, stoppingToken);
+            await Attempt(() => store.Save(match, stoppingToken), $"save a finished {match.Game} game", stoppingToken);
+            // Separate from saving the match, so a retry never saves the match twice.
+            if (match.Cup is { } cup && cups is not null)
+                await Attempt(() => cups.Record(cup, match, stoppingToken), $"add a game to cup {cup.Id}", stoppingToken);
         }
     }
 
-    // Separate from saving the match, so a retry never saves the match twice.
-    private async Task RecordCup(Cups.CupWindow cup, MatchRecord match, CancellationToken stoppingToken)
+    // Three tries for a refused write, about five minutes for a database that can't be reached.
+    private async Task Attempt(Func<Task> write, string what, CancellationToken stoppingToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                await cups!.Record(cup, match, stoppingToken);
+                await write();
                 return;
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                if (attempt == 3)
+                if (attempt >= (error is NpgsqlException { IsTransient: true } or TimeoutException ? 12 : 3))
                 {
-                    logger.LogError(error, "Could not add a game to cup {Cup}.", cup.Id);
+                    logger.LogError(error, "Could not {What}.", what);
                     return;
                 }
                 await Task.Delay(TimeSpan.FromSeconds(5 * attempt), stoppingToken);
@@ -195,6 +181,7 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
     {
         await using var connection = await database.OpenConnectionAsync(cancellation);
         await using var transaction = await connection.BeginTransactionAsync(cancellation);
+        match = await WithoutDeletedAccounts(match, connection, transaction, cancellation);
         await using var insert = new NpgsqlCommand(
             "insert into public.matches (game, has_bots, summary) values ($1, $2, $3::jsonb) returning id", connection, transaction)
         {
@@ -228,6 +215,18 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             });
         await batch.ExecuteNonQueryAsync(cancellation);
         await transaction.CommitAsync(cancellation);
+    }
+
+    // Someone may have deleted their account during the game; the others keep their result.
+    private static async Task<MatchRecord> WithoutDeletedAccounts(MatchRecord match, NpgsqlConnection connection,
+        NpgsqlTransaction transaction, CancellationToken cancellation)
+    {
+        var known = new HashSet<Guid>();
+        await using var select = new NpgsqlCommand("select id from auth.users where id = any($1)", connection, transaction)
+            { Parameters = { new() { Value = match.Seats.Where(seat => seat.UserId is not null).Select(seat => seat.UserId!.Value).ToArray() } } };
+        await using var reader = await select.ExecuteReaderAsync(cancellation);
+        while (await reader.ReadAsync(cancellation)) known.Add(reader.GetGuid(0));
+        return match with { Seats = match.Seats.Select(seat => seat.UserId is { } id && !known.Contains(id) ? seat with { UserId = null } : seat).ToArray() };
     }
 
     // Matches are saved one at a time (QueuedMatchRecorder), and the rows are locked anyway.

@@ -16,6 +16,14 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      # A disposable database for PostgresTests: the migrations and the main queries.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,6 +43,8 @@ jobs:
       - run: npm run build
         working-directory: frontend
       - run: dotnet test BelotRuse.slnx --configuration Release
+        env:
+          TEST_DATABASE: Host=127.0.0.1;Username=postgres;Password=postgres
       - run: docker build -t belotruse:verify .
       - name: Run the packaged application
         run: docker run --detach --name belotruse-smoke -p 127.0.0.1:8080:8080 belotruse:verify
