@@ -17,7 +17,7 @@ export function squareCrop(width: number, height: number): { x: number; y: numbe
 }
 
 export async function preparePhoto(file: File): Promise<PreparedPhoto> {
-    if (!file.type.startsWith("image/")) throw new Error("Изберете снимка.");
+    if (!file.type.startsWith("image/")) throw new Error("Избери снимка.");
     if (file.size > maxInputBytes) throw new Error("Снимката е твърде голяма (до 20 MB).");
 
     let bitmap: ImageBitmap;
@@ -25,7 +25,7 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
         // Browsers apply the photo's EXIF rotation here, so phone pictures come out upright.
         bitmap = await createImageBitmap(file);
     } catch {
-        throw new Error("Тази снимка не може да се отвори. Опитайте с JPG или PNG.");
+        throw new Error("Тази снимка не може да се отвори. Опитай с JPG или PNG.");
     }
     const crop = squareCrop(bitmap.width, bitmap.height);
     const canvas = document.createElement("canvas");

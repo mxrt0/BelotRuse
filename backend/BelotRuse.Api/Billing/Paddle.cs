@@ -31,6 +31,8 @@ public sealed class BillingOptions
 
     // Paddle.js and its checkout overlay, for the page's Content-Security-Policy.
     public IReadOnlyList<string> ScriptOrigins => Ready ? ["https://cdn.paddle.com"] : [];
+    /// <summary>Where Paddle.js takes its overlay's styles and images from; the sandbox has its own host.</summary>
+    public IReadOnlyList<string> AssetOrigins => Ready ? [IsProduction ? "https://cdn.paddle.com" : "https://sandbox-cdn.paddle.com"] : [];
     public IReadOnlyList<string> FrameOrigins => Ready ? [IsProduction ? "https://buy.paddle.com" : "https://sandbox-buy.paddle.com"] : [];
     public IReadOnlyList<string> ConnectOrigins => Ready ? ["https://*.paddle.com"] : [];
 }

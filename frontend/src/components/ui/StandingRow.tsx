@@ -16,7 +16,7 @@ export default function StandingRow({ row }: { row: CupRow }) {
             </span>
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-[#f6f4eb]">
-                    {row.name}{row.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(вие)</span>}
+                    {row.name}{row.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(ти)</span>}
                 </span>
                 <span className="block text-xs tabular-nums text-[#8fa197]">{row.wins} от {row.games} победи</span>
             </span>

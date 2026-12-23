@@ -108,6 +108,7 @@ function BeloteApp() {
     return (
         <main className={`${game ? "fixed inset-x-0 top-0 h-dvh overflow-clip" : "min-h-screen"} ${room && chatOpen.open ? "xl:pr-80" : ""} bg-felt-950 text-ink selection:bg-amber-400/30`}>
             <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
+            {room && <h1 className="sr-only">Белот, маса {room.code}</h1>}
             {/* In a lobby or a search only the wordmark shows, so a stray tap can't leave the table. */}
             {!game && <SiteTopbar active="belote" locked={!!room || !!belote.queue}
                 create={!room && !belote.queue ? { game: "belote", onCreate: requestCreate } : undefined} />}

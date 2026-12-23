@@ -168,8 +168,9 @@ that cover a launch; these steps use Resend.
    Settings, turn on custom SMTP:
    - host `smtp.resend.com`, port `465`, username `resend`, password: the API key;
    - sender email `noreply@mail.<your domain>`, sender name: the site's name.
-4. **Raise the limit.** In Authentication → Rate Limits, raise "emails sent
-   per hour" to about 100.
+4. **Check the limit.** Authentication → Rate Limits starts custom SMTP at 30
+   emails an hour. Resend's free plan stops at 100 a day, so raise it only on a
+   paid plan.
 5. **Confirm new accounts.** Now that email works, turn **Confirm email** back
    on (Sign In / Providers → Email). It keeps throwaway sign-ups down.
 6. **Templates in Bulgarian** (Authentication → Emails → Templates). Keep
@@ -306,7 +307,8 @@ the static site. If you add a custom domain (see "Custom domain" below), put it 
 The static site sends its own security headers (see `render.yaml`). Its
 Content-Security-Policy allows any `https:`/`wss:` connection, because the API,
 Supabase and Sentry are on other hosts. Scripts are still limited to the site
-itself and Umami Cloud.
+itself, Umami Cloud and Paddle's checkout. After a change to those headers in
+`render.yaml`, sync the Blueprint; a plain redeploy does not pick them up.
 
 ## Custom domain (kartarena.bg)
 

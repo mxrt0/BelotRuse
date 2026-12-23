@@ -77,7 +77,7 @@ export default function TablesPage() {
             </div>
 
             {tables === null ? <div className="mt-6"><SkeletonRows count={3} /></div>
-                : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Списъкът не се зареди. Проверете връзката; опитваме отново след малко.</p>
+                : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Списъкът не се зареди. Провери връзката; опитваме отново след малко.</p>
                     : rows.length === 0 ? <div className="mt-8 rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center lg:grid lg:min-h-96 lg:content-center lg:bg-white/[0.015]">
                         <p className="font-semibold lg:text-lg">{listed ? "Нищо не отговаря на избора" : "Няма публични маси в момента"}</p>
                         <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{listed ? "Промени търсенето или създай своя маса." : "Създай своя и я направи публична от настройките на стаята, за да я виждат и други."}</p>

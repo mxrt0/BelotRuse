@@ -79,7 +79,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                         {sections.map(section => (
                             <li key={section.id}>
                                 <NavLink staticPage={staticPage} id={section.id} current={active === section.id} onShow={show}
-                                    className="block cursor-pointer whitespace-nowrap rounded-full border border-felt-700 px-3 py-1.5 text-xs font-medium text-muted transition aria-[current]:border-gold-500 aria-[current]:bg-gold-500/15 aria-[current]:text-gold-400">
+                                    className="block cursor-pointer min-h-9 whitespace-nowrap rounded-full border border-felt-700 px-3 py-1.5 text-xs font-medium text-muted transition aria-[current]:border-gold-500 aria-[current]:bg-gold-500/15 aria-[current]:text-gold-400">
                                     {section.title}
                                 </NavLink>
                             </li>

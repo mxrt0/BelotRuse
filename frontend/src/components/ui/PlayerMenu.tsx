@@ -74,7 +74,7 @@ export default function PlayerMenu({ game, code, seat, name, signedIn, onBlock, 
             : confirming
                 ? <div className="grid gap-3">
                     <p className="text-sm leading-6 text-[#c8d3cb]">
-                        Блокирай {name}? Няма да ви среща в бърза игра и няма да може да ви добавя или кани. Реакциите на {name} ще са скрити.
+                        Блокирай {name}? Няма да ви среща в бърза игра и няма да може да те добавя или кани. Реакциите на {name} ще са скрити.
                         Тази игра продължава.
                     </p>
                     <div className="grid grid-cols-2 gap-2">

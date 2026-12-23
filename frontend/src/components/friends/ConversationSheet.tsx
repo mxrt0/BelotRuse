@@ -76,7 +76,7 @@ export default function ConversationSheet({ friend, onClose }: { friend: FriendP
             {failed ? <p className="pt-10 text-center text-sm text-[#a9b8af]">Съобщенията не се заредиха. Можеш да пишеш само на приятели.</p>
                 : messages === null ? <p className="pt-10 text-center text-sm text-[#8fa197]">Зареждане…</p>
                     : messages.length === 0 ? <p className="mx-auto max-w-xs pt-10 text-center text-sm leading-6 text-[#a9b8af]">
-                        Още нямате съобщения. Пазим ги {messageRetentionDays} дни и ги виждате само вие двамата.
+                        Още нямаш съобщения. Пазим ги {messageRetentionDays} дни и ги виждате само вие двамата.
                     </p>
                         : <ol className="flex flex-col gap-1.5 pb-2">
                             {more && <li className="self-center"><button type="button" onClick={() => void older()}

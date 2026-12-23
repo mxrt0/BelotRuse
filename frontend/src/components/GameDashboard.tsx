@@ -247,7 +247,7 @@ export default function GameDashboard({ onPrepare }: {
                 <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4">
                     <GameCard game="belote" title="Белот" badge="32 карти" art={beloteArt} onPrepare={() => onPrepare?.("belote")}
                         subtitle="Русенски, класически или персонализирани правила">
-                        <span className="mt-2.5 block text-xs font-medium text-emerald-200/90 lg:hidden">Избери правилата, които предпочитате.</span>
+                        <span className="mt-2.5 block text-xs font-medium text-emerald-200/90 lg:hidden">Избери правилата, които предпочиташ.</span>
                     </GameCard>
                     <GameCard game="poker" title="Покер" badge="Texas Hold’em" art={pokerArt} onPrepare={() => onPrepare?.("poker")}
                         subtitle="Texas Hold’em с приятели" />

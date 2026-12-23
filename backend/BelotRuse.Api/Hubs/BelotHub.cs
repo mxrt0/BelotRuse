@@ -43,9 +43,6 @@ public sealed class BelotHub : Hub
             Context.ConnectionId,
             snapshot.Code);
 
-        await Clients.Group(snapshot.Code)
-            .SendAsync("RoomUpdated", snapshot);
-
         await PublishRoomChanged(snapshot.Code);
 
         return new RoomSession(
@@ -78,9 +75,6 @@ public sealed class BelotHub : Hub
         await Groups.AddToGroupAsync(
             Context.ConnectionId,
             snapshot.Code);
-
-        await Clients.Group(snapshot.Code)
-            .SendAsync("RoomUpdated", snapshot);
 
         await PublishRoomChanged(snapshot.Code);
 
@@ -379,9 +373,6 @@ public sealed class BelotHub : Hub
             Context.ConnectionId,
             room.Code);
 
-        await Clients.Group(room.Code)
-            .SendAsync("RoomUpdated", _rooms.GetSnapshot(room.Code));
-
         await PublishRoomChanged(room.Code);
 
         return _rooms.SyncRoom(Context.ConnectionId);
@@ -405,9 +396,6 @@ public sealed class BelotHub : Hub
 
         if (snapshot is not null)
         {
-            await Clients.Group(code)
-                .SendAsync("RoomUpdated", snapshot);
-
             await PublishRoomChanged(snapshot.Code);
         }
         else
@@ -426,8 +414,6 @@ public sealed class BelotHub : Hub
 
         if (room is not null)
         {
-            await Clients.Group(room.Code)
-                .SendAsync("RoomUpdated", room);
             await PublishRoomChanged(room.Code);
         }
 

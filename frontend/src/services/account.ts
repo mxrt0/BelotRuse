@@ -222,7 +222,7 @@ export async function sendPasswordReset(email: string): Promise<AccountResult> {
 
 /** Sets the password after a reset link signed the player in. Returns an error message, or null on success. */
 export async function setNewPassword(next: string): Promise<string | null> {
-    if (!client || state.status !== "signedIn") return "Линкът за смяна на паролата е изтекъл. Поискайте нов.";
+    if (!client || state.status !== "signedIn") return "Линкът за смяна на паролата е изтекъл. Поискай нов.";
     if (next.length < minPasswordLength) return `Паролата трябва да е поне ${minPasswordLength} знака.`;
     const { error } = await client.auth.updateUser({ password: next });
     if (!error) { setState({ prompt: "none" }); return null; }
@@ -273,7 +273,7 @@ export function getAccessToken(): string | null {
 
 /** Uploads an already-prepared square photo. Returns an error message, or null on success. */
 export async function uploadPhoto(photo: Blob): Promise<string | null> {
-    if (!accessToken) return "Влезте в профила си.";
+    if (!accessToken) return "Влез в профила си.";
     try {
         const response = await fetch(`${apiBase}/api/profile/photo`, {
             method: "PUT",
@@ -281,7 +281,7 @@ export async function uploadPhoto(photo: Blob): Promise<string | null> {
             body: photo
         });
         if (response.status === 413) return "Снимката е твърде голяма.";
-        if (!response.ok) return "Снимката не можа да се запази. Опитайте с друга.";
+        if (!response.ok) return "Снимката не можа да се запази. Опитай с друга.";
         const { photo: address } = await response.json() as { photo: string };
         setState({ photo: address });
         return null;
@@ -291,7 +291,7 @@ export async function uploadPhoto(photo: Blob): Promise<string | null> {
 }
 
 export async function removePhoto(): Promise<string | null> {
-    if (!accessToken) return "Влезте в профила си.";
+    if (!accessToken) return "Влез в профила си.";
     try {
         const response = await fetch(`${apiBase}/api/profile/photo`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
         if (!response.ok) return "Снимката не можа да се премахне.";
@@ -304,7 +304,7 @@ export async function removePhoto(): Promise<string | null> {
 
 /** Checks the current password with Supabase, then sets the new one. Returns an error message, or null on success. */
 export async function changePassword(current: string, next: string): Promise<string | null> {
-    if (!client || !state.email) return "Влезте в профила си.";
+    if (!client || !state.email) return "Влез в профила си.";
     if (next.length < minPasswordLength) return `Новата парола трябва да е поне ${minPasswordLength} знака.`;
     if (next === current) return "Новата парола трябва да е различна от сегашната.";
     const check = await client.auth.signInWithPassword({ email: state.email, password: current });
@@ -312,7 +312,7 @@ export async function changePassword(current: string, next: string): Promise<str
     const { error } = await client.auth.updateUser({ password: next });
     if (!error) return null;
     if (error.code === "same_password") return "Новата парола трябва да е различна от сегашната.";
-    if (error.code === "reauthentication_needed") return "Влезте отново и опитайте пак.";
+    if (error.code === "reauthentication_needed") return "Влез отново и опитай пак.";
     return authErrorText(error);
 }
 
@@ -348,11 +348,11 @@ export async function refreshPremium(): Promise<boolean> {
 
 /** Deletes the account for good, then signs out on this device. Returns an error message, or null on success. */
 export async function deleteAccount(): Promise<string | null> {
-    if (!accessToken) return "Влезте в профила си.";
+    if (!accessToken) return "Влез в профила си.";
     try {
         const response = await fetch(`${apiBase}/api/profile`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
-        if (response.status === 409) return "Абонаментът за премиум още е активен. Откажете го от страницата „Премиум“ и после изтрийте профила.";
-        if (!response.ok) return "Профилът не беше изтрит. Опитайте отново.";
+        if (response.status === 409) return "Абонаментът за премиум още е активен. Откажи го от страницата „Премиум“ и после изтрий профила.";
+        if (!response.ok) return "Профилът не беше изтрит. Опитай отново.";
     } catch {
         return "Няма връзка със сървъра.";
     }

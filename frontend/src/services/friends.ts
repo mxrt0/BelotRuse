@@ -53,22 +53,22 @@ export function presenceLabel(presence: FriendPresence | undefined): string {
 export const requestResultText: Record<FriendRequestResult, string> = {
     requested: "Поканата за приятелство е изпратена.",
     accepted: "Вече сте приятели.",
-    alreadyRequested: "Вече сте изпратили покана на този играч.",
+    alreadyRequested: "Вече изпрати покана на този играч.",
     alreadyFriends: "Вече сте приятели.",
     notFound: "Няма играч с този код.",
-    self: "Това е вашият собствен код.",
+    self: "Това е твоят собствен код.",
     tooManyFriends: "Достигнахте най-много 200 приятели.",
-    tooManyRequests: "Имате 20 чакащи покани. Изчакайте някой да отговори."
+    tooManyRequests: "Имаш 20 чакащи покани. Изчакай някой да отговори."
 };
 
 export const inviteResultText: Record<InviteResult, string> = {
     sent: "Поканата е изпратена.",
-    notSignedIn: "Влезте в профила си, за да каните приятели.",
-    notFriends: "Може да каните само приятели.",
+    notSignedIn: "Влез в профила си, за да каниш приятели.",
+    notFriends: "Може да каниш само приятели.",
     friendOffline: "Приятелят вече не е онлайн.",
-    notSeated: "Седнете на маса, преди да каните.",
+    notSeated: "Седни на маса, преди да каниш.",
     tableStarted: "Играта вече е започнала.",
-    tooSoon: "Вече поканихте този приятел. Опитайте след малко."
+    tooSoon: "Вече покани този приятел. Опитай след малко."
 };
 
 /** Friends split into the page's groups: at a table, online, offline, each sorted by name. */

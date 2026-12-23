@@ -234,6 +234,7 @@ public sealed class PremiumTests
             Assert.That(off, Does.Not.Contain("paddle"));
             Assert.That(on, Does.Contain("script-src 'self' https://cdn.paddle.com;"));
             Assert.That(on, Does.Contain("frame-src https://sandbox-buy.paddle.com;"));
+            Assert.That(on, Does.Contain("style-src 'self' 'unsafe-inline' https://sandbox-cdn.paddle.com;"));
             Assert.That(on, Does.Contain("https://*.paddle.com"));
         });
     }

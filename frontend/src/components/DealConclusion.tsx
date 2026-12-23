@@ -22,7 +22,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, nextDealS
 
     if (reveal && revealDuration > 0) {
         const name = (seat: string) => seat === state.yourSeat && !state.isSpectator
-            ? "Вие"
+            ? "Ти"
             : state.room.players.find(p => p.seat === seat)?.displayName ?? gameNames[seat];
         return (
             <div className="grid min-h-[calc(100dvh-56px)] place-items-center px-2 pb-3 pt-24 sm:px-6 sm:pt-8">
@@ -34,7 +34,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, nextDealS
                             Долу картите!
                         </h2>
                         <p className="mt-1 truncate text-sm font-semibold text-[#f5d99c]" title={name(reveal.seat)}>
-                            {reveal.seat === state.yourSeat && !state.isSpectator ? "Свалихте картите" : name(reveal.seat)}
+                            {reveal.seat === state.yourSeat && !state.isSpectator ? "Свали картите" : name(reveal.seat)}
                         </p>
                     </div>
                     {(Object.keys(handPositions) as (keyof typeof handPositions)[]).map(position => {

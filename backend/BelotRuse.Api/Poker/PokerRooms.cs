@@ -94,7 +94,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private const int SpectatorSeat = -1;
     private static readonly string[] Ranks = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
     private static readonly string[] Suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
-    private static readonly string[] BotNames = ["Bot Ace", "Bot King", "Bot Queen", "Bot Jack", "Bot Ten", "Bot Nine"];
+    private static readonly string[] BotNames = ["Бот Асо", "Бот Поп", "Бот Дама", "Бот Вале", "Бот Десет", "Бот Девет"];
     private const double BotTurnSeconds = 1.1;
     // Blinds double each time a player is knocked out, and every few minutes once it is heads-up.
     private const int HeadsUpLevelMinutes = 3;

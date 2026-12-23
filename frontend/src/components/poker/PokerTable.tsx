@@ -19,7 +19,7 @@ const seatLayouts: Record<number, number[]> = {
 const phaseNames: Record<string, string> = { Preflop: "Preflop", Flop: "Flop", Turn: "Turn", River: "River", Results: "Showdown", Complete: "Край на играта" };
 const number = (value: number) => value.toLocaleString("en-US");
 
-const actionLabels: Record<string, string> = { Bet: "Заложи", Ante: "Вход" };
+const actionLabels: Record<string, string> = { Ante: "Вход" };
 const chipColors = ["bg-[#e9e3d6] text-[#2a2420] border-[#a79f90]", "bg-[#b8323f] text-white border-[#e9a2aa]",
     "bg-[#2d6a4f] text-white border-[#93c9ae]", "bg-[#1f2b44] text-white border-[#8ea2c8]"];
 
@@ -34,7 +34,7 @@ function PokerActions({ state, disabled, onAct }: {
     const callingAllIn = state.toCall > 0 && state.toCall === you?.chips;
     const callLabel = state.toCall > 0 ? `${callingAllIn ? "All-in" : "Call"} ${number(state.toCall)}` : "Check";
     const opening = state.players.every(player => player.bet === 0);
-    const raiseLabel = allIn ? "All-in" : opening ? "Заложи" : "Raise";
+    const raiseLabel = allIn ? "All-in" : opening ? "Bet" : "Raise";
     const choose = (value: number) => setAmount(clampBet(value, limits));
     const actionButton = "min-h-11 cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold disabled:cursor-default disabled:opacity-40";
     const quick = "min-h-9 flex-1 cursor-pointer rounded-lg border border-[#e5be78]/30 px-1 text-xs font-semibold text-[#f5d99c] transition hover:bg-[#e5be78]/10 disabled:opacity-40 aria-pressed:border-[#e5be78] aria-pressed:bg-[#e5be78]/15";

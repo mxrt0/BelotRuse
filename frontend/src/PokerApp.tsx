@@ -83,11 +83,12 @@ export default function PokerApp() {
     const savedPending = restoring && !state;
     async function copyCode() {
         try { await navigator.clipboard.writeText(state!.code); copy.mark(state!.code); }
-        catch { setError("Кодът не беше копиран. Копирайте го ръчно."); }
+        catch { setError("Кодът не беше копиран. Копирай го ръчно."); }
     }
 
     return (
         <main lang="bg" className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && state.phase !== "Lobby" ? "lg:bg-[radial-gradient(ellipse_70%_60%_at_50%_45%,#17392c,#0b1413)] lg:pb-2" : ""} ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
+            {state && <h1 className="sr-only">Покер, маса {state.code}</h1>}
             {/* At the table the room bar is enough on desktop, as in Belote: the height goes to the felt. */}
             <div className={state && state.phase !== "Lobby" ? "lg:hidden" : "contents"}><SiteTopbar active="poker" locked={!!state || savedPending}
                 create={!state && !savedPending ? { game: "poker", onCreate: requestCreate } : undefined} /></div>

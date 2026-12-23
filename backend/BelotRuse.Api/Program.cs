@@ -168,8 +168,8 @@ else if (accounts.Dev)
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());
-    builder.Services.AddAuthentication(DevAuthenticationHandler.Scheme)
-        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.Scheme, null);
+    builder.Services.AddAuthentication(DevAuthenticationHandler.SchemeName)
+        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.SchemeName, null);
 }
 else
 {

@@ -43,7 +43,7 @@ export default function LastDealReview({ state, line, load }: {
     }, [load, latest]);
 
     if (review === "loading") return <p className="px-5 py-8 text-center text-sm text-muted">Зареждаме…</p>;
-    if (review === "failed") return <p role="alert" className="px-5 py-8 text-center text-sm text-rose-200">Не успяхме да заредим ръката. Опитайте пак.</p>;
+    if (review === "failed") return <p role="alert" className="px-5 py-8 text-center text-sm text-rose-200">Не успяхме да заредим ръката. Опитай пак.</p>;
     if (!review) return <p className="px-5 py-8 text-center text-sm text-muted">Още няма завършена ръка.</p>;
 
     const name = (seat: string) => state.room.players.find(player => player.seat === seat)?.displayName ?? gameNames[seat] ?? seat;

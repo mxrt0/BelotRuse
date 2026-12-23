@@ -38,7 +38,7 @@ function InviteList() {
     if (!social.loaded) return <LoadingBlock className="py-8" />;
     if (friends.length === 0) return (
         <div className="py-6 text-center">
-            <p className="text-sm text-[#c9d4cd]">Още нямате приятели в сайта.</p>
+            <p className="text-sm text-[#c9d4cd]">Още нямаш приятели в сайта.</p>
             <a href="#/friends" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#e5be78] px-5 text-sm font-semibold text-[#17241d]">Добави приятели</a>
         </div>
     );

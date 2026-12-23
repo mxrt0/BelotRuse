@@ -12,7 +12,7 @@ public static class SecurityHeaders
             .Concat(monitoring.ConnectOrigins).Concat(billing?.ConnectOrigins ?? []).Distinct().Select(origin => " " + origin));
         // Paddle's checkout opens in a frame and styles its own overlay.
         var frames = billing?.FrameOrigins is { Count: > 0 } origins ? $"frame-src {string.Join(' ', origins)}; " : "";
-        var paddleAssets = billing?.Ready == true ? " https://cdn.paddle.com" : "";
+        var paddleAssets = string.Concat((billing?.AssetOrigins ?? []).Select(origin => " " + origin));
         return $"default-src 'self'; script-src 'self'{scripts}; style-src 'self' 'unsafe-inline'{paddleAssets}; " +
             $"img-src 'self' data:{paddleAssets}; connect-src 'self' ws://{host} wss://{host}{connect}; {frames}" +
             "base-uri 'self'; object-src 'none'; frame-ancestors 'none'";

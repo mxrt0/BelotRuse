@@ -41,7 +41,7 @@ function Status({ billing }: { billing: BillingView }) {
             <button type="button" onClick={() => void manage()} disabled={opening} className={`${outline} mt-4`}>
                 {opening ? "Отваряме…" : "Управлявай абонамента"}
             </button>
-            {failed && <p role="status" className="mt-2 text-xs text-rose-200">Страницата на абонамента не се отвори. Опитайте пак след малко.</p>}
+            {failed && <p role="status" className="mt-2 text-xs text-rose-200">Страницата на абонамента не се отвори. Опитай пак след малко.</p>}
         </>}
     </section>;
 }
@@ -153,13 +153,13 @@ export default function PremiumPage() {
                     </div>)}
                 </section>}
                 {selling && paddleFailed && <p role="status" className="mt-3 text-center text-xs text-rose-200">
-                    Плащането не се зареди. Спрете блокирането на реклами за сайта или опитайте от друг браузър.
+                    Плащането не се зареди. Спри блокирането на реклами за сайта или опитай от друг браузър.
                 </p>}
 
                 {selling && <p className="mt-6 text-center text-[11px] leading-5 text-[#8fa197]">
-                    Абонаментът се подновява сам, докато не го откажете; отказвате с два клика от „Управлявай абонамента“ и премиум остава до края на платения период.
+                    Абонаментът се подновява сам, докато не го откажеш; отказваш с два клика от „Управлявай абонамента“ и премиум остава до края на платения период.
                     Поръчката се обработва от Paddle.com, който е продавачът и издава фактурата. Цените са с ДДС.
-                    Вижте <a href="#/terms" className="underline underline-offset-2 hover:text-[#e5be78]">условията</a>.
+                    Виж <a href="#/terms" className="underline underline-offset-2 hover:text-[#e5be78]">условията</a>.
                 </p>}
 
                 <SiteFooter />

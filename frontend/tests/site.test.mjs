@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { brandHtml, siteFiles, siteOrigin, siteTags, staticPageHtml, webManifest } from "../scripts/site.ts";
 
@@ -60,4 +61,16 @@ test("the brand fills index.html, the manifest and the pre-rendered pages", asyn
 
     const page = staticPageHtml("", { path: "/pravila/x/", title: "T", description: "D" }, "", "");
     assert.match(page, new RegExp(`og:site_name" content="${brand.name}"`));
+});
+
+test("the static site's security policy lets every Paddle host the API allows through", () => {
+    const root = new URL("../../", import.meta.url);
+    const policy = readFileSync(new URL("render.yaml", root), "utf8").match(/name: Content-Security-Policy\s+value: "([^"]+)"/)[1];
+    const directive = name => policy.split("; ").find(part => part.startsWith(name + " ")) ?? "";
+    const billing = readFileSync(new URL("backend/BelotRuse.Api/Billing/Paddle.cs", root), "utf8");
+    for (const [property, name] of [["ScriptOrigins", "script-src"], ["AssetOrigins", "style-src"], ["FrameOrigins", "frame-src"]]) {
+        const hosts = billing.match(new RegExp(property + " => .*"))[0].match(/https:\/\/[a-z.-]+/g);
+        assert.ok(hosts.length > 0);
+        for (const host of hosts) assert.ok(directive(name).split(" ").includes(host), `${name} is missing ${host}`);
+    }
 });

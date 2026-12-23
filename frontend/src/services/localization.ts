@@ -15,17 +15,17 @@ export const gameNames: Record<string, string> = {
 const errors: Record<string, string> = {
     "Unknown table reaction.": "Невалидна реакция.",
     "Reactions are only available at the table.": "Реакциите са достъпни само по време на игра.",
-    "Please wait before sending another reaction.": "Изчакайте малко преди следващата реакция.",
+    "Please wait before sending another reaction.": "Изчакай малко преди следващата реакция.",
     "Only the host can return everyone to the lobby.": "Само домакинът може да върне всички в стаята.",
     "The match has not finished.": "Играта още не е приключила.",
-    "Wait for the revealed hands before returning to the lobby.": "Изчакайте показването на картите.",
+    "Wait for the revealed hands before returning to the lobby.": "Изчакай показването на картите.",
     "Invalid lobby seat.": "Невалидно място.",
     "Teams cannot be changed after the game starts.": "Отборите не могат да се сменят след началото на играта.",
-    "The server has reached its room limit. Try again later.": "Сървърът е пълен. Опитайте отново по-късно.",
-    "Too many requests. Please wait before trying again.": "Твърде много заявки. Изчакайте малко.",
+    "The server has reached its room limit. Try again later.": "Сървърът е пълен. Опитай отново по-късно.",
+    "Too many requests. Please wait before trying again.": "Твърде много заявки. Изчакай малко.",
     "Room not found.": "Стаята не е намерена.",
     "This room has too many spectators.": "Стаята вече има твърде много зрители.",
-    "You are already looking for a game.": "Вече търсите игра.",
+    "You are already looking for a game.": "Вече търсиш игра.",
     "Quick match tables can't be listed.": "Масите от бърза игра не могат да бъдат публични.",
     "Only the host can change who can find the room.": "Само домакинът решава дали стаята е публична.",
     "Please choose a different name.": "Избери друго име.",
@@ -34,8 +34,8 @@ const errors: Record<string, string> = {
     "Room names can have at most 30 characters.": "Името на стаята е до 30 знака.",
     "The room is full.": "Стаята е пълна.",
     "Room is full.": "Стаята е пълна.",
-    "It is not this player's turn.": "Не сте на ход.",
-    "It is not your turn to cut the deck.": "Не е ваш ред да цепите.",
+    "It is not this player's turn.": "Не си на ход.",
+    "It is not your turn to cut the deck.": "Не е твой ред да цепиш.",
     "Your action time has expired.": "Времето за хода изтече.",
     "The game has already started.": "Играта вече е започнала.",
     "This game has already started.": "Играта вече е започнала и няма свободно място.",
@@ -46,5 +46,5 @@ export function localizedError(error: unknown): string {
     const message = error instanceof Error ? error.message : String(error);
     if (/[А-Яа-я]/.test(message)) return message;
     const match = Object.keys(errors).find(key => message.includes(key));
-    return match ? errors[match] : "Възникна грешка. Опитайте отново.";
+    return match ? errors[match] : "Възникна грешка. Опитай отново.";
 }

@@ -38,7 +38,7 @@ export function seatsLabel(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayer
 // Why the join button is off, or null when it can be pressed.
 export function joinBlocker(room: Pick<PublicRoom, "joinable" | "inGame">, hasName: boolean): string | null {
     if (!room.joinable) return room.inGame ? "Играта тече" : "Стаята е пълна";
-    if (!hasName) return "Въведете име, за да влезете";
+    if (!hasName) return "Въведи име, за да влезеш";
     return null;
 }
 

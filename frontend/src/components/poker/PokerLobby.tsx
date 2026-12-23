@@ -44,7 +44,7 @@ export default function PokerLobby({ state, host, disabled, send }: {
                 return <li key={seat} className={`flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 py-1.5 ${player ? "bg-[#0b1812]" : "border border-dashed border-felt-700"}`}>
                     <span className={`truncate ${player ? "" : "text-sm text-soft"}`}>{player?.name ?? "Свободно място"}</span>
                     <span className="flex shrink-0 items-center gap-2 text-xs text-soft">
-                        {player && (!player.connected ? "Офлайн" : player.isHost ? "Домакин" : player.seat === state.yourSeat ? "Вие" : player.isBot ? "Бот" : "")}
+                        {player && (!player.connected ? "Офлайн" : player.isHost ? "Домакин" : player.seat === state.yourSeat ? "Ти" : player.isBot ? "Бот" : "")}
                         {host && player && !player.connected && <button type="button" disabled={disabled}
                             aria-label={`Премахни мястото на ${player.name}`} onClick={() => void send("RemovePlayer", player.seat)}
                             className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-red-300 hover:bg-red-950/50 disabled:opacity-40">×</button>}

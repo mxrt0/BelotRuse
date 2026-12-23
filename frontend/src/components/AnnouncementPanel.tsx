@@ -82,8 +82,8 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
                     </label>;
                 })}
             </div>
-            {failed && <p role="alert" className="mt-2 text-xs text-rose-200">Декларацията не беше приета. Опитайте отново.</p>}
-            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-[#e5be78] py-2 text-base font-semibold sm:py-3 sm:text-xl uppercase text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Изчакайте…" : "Продължи"}</button>
+            {failed && <p role="alert" className="mt-2 text-xs text-rose-200">Декларацията не беше приета. Опитай отново.</p>}
+            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-[#e5be78] py-2 text-base font-semibold sm:py-3 sm:text-xl uppercase text-[#17241d] transition hover:bg-[#f5d99c] disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Изчакай…" : "Продължи"}</button>
         </form>
     );
 }

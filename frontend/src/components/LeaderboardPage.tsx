@@ -24,7 +24,7 @@ function Row({ entry }: { entry: LeaderboardEntry }) {
             </span>
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-[#f6f4eb]">
-                    {entry.name}{entry.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(вие)</span>}
+                    {entry.name}{entry.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(ти)</span>}
                 </span>
                 <span className="flex items-center gap-1.5 text-xs tabular-nums text-[#8fa197]">
                     {entry.rating != null && <RankBadge rating={entry.rating} />}
@@ -86,7 +86,7 @@ export default function LeaderboardPage() {
                     {entries?.length === 0 && <div className="rounded-3xl border border-white/[0.07] bg-white/[0.03] px-6 py-10 text-center">
                         <p className="text-3xl" aria-hidden="true">🏆</p>
                         <p className="mt-3 text-sm text-[#c9d4cd]">Още няма класирани играчи.</p>
-                        <p className="mt-1 text-xs text-[#8fa197]">Изиграйте {leaderboardMinimumGames} игри с приятели, докато сте влезли в профила си.</p>
+                        <p className="mt-1 text-xs text-[#8fa197]">Изиграй {leaderboardMinimumGames} игри с приятели, докато си в профила си.</p>
                     </div>}
                     {entries && entries.length > 0 && <ol className="space-y-1">
                         {entries.map(entry => <Row key={`${entry.rank}-${entry.name}-${entry.played}`} entry={entry} />)}

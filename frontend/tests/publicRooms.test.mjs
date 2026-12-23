@@ -16,7 +16,7 @@ test("seats count everyone at the table and call out the bots", () => {
 test("the join button explains why it is off", () => {
     assert.equal(joinBlocker({ joinable: true, inGame: false }, true), null);
     assert.equal(joinBlocker({ joinable: true, inGame: true }, true), null);
-    assert.equal(joinBlocker({ joinable: true, inGame: false }, false), "Въведете име, за да влезете");
+    assert.equal(joinBlocker({ joinable: true, inGame: false }, false), "Въведи име, за да влезеш");
     assert.equal(joinBlocker({ joinable: false, inGame: true }, true), "Играта тече");
     assert.equal(joinBlocker({ joinable: false, inGame: false }, true), "Стаята е пълна");
 });
