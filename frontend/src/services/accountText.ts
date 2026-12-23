@@ -43,17 +43,17 @@ export function authErrorText(error: { code?: string; status?: number; name?: st
     switch (error?.code) {
         case "invalid_credentials": return "Грешен имейл или парола.";
         case "user_already_exists":
-        case "email_exists": return "Вече има профил с този имейл. Влезте вместо това.";
-        case "weak_password": return `Паролата е твърде слаба. Използвайте поне ${minPasswordLength} знака.`;
+        case "email_exists": return "Вече има профил с този имейл. Влез вместо това.";
+        case "weak_password": return `Паролата е твърде слаба. Използвай поне ${minPasswordLength} знака.`;
         case "email_address_invalid":
         case "validation_failed": return "Невалиден имейл адрес.";
         case "email_not_confirmed": return "Имейлът още не е потвърден.";
         case "over_request_rate_limit":
-        case "over_email_send_rate_limit": return "Твърде много опити. Опитайте отново след малко.";
+        case "over_email_send_rate_limit": return "Твърде много опити. Опитай отново след малко.";
         case "signup_disabled":
         case "email_provider_disabled": return "Регистрацията временно не е възможна.";
     }
     if (error?.name === "AuthRetryableFetchError" || error?.status === 0 || error?.name === "TypeError")
-        return "Няма връзка. Проверете интернета и опитайте отново.";
-    return "Нещо се обърка. Опитайте отново.";
+        return "Няма връзка. Провери интернета и опитай отново.";
+    return "Нещо се обърка. Опитай отново.";
 }

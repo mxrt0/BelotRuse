@@ -9,7 +9,7 @@ const answer = (status, body) => async () => ({ ok: status >= 200 && status < 30
 test("a code lookup names the game, or says why there is none", async () => {
     assert.deepEqual(await findRoom("ABC234", answer(200, { game: "santase" })), { game: "santase", error: null });
     assert.match((await findRoom("ABC234", answer(404))).error, /Няма маса/);
-    assert.match((await findRoom("ABC234", answer(429))).error, /Изчакайте/);
+    assert.match((await findRoom("ABC234", answer(429))).error, /Изчакай/);
     assert.equal((await findRoom("ABC234", answer(200, { game: "chess" }))).game, null);
     assert.match((await findRoom("ABC234", async () => { throw new Error("offline"); })).error, /връзка/);
 });

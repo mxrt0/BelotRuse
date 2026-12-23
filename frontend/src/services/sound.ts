@@ -248,7 +248,7 @@ export function vibrate(pattern: number | number[]): void {
 }
 
 // Flashes the tab title while the page is in the background; returns a stop function.
-export function startTitleAlert(message = "● Ваш ход!"): () => void {
+export function startTitleAlert(message = "● Твой ход!"): () => void {
     const original = document.title;
     let timer: number | undefined;
     let flashing = false;

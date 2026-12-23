@@ -11,14 +11,14 @@ import RoomCodeCard from "./components/ui/RoomCodeCard";
 import { ConnectionNotice } from "./components/ui/Loading";
 import SpectatorChip from "./components/ui/SpectatorChip";
 import WatcherCount from "./components/ui/WatcherCount";
+import { useAccountOnSeat } from "./hooks/useAccountOnSeat";
+import { useTableLink } from "./hooks/useTableLink";
 import { usePokerRoom } from "./hooks/usePokerRoom";
 import { useCopyFeedback } from "./hooks/useCopyFeedback";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
 import { startTitleAlert, unlockAudio } from "./services/sound";
 import { track } from "./services/monitoring";
-import { inviteCode, wantsAutoJoin, watchCode } from "./services/invite";
-import { loadPokerSession } from "./services/pokerSession";
 import TableChat, { ChatButton } from "./components/chat/TableChat";
 import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 
@@ -37,20 +37,18 @@ export default function PokerApp() {
     const chatOpen = useChatOpen();
     const chat = useTableChat({ getConnection: poker.getConnection, connected, room: state?.code ?? null, open: chatOpen.open,
         seats: state?.players.map(player => ({ seat: String(player.seat), name: player.name, isBot: player.isBot })) ?? [] });
-    const [invitedCode] = useState(() => inviteCode(window.location.hash));
-    const [createRequest, requestCreate] = useCreateRequest();
-    // A friend's invite ("&join") or "Гледай" ("?watch=") acts once, unless a saved room is being restored.
-    const tablePending = useRef(loadPokerSession() ? null : watchCode(window.location.hash)
-        ? { mode: "watch" as const, code: watchCode(window.location.hash)! }
-        : wantsAutoJoin(window.location.hash) && invitedCode ? { mode: "join" as const, code: invitedCode } : null);
-    const { enter, watch } = poker;
-    useEffect(() => {
-        const pending = tablePending.current;
-        if (!pending || !connected || state || restoring) return;
-        if (pending.mode === "join" && !name.trim()) return;
-        tablePending.current = null;
-        void (pending.mode === "watch" ? watch(pending.code) : enter("JoinRoom", name.trim(), pending.code));
-    }, [connected, name, state, restoring, enter, watch]);
+    const { invitedCode } = useTableLink({
+        game: "poker", ready: connected && !restoring && !busy, room: state?.code ?? null, spectating: !!state?.isSpectator, searching: false,
+        savedName: !!name.trim() && name.trim() === account.displayName,
+        // Poker has no quick match, so its links only join or watch.
+        follow: link => {
+            if (link.mode === "watch") void poker.watch(link.code);
+            else if (link.mode === "join") void poker.enter("JoinRoom", name.trim(), link.code);
+        },
+        leave: poker.leave, refuse: setError
+    });
+    const [createRequest, requestCreate] = useCreateRequest(!!state);
+    useAccountOnSeat(poker.getConnection, !!state && !state.isSpectator);
 
     // Table sounds come from comparing each snapshot with the one before it.
     const heard = useRef<PokerSnapshot | null>(null);
@@ -83,11 +81,12 @@ export default function PokerApp() {
     const savedPending = restoring && !state;
     async function copyCode() {
         try { await navigator.clipboard.writeText(state!.code); copy.mark(state!.code); }
-        catch { setError("Кодът не беше копиран. Копирайте го ръчно."); }
+        catch { setError("Кодът не беше копиран. Копирай го ръчно."); }
     }
 
     return (
         <main lang="bg" className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && state.phase !== "Lobby" ? "lg:bg-[radial-gradient(ellipse_70%_60%_at_50%_45%,#17392c,#0b1413)] lg:pb-2" : ""} ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
+            {state && <h1 className="sr-only">Покер, маса {state.code}</h1>}
             {/* At the table the room bar is enough on desktop, as in Belote: the height goes to the felt. */}
             <div className={state && state.phase !== "Lobby" ? "lg:hidden" : "contents"}><SiteTopbar active="poker" locked={!!state || savedPending}
                 create={!state && !savedPending ? { game: "poker", onCreate: requestCreate } : undefined} /></div>

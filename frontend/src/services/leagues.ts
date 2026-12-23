@@ -108,7 +108,7 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
     if (!response.ok) {
         const reply = await response.json().catch(() => null) as { error?: string; result?: string } | null;
         const reason = reply?.error ?? reply?.result ?? "";
-        throw new LeagueError(errors[reason] ?? (response.status === 400 && reason ? "Изберете друго име." : "Не стана. Опитайте отново."));
+        throw new LeagueError(errors[reason] ?? (response.status === 400 && reason ? "Избери друго име." : "Не стана. Опитай отново."));
     }
     return response.status === 204 ? undefined as T : await response.json() as T;
 }

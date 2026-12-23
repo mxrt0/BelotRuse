@@ -160,6 +160,18 @@ public sealed class CupTests
     }
 
     [Test]
+    public void NobodyCanTakeABotsSeatInACupGame()
+    {
+        var rooms = Belote();
+        rooms.FindCupMatch("c1", "Cup1", Guid.NewGuid(), BeloteCup);
+        _clock.Now = _clock.Now.AddSeconds(20);
+        var code = rooms.ProcessQuickMatches().Single().RoomCode;
+
+        Assert.Throws<InvalidOperationException>(() => rooms.JoinRoom("late", code, "Late"));
+        Assert.That(rooms.GetSnapshot(code).Players.Count(player => player.IsBot), Is.EqualTo(3));
+    }
+
+    [Test]
     public void TheCupQueueClosesWithTheCup()
     {
         var rooms = Belote();

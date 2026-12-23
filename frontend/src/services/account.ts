@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
 import { loadConfig } from "./config.ts";
+import { retryDelay } from "./connection.ts";
 import { track } from "./monitoring.ts";
 import { authErrorText, devNameMax, devToken, minPasswordLength, parseAccountConfig, wantsDevAccounts } from "./accountText.ts";
 import { authReturnUrl, cleanAuthUrl, hasPasswordLogin, nameFromProfile, readAuthRedirect } from "./authRedirect.ts";
@@ -39,6 +40,9 @@ let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let started = false;
+// Set once the saved profile has loaded. Until then nothing is saved, or this browser's settings would replace the account's.
+let profileLoaded = false;
+let profileRetry: ReturnType<typeof setTimeout> | undefined;
 let pendingName = ""; // The name typed at sign-up, saved once the new profile loads.
 
 function setState(change: Partial<AccountState>) {
@@ -110,7 +114,7 @@ async function loadProviders(url: string, key: string) {
 async function applySession(event: string, session: Session | null) {
     if (!session) {
         accessToken = null;
-        clearTimeout(saveTimer);
+        forgetProfile();
         // The first event for a guest is INITIAL_SESSION, which must not hide a "link failed" prompt.
         setState({ status: "guest", email: null, displayName: "", photo: null, passwordLogin: true, premium: false, ...(event === "SIGNED_OUT" ? { prompt: "none" as const } : {}) });
         return;
@@ -140,22 +144,36 @@ export async function devSignIn(name: string): Promise<AccountResult> {
 }
 
 /** After any sign-in: the profile (and a first name for a new account), settings and premium. */
-async function loadSignedIn(email: string | null, fallbackName: string) {
+async function loadSignedIn(email: string | null, fallbackName: string, attempt = 0) {
+    if (attempt === 0) forgetProfile();
     void refreshPremium();
     try {
         const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
+        if (accessToken === null) return; // Signed out while it loaded.
         // A new Google account starts with the name on the Google profile.
-        const displayName = profile.displayName || pendingName || fallbackName;
+        let displayName = profile.displayName || pendingName || fallbackName;
         pendingName = "";
-        if (isBlankRemote(profile.settings) || displayName !== profile.displayName) {
-            if (!isBlankRemote(profile.settings)) updateSettings(mergeSettings(getSettings(), profile.settings));
-            await saveNow(displayName);
-        } else updateSettings(mergeSettings(getSettings(), profile.settings));
+        const blank = isBlankRemote(profile.settings);
+        if (!blank) updateSettings(mergeSettings(getSettings(), profile.settings));
+        profileLoaded = true;
+        if (blank || displayName !== profile.displayName) {
+            // A name the filter refuses is dropped; anything else is saved with the next change.
+            try { await saveNow(displayName); }
+            catch (error) { if (error instanceof Error && error.message === nameRejected) displayName = profile.displayName; }
+        }
         setState({ status: "signedIn", email, displayName, photo: profile.photo ?? null });
     } catch {
-        // The profile could not load (for example the database is waking up); stay signed in with local settings.
+        if (accessToken === null) return;
+        // The profile could not load (for example the database is waking up): stay signed in with local settings and try again.
         setState({ status: "signedIn", email });
+        profileRetry = setTimeout(() => { if (accessToken !== null) void loadSignedIn(email, fallbackName, attempt + 1); }, retryDelay(attempt + 1));
     }
+}
+
+function forgetProfile() {
+    profileLoaded = false;
+    clearTimeout(profileRetry);
+    clearTimeout(saveTimer);
 }
 
 async function request<T>(method: "GET" | "PUT", body?: unknown): Promise<T> {
@@ -179,7 +197,7 @@ async function saveNow(displayName = state.displayName) {
 
 // While signed in, settings changes are saved about a second after the last one.
 subscribeSettings(() => {
-    if (state.status !== "signedIn") return;
+    if (state.status !== "signedIn" || !profileLoaded) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void saveNow().catch(() => undefined), 1000);
 });
@@ -222,7 +240,7 @@ export async function sendPasswordReset(email: string): Promise<AccountResult> {
 
 /** Sets the password after a reset link signed the player in. Returns an error message, or null on success. */
 export async function setNewPassword(next: string): Promise<string | null> {
-    if (!client || state.status !== "signedIn") return "Линкът за смяна на паролата е изтекъл. Поискайте нов.";
+    if (!client || state.status !== "signedIn") return "Линкът за смяна на паролата е изтекъл. Поискай нов.";
     if (next.length < minPasswordLength) return `Паролата трябва да е поне ${minPasswordLength} знака.`;
     const { error } = await client.auth.updateUser({ password: next });
     if (!error) { setState({ prompt: "none" }); return null; }
@@ -243,6 +261,7 @@ export async function signOut(): Promise<void> {
 function devSignOut() {
     localStorage.removeItem(devKey);
     accessToken = null;
+    forgetProfile();
     setState({ status: "guest", email: null, displayName: "", photo: null, premium: false });
 }
 
@@ -255,7 +274,7 @@ export const nameRejected = "Please choose a different name.";
  */
 export async function saveDisplayName(name: string): Promise<"saved" | "rejected" | "failed"> {
     const displayName = name.trim().slice(0, 24);
-    if (!accessToken) return "failed";
+    if (!accessToken || !profileLoaded) return "failed";
     if (displayName === state.displayName) return "saved";
     try {
         await saveNow(displayName);
@@ -273,7 +292,7 @@ export function getAccessToken(): string | null {
 
 /** Uploads an already-prepared square photo. Returns an error message, or null on success. */
 export async function uploadPhoto(photo: Blob): Promise<string | null> {
-    if (!accessToken) return "Влезте в профила си.";
+    if (!accessToken) return "Влез в профила си.";
     try {
         const response = await fetch(`${apiBase}/api/profile/photo`, {
             method: "PUT",
@@ -281,7 +300,7 @@ export async function uploadPhoto(photo: Blob): Promise<string | null> {
             body: photo
         });
         if (response.status === 413) return "Снимката е твърде голяма.";
-        if (!response.ok) return "Снимката не можа да се запази. Опитайте с друга.";
+        if (!response.ok) return "Снимката не можа да се запази. Опитай с друга.";
         const { photo: address } = await response.json() as { photo: string };
         setState({ photo: address });
         return null;
@@ -291,7 +310,7 @@ export async function uploadPhoto(photo: Blob): Promise<string | null> {
 }
 
 export async function removePhoto(): Promise<string | null> {
-    if (!accessToken) return "Влезте в профила си.";
+    if (!accessToken) return "Влез в профила си.";
     try {
         const response = await fetch(`${apiBase}/api/profile/photo`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
         if (!response.ok) return "Снимката не можа да се премахне.";
@@ -304,7 +323,7 @@ export async function removePhoto(): Promise<string | null> {
 
 /** Checks the current password with Supabase, then sets the new one. Returns an error message, or null on success. */
 export async function changePassword(current: string, next: string): Promise<string | null> {
-    if (!client || !state.email) return "Влезте в профила си.";
+    if (!client || !state.email) return "Влез в профила си.";
     if (next.length < minPasswordLength) return `Новата парола трябва да е поне ${minPasswordLength} знака.`;
     if (next === current) return "Новата парола трябва да е различна от сегашната.";
     const check = await client.auth.signInWithPassword({ email: state.email, password: current });
@@ -312,7 +331,7 @@ export async function changePassword(current: string, next: string): Promise<str
     const { error } = await client.auth.updateUser({ password: next });
     if (!error) return null;
     if (error.code === "same_password") return "Новата парола трябва да е различна от сегашната.";
-    if (error.code === "reauthentication_needed") return "Влезте отново и опитайте пак.";
+    if (error.code === "reauthentication_needed") return "Влез отново и опитай пак.";
     return authErrorText(error);
 }
 
@@ -348,11 +367,11 @@ export async function refreshPremium(): Promise<boolean> {
 
 /** Deletes the account for good, then signs out on this device. Returns an error message, or null on success. */
 export async function deleteAccount(): Promise<string | null> {
-    if (!accessToken) return "Влезте в профила си.";
+    if (!accessToken) return "Влез в профила си.";
     try {
         const response = await fetch(`${apiBase}/api/profile`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
-        if (response.status === 409) return "Абонаментът за премиум още е активен. Откажете го от страницата „Премиум“ и после изтрийте профила.";
-        if (!response.ok) return "Профилът не беше изтрит. Опитайте отново.";
+        if (response.status === 409) return "Абонаментът за премиум още е активен. Откажи го от страницата „Премиум“ и после изтрий профила.";
+        if (!response.ok) return "Профилът не беше изтрит. Опитай отново.";
     } catch {
         return "Няма връзка със сървъра.";
     }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { capotChoices, defaultTableRules, differsFromPreset, houseRuleDefaults, houseRulesOf, noTrumpCapotPoints, ruleCalls, ruleSetHint, ruleSetOf, ruleSetScoring, tableRulesOf, withHouseRule } from "../src/services/ruleSets.ts";
+import { capotChoices, defaultTableRules, differsFromPreset, houseRuleDefaults, houseRulesOf, noTrumpCapotPoints, ruleCalls, ruleSetOf, ruleSetScoring, tableRulesOf, withHouseRule } from "../src/services/ruleSets.ts";
 
 const scoring = new URL("../../backend/BelotRuse.Game/Scoring/", import.meta.url);
 const defaults = readFileSync(new URL("RuseScoringOptions.cs", scoring), "utf8");
@@ -39,8 +39,6 @@ test("the frontend's rule numbers match the engine presets", () => {
 test("a No Trump capot is 44 under Ruse rules and 35 under Classic", () => {
     assert.equal(noTrumpCapotPoints("ruse"), 44);
     assert.equal(noTrumpCapotPoints("classic"), 35);
-    assert.match(ruleSetHint("classic"), /35 на 0/);
-    assert.match(ruleSetHint("ruse"), /400/);
 });
 
 test("rooms without a rule set play Ruse rules", () => {

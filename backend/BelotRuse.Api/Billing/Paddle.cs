@@ -31,6 +31,8 @@ public sealed class BillingOptions
 
     // Paddle.js and its checkout overlay, for the page's Content-Security-Policy.
     public IReadOnlyList<string> ScriptOrigins => Ready ? ["https://cdn.paddle.com"] : [];
+    /// <summary>Where Paddle.js takes its overlay's styles and images from; the sandbox has its own host.</summary>
+    public IReadOnlyList<string> AssetOrigins => Ready ? [IsProduction ? "https://cdn.paddle.com" : "https://sandbox-cdn.paddle.com"] : [];
     public IReadOnlyList<string> FrameOrigins => Ready ? [IsProduction ? "https://buy.paddle.com" : "https://sandbox-buy.paddle.com"] : [];
     public IReadOnlyList<string> ConnectOrigins => Ready ? ["https://*.paddle.com"] : [];
 }
@@ -55,7 +57,8 @@ public static class PaddleSignature
             else if (key == "h1") signatures.Add(value);
         }
         if (timestamp is null || signatures.Count == 0 ||
-            !long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)) return false;
+            !long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ||
+            seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds()) return false;
         var sent = DateTimeOffset.FromUnixTimeSeconds(seconds);
         if (now - sent > Tolerance || sent - now > Tolerance) return false;
 
@@ -64,8 +67,10 @@ public static class PaddleSignature
         signed[length] = (byte)':';
         body.CopyTo(signed, length + 1);
         var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), signed);
+        var given = new byte[expected.Length];
         return signatures.Any(signature => signature.Length == expected.Length * 2 &&
-            Convert.FromHexString(signature) is var given && CryptographicOperations.FixedTimeEquals(given, expected));
+            Convert.FromHexString(signature, given, out _, out _) == System.Buffers.OperationStatus.Done &&
+            CryptographicOperations.FixedTimeEquals(given, expected));
     }
 
     /// <summary>The header Paddle would send for a body; for tests and local trials.</summary>
@@ -79,7 +84,8 @@ public static class PaddleSignature
 
 /// <summary>What a subscription notification tells us. Only subscription.* events change premium.</summary>
 public sealed record SubscriptionEvent(string EventId, string EventType, DateTimeOffset OccurredAt, string SubscriptionId,
-    string CustomerId, string Status, Guid? UserId, string? PriceId, DateTimeOffset? PeriodEndsAt, DateTimeOffset? CancelAt);
+    string CustomerId, string Status, Guid? UserId, string? PriceId, DateTimeOffset? PeriodEndsAt, DateTimeOffset? CancelAt,
+    DateTimeOffset? StartedAt = null, DateTimeOffset? EndedAt = null);
 
 public static class PaddleEvents
 {
@@ -104,7 +110,9 @@ public static class PaddleEvents
             return new SubscriptionEvent(
                 root.GetProperty("event_id").GetString()!, type, root.GetProperty("occurred_at").GetDateTimeOffset(),
                 data.GetProperty("id").GetString()!, data.GetProperty("customer_id").GetString()!, data.GetProperty("status").GetString()!,
-                userId, price, periodEnds, cancelAt);
+                userId, price, periodEnds, cancelAt, Time(data, "started_at"),
+                data.GetProperty("status").GetString() is "canceled" or "paused"
+                    ? Time(data, "canceled_at") ?? Time(data, "paused_at") ?? root.GetProperty("occurred_at").GetDateTimeOffset() : null);
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {

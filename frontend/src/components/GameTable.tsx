@@ -152,7 +152,7 @@ function Player({
             {onOpenMenu
                 ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog"
                     aria-label={`${person?.displayName ?? seat}: ${canBlock ? "скрий реакциите или блокирай" : "скрий реакциите"}`}
-                    className="pointer-events-auto relative flex max-w-full cursor-pointer items-center gap-0.5 rounded bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white transition hover:bg-black/50 sm:px-1.5 sm:text-sm">
+                    className="pointer-events-auto relative flex max-w-full cursor-pointer items-center gap-0.5 rounded before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white transition hover:bg-black/50 sm:px-1.5 sm:text-sm">
                     <span className="truncate">{person?.displayName ?? seat}</span>
                     {muted && <MutedIcon />}
                 </button>
@@ -474,7 +474,7 @@ export default function GameTable({
                     </div>
 
                     {!cutting && <div className="sm:px-5">
-                        <div aria-label={spectating ? undefined : "Вашите карти"} data-hand-target={spectating ? undefined : positions.bottom}
+                        <div aria-label={spectating ? undefined : "Твоите карти"} data-hand-target={spectating ? undefined : positions.bottom}
                             className="relative @container h-[90px] translate-y-3 [--card-height:102px] [--card-width:68px] [--fan-clearance:128px] sm:h-[132px] sm:translate-y-9 sm:[--card-height:135px] sm:[--card-width:92px] sm:[--fan-clearance:174px]">
                             {showDropButton && <button type="button" aria-label="Свали картите"
                                 disabled={!canAct || !!pendingCard} onClick={() => void onDropRemaining()}

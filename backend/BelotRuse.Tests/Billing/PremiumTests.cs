@@ -64,6 +64,8 @@ public sealed class PremiumTests
             Assert.That(PaddleSignature.Verify(header, body, Secret, Now.AddMinutes(-6)), Is.False, "from the future");
             Assert.That(PaddleSignature.Verify(null, body, Secret, Now), Is.False);
             Assert.That(PaddleSignature.Verify("ts=abc;h1=00", body, Secret, Now), Is.False);
+            Assert.That(PaddleSignature.Verify($"ts={long.MaxValue};h1=00", body, Secret, Now), Is.False, "a time no date can hold");
+            Assert.That(PaddleSignature.Verify(header[..^2] + "zz", body, Secret, Now), Is.False, "not hexadecimal");
             Assert.That(PaddleSignature.Verify(header.Replace("h1=", "h1=zz"), body, Secret, Now), Is.False);
         });
     }
@@ -121,10 +123,10 @@ public sealed class PremiumTests
         Assert.Multiple(() =>
         {
             // 30 days, then 7 more right after them, then a later 7 on their own.
-            Assert.That(PremiumRules.PrizeUntil(prizes.Take(2), null), Is.EqualTo(Now.AddDays(37)));
-            Assert.That(PremiumRules.PrizeUntil(prizes, null), Is.EqualTo(Now.AddDays(107)));
-            Assert.That(PremiumRules.PrizeUntil(prizes.Take(1), Now.AddDays(10)), Is.EqualTo(Now.AddDays(40)));
-            Assert.That(PremiumRules.PrizeUntil([], null), Is.Null);
+            Assert.That(PremiumRules.PrizeUntil(prizes.Take(2), []), Is.EqualTo(Now.AddDays(37)));
+            Assert.That(PremiumRules.PrizeUntil(prizes, []), Is.EqualTo(Now.AddDays(107)));
+            Assert.That(PremiumRules.PrizeUntil(prizes.Take(1), [new PaidSpan(DateTimeOffset.MinValue, Now.AddDays(10))]), Is.EqualTo(Now.AddDays(40)));
+            Assert.That(PremiumRules.PrizeUntil([], []), Is.Null);
         });
         var both = PremiumRules.Combine([new SubscriptionState("active", Now.AddDays(10), null)], prizes.Take(1));
         Assert.Multiple(() =>
@@ -135,6 +137,34 @@ public sealed class PremiumTests
             Assert.That(both.IsActive(Now.AddDays(40)), Is.False);
             Assert.That(PremiumRules.Combine([], []), Is.EqualTo(PremiumStatus.None));
         });
+    }
+
+    [Test]
+    public void PaidTimePausesPrizeDaysWithoutBringingUsedOnesBack()
+    {
+        var month = new PaidSpan(Now.AddDays(100), Now.AddDays(130));
+        var used = new PrizeGrant(Now, 30);
+        var half = new PrizeGrant(Now.AddDays(90), 30);
+        var during = new PrizeGrant(Now.AddDays(110), 7);
+        Assert.Multiple(() =>
+        {
+            Assert.That(PremiumRules.PrizeUntil([used], [month]), Is.EqualTo(Now.AddDays(30)), "used up before the subscription");
+            Assert.That(PremiumRules.PrizeUntil([half], [month]), Is.EqualTo(Now.AddDays(150)), "ten days before it, twenty after");
+            Assert.That(PremiumRules.PrizeUntil([during], [month]), Is.EqualTo(Now.AddDays(137)), "won while it ran");
+        });
+    }
+
+    [Test]
+    public async Task APrizeWonDuringAPaidPeriodStillCountsAfterItIsCancelled()
+    {
+        var store = new InMemoryPremiumStore();
+        var user = Guid.NewGuid();
+        await store.Apply(new SubscriptionEvent("evt_1", "subscription.created", Now, "sub_1", "ctm_1", "active", user, "pri_month",
+            Now.AddDays(30), null, Now), default);
+        store.AddPrize(user, new PrizeGrant(Now.AddDays(10), 7));
+        await store.Apply(new SubscriptionEvent("evt_2", "subscription.canceled", Now.AddDays(30), "sub_1", "ctm_1", "canceled", user, "pri_month",
+            null, null, Now, Now.AddDays(30)), default);
+        Assert.That((await store.Status(user, default)).Until, Is.EqualTo(Now.AddDays(37)));
     }
 
     // ---- Webhook ----
@@ -234,6 +264,7 @@ public sealed class PremiumTests
             Assert.That(off, Does.Not.Contain("paddle"));
             Assert.That(on, Does.Contain("script-src 'self' https://cdn.paddle.com;"));
             Assert.That(on, Does.Contain("frame-src https://sandbox-buy.paddle.com;"));
+            Assert.That(on, Does.Contain("style-src 'self' 'unsafe-inline' https://sandbox-cdn.paddle.com;"));
             Assert.That(on, Does.Contain("https://*.paddle.com"));
         });
     }

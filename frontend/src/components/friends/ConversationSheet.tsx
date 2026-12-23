@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Sheet from "../ui/Sheet";
-import { loadDirectMessages, markDirectRead, onDirectMessage, sendDirectMessage, setOpenChat } from "../../services/social";
+import { loadDirectMessages, markDirectRead, onDirectMessage, sendDirectMessage, setOpenChat, useSocial } from "../../services/social";
 import { mergeMessages, messageMaxLength, messageRetentionDays, messageTime } from "../../services/messages";
 import type { DirectMessage } from "../../services/messages";
 import type { FriendPerson } from "../../services/friends";
@@ -21,22 +21,33 @@ export default function ConversationSheet({ friend, onClose }: { friend: FriendP
     const list = useRef<HTMLDivElement>(null);
     const stick = useRef(true);
 
+    const { ready } = useSocial();
+    const loaded = useRef(false);
+
+    // Loaded on opening, and again when a lost connection returns, for messages that came meanwhile.
     useEffect(() => {
+        if (loaded.current && !ready) return;
         let live = true;
-        setOpenChat(friend.id);
         void loadDirectMessages(friend.id).then(page => {
             if (!live) return;
-            if (page === null) { setFailed(true); return; }
+            if (page === null) { if (!loaded.current) setFailed(true); return; }
+            setFailed(false);
             setMessages(current => mergeMessages(current ?? [], page));
-            setMore(page.length === pageSize);
+            if (!loaded.current) setMore(page.length === pageSize);
+            loaded.current = true;
             void markDirectRead(friend.id);
         });
+        return () => { live = false; };
+    }, [friend.id, ready]);
+
+    useEffect(() => {
+        setOpenChat(friend.id);
         const stop = onDirectMessage(message => {
             if (message.fromId !== friend.id && message.toId !== friend.id) return;
             stick.current = true;
             setMessages(current => mergeMessages(current ?? [], [message]));
         });
-        return () => { live = false; stop(); setOpenChat(null); };
+        return () => { stop(); setOpenChat(null); };
     }, [friend.id]);
 
     // Follow the newest message unless the player scrolled up to read older ones.
@@ -76,7 +87,7 @@ export default function ConversationSheet({ friend, onClose }: { friend: FriendP
             {failed ? <p className="pt-10 text-center text-sm text-[#a9b8af]">Съобщенията не се заредиха. Можеш да пишеш само на приятели.</p>
                 : messages === null ? <p className="pt-10 text-center text-sm text-[#8fa197]">Зареждане…</p>
                     : messages.length === 0 ? <p className="mx-auto max-w-xs pt-10 text-center text-sm leading-6 text-[#a9b8af]">
-                        Още нямате съобщения. Пазим ги {messageRetentionDays} дни и ги виждате само вие двамата.
+                        Още нямаш съобщения. Пазим ги {messageRetentionDays} дни и ги виждате само вие двамата.
                     </p>
                         : <ol className="flex flex-col gap-1.5 pb-2">
                             {more && <li className="self-center"><button type="button" onClick={() => void older()}

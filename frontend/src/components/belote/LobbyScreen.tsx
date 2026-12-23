@@ -47,6 +47,7 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
             busy={spectating || disabled} isHost={isHost}
             onChooseSeat={seat => onAction("ChooseSeat", seat)}
             onSetBot={(seat, enabled) => onAction("SetBot", seat, enabled)}
+            onRemovePlayer={seat => onAction("RemovePlayer", seat)}
             onSetBotLevel={(seat, level) => onAction("SetBotLevel", seat, level)}
             onEditAppearance={onEditAppearance} />
 

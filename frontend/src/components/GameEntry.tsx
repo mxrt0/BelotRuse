@@ -41,6 +41,12 @@ export default function GameEntry({ game, title, rulesHref, name, onName, invite
     createRequest?: number;
 }) {
     const [code, setCode] = useState(invitedCode ?? "");
+    // An invite followed while this screen is open fills in its code.
+    const [invited, setInvited] = useState(invitedCode);
+    if (invitedCode !== invited) {
+        setInvited(invitedCode);
+        if (invitedCode) setCode(invitedCode);
+    }
     const [createPublic, setCreatePublic] = useState(false);
     const [roomName, setRoomName] = useState("");
     const [rules, setRules] = useState(defaultTableRules);
@@ -96,7 +102,7 @@ export default function GameEntry({ game, title, rulesHref, name, onName, invite
         <h2 className={`hidden lg:block ${cardTitle}`}>{labels.quickGame}</h2>
         <button type="button" disabled={disabled} onClick={() => withName(onQuickMatch)}
             className={`${primaryButton} inline-flex min-h-14 w-full items-center justify-center gap-2 text-lg lg:order-last lg:mt-auto lg:min-h-12 lg:py-2.5 lg:text-base`}>
-            {busy ? <Spinner label="Изчакайте" /> : <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>}
+            {busy ? <Spinner label="Изчакай" /> : <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>}
             <span className="lg:hidden">{labels.quickGame}</span><span className="hidden lg:inline">Започни веднага</span>
         </button>
         <p className="mt-2 text-center text-sm text-muted lg:mb-4 lg:mt-1 lg:text-left">{game === "santase" ? "Сядаш веднага срещу играч или бот." : "Сядаш веднага с играчи или ботове."}</p>

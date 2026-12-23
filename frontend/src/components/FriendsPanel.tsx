@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useAccount } from "../services/account";
 import { groupFriends, presenceLabel } from "../services/friends";
 import { tableHash } from "../services/invite";
@@ -13,14 +14,15 @@ const shownFriends = 8;
  * without accounts; one line for guests.
  */
 export default function FriendsPanel({ className = "" }: { className?: string }) {
+    const titleId = useId();
     const account = useAccount();
     const social = useSocial();
     if (account.status === "off" || account.status === "loading") return null;
 
-    const frame = (body: React.ReactNode, count?: number) => <section aria-labelledby="friends-panel-title"
+    const frame = (body: React.ReactNode, count?: number) => <section aria-labelledby={titleId}
         className={`rounded-2xl border border-white/[0.08] bg-[#111d19]/90 p-4 shadow-[0_12px_32px_#0005] ${className}`}>
         <div className="flex items-baseline justify-between gap-3">
-            <h2 id="friends-panel-title" className="text-sm font-semibold text-ink">
+            <h2 id={titleId} className="text-sm font-semibold text-ink">
                 Твоите приятели{count ? <span className="ml-1.5 text-xs font-normal tabular-nums text-muted">{count}</span> : null}
             </h2>
             {account.status === "signedIn" && <a href="#/friends" className="inline-flex min-h-10 items-center text-xs text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400">Всички</a>}

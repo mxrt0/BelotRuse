@@ -8,8 +8,13 @@ public sealed record PremiumStatus(DateTimeOffset? Until, bool Subscribed, DateT
     public bool IsActive(DateTimeOffset now) => Until > now;
 }
 
-/// <summary>A stored subscription, as the premium rules need it.</summary>
-public sealed record SubscriptionState(string Status, DateTimeOffset? PeriodEndsAt, DateTimeOffset? CancelAt);
+/// <summary>A stored subscription, as the premium rules need it.
+/// StartedAt and EndedAt bound the paid time; EndedAt is set once it is cancelled or paused.</summary>
+public sealed record SubscriptionState(string Status, DateTimeOffset? PeriodEndsAt, DateTimeOffset? CancelAt,
+    DateTimeOffset? StartedAt = null, DateTimeOffset? EndedAt = null);
+
+/// <summary>A stretch of paid time.</summary>
+public sealed record PaidSpan(DateTimeOffset Start, DateTimeOffset End);
 
 /// <summary>A cup prize: premium days, counted from when they were awarded.</summary>
 public sealed record PrizeGrant(DateTimeOffset AwardedAt, int Days);
@@ -24,26 +29,42 @@ public static class PremiumRules
         _ => null
     };
 
+    /// <summary>The paid time a subscription has covered or will cover, including one that has since ended.</summary>
+    public static PaidSpan? Span(SubscriptionState subscription)
+    {
+        var start = subscription.StartedAt ?? DateTimeOffset.MinValue;
+        return (PaidUntil(subscription) ?? subscription.EndedAt) is { } end && end > start ? new PaidSpan(start, end) : null;
+    }
+
     /// <summary>
-    /// Prize days run one after another: a prize won while an earlier one still runs starts when that one ends,
-    /// and one won while a paid period runs starts after the paid period, so no day is lost.
+    /// Prize days run one after another from when they are won, and only while no paid period does:
+    /// paid time pauses them, so no day is lost and no used day comes back.
     /// </summary>
-    public static DateTimeOffset? PrizeUntil(IEnumerable<PrizeGrant> prizes, DateTimeOffset? paidUntil)
+    public static DateTimeOffset? PrizeUntil(IEnumerable<PrizeGrant> prizes, IReadOnlyCollection<PaidSpan> paid)
     {
         DateTimeOffset? end = null;
         foreach (var prize in prizes.Where(prize => prize.Days > 0).OrderBy(prize => prize.AwardedAt))
         {
-            var start = new[] { prize.AwardedAt, end ?? DateTimeOffset.MinValue, paidUntil ?? DateTimeOffset.MinValue }.Max();
-            end = start.AddDays(prize.Days);
+            var at = end > prize.AwardedAt ? end.Value : prize.AwardedAt;
+            var left = TimeSpan.FromDays(prize.Days);
+            while (true)
+            {
+                if (paid.FirstOrDefault(span => span.Start <= at && at < span.End) is { } running) { at = running.End; continue; }
+                var next = paid.Where(span => span.Start > at).MinBy(span => span.Start);
+                if (next is null || at + left <= next.Start) break;
+                left -= next.Start - at;
+                at = next.Start;
+            }
+            end = at + left;
         }
         return end;
     }
 
-    public static PremiumStatus Combine(IEnumerable<SubscriptionState> subscriptions, IEnumerable<PrizeGrant> prizes)
+    public static PremiumStatus Combine(IReadOnlyCollection<SubscriptionState> subscriptions, IEnumerable<PrizeGrant> prizes)
     {
         var paid = subscriptions.Select(subscription => (Subscription: subscription, Until: PaidUntil(subscription)))
             .Where(item => item.Until is not null).OrderByDescending(item => item.Until).FirstOrDefault();
-        var prize = PrizeUntil(prizes, paid.Until);
+        var prize = PrizeUntil(prizes, subscriptions.Select(Span).OfType<PaidSpan>().ToArray());
         DateTimeOffset? until = paid.Until is null ? prize : prize is null ? paid.Until : new[] { paid.Until.Value, prize.Value }.Max();
         return new PremiumStatus(until, paid.Until is not null, paid.Until, prize, paid.Subscription?.CancelAt is not null);
     }
@@ -67,7 +88,8 @@ public interface IPremiumStore
 /// <summary>For tests: subscriptions and prizes in memory.</summary>
 public sealed class InMemoryPremiumStore : IPremiumStore
 {
-    private sealed record Row(Guid UserId, string CustomerId, string Status, DateTimeOffset? PeriodEndsAt, DateTimeOffset? CancelAt, DateTimeOffset LastEventAt);
+    private sealed record Row(Guid UserId, string CustomerId, string Status, DateTimeOffset? PeriodEndsAt, DateTimeOffset? CancelAt, DateTimeOffset LastEventAt,
+        DateTimeOffset? StartedAt, DateTimeOffset? EndedAt);
 
     private readonly Lock _lock = new();
     private readonly HashSet<string> _events = [];
@@ -96,7 +118,7 @@ public sealed class InMemoryPremiumStore : IPremiumStore
     {
         lock (_lock)
             return Task.FromResult(PremiumRules.Combine(
-                _subscriptions.Values.Where(row => row.UserId == userId).Select(row => new SubscriptionState(row.Status, row.PeriodEndsAt, row.CancelAt)),
+                _subscriptions.Values.Where(row => row.UserId == userId).Select(row => new SubscriptionState(row.Status, row.PeriodEndsAt, row.CancelAt, row.StartedAt, row.EndedAt)).ToArray(),
                 _prizes.Where(prize => prize.UserId == userId).Select(prize => prize.Prize)));
     }
 
@@ -109,7 +131,8 @@ public sealed class InMemoryPremiumStore : IPremiumStore
             if (existing is not null && existing.LastEventAt >= change.OccurredAt) return Task.FromResult(false);
             var user = existing?.UserId ?? change.UserId;
             if (user is not { } id || KnownUsers.Count > 0 && !KnownUsers.Contains(id)) return Task.FromResult(false);
-            _subscriptions[change.SubscriptionId] = new Row(id, change.CustomerId, change.Status, change.PeriodEndsAt, change.CancelAt, change.OccurredAt);
+            _subscriptions[change.SubscriptionId] = new Row(id, change.CustomerId, change.Status, change.PeriodEndsAt, change.CancelAt, change.OccurredAt,
+                change.StartedAt ?? existing?.StartedAt, change.EndedAt is null ? null : existing?.EndedAt ?? change.EndedAt);
             return Task.FromResult(true);
         }
     }

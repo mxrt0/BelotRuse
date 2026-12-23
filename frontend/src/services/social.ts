@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import { apiBase } from "./apiBase.ts";
 import { getAccessToken } from "./account.ts";
+import { retryDelay } from "./connection.ts";
 import { playTurnChime, vibrate } from "./sound.ts";
 import type { FriendPerson, FriendPresence, FriendRequestResult, FriendsData, InviteResult, TableInvite } from "./friends.ts";
 import { receiveMessage } from "./messages.ts";
@@ -38,6 +39,7 @@ let starting = false;
 // The SignalR enum value for a live connection, compared as a string so the library stays out of this chunk.
 const connected = (hub: HubConnection | null): hub is HubConnection => hub?.state === ("Connected" as HubConnection["state"]);
 let pollTimer: number | undefined;
+let retryTimer: number | undefined;
 
 function setState(change: Partial<SocialState>) {
     state = { ...state, ...change };
@@ -203,12 +205,14 @@ export function dismissMessageCard() {
     setState({ messageCard: null });
 }
 
-// Your own message from another tab has your friend as the recipient; a friend's has them as the sender.
-function fromFriend(message: DirectMessage): string {
-    return state.data?.friends.some(friend => friend.id === message.fromId) ? message.fromId : message.toId;
-}
+const isFriend = (id: string) => !!state.data?.friends.some(friend => friend.id === id);
 
-function onMessage(message: DirectMessage) {
+// Your own message from another tab has your friend as the recipient; a friend's has them as the sender.
+const fromFriend = (message: DirectMessage) => isFriend(message.toId) ? message.toId : message.fromId;
+
+async function onMessage(message: DirectMessage) {
+    // One side is always a friend. If neither is known yet, the list hasn't loaded or is out of date.
+    if (!isFriend(message.fromId) && !isFriend(message.toId)) await refreshFriends();
     const friendId = fromFriend(message);
     const mine = friendId !== message.fromId;
     setState({ conversations: receiveMessage(state.conversations, message, mine ? message.fromId : message.toId, state.openChat) });
@@ -229,16 +233,23 @@ export function dismissInvite(invite: TableInvite) {
 export function startSocial() {
     if (connection || starting) return;
     starting = true;
-    const mine = ++generation;
-    void import("@microsoft/signalr").then(signalr => {
-        starting = false;
-        if (mine === generation) open(signalr);
-    }).catch(() => { starting = false; });
+    void load(++generation);
     void refreshFriends();
     // Seats change without the social hub hearing about it, so statuses are refreshed while the tab is open.
     pollTimer = window.setInterval(() => { if (document.visibilityState === "visible") void refreshPresence(); }, 20_000);
     // A tab coming back into view refreshes at once instead of showing statuses up to a poll old.
     document.addEventListener("visibilitychange", onVisible);
+}
+
+async function load(mine: number, attempt = 0) {
+    try {
+        const signalr = await import("@microsoft/signalr");
+        if (mine !== generation) return;
+        starting = false;
+        open(signalr);
+    } catch {
+        if (mine === generation) retryTimer = window.setTimeout(() => void load(mine, attempt + 1), retryDelay(attempt));
+    }
 }
 
 function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/signalr")) {
@@ -250,7 +261,7 @@ function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/sign
     connection = hub;
     hub.on("PresenceChanged", (presence: FriendPresence) => setState({ presence: { ...state.presence, [presence.id]: presence } }));
     hub.on("FriendsChanged", () => { void refreshFriends(); void refreshPresence(); void refreshConversations(); });
-    hub.on("DirectMessage", onMessage);
+    hub.on("DirectMessage", (message: DirectMessage) => void onMessage(message));
     hub.on("Invited", (invite: TableInvite) => {
         // One card per friend: a repeated invite replaces the older one.
         setState({ invites: [...state.invites.filter(item => item.fromId !== invite.fromId), invite].slice(-3) });
@@ -261,13 +272,30 @@ function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/sign
         const ready = await hub.invoke<boolean>("Hello", getAccessToken());
         if (connection !== hub) return;
         setState({ ready });
-        if (ready) { void refreshPresence(); void refreshFriends(); void refreshConversations(); }
+        // Refused when the sign-in token has just expired; the next try sends the fresh one.
+        if (!ready) throw new Error("Not signed in.");
+        attempts = 0;
+        void refreshPresence(); void refreshFriends(); void refreshConversations();
     };
-    hub.onreconnected(() => void hello().catch(() => undefined));
+    let attempts = 0;
+    const start = async () => {
+        if (connection !== hub) return;
+        try {
+            if (hub.state === ("Disconnected" as HubConnection["state"])) await hub.start();
+            if (connected(hub)) await hello();
+        } catch { retry(); }
+    };
+    // Covers a first connection that fails and one that stays lost after the automatic reconnects.
+    const retry = () => {
+        if (connection !== hub) return;
+        setState({ ready: false });
+        window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(() => void start(), retryDelay(attempts++));
+    };
+    hub.onreconnected(() => void hello().catch(retry));
     hub.onreconnecting(() => setState({ ready: false }));
-    void hub.start().then(hello).catch(() => {
-        if (connection === hub) setState({ ready: false });
-    });
+    hub.onclose(retry);
+    void start();
 }
 
 function onVisible() {
@@ -277,6 +305,7 @@ function onVisible() {
 export function stopSocial() {
     generation++;
     window.clearTimeout(cardTimer);
+    window.clearTimeout(retryTimer);
     starting = false;
     window.clearInterval(pollTimer);
     document.removeEventListener("visibilitychange", onVisible);

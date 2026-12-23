@@ -127,6 +127,8 @@ public class AccountTests
         });
         const string dotNet = "User Id=postgres.abcdef;Password=secret;Server=aws-0-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres";
         Assert.That(AccountsOptions.ToNpgsql(dotNet), Is.EqualTo(dotNet));
+        Assert.That(new Npgsql.NpgsqlConnectionStringBuilder(AccountsOptions.WithPoolLimit(dotNet)).MaxPoolSize, Is.EqualTo(AccountsOptions.MaxPoolSize));
+        Assert.That(new Npgsql.NpgsqlConnectionStringBuilder(AccountsOptions.WithPoolLimit("Host=db;Maximum Pool Size=3")).MaxPoolSize, Is.EqualTo(3));
         Assert.That(Options("https://abc.supabase.co", "key", "postgres://u:p@h/db").ConnectionString, Does.Contain("Host=h"));
     }
 }

@@ -55,7 +55,7 @@ public sealed class DevTokens : IAccountTokens
 public sealed class DevAuthenticationHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    public const string Scheme = "DevAccounts";
+    public const string SchemeName = "DevAccounts";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -63,8 +63,8 @@ public sealed class DevAuthenticationHandler(IOptionsMonitor<AuthenticationSchem
         if (!header.StartsWith("Bearer ", StringComparison.Ordinal)) return Task.FromResult(AuthenticateResult.NoResult());
         if (DevAccountRules.Read(header["Bearer ".Length..]) is not { } account)
             return Task.FromResult(AuthenticateResult.Fail("Not a test token."));
-        var identity = new ClaimsIdentity([new Claim("sub", account.Id.ToString()), new Claim("name", account.Name)], Scheme, "sub", null);
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme)));
+        var identity = new ClaimsIdentity([new Claim("sub", account.Id.ToString()), new Claim("name", account.Name)], SchemeName, "sub", null);
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }
 }
 

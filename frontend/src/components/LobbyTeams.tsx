@@ -16,13 +16,14 @@ const levelStyles: Record<BotLevel, string> = {
     Hard: "bg-red-500/15 text-red-300 hover:bg-red-500/25"
 };
 
-export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onSetBotLevel, onEditAppearance }: {
+export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat, onSetBot, onRemovePlayer, onSetBotLevel, onEditAppearance }: {
     room: RoomSnapshot;
     yourSeat: string;
     busy: boolean;
     isHost: boolean;
     onChooseSeat: (seat: string) => Promise<void>;
     onSetBot: (seat: string, enabled: boolean) => Promise<void>;
+    onRemovePlayer: (seat: string) => Promise<void>;
     onSetBotLevel: (seat: string, level: BotLevel) => Promise<void>;
     onEditAppearance: () => void;
 }) {
@@ -35,13 +36,13 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                     const player = room.players.find(p => p.seat === seat);
                     const isYou = seat === yourSeat;
                     return <div key={seat} className={isHost ? "relative pb-10" : ""}><button type="button" disabled={busy && !isYou}
-                        aria-label={isYou ? `${player?.displayName}, вашето място. Смени аватара` : player ? `Размени мястото си с ${player.displayName}` : `Заеми свободното място в ${team.label.toLocaleLowerCase("bg-BG")}`}
+                        aria-label={isYou ? `${player?.displayName}, твоето място. Смени аватара` : player ? `Размени мястото си с ${player.displayName}` : `Заеми свободното място в ${team.label.toLocaleLowerCase("bg-BG")}`}
                         onClick={() => isYou ? onEditAppearance() : void onChooseSeat(seat)}
                         className={`flex min-h-24 w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-center transition disabled:cursor-default ${isYou ? "cursor-pointer border-gold-500/70 bg-gold-500/10 hover:bg-gold-500/15" : "cursor-pointer border-felt-700 bg-felt-900 hover:border-gold-500/60 hover:bg-felt-800 disabled:opacity-50"}`}>
                         {player ? <>
                             <span className="size-10"><PlayerAvatar avatar={player.avatar} color={player.color} photo={player.photo} /></span>
                             <span className="w-full truncate text-sm font-semibold">{player.displayName}</span>
-                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Вие" : player.isBot ? (isHost ? "Бот" : `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}`) : "Размени ↔"}</span>
+                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Ти" : player.isBot ? (isHost ? "Бот" : `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}`) : "Размени ↔"}</span>
                         </> : <>
                             <span aria-hidden="true" className="text-3xl font-light text-muted">+</span>
                             <span className="text-xs font-semibold text-muted">Заеми място</span>
@@ -52,6 +53,12 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                         onClick={() => void onSetBot(seat, true)}
                         className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
                         Добави бот
+                    </button>}
+                    {isHost && player && !player.isBot && !player.isConnected && <button type="button" disabled={busy}
+                        aria-label={`Освободи мястото на ${player.displayName}`}
+                        onClick={() => void onRemovePlayer(seat)}
+                        className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+                        Освободи мястото
                     </button>}
                     {isHost && player?.isBot && <div className="absolute inset-x-0 bottom-0 flex min-h-9 gap-1">
                         <button type="button" disabled={busy}

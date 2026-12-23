@@ -29,14 +29,14 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
 }) {
     const copy = useCopyFeedback();
     const watchers = room.spectatorCount ?? 0;
-    const leaveLabel = spectating ? "Спри да гледаш" : inGame ? "Напусни играта (бот ще заеме мястото ви)" : "Напусни стаята";
+    const leaveLabel = spectating ? "Спри да гледаш" : inGame ? "Напусни играта (бот ще заеме мястото ти)" : "Напусни стаята";
 
     async function copyCode() {
         try {
             await navigator.clipboard.writeText(room.code);
             copy.mark(room.code);
         } catch {
-            onError("Кодът не беше копиран. Копирайте го ръчно.");
+            onError("Кодът не беше копиран. Копирай го ръчно.");
         }
     }
 

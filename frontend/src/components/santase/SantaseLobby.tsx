@@ -92,7 +92,7 @@ function Seat({ player, you }: { player: SantasePlayer | undefined; you: boolean
         {player ? <>
             <span className="size-12"><PlayerAvatar photo={player.photo} /></span>
             <span className="w-full truncate text-sm font-semibold">{player.name}</span>
-            <span className="text-xs text-muted">{!player.connected ? "Без връзка" : you ? "Вие" : level ? `Бот · ${level.name.toLocaleLowerCase("bg-BG")}` : player.isHost ? "Домакин" : "Противник"}</span>
+            <span className="text-xs text-muted">{!player.connected ? "Без връзка" : you ? "Ти" : level ? `Бот · ${level.name.toLocaleLowerCase("bg-BG")}` : player.isHost ? "Домакин" : "Противник"}</span>
         </> : <>
             <span aria-hidden="true" className="text-3xl font-light text-muted">?</span>
             <span className="text-xs font-semibold text-muted">Свободно място</span>

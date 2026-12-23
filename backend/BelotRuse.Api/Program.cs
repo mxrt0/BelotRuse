@@ -168,8 +168,8 @@ else if (accounts.Dev)
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());
-    builder.Services.AddAuthentication(DevAuthenticationHandler.Scheme)
-        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.Scheme, null);
+    builder.Services.AddAuthentication(DevAuthenticationHandler.SchemeName)
+        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevAuthenticationHandler>(DevAuthenticationHandler.SchemeName, null);
 }
 else
 {
@@ -199,6 +199,8 @@ if (app.Environment.IsDevelopment())
 app.UseForwardedHeaders();
 if (app.Configuration.GetValue("Hosting:HttpsRedirect", true))
     app.UseHttpsRedirection();
+// With the site on its own domain (its origin is allowed here), search engines shouldn't list this server's copy of it.
+var separateSite = app.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() is { Length: > 0 };
 if (!app.Environment.IsDevelopment())
 {
     app.Use(async (context, next) =>
@@ -207,6 +209,7 @@ if (!app.Environment.IsDevelopment())
         context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers.ContentSecurityPolicy = SecurityHeaders.ContentSecurityPolicy(host, accounts, monitoring, billing);
         context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        if (separateSite) context.Response.Headers["X-Robots-Tag"] = "noindex";
         await next();
     });
 }

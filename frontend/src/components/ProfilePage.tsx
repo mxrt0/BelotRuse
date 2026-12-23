@@ -124,9 +124,9 @@ function Identity({ notify, rating, stats }: { notify: Notify; rating: number | 
                 <button type="button" disabled={busy} onClick={() => void save()} className={primary}>{busy ? "Запазване…" : "Запази снимката"}</button>
             </div> : <p className="mt-1.5 text-xs text-[#8fa197]">
                 {account.photo
-                    ? <>Снимката се вижда на мястото ви на масата · <button type="button" disabled={busy} onClick={() => void remove()}
+                    ? <>Снимката се вижда на мястото ти на масата · <button type="button" disabled={busy} onClick={() => void remove()}
                         className="cursor-pointer font-medium text-[#c9d4cd] underline decoration-white/25 underline-offset-2 transition hover:text-white disabled:opacity-50">Премахни</button></>
-                    : "Добавете снимка, която всички на масата ще виждат"}
+                    : "Добави снимка, която всички на масата ще виждат"}
             </p>}
             </div>
             {stats && <Summary stats={stats} rating={rating} />}
@@ -159,16 +159,16 @@ function NameCard({ notify }: { notify: Notify }) {
 
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (!trimmed) { notify("error", "Въведете име."); return; }
+        if (!trimmed) { notify("error", "Въведи име."); return; }
         setBusy(true);
         const result = await saveDisplayName(trimmed);
         setBusy(false);
         if (result === "saved") notify("ok", "Името е запазено.");
-        else notify("error", result === "rejected" ? "Изберете друго име." : "Името не можа да се запази. Опитайте отново.");
+        else notify("error", result === "rejected" ? "Избери друго име." : "Името не можа да се запази. Опитай отново.");
     }
 
     return (
-        <Card icon="user" title="Име в играта" hint="Попълва се, когато създавате или влизате в стая.">
+        <Card icon="user" title="Име в играта" hint="Попълва се, когато създаваш или влизаш в стая.">
             <form onSubmit={event => void submit(event)} className="flex gap-2">
                 <input aria-label="Име в играта" maxLength={24} autoComplete="nickname" value={name}
                     onChange={event => setName(event.target.value)} className={`${field} min-w-0 flex-1`} />
@@ -321,13 +321,13 @@ function BlockedCard({ notify }: { notify: Notify }) {
         setBusy(person.id);
         const ok = await unblockPlayer(person.id);
         setBusy(null);
-        if (!ok) return notify("error", "Не успяхме да отблокираме. Опитайте отново.");
+        if (!ok) return notify("error", "Не успяхме да отблокираме. Опитай отново.");
         setPeople(current => current?.filter(item => item.id !== person.id) ?? null);
-        notify("ok", `Отблокирахте ${person.name}.`);
+        notify("ok", `Отблокирахме ${person.name}.`);
     }
 
     return (
-        <Card icon="block" title="Блокирани" hint="Бързата игра не ви събира, а те не могат да ви добавят или канят. Реакциите им са скрити.">
+        <Card icon="block" title="Блокирани" hint="Бързата игра не те събира с тях, а те не могат да те добавят или канят. Реакциите им са скрити.">
             <ul className="divide-y divide-white/[0.06]">
                 {people.map(person => <li key={person.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                     <span className="size-9 shrink-0"><PlayerAvatar avatar={person.avatar ?? undefined} color={person.color ?? undefined} photo={person.photo} className="rounded-full" /></span>
@@ -367,7 +367,7 @@ function PasswordCard({ notify }: { notify: Notify }) {
 
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (!current) { notify("error", "Въведете сегашната парола."); return; }
+        if (!current) { notify("error", "Въведи сегашната парола."); return; }
         if (next.length < minPasswordLength) { notify("error", `Новата парола трябва да е поне ${minPasswordLength} знака.`); return; }
         if (next !== repeat) { notify("error", "Новите пароли не съвпадат."); return; }
         setBusy(true);
@@ -383,7 +383,7 @@ function PasswordCard({ notify }: { notify: Notify }) {
             <form noValidate onSubmit={event => void submit(event)} className="space-y-4">
                 <PasswordField label="Сегашна парола" autoComplete="current-password" value={current} onChange={setCurrent} />
                 <PasswordField label="Нова парола" autoComplete="new-password" value={next} onChange={setNext} hint={`Поне ${minPasswordLength} знака`} />
-                <PasswordField label="Повторете новата парола" autoComplete="new-password" value={repeat} onChange={setRepeat} />
+                <PasswordField label="Повтори новата парола" autoComplete="new-password" value={repeat} onChange={setRepeat} />
                 <button type="submit" disabled={busy || !current || !next || !repeat} className={`${primary} mt-1 w-full`}>{busy ? "Момент…" : "Смени паролата"}</button>
             </form>
         </Card>
@@ -401,7 +401,7 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
         setBusy(true);
         const ok = await downloadMyData();
         setBusy(false);
-        if (!ok) notify("error", "Данните не бяха изтеглени. Опитайте отново.");
+        if (!ok) notify("error", "Данните не бяха изтеглени. Опитай отново.");
     }
 
     async function remove() {
@@ -423,9 +423,9 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
                     Изтрий профила
                 </button> : <div className="rounded-2xl border border-red-400/25 bg-red-500/[0.06] p-4">
                     <p className="text-sm leading-6 text-red-100">
-                        Профилът, снимката, настройките и статистиката ви ще бъдат изтрити завинаги. В историята на другите играчи игрите остават само с името, с което сте играли.
+                        Профилът, снимката, настройките и статистиката ти ще бъдат изтрити завинаги. В историята на другите играчи игрите остават само с името, с което си играл(а).
                     </p>
-                    <label className="mt-3 block text-xs text-[#c9d4cd]">Напишете <strong className="text-red-200">{confirmWord}</strong>, за да потвърдите
+                    <label className="mt-3 block text-xs text-[#c9d4cd]">Напиши <strong className="text-red-200">{confirmWord}</strong>, за да потвърдиш
                         <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" className={`${field} mt-2`} />
                     </label>
                     <div className="mt-3 flex gap-2">
@@ -459,11 +459,11 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
             <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-md sm:max-w-2xl lg:max-w-page lg:px-8" : "max-w-md"}`}>
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}
-                {account.status === "off" && <p className="mt-16 text-center text-sm text-[#8fa197]">Профилите не са включени на този сайт. Можете да играете като гост.</p>}
+                {account.status === "off" && <p className="mt-16 text-center text-sm text-[#8fa197]">Профилите не са включени на този сайт. Можеш да играеш като гост.</p>}
                 {account.status === "guest" && <div className="mt-10 flex flex-col items-center rounded-3xl border border-white/[0.07] bg-white/[0.03] px-6 py-10 text-center">
                     <span className="grid size-14 place-items-center rounded-2xl bg-[#e5be78]/10 text-[#e5be78]"><Icon name="user" className="size-7" /></span>
                     <h1 className="mt-4 text-xl font-semibold">Профил</h1>
-                    <p className="mt-1.5 text-sm text-[#a9b8af]">Влезте, за да смените снимката, името или паролата си.</p>
+                    <p className="mt-1.5 text-sm text-[#a9b8af]">Влез, за да смениш снимката, името или паролата си.</p>
                     <button type="button" onClick={() => setDialog(true)} className={`${primary} mt-6 w-full`}>Вход</button>
                     {dialog && <AccountDialog onClose={() => setDialog(false)} />}
                 </div>}
@@ -477,7 +477,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
                         <p className="text-sm leading-6 text-[#a9b8af]">{account.dev
                             ? "Тестов профил: влиза се само с име, без парола, и изчезва при рестарт на сървъра."
-                            : "Влизате с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ви в Google."}</p>
+                            : "Влизаш с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ти в Google."}</p>
                     </Card>}
                     <BlockedCard notify={notify} />
                     <DataCard notify={notify} onDeleted={onBack} />

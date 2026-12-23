@@ -226,7 +226,7 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
             <span className="flex items-center gap-1.5">
                 {onOpenMenu
                     ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog" aria-label={`${player.name}: ${canBlock ? "скрий реакциите или блокирай" : "скрий реакциите"}`}
-                        className="flex max-w-[9rem] cursor-pointer items-center gap-1 rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white transition hover:bg-black/50">
+                        className="relative flex max-w-[9rem] cursor-pointer items-center gap-1 rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] transition hover:bg-black/50">
                         <span className="truncate">{player.name}</span>{muted && <MutedIcon />}
                     </button>
                     : <span className="max-w-[9rem] truncate rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white">{player.name}</span>}

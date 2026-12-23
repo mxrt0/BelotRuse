@@ -12,9 +12,9 @@ const link = "cursor-pointer font-semibold text-[#e5be78] underline-offset-4 hov
 
 const titles: Record<Mode, string> = { signIn: "Вход в профила", signUp: "Нов профил", forgot: "Забравена парола" };
 const subtitles: Record<Mode, string> = {
-    signIn: "Името и настройките ви ще ви следват на всяко устройство.",
-    signUp: "Името и настройките ви ще ви следват на всяко устройство.",
-    forgot: "Ще ви изпратим линк, с който да зададете нова парола."
+    signIn: "Името и настройките ти ще те следват на всяко устройство.",
+    signUp: "Името и настройките ти ще те следват на всяко устройство.",
+    forgot: "Ще ти изпратим линк, с който да зададеш нова парола."
 };
 
 function GoogleMark() {
@@ -97,7 +97,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
 
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (!validEmail(email)) { setError("Въведете валиден имейл."); return; }
+        if (!validEmail(email)) { setError("Въведи валиден имейл."); return; }
         if (mode === "forgot") {
             setBusy(true);
             setError(null);
@@ -108,8 +108,8 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
             return;
         }
         if (mode === "signUp" && password.length < minPasswordLength) { setError(`Паролата трябва да е поне ${minPasswordLength} знака.`); return; }
-        if (mode === "signUp" && !name.trim()) { setError("Въведете име."); return; }
-        if (!password) { setError("Въведете парола."); return; }
+        if (mode === "signUp" && !name.trim()) { setError("Въведи име."); return; }
+        if (!password) { setError("Въведи парола."); return; }
         setBusy(true);
         setError(null);
         const result = mode === "signIn" ? await signIn(email, password) : await signUp(email, password, name);
@@ -153,9 +153,9 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
 
                 {mode === "forgot" && sent ? <div role="status" className="space-y-3">
                     <p className="rounded-lg border border-[#e5be78]/30 bg-[#e5be78]/[0.08] px-3 py-3 text-sm leading-6 text-[#f6f4eb]">
-                        Ако <strong className="font-semibold">{email.trim()}</strong> има профил, ще получите имейл с линк. Отворете го в този браузър, за да зададете нова парола.
+                        Ако <strong className="font-semibold">{email.trim()}</strong> има профил, ще получиш имейл с линк. Отвори го в този браузър, за да зададеш нова парола.
                     </p>
-                    <p className="text-xs text-[#b5c2b9]">Не виждате имейла? Проверете папката за спам.</p>
+                    <p className="text-xs text-[#b5c2b9]">Не виждаш имейла? Провери папката за спам.</p>
                 </div> : <form noValidate onSubmit={event => void submit(event)} className="space-y-3">
                     <label className="block text-sm text-[#b5c2b9]">Имейл
                         <input ref={emailInput} type="email" inputMode="email" autoComplete="email" value={email}
@@ -173,7 +173,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                         <input maxLength={24} autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} className={input} />
                     </label>}
                     {mode === "signUp" && <p className="text-xs leading-5 text-[#b5c2b9]">
-                        Създавайки профил, приемате <a href="#/terms" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Условията за ползване</a> и <a href="#/privacy" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Политиката за поверителност</a>.
+                        Създавайки профил, приемаш <a href="#/terms" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Условията за ползване</a> и <a href="#/privacy" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Политиката за поверителност</a>.
                     </p>}
                     {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}
                     <button type="submit" disabled={busy}
@@ -184,9 +184,9 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
 
                 <p className="mt-4 text-center text-sm text-[#b5c2b9]">
                     {mode === "forgot" ? <button type="button" onClick={() => switchMode("signIn")} className={link}>Назад към вход</button> : <>
-                        {mode === "signIn" ? "Нямате профил? " : "Вече имате профил? "}
+                        {mode === "signIn" ? "Нямаш профил? " : "Вече имаш профил? "}
                         <button type="button" onClick={() => switchMode(mode === "signIn" ? "signUp" : "signIn")} className={link}>
-                            {mode === "signIn" ? "Регистрирайте се" : "Влезте"}
+                            {mode === "signIn" ? "Регистрирай се" : "Влез"}
                         </button>
                     </>}
                 </p>

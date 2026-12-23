@@ -76,7 +76,8 @@ internal sealed class PokerRoom(string code)
     public Dictionary<string, PokerMember> Spectators { get; } = [];
 }
 
-public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle, IMatchRecorder? matches = null)
+public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle, IMatchRecorder? matches = null,
+    ILogger<PokerRooms>? logger = null)
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, PokerRoom> _rooms = [];
@@ -94,7 +95,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private const int SpectatorSeat = -1;
     private static readonly string[] Ranks = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
     private static readonly string[] Suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
-    private static readonly string[] BotNames = ["Bot Ace", "Bot King", "Bot Queen", "Bot Jack", "Bot Ten", "Bot Nine"];
+    private static readonly string[] BotNames = ["Бот Асо", "Бот Поп", "Бот Дама", "Бот Вале", "Бот Десет", "Бот Девет"];
     private const double BotTurnSeconds = 1.1;
     // Blinds double each time a player is knocked out, and every few minutes once it is heads-up.
     private const int HeadsUpLevelMinutes = 3;
@@ -482,47 +483,58 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             var now = time.GetUtcNow();
             foreach (var room in _rooms.Values.ToArray())
             {
-                var humansAway = room.Members.All(member => member.IsBot || !member.Connected);
-                if (humansAway &&
-                    now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
+                try { TickRoom(room, now, changed); }
+                catch (Exception error)
                 {
-                    RemoveRoom(room.Code);
-                    continue;
+                    // One broken room must not stop the others; it is tried again a little later.
+                    logger?.LogError(error, "Could not advance poker room {Code}.", room.Code);
+                    room.Deadline = now.AddSeconds(5);
                 }
-                var host = room.Members.SingleOrDefault(member => member.Seat == room.HostSeat);
-                if (host?.DisconnectedAt is { } disconnectedAt && now - disconnectedAt >= TimeSpan.FromSeconds(30))
-                {
-                    var replacement = room.Members.FirstOrDefault(member => !member.IsBot && member.Connected && !member.Left);
-                    if (replacement is not null)
-                    {
-                        room.HostSeat = replacement.Seat;
-                        room.Version++;
-                        changed.Add(room.Code);
-                    }
-                }
-                if (room.Deadline is not { } deadline || now < deadline || room.Game is not { } game) continue;
-                if (game.IsBetting && game.ActorSeat is { } seat)
-                {
-                    if (IsBot(room, seat))
-                    {
-                        // Bots wait while every human is offline, like Belote bots in an abandoned room.
-                        if (humansAway) continue;
-                        var decision = _bot.Decide(PokerBotObservation.From(game, seat));
-                        game.Act(seat, decision.Action, decision.Amount);
-                    }
-                    else game.Act(seat, game.ToCall(seat) == 0 ? "Check" : "Fold");
-                }
-                else if (game.Phase == "Results")
-                {
-                    game.RemoveDepartedPlayers(room.Members.Where(member => member.Left).Select(member => member.Seat));
-                    if (game.Players.Count(player => player.Chips > 0) > 1) StartHand(room);
-                }
-                Schedule(room);
-                room.Version++;
-                if (!changed.Contains(room.Code)) changed.Add(room.Code);
             }
             return changed;
         }
+    }
+
+    private void TickRoom(PokerRoom room, DateTimeOffset now, List<string> changed)
+    {
+        var humansAway = room.Members.All(member => member.IsBot || !member.Connected);
+        if (humansAway &&
+            now - room.LastActive >= TimeSpan.FromMinutes(lifecycle.AbandonedMinutes))
+        {
+            RemoveRoom(room.Code);
+            return;
+        }
+        var host = room.Members.SingleOrDefault(member => member.Seat == room.HostSeat);
+        if (host?.DisconnectedAt is { } disconnectedAt && now - disconnectedAt >= TimeSpan.FromSeconds(30))
+        {
+            var replacement = room.Members.FirstOrDefault(member => !member.IsBot && member.Connected && !member.Left);
+            if (replacement is not null)
+            {
+                room.HostSeat = replacement.Seat;
+                room.Version++;
+                changed.Add(room.Code);
+            }
+        }
+        if (room.Deadline is not { } deadline || now < deadline || room.Game is not { } game) return;
+        if (game.IsBetting && game.ActorSeat is { } seat)
+        {
+            if (IsBot(room, seat))
+            {
+                // Bots wait while every human is offline, like Belote bots in an abandoned room.
+                if (humansAway) return;
+                var decision = _bot.Decide(PokerBotObservation.From(game, seat));
+                game.Act(seat, decision.Action, decision.Amount);
+            }
+            else game.Act(seat, game.ToCall(seat) == 0 ? "Check" : "Fold");
+        }
+        else if (game.Phase == "Results")
+        {
+            game.RemoveDepartedPlayers(room.Members.Where(member => member.Left).Select(member => member.Seat));
+            if (game.Players.Count(player => player.Chips > 0) > 1) StartHand(room);
+        }
+        Schedule(room);
+        room.Version++;
+        if (!changed.Contains(room.Code)) changed.Add(room.Code);
     }
 
     public IReadOnlyList<(string Connection, PokerSnapshot Snapshot)> Views(string code)

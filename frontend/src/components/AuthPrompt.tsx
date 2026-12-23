@@ -20,8 +20,8 @@ export default function AuthPrompt() {
         return <Sheet title={reset ? "Линкът не работи" : "Входът не успя"} onClose={closeAuthPrompt}>
             <p className="text-sm leading-6 text-[#d6e0d9]">
                 {reset
-                    ? "Линкът за нова парола е изтекъл, вече е използван или е отворен в друг браузър. Поискайте нов и го отворете в браузъра, от който сте го поискали."
-                    : "Не успяхме да ви впишем с Google. Опитайте отново."}
+                    ? "Линкът за нова парола е изтекъл, вече е използван или е отворен в друг браузър. Поискай нов и го отвори в браузъра, от който го поиска."
+                    : "Не успяхме да те впишем с Google. Опитай отново."}
             </p>
             <button type="button" className={`${primary} mt-5`} onClick={() => { closeAuthPrompt(); setRetry(reset ? "forgot" : "signIn"); }}>
                 {reset ? "Поискай нов линк" : "Опитай отново"}
@@ -54,17 +54,17 @@ function NewPassword() {
     }
 
     if (done) return <Sheet title="Паролата е сменена" onClose={closeAuthPrompt}>
-        <p className="text-sm leading-6 text-[#d6e0d9]">Вече сте вписани. Следващия път влезте с новата парола.</p>
+        <p className="text-sm leading-6 text-[#d6e0d9]">Вече си в профила. Следващия път влез с новата парола.</p>
         <button type="button" className={`${primary} mt-5`} onClick={closeAuthPrompt}>Продължи</button>
     </Sheet>;
 
-    return <Sheet title="Нова парола" subtitle="Задайте парола, с която да влизате занапред." onClose={closeAuthPrompt}>
+    return <Sheet title="Нова парола" subtitle="Задай парола, с която да влизаш занапред." onClose={closeAuthPrompt}>
         <form noValidate onSubmit={event => void submit(event)} className="space-y-3">
             <label className="block text-sm text-[#b5c2b9]">Нова парола
                 <input ref={first} type="password" autoComplete="new-password" value={next} onChange={event => setNext(event.target.value)} className={input} />
                 <span className="mt-1 block text-xs">Поне {minPasswordLength} знака.</span>
             </label>
-            <label className="block text-sm text-[#b5c2b9]">Повторете паролата
+            <label className="block text-sm text-[#b5c2b9]">Повтори паролата
                 <input type="password" autoComplete="new-password" value={repeat} onChange={event => setRepeat(event.target.value)} className={input} />
             </label>
             {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}

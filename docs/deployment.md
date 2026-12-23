@@ -1,9 +1,13 @@
 # First public beta on Render
 
-The repository includes a combined frontend/API Docker image and a
-`render.yaml` Blueprint for one Free web service in Frankfurt. The service uses
-Render's HTTPS address, so buying a domain is optional. The app and SignalR
-share the same origin.
+The `render.yaml` Blueprint describes two Free services in Frankfurt and on
+Render's CDN: the API (`belotruse`, a Docker image that also contains a copy of
+the site) and the static site players open (`belotruse-web`, see
+[Static frontend](#static-frontend-instant-first-load)). Both get an HTTPS
+address from Render, so buying a domain is optional.
+
+Once `Cors__AllowedOrigins__0` names the static site, the API sends
+`X-Robots-Tag: noindex`, so search engines list only the real site.
 
 ## Connect and deploy
 
@@ -11,8 +15,8 @@ share the same origin.
    Grant Render access to this repository.
 2. After the production branch is reviewed and merged, create a Blueprint
    from `mxrt0/BelotRuse`, using `main` and the root `render.yaml`.
-3. Review the resources before confirming. The Blueprint requests only one
-   Free web service. It creates no database or paid disk.
+3. Review the resources before confirming. The Blueprint requests one Free
+   web service and one static site. It creates no database or paid disk.
 4. Use the generated HTTPS address after the deployment becomes healthy.
    The application listens on port 8080 and Render checks `/health`.
 5. Open four browser tabs and complete a deal. Refresh one tab mid-deal and
@@ -168,8 +172,9 @@ that cover a launch; these steps use Resend.
    Settings, turn on custom SMTP:
    - host `smtp.resend.com`, port `465`, username `resend`, password: the API key;
    - sender email `noreply@mail.<your domain>`, sender name: the site's name.
-4. **Raise the limit.** In Authentication → Rate Limits, raise "emails sent
-   per hour" to about 100.
+4. **Check the limit.** Authentication → Rate Limits starts custom SMTP at 30
+   emails an hour. Resend's free plan stops at 100 a day, so raise it only on a
+   paid plan.
 5. **Confirm new accounts.** Now that email works, turn **Confirm email** back
    on (Sign In / Providers → Email). It keeps throwaway sign-ups down.
 6. **Templates in Bulgarian** (Authentication → Emails → Templates). Keep
@@ -306,7 +311,8 @@ the static site. If you add a custom domain (see "Custom domain" below), put it 
 The static site sends its own security headers (see `render.yaml`). Its
 Content-Security-Policy allows any `https:`/`wss:` connection, because the API,
 Supabase and Sentry are on other hosts. Scripts are still limited to the site
-itself and Umami Cloud.
+itself, Umami Cloud and Paddle's checkout. After a change to those headers in
+`render.yaml`, sync the Blueprint; a plain redeploy does not pick them up.
 
 ## Custom domain (kartarena.bg)
 

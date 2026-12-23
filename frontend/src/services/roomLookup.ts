@@ -12,15 +12,15 @@ const games: readonly GameSection[] = ["belote", "poker", "santase"];
 export async function findRoom(code: string, fetcher: Fetch = input => fetch(input)): Promise<RoomFound> {
     try {
         const response = await fetcher(`${apiBase}/api/rooms/${encodeURIComponent(code)}`);
-        if (response.status === 404) return { game: null, error: "Няма маса с този код. Проверете го и опитайте пак." };
-        if (response.status === 429) return { game: null, error: "Твърде много опити. Изчакайте минута." };
-        if (!response.ok) return { game: null, error: "Сървърът не отговори. Опитайте пак." };
+        if (response.status === 404) return { game: null, error: "Няма маса с този код. Провери го и опитай пак." };
+        if (response.status === 429) return { game: null, error: "Твърде много опити. Изчакай минута." };
+        if (!response.ok) return { game: null, error: "Сървърът не отговори. Опитай пак." };
         const body = await response.json() as { game?: string };
         return games.includes(body.game as GameSection)
             ? { game: body.game as GameSection, error: null }
-            : { game: null, error: "Сървърът не отговори. Опитайте пак." };
+            : { game: null, error: "Сървърът не отговори. Опитай пак." };
     } catch {
-        return { game: null, error: "Няма връзка със сървъра. Опитайте пак." };
+        return { game: null, error: "Няма връзка със сървъра. Опитай пак." };
     }
 }
 

@@ -131,7 +131,7 @@ async function share(view: LeagueView, notify: (text: string) => void) {
         catch (error) { if (error instanceof DOMException && error.name === "AbortError") return; }
     }
     try { await navigator.clipboard.writeText(url); notify("Линкът е копиран. Прати го на приятелите си."); }
-    catch { notify(`Копирайте линка ръчно: ${url}`); }
+    catch { notify(`Копирай линка ръчно: ${url}`); }
 }
 
 function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) {

@@ -66,6 +66,8 @@ public sealed partial class RoomManager
     // Spectators watch a room without a seat (connection → room code). They never receive a hand.
     private readonly Dictionary<string, string> _spectators = [];
     public const int MaxSpectators = 8;
+    private static readonly TimeSpan HostAway = TimeSpan.FromSeconds(30);
+    private readonly ILogger<RoomManager>? _logger;
 
     /// <summary>Raised under the room lock when a room is gone for good (its table chat goes with it).</summary>
     public event Action<string>? RoomRemoved;
@@ -82,8 +84,10 @@ public sealed partial class RoomManager
         ActionTimingOptions? timingOptions = null,
         RoomLifecycleOptions? lifecycleOptions = null,
         IMatchRecorder? matchRecorder = null,
-        BlockList? blocks = null)
+        BlockList? blocks = null,
+        ILogger<RoomManager>? logger = null)
     {
+        _logger = logger;
         _matches = matchRecorder ?? new NoMatchRecorder();
         _blocks = blocks;
         _dealService = dealService;
@@ -159,8 +163,9 @@ public sealed partial class RoomManager
             }
             if (_games.TryGetValue(code, out var game))
             {
-                // A game in progress can only be joined by taking over a bot's seat.
-                var botIndex = players.FindIndex(player => player.IsBot);
+                // A game in progress can only be joined by taking over a bot's seat. Not in a cup or league game,
+                // where that would hand its points to someone who never queued for it.
+                var botIndex = _cupRooms.ContainsKey(code) ? -1 : players.FindIndex(player => player.IsBot);
                 if (botIndex < 0)
                     throw new InvalidOperationException("This game has already started.");
 
@@ -269,6 +274,26 @@ public sealed partial class RoomManager
             if (occupant is { IsBot: false }) throw new InvalidOperationException("Мястото е заето от играч.");
             if (enabled && occupant is null) players.Add(CreateBot(target));
             if (!enabled && occupant is { IsBot: true }) players.Remove(occupant);
+            IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
+    /// <summary>Before the game, the host can free the seat of a player who is offline.</summary>
+    public RoomSnapshot RemovePlayer(string connectionId, string seat)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            var players = _rooms[code];
+            if (!players.Single(player => player.ConnectionId == connectionId).IsHost)
+                throw new InvalidOperationException("Само домакинът може да премахва играчи.");
+            if (_games.ContainsKey(code)) throw new InvalidOperationException("Местата се освобождават само преди началото на играта.");
+            var player = players.SingleOrDefault(player => player.Seat.ToString() == seat);
+            if (player is null || player.IsBot || player.IsConnected)
+                throw new InvalidOperationException("Само играч извън линия може да бъде премахнат.");
+            players.Remove(player);
             IncrementVersion(code);
             return GetSnapshotInternal(code);
         }
@@ -684,6 +709,55 @@ public sealed partial class RoomManager
         return CreatePrivateSnapshots(code, state);
     }
 
+    /// <summary>Forgets everything about a room. Every per-room dictionary must be cleared here.</summary>
+    private void RemoveRoomLocked(string code)
+    {
+        RemoveGameLocked(code);
+        _rooms.Remove(code);
+        _roomVersions.Remove(code);
+        _abandonedSince.Remove(code);
+        _turnSeconds.Remove(code);
+        _ruleSets.Remove(code);
+        _houseRules.Remove(code);
+        _listings.Remove(code);
+        _quickRooms.Remove(code);
+        _cupRooms.Remove(code);
+        RoomRemoved?.Invoke(code);
+    }
+
+    /// <summary>Forgets a room's match, keeping its players and settings.</summary>
+    private void RemoveGameLocked(string code)
+    {
+        _games.Remove(code);
+        _scoreboards.Remove(code);
+        _dealHistory.Remove(code);
+        _dealLogs.Remove(code);
+        _lastDealScores.Remove(code);
+        _dropReveals.Remove(code);
+        _trickWinners.Remove(code);
+        _deadlines.Remove(code);
+        _botMatches.Remove(code);
+    }
+
+    /// <summary>A host away for 30 seconds hands the room to someone who is here, so the others can go on. Returns the rooms that changed.</summary>
+    private List<string> ReplaceAbsentHostsLocked()
+    {
+        var changed = new List<string>();
+        var now = _time.GetUtcNow();
+        foreach (var (code, players) in _rooms)
+        {
+            var host = players.FindIndex(player => player.IsHost);
+            if (host < 0 || players[host].IsConnected || now - players[host].DisconnectedAt < HostAway) continue;
+            var next = players.FindIndex(player => !player.IsBot && player.IsConnected);
+            if (next < 0) continue;
+            players[host] = players[host] with { IsHost = false };
+            players[next] = players[next] with { IsHost = true };
+            changed.Add(code);
+        }
+        foreach (var code in changed) IncrementVersion(code);
+        return changed;
+    }
+
     public IReadOnlyList<TimedRoomUpdate> ProcessExpiredActions()
     {
         lock (_lock)
@@ -692,64 +766,59 @@ public sealed partial class RoomManager
             foreach (var (code, since) in _abandonedSince.ToArray())
             {
                 if (_time.GetUtcNow() - since < _abandonedRetention) continue;
-                _rooms.Remove(code);
-                RoomRemoved?.Invoke(code);
-                _turnSeconds.Remove(code);
-                _ruleSets.Remove(code);
-                _houseRules.Remove(code);
-                _listings.Remove(code);
-                _quickRooms.Remove(code);
-                _cupRooms.Remove(code);
-                _games.Remove(code);
-                _scoreboards.Remove(code);
-                _dealHistory.Remove(code);
-                _dealLogs.Remove(code);
-                _lastDealScores.Remove(code);
-                _dropReveals.Remove(code);
-                _trickWinners.Remove(code);
-                _deadlines.Remove(code);
-                _roomVersions.Remove(code);
-                _abandonedSince.Remove(code);
+                RemoveRoomLocked(code);
             }
+            updates.AddRange(ReplaceAbsentHostsLocked().Select(code => new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), null)));
             foreach (var (code, deadline) in _deadlines.ToArray())
             {
-                if (_time.GetUtcNow() < deadline || !_games.TryGetValue(code, out var state)) continue;
-                var player = _rooms[code].Single(p => p.Seat == state.CurrentPlayerSeat);
-                if (player.IsBot && _abandonedSince.ContainsKey(code)) continue;
-                PlayerCallout? callout = null;
-                var additionalCallouts = new List<PlayerCallout>();
-                // Bots, and humans who have dropped off, get the bot's judgment rather than a blind default.
-                var automatic = player.IsBot || !player.IsConnected;
-                switch (state.Phase)
+                try { if (ExpireTurnLocked(code, deadline) is { } update) updates.Add(update); }
+                catch (Exception error)
                 {
-                    case GamePhase.Cutting:
-                        CutDeckLocked(code, state, player.Seat, RandomNumberGenerator.GetInt32(1, 32));
-                        break;
-                    case GamePhase.Bidding:
-                        var bid = automatic ? ChooseBotBid(state, player.Seat, player.BotLevel) : new BidRequest("Pass");
-                        callout = SubmitBidLocked(code, state, player, bid).Callout;
-                        break;
-                    case GamePhase.Playing:
-                        var request = automatic ? ChooseBotPlay(state, player.Seat, player.BotLevel) : DefaultTimeoutPlay(state, player.Seat);
-                        var played = SubmitCardLocked(code, state, player, request);
-                        foreach (var declaration in played.Announcements)
-                            additionalCallouts.Add(new PlayerCallout(code, declaration.Seat, declaration.Kind,
-                                CardCount: declaration.Cards.Count, Version: played.Version));
-                        if (played.PublicState.BeloteAnnounced)
-                            additionalCallouts.Add(new PlayerCallout(code, player.Seat.ToString(), "Belote", Version: played.Version));
-                        break;
-                    case GamePhase.Scoring:
-                        StartNextDealLocked(code, state);
-                        break;
-                    default:
-                        _deadlines.Remove(code);
-                        continue;
+                    // One broken room must not stop the others; it is tried again a little later.
+                    _logger?.LogError(error, "Could not process an expired turn in Belote room {Code}.", code);
+                    _deadlines[code] = _time.GetUtcNow().AddSeconds(5);
                 }
-                updates.Add(new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), callout)
-                { AdditionalCallouts = additionalCallouts });
             }
             return updates;
         }
+    }
+
+    private TimedRoomUpdate? ExpireTurnLocked(string code, DateTimeOffset deadline)
+    {
+        if (_time.GetUtcNow() < deadline || !_games.TryGetValue(code, out var state)) return null;
+        var player = _rooms[code].Single(p => p.Seat == state.CurrentPlayerSeat);
+        if (player.IsBot && _abandonedSince.ContainsKey(code)) return null;
+        PlayerCallout? callout = null;
+        var additionalCallouts = new List<PlayerCallout>();
+        // Bots, and humans who have dropped off, get the bot's judgment rather than a blind default.
+        var automatic = player.IsBot || !player.IsConnected;
+        switch (state.Phase)
+        {
+            case GamePhase.Cutting:
+                CutDeckLocked(code, state, player.Seat, RandomNumberGenerator.GetInt32(1, 32));
+                break;
+            case GamePhase.Bidding:
+                var bid = automatic ? ChooseBotBid(state, player.Seat, player.BotLevel) : new BidRequest("Pass");
+                callout = SubmitBidLocked(code, state, player, bid).Callout;
+                break;
+            case GamePhase.Playing:
+                var request = automatic ? ChooseBotPlay(state, player.Seat, player.BotLevel) : DefaultTimeoutPlay(state, player.Seat);
+                var played = SubmitCardLocked(code, state, player, request);
+                foreach (var declaration in played.Announcements)
+                    additionalCallouts.Add(new PlayerCallout(code, declaration.Seat, declaration.Kind,
+                        CardCount: declaration.Cards.Count, Version: played.Version));
+                if (played.PublicState.BeloteAnnounced)
+                    additionalCallouts.Add(new PlayerCallout(code, player.Seat.ToString(), "Belote", Version: played.Version));
+                break;
+            case GamePhase.Scoring:
+                StartNextDealLocked(code, state);
+                break;
+            default:
+                _deadlines.Remove(code);
+                return null;
+        }
+        return new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), callout)
+        { AdditionalCallouts = additionalCallouts };
     }
 
     private BidRequest ChooseBotBid(GameState state, PlayerSeat seat, BotLevel level)
@@ -869,14 +938,7 @@ public sealed partial class RoomManager
             if (_dropReveals.TryGetValue(code, out var reveal) && _time.GetUtcNow() < reveal.EndsAtUtc)
                 throw new InvalidOperationException("Wait for the revealed hands before returning to the lobby.");
 
-            _games.Remove(code);
-            _scoreboards.Remove(code);
-            _dealHistory.Remove(code);
-            _dealLogs.Remove(code);
-            _lastDealScores.Remove(code);
-            _dropReveals.Remove(code);
-            _trickWinners.Remove(code);
-            _deadlines.Remove(code);
+            RemoveGameLocked(code);
 
             IncrementVersion(code);
             return GetSnapshotInternal(code);
@@ -1497,24 +1559,7 @@ public sealed partial class RoomManager
                 // The last human closes the game; otherwise a bot keeps the seat and the match going.
                 if (players.Count(player => !player.IsBot) <= 1)
                 {
-                    _games.Remove(code);
-                    _scoreboards.Remove(code);
-                    _dealHistory.Remove(code);
-                    _dealLogs.Remove(code);
-                    _lastDealScores.Remove(code);
-                    _dropReveals.Remove(code);
-                    _deadlines.Remove(code);
-                    _rooms.Remove(code);
-                    RoomRemoved?.Invoke(code);
-                    _turnSeconds.Remove(code);
-                    _ruleSets.Remove(code);
-                    _houseRules.Remove(code);
-                    _listings.Remove(code);
-                    _quickRooms.Remove(code);
-                    _cupRooms.Remove(code);
-                    _roomVersions.Remove(code);
-                    _abandonedSince.Remove(code);
-                    _trickWinners.Remove(code);
+                    RemoveRoomLocked(code);
                     return (code, null);
                 }
 
@@ -1542,16 +1587,7 @@ public sealed partial class RoomManager
 
             if (players.Count == 0)
             {
-                _rooms.Remove(code);
-                RoomRemoved?.Invoke(code);
-                _turnSeconds.Remove(code);
-                _ruleSets.Remove(code);
-                _houseRules.Remove(code);
-                _listings.Remove(code);
-                _quickRooms.Remove(code);
-                _cupRooms.Remove(code);
-                _roomVersions.Remove(code);
-                _abandonedSince.Remove(code);
+                RemoveRoomLocked(code);
                 return (code, null);
             }
 
@@ -1833,7 +1869,8 @@ public sealed partial class RoomManager
             players[index] = existing with
             {
                 ConnectionId = connectionId,
-                IsConnected = true
+                IsConnected = true,
+                DisconnectedAt = null
             };
 
             _connectionRooms.Add(connectionId, code);
@@ -1868,7 +1905,8 @@ public sealed partial class RoomManager
 
             players[index] = players[index] with
             {
-                IsConnected = false
+                IsConnected = false,
+                DisconnectedAt = _time.GetUtcNow()
             };
             if (players.Where(player => !player.IsBot).All(player => !player.IsConnected))
                 _abandonedSince.TryAdd(code, _time.GetUtcNow());
