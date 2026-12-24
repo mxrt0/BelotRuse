@@ -1,3 +1,4 @@
+import type { AchievementProgress } from "./achievements.ts";
 import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
@@ -411,6 +412,17 @@ export async function loadStats(): Promise<PlayerStats | null> {
     try {
         const response = await fetch(`${apiBase}/api/profile/stats`, { headers: { Authorization: `Bearer ${accessToken}` } });
         return response.ok ? await response.json() as PlayerStats : null;
+    } catch {
+        return null;
+    }
+}
+
+/** The signed-in player's achievements with their progress; null on failure. */
+export async function loadAchievements(): Promise<AchievementProgress[] | null> {
+    if (!accessToken) return null;
+    try {
+        const response = await fetch(`${apiBase}/api/profile/achievements`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        return response.ok ? await response.json() as AchievementProgress[] : null;
     } catch {
         return null;
     }

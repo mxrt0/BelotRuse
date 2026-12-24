@@ -95,6 +95,56 @@ public sealed class PostgresTests
     }
 
     [Test]
+    public async Task AchievementsAreEarnedOnceAndOldGamesAreCountedTheSameWay()
+    {
+        var (me, other, gone) = (await Account(), await Account(), Guid.NewGuid());
+        MatchRecord Won(int place, int lowest) => new(MatchRecord.Belote, HasBots: false,
+        [
+            new MatchSeat(0, me, "Ана", false, 0, place), new MatchSeat(1, other, "Борис", false, 1, 3 - place),
+            new MatchSeat(2, gone, "Вики", false, 0, place)
+        ], [151, lowest]);
+        var games = new PostgresMatchStore(_database);
+        var store = new PostgresAchievementStore(_database);
+        async Task<string[]> Play(int place, int lowest)
+        {
+            await games.Save(Won(place, lowest), default);
+            var earned = await store.Record(Won(place, lowest), default);
+            Assert.That(earned.Select(item => item.UserId), Has.No.Member(gone));
+            return [.. earned.Where(item => item.UserId == me).Select(item => item.Id)];
+        }
+
+        Assert.That(await Play(1, 40), Is.EquivalentTo(new[] { "first-game", "first-win", "belote-rout" }));
+        for (var win = 0; win < 3; win++) Assert.That(await Play(1, 90), Is.Empty);
+        Assert.That(await Play(2, 90), Is.Empty);
+        for (var win = 0; win < 4; win++) Assert.That(await Play(1, 90), Is.Empty, "the loss ended the streak");
+        Assert.That(await Play(1, 90), Is.EqualTo(new[] { "streak" }));
+        Assert.That(await Play(1, 90), Is.EqualTo(new[] { "belote-10" }));
+        Assert.That(await Play(1, 90), Is.Empty);
+
+        await new PostgresCupStore(_database).Winners("none", default);
+        Assert.That(await store.RecordCup([(me, 1), (other, 2)], default), Has.Count.EqualTo(3));
+        Assert.That(await store.RecordCup([(me, 1), (other, 2)], default), Is.Empty);
+
+        // The migration's count of old games must give what playing them did, except what was never saved.
+        var cup = $"test-{me:N}";
+        await Run("insert into public.cups (id, game, starts_at, ends_at) values ($1, 'belote', $2, $2)", cup, Now);
+        await Run("insert into public.cup_awards (cup_id, user_id, place) values ($1, $2, 1), ($1, $3, 2)", cup, me, other);
+        static IEnumerable<(string, int, bool)> Saved(IEnumerable<AchievementView> views) =>
+            views.Where(view => view.Id != "streak").Select(view => (view.Id, view.Progress, view.EarnedAt is not null));
+        var played = (Me: Saved(await store.For(me, default)).ToArray(), Other: Saved(await store.For(other, default)).ToArray());
+        await Run("delete from public.achievements where user_id = any($1)", new[] { me, other });
+        await Run(DatabaseMigrator.Embedded().Single(migration => migration.Id == "015_achievements").Sql);
+        Assert.Multiple(async () =>
+        {
+            Assert.That(Saved(await store.For(me, default)), Is.EqualTo(played.Me));
+            Assert.That(Saved(await store.For(other, default)), Is.EqualTo(played.Other));
+        });
+
+        await Run("delete from auth.users where id = $1", other);
+        Assert.That((await store.For(other, default)).Sum(view => view.Progress), Is.Zero);
+    }
+
+    [Test]
     public async Task ACancelledSubscriptionKeepsItsPaidTimeAndPrizeDaysFollowIt()
     {
         var user = await Account();

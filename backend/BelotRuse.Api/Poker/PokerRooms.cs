@@ -72,6 +72,8 @@ internal sealed class PokerRoom(string code)
     public DateTimeOffset CreatedAt { get; init; }
     // Finishing place per seat, filled in as players are knocked out; 1 is the winner.
     public Dictionary<int, int> Places { get; } = [];
+    // Seats that won a showdown with four of a kind or better, for achievements.
+    public HashSet<int> BigHands { get; } = [];
     // Viewers without a seat, by connection. Their seat is -1, which matches no player.
     public Dictionary<string, PokerMember> Spectators { get; } = [];
 }
@@ -364,6 +366,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             room.StartedAt = time.GetUtcNow();
             room.StartingPlayers = room.Members.Count;
             room.Places.Clear();
+            room.BigHands.Clear();
             StartHand(room);
             Schedule(room);
             Changed(room);
@@ -581,15 +584,21 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
     private void Settle(PokerRoom room)
     {
         if (room.Game is not { Phase: "Results" or "Complete" } game || room.Places.ContainsValue(1)) return;
+        // Asked again whenever someone leaves between hands; a set counts each winner once.
+        room.BigHands.UnionWith(game.Players.Where(player => player.Won > 0 && IsBigHand(player.HandName)).Select(player => player.Seat));
         var open = room.Members.Where(member => !room.Places.ContainsKey(member.Seat)).ToArray();
         var alive = open.Where(member => !member.Left && game.Player(member.Seat).Chips > 0).ToArray();
         foreach (var member in open.Except(alive)) room.Places[member.Seat] = alive.Length + 1;
         if (game.Phase != "Complete" || alive.Length != 1) return;
         room.Places[alive[0].Seat] = 1;
         var seats = room.Members.Select(member => new MatchSeat(member.Seat, member.IsBot ? null : member.UserId,
-            member.Name, member.IsBot, null, room.Places[member.Seat]));
+            member.Name, member.IsBot, null, room.Places[member.Seat])
+            { Feats = new Dictionary<Feat, int> { [Feat.BigHand] = room.BigHands.Contains(member.Seat) ? 1 : 0 } });
         matches?.Record(new MatchRecord(MatchRecord.Poker, room.Members.Any(member => member.IsBot), MatchRecord.Distinct(seats)));
     }
+
+    // Hand names are set only at a showdown.
+    public static bool IsBigHand(string? name) => name is "Four of a kind" or "Straight flush" or "Royal flush";
 
     private DateTimeOffset? Deadline(PokerRoom room) => room.Game?.Phase switch
         {

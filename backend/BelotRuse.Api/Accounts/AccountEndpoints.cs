@@ -36,6 +36,7 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
     public Billing.PremiumStatus? Premium { get; init; }
     /** The private leagues the player is in (their monthly points are under Cups). */
     public IReadOnlyList<string> Leagues { get; init; } = [];
+    public IReadOnlyList<AchievementView> Achievements { get; init; } = [];
     public IReadOnlyList<MadeReport> Reports { get; init; } = [];
     /** Friend messages sent or received in the last 30 days; the other person appears by id only. */
     public IReadOnlyList<Social.DirectMessage> Messages { get; init; } = [];
@@ -69,9 +70,11 @@ public static class AccountEndpoints
             });
             profile.MapGet("/stats", (ClaimsPrincipal user, IMatchStore matches, Billing.IPremiumStore premium, TimeProvider time, CancellationToken cancel) =>
                 Stats(user, matches, cancel, premium, time));
+            profile.MapGet("/achievements", async (ClaimsPrincipal user, IAchievementStore store, CancellationToken cancel) =>
+                UserId(user) is { } id ? Results.Ok(await store.For(id, cancel)) : Results.Unauthorized());
             profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, IReportStore reports, Cups.ICupStore cups, Billing.IPremiumStore premium, IServiceProvider services, CancellationToken cancel) =>
                 Export(user, store, matches, time, cancel, friends, blocks, reports, cups, premium, services.GetService<Leagues.ILeagueStore>(),
-                    services.GetService<Social.IMessageStore>()));
+                    services.GetService<Social.IMessageStore>(), services.GetService<IAchievementStore>()));
             profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, Billing.IPremiumStore premium, CancellationToken cancel) =>
                 DeleteAccount(user, store, matches, cancel, premium));
             FriendEndpoints.Map(api);
@@ -137,7 +140,7 @@ public static class AccountEndpoints
     public static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> Export(
         ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel, IFriendStore? friends = null,
         BlockList? blocks = null, IReportStore? reports = null, Cups.ICupStore? cups = null, Billing.IPremiumStore? premium = null,
-        Leagues.ILeagueStore? leagues = null, Social.IMessageStore? messages = null)
+        Leagues.ILeagueStore? leagues = null, Social.IMessageStore? messages = null, IAchievementStore? achievements = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var profile = await store.GetOrCreate(id, cancel);
@@ -158,6 +161,7 @@ public static class AccountEndpoints
             CupTrophies = cups is null ? [] : await cups.Awards(id, cancel),
             Premium = premium is null ? null : await premium.Status(id, cancel),
             Leagues = leagues is null ? [] : (await leagues.ForUser(id, cancel)).Select(league => league.Name).ToArray(),
+            Achievements = achievements is null ? [] : await achievements.For(id, cancel),
             Messages = messages is null ? [] : await messages.Export(id, cancel)
         };
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJson);

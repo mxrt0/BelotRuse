@@ -6,7 +6,11 @@ using Npgsql;
 namespace BelotRuse.Api.Accounts;
 
 /// <summary>One seat of a finished game. Place 1 wins; in Belote both winners share place 1.</summary>
-public sealed record MatchSeat(int Seat, Guid? UserId, string Name, bool IsBot, int? Team, int Place);
+public sealed record MatchSeat(int Seat, Guid? UserId, string Name, bool IsBot, int? Team, int Place)
+{
+    /// <summary>What the player did along the way, for achievements only; it isn't saved with the match.</summary>
+    public IReadOnlyDictionary<Feat, int> Feats { get; init; } = new Dictionary<Feat, int>();
+}
 
 /// <summary>A finished Belote or Santase match or poker tournament, built inside the room lock.</summary>
 public sealed record MatchRecord(string Game, bool HasBots, IReadOnlyList<MatchSeat> Seats, IReadOnlyList<int>? Scores = null)
@@ -106,7 +110,8 @@ public sealed class NoMatchRecorder : IMatchRecorder
 }
 
 /// <summary>Saves finished games in the background, so a game never waits on the database.</summary>
-public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRecorder> logger, Cups.ICupStore? cups = null)
+public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRecorder> logger, Cups.ICupStore? cups = null,
+    IAchievementStore? achievements = null, IAchievementNotifier? notifier = null)
     : BackgroundService, IMatchRecorder
 {
     private readonly Channel<MatchRecord> _queue = Channel.CreateBounded<MatchRecord>(
@@ -125,6 +130,10 @@ public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRe
             // Separate from saving the match, so a retry never saves the match twice.
             if (match.Cup is { } cup && cups is not null)
                 await Attempt(() => cups.Record(cup, match, stoppingToken), $"add a game to cup {cup.Id}", stoppingToken);
+            if (achievements is null) continue;
+            IReadOnlyList<EarnedAchievement> earned = [];
+            await Attempt(async () => earned = await achievements.Record(match, stoppingToken), $"count a {match.Game} game for achievements", stoppingToken);
+            if (earned.Count > 0 && notifier is not null) await notifier.Tell(earned);
         }
     }
 

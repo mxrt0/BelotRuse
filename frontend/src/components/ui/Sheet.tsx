@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useLatest } from "../../hooks/useLatest";
 
 /** A bottom sheet on phones and a centred panel on wider screens. Escape, the backdrop and the handle close it. */
-export default function Sheet({ title, wide = false, onClose, children }: { title: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
+export default function Sheet({ title, wide = false, onClose, children }: { title: string; wide?: boolean | "extra"; onClose: () => void; children: ReactNode }) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
     // Focus the panel once, when the sheet opens; re-running on each new onClose would steal focus from its fields.
@@ -29,7 +29,7 @@ export default function Sheet({ title, wide = false, onClose, children }: { titl
             <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
                 className="sheet-backdrop absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
             <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-                className={`sheet-panel relative max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] border-t border-white/10 bg-[#13211b] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-[#f6f4eb] shadow-[0_-20px_60px_#00000080] outline-none ${wide ? "sm:max-w-lg" : "sm:max-w-md"} sm:rounded-[28px] sm:border sm:pt-5`}>
+                className={`sheet-panel relative max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] border-t border-white/10 bg-[#13211b] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-[#f6f4eb] shadow-[0_-20px_60px_#00000080] outline-none ${wide === "extra" ? "sm:max-w-2xl" : wide ? "sm:max-w-lg" : "sm:max-w-md"} sm:rounded-[28px] sm:border sm:pt-5`}>
                 <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/15 sm:hidden" />
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <h2 id={titleId} className="text-lg font-semibold">{title}</h2>

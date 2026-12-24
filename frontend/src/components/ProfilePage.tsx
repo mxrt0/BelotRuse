@@ -1,7 +1,7 @@
 import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
-import { changePassword, deleteAccount, downloadMyData, getAccessToken, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
+import { changePassword, deleteAccount, downloadMyData, getAccessToken, loadAchievements, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
 import { cupDateLabel, cupGameNames, cupTitles, loadTrophies, placeNames } from "../services/cups";
 import type { CupAward } from "../services/cups";
 import SiteFooter from "./ui/SiteFooter";
@@ -15,15 +15,16 @@ import type { PreparedPhoto } from "../services/photo";
 import { useSettings } from "../services/settings";
 import { gameLabels, isWin, matchDetails, resultLabel, scoreLine, shortDate, winRate } from "../services/stats";
 import type { GameKind, MatchStats, PlayerStats, RecentMatch } from "../services/stats";
-import { achievements } from "../services/achievements";
-import type { AchievementIcon } from "../services/achievements";
+import { achievementTexts, orderAchievements } from "../services/achievements";
+import type { AchievementProgress } from "../services/achievements";
+import AchievementBadge from "./ui/AchievementBadge";
 import Sheet from "./ui/Sheet";
 import AccountDialog from "./AccountDialog";
 import PlayerAvatar from "./PlayerAvatar";
 import { useToast } from "./Toast";
 import type { ToastTone } from "./Toast";
 import { LoadingBlock } from "./ui/Loading";
-import { listBlocked, unblockPlayer } from "../services/social";
+import { listBlocked, onAchievements, unblockPlayer } from "../services/social";
 import type { FriendPerson } from "../services/friends";
 
 type Notify = (tone: ToastTone, text: string) => void;
@@ -252,39 +253,60 @@ function GameCard({ game, stats, rating }: { game: GameKind; stats: MatchStats; 
     </section>;
 }
 
-const badgeArt: Record<AchievementIcon, ReactNode> = {
-    spade: <path d="M12 4c3 3.6 6 5.4 6 8.4a3 3 0 0 1-5 2.2L14 18h-4l1-3.400a3 3 0 0 1-5-2.200C6 9.400 9 7.600 12 4Z" fill="currentColor" />,
-    crown: <path d="m5 8 3.500 3L12 6l3.500 5L19 8l-1.300 8.500H6.300Z" fill="currentColor" />,
-    chip: <><circle cx="12" cy="12" r="6.500" stroke="currentColor" strokeWidth="2.600" strokeDasharray="4 2.800" /><circle cx="12" cy="12" r="2.600" fill="currentColor" /></>,
-    "66": <text x="12" y="15.600" textAnchor="middle" fontSize="10" fontWeight="800" fill="currentColor">66</text>,
-    cards: <><rect x="5.500" y="7" width="7" height="10.500" rx="1.200" transform="rotate(-12 9 12)" fill="currentColor" opacity=".55" /><rect x="11" y="6.500" width="7" height="10.500" rx="1.200" transform="rotate(10 14.500 12)" fill="currentColor" /></>,
-    medal: <path d="M8 5h8v3.500a4 4 0 0 1-8 0ZM11.200 12.500h1.600V15H15v2H9v-2h2.200Z" fill="currentColor" />
-};
+/** On the profile itself; the rest are in the "Всички постижения" pop-up. */
+const firstAchievements = 6;
 
-/** Goals from the player's own numbers, and the cup places they won. */
-function Achievements({ stats }: { stats: PlayerStats }) {
+function AchievementItem({ item }: { item: AchievementProgress }) {
+    const { title, text, icon } = achievementTexts[item.id];
+    const done = !!item.earnedAt;
+    return <li className={`flex items-center gap-3 rounded-xl border p-3 ${done ? "border-gold-500/30 bg-gold-500/[0.07]" : "border-white/[0.07] bg-white/[0.025]"}`}>
+        <AchievementBadge icon={icon} earned={done} />
+        <span className="min-w-0 flex-1">
+            <span className={`block text-sm font-semibold ${done ? "" : "text-soft"}`}>{title}</span>
+            <span className="block text-xs leading-4 text-muted">{text}</span>
+            {item.earnedAt ? <span className="mt-1 block text-[11px] text-gold-400">Спечелено на {shortDate(item.earnedAt)}</span> : item.target > 1 && <span className="mt-1.5 flex items-center gap-2">
+                <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-emerald-400" style={{ width: `${item.progress / item.target * 100}%` }} /></span>
+                <span className="text-[11px] tabular-nums text-muted">{item.progress}/{item.target}</span>
+            </span>}
+        </span>
+    </li>;
+}
+
+/** What the player earned and how far the rest are, and the cup places they won. */
+function Achievements() {
+    const [items, setItems] = useState<AchievementProgress[] | null | undefined>(undefined);
+    const [all, setAll] = useState(false);
     const [awards, setAwards] = useState<CupAward[] | null>(null);
-    useEffect(() => { void loadTrophies(getAccessToken()).then(setAwards); }, []);
-    return <Panel title="Постижения">
-        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {achievements(stats, awards?.length ?? 0).map(item => {
-                const done = item.value >= item.goal;
-                return <li key={item.id} className={`flex items-center gap-3 rounded-xl border p-3 ${done ? "border-gold-500/30 bg-gold-500/[0.07]" : "border-white/[0.07] bg-white/[0.025]"}`}>
-                    <span aria-hidden="true" className={`relative grid size-12 shrink-0 place-items-center ${done ? "text-gold-400" : "text-white/35"}`}>
-                        <svg viewBox="0 0 48 52" className="absolute inset-0 size-full" strokeWidth="2.500" strokeLinejoin="round"><path d="M24 3 44 14.500v23L24 49 4 37.500v-23Z" fill={done ? "#17452f" : "#1b2723"} stroke="currentColor" /></svg>
-                        <svg viewBox="0 0 24 24" className="relative size-7" fill="none">{badgeArt[item.icon]}</svg>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                        <span className={`block text-sm font-semibold ${done ? "" : "text-soft"}`}>{item.title}</span>
-                        <span className="block text-xs leading-4 text-muted">{item.text}</span>
-                        {done ? <span className="sr-only">Постигнато</span> : item.goal > 1 && <span className="mt-1.5 flex items-center gap-2">
-                            <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-emerald-400" style={{ width: `${item.value / item.goal * 100}%` }} /></span>
-                            <span className="text-[11px] tabular-nums text-muted">{item.value}/{item.goal}</span>
-                        </span>}
-                    </span>
-                </li>;
-            })}
-        </ul>
+    useEffect(() => {
+        let open = true;
+        const load = () => void loadAchievements().then(list => { if (open) setItems(list && orderAchievements(list)); });
+        load();
+        void loadTrophies(getAccessToken()).then(list => { if (open) setAwards(list); });
+        const stop = onAchievements(load);
+        return () => { open = false; stop(); };
+    }, []);
+    const earned = items?.filter(item => item.earnedAt).length ?? 0;
+    return <Panel title="Постижения" action={items && <span className="text-sm tabular-nums text-muted">{earned} от {items.length}</span>}>
+        {items === undefined && <LoadingBlock className="py-6" />}
+        {items === null && <p className="text-sm text-muted">Постиженията не можаха да се заредят.</p>}
+        {items && <ul className="grid gap-2.5 sm:grid-cols-2">
+            {items.slice(0, firstAchievements).map(item => <AchievementItem key={item.id} item={item} />)}
+        </ul>}
+        {items && items.length > firstAchievements && <button type="button" onClick={() => setAll(true)}
+            className="mt-3 min-h-11 w-full cursor-pointer rounded-xl border border-white/10 text-sm font-medium text-soft transition hover:bg-white/5">
+            Виж всички {items.length}
+        </button>}
+        {all && items && <Sheet title="Всички постижения" wide="extra" onClose={() => setAll(false)}>
+            <div className="space-y-5">
+                {([null, "belote", "poker", "santase"] as const).map(game => <section key={game ?? "all"}>
+                    <h3 className="mb-2 text-sm font-semibold text-muted">{game ? gameLabels[game] : "Във всички игри"}</h3>
+                    <ul className="grid gap-2.5 sm:grid-cols-2">
+                        {items.filter(item => item.game === game).map(item => <AchievementItem key={item.id} item={item} />)}
+                    </ul>
+                </section>)}
+            </div>
+        </Sheet>}
+        {items && <p className="mt-3 text-xs leading-5 text-muted">Игрите с ботове се броят само за „Първи стъпки“ и за купите.</p>}
         {!!awards?.length && <><h3 className="mt-5 text-sm font-semibold">Места в купи</h3>
             <ul className="mt-2 flex flex-wrap gap-2">
                 {awards.map(award => <li key={award.cupId} title={cupTitles[award.game]} className="rounded-full border border-gold-500/30 bg-gold-500/[0.07] px-3 py-1 text-xs">
@@ -316,7 +338,7 @@ function PremiumLink() {
     </a>;
 }
 
-/** The game cards, recent games and achievements. Every number comes from /api/profile/stats. */
+/** The game cards, recent games and achievements. The numbers come from /api/profile/stats, the achievements from their own address. */
 function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
     if (stats === undefined) return <LoadingBlock className="py-10" />;
     if (stats === null) return <p className="rounded-2xl border border-white/[0.07] py-8 text-center text-sm text-muted">Статистиката не можа да се зареди.</p>;
@@ -337,7 +359,7 @@ function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
                         {stats.recent.map((match, index) => <RecentRow key={index} match={match} />)}
                     </ul>}
             </Panel>
-            <Achievements stats={stats} />
+            <Achievements />
         </div>
     </>;
 }
@@ -499,7 +521,15 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
     const [toast, notify] = useToast();
     const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
     const signedIn = account.status === "signedIn";
-    useEffect(() => { if (signedIn) void loadStats().then(setStats); }, [signedIn]);
+    useEffect(() => {
+        if (!signedIn) return;
+        let open = true;
+        const load = () => void loadStats().then(next => { if (open) setStats(next); });
+        load();
+        // A game finished in another tab: the numbers change together with the achievements.
+        const stop = onAchievements(load);
+        return () => { open = false; stop(); };
+    }, [signedIn]);
     const [editing, setEditing] = useState(false);
 
     useEffect(() => { window.scrollTo(0, 0); }, []);

@@ -65,7 +65,8 @@ public sealed class CupBoard(ICupStore store, CupSchedule schedule, TimeProvider
 }
 
 /// <summary>Gives each finished cup's top three their trophies once its games have had time to finish.</summary>
-public sealed class CupFinalizer(ICupStore store, CupSchedule schedule, TimeProvider time, ILogger<CupFinalizer> logger) : BackgroundService
+public sealed class CupFinalizer(ICupStore store, CupSchedule schedule, TimeProvider time, ILogger<CupFinalizer> logger,
+    IAchievementStore? achievements = null, IAchievementNotifier? notifier = null) : BackgroundService
 {
     private readonly HashSet<string> _done = [];
 
@@ -92,6 +93,9 @@ public sealed class CupFinalizer(ICupStore store, CupSchedule schedule, TimeProv
             {
                 if (_done.Contains(cup.Id)) continue;
                 if (await store.Finalize(cup, cancellation)) logger.LogInformation("Cup {Cup} is final.", cup.Id);
+                // Repeated for recent cups after a restart, in case the server stopped between the two; only new awards come back.
+                if (achievements is not null && await achievements.RecordCup(await store.Winners(cup.Id, cancellation), cancellation) is { Count: > 0 } earned
+                    && notifier is not null) await notifier.Tell(earned);
                 _done.Add(cup.Id);
             }
     }

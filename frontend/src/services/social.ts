@@ -8,6 +8,7 @@ import { playTurnChime, vibrate } from "./sound.ts";
 import type { FriendPerson, FriendPresence, FriendRequestResult, FriendsData, InviteResult, TableInvite } from "./friends.ts";
 import { receiveMessage } from "./messages.ts";
 import type { Conversation, DirectMessage } from "./messages.ts";
+import { achievementTexts } from "./achievements.ts";
 
 // Friends for signed-in players: the list comes from /api/friends, online status and invites from the
 // social hub. Nothing here runs for guests or when the site has no accounts.
@@ -25,9 +26,12 @@ export interface SocialState {
     openChat: string | null;
     /** The latest message from a friend while their conversation is closed, for a short card. */
     messageCard: DirectMessage | null;
+    /** Achievements earned a moment ago (ids), each on a short card. */
+    earned: string[];
 }
 
-const empty: SocialState = { ready: false, data: null, loaded: false, presence: {}, invites: [], conversations: [], openChat: null, messageCard: null };
+const empty: SocialState = { ready: false, data: null, loaded: false, presence: {}, invites: [], conversations: [], openChat: null, messageCard: null, earned: [] };
+const achievementListeners = new Set<() => void>();
 const messageListeners = new Set<(message: DirectMessage) => void>();
 let cardTimer: number | undefined;
 let state: SocialState = empty;
@@ -205,6 +209,26 @@ export function dismissMessageCard() {
     setState({ messageCard: null });
 }
 
+/** Called when the signed-in player earns something, so an open profile can refresh. */
+export function onAchievements(listener: () => void): () => void {
+    achievementListeners.add(listener);
+    return () => { achievementListeners.delete(listener); };
+}
+
+export function dismissAchievement(id: string) {
+    setState({ earned: state.earned.filter(item => item !== id) });
+}
+
+function onEarned(ids: string[]) {
+    const known = ids.filter(id => id in achievementTexts);
+    if (known.length === 0) return;
+    setState({ earned: [...state.earned.filter(id => !known.includes(id)), ...known].slice(-3) });
+    achievementListeners.forEach(listener => listener());
+    window.setTimeout(() => known.forEach(dismissAchievement), 9000);
+    playTurnChime();
+    vibrate([40, 40, 80]);
+}
+
 const isFriend = (id: string) => !!state.data?.friends.some(friend => friend.id === id);
 
 // Your own message from another tab has your friend as the recipient; a friend's has them as the sender.
@@ -262,6 +286,7 @@ function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/sign
     hub.on("PresenceChanged", (presence: FriendPresence) => setState({ presence: { ...state.presence, [presence.id]: presence } }));
     hub.on("FriendsChanged", () => { void refreshFriends(); void refreshPresence(); void refreshConversations(); });
     hub.on("DirectMessage", (message: DirectMessage) => void onMessage(message));
+    hub.on("AchievementsEarned", onEarned);
     hub.on("Invited", (invite: TableInvite) => {
         // One card per friend: a repeated invite replaces the older one.
         setState({ invites: [...state.invites.filter(item => item.fromId !== invite.fromId), invite].slice(-3) });

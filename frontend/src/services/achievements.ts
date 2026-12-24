@@ -1,24 +1,37 @@
-import type { PlayerStats } from "./stats";
+import type { GameKind } from "./stats";
 
-export type AchievementIcon = "spade" | "crown" | "chip" | "66" | "cards" | "medal";
-export interface Achievement { id: string; title: string; text: string; icon: AchievementIcon; value: number; goal: number }
+export type AchievementIcon = "spade" | "crown" | "chip" | "66" | "cards" | "medal" | "star" | "flame" | "times" | "lock";
 
-/**
- * Goals counted from the profile's own numbers (games without bots) and its cup places; nothing extra is stored.
- * A goal is reached when value === goal.
- */
-export function achievements(stats: PlayerStats, cupPlaces: number): Achievement[] {
-    const santase = stats.santase ?? { played: 0, wins: 0 };
-    const played = stats.belote.played + stats.poker.played + santase.played;
-    const wins = stats.belote.wins + stats.poker.wins + santase.wins;
-    const goal = (id: string, title: string, text: string, icon: AchievementIcon, value: number, target: number): Achievement =>
-        ({ id, title, text, icon, value: Math.min(value, target), goal: target });
-    return [
-        goal("first-win", "Първа победа", "Спечели игра без ботове", "spade", wins, 1),
-        goal("belote", "Белот крал", "Спечели 25 игри на белот", "crown", stats.belote.wins, 25),
-        goal("poker", "Покер шампион", "Завърши първи в 10 турнира", "chip", stats.poker.wins, 10),
-        goal("santase", "Майстор на 66", "Спечели 25 игри на сантасе", "66", santase.wins, 25),
-        goal("regular", "Редовен играч", "Изиграй 100 игри без ботове", "cards", played, 100),
-        goal("cup", "Медалист", "Влез в топ 3 на седмична купа", "medal", cupPlaces, 1)
-    ];
+/** One achievement from GET /api/profile/achievements. The server counts them; only the words and pictures are here. */
+export interface AchievementProgress { id: string; game: GameKind | null; target: number; progress: number; earnedAt: string | null }
+export interface AchievementText { title: string; text: string; icon: AchievementIcon }
+
+/** Same ids as AchievementRules in Achievements.cs; tests/achievements.test.mjs compares them. */
+export const achievementTexts: Record<string, AchievementText> = {
+    "first-game": { title: "Първи стъпки", text: "Изиграй игра докрай, може и с ботове", icon: "cards" },
+    "first-win": { title: "Първа победа", text: "Спечели игра", icon: "spade" },
+    "streak": { title: "Във вихъра", text: "Спечели 5 игри поред", icon: "flame" },
+    "regular": { title: "Редовен играч", text: "Изиграй 100 игри", icon: "cards" },
+    "cup": { title: "Медалист", text: "Завърши седмична купа в първите трима", icon: "medal" },
+    "cup-winner": { title: "Носител на купата", text: "Спечели седмична купа", icon: "medal" },
+    "belote-10": { title: "Белотаджия", text: "Спечели 10 игри на белот", icon: "spade" },
+    "belote-100": { title: "Белот крал", text: "Спечели 100 игри на белот", icon: "crown" },
+    "belote-capot": { title: "Капо!", text: "Вземете с партньора всички взятки в едно раздаване", icon: "star" },
+    "belote-doubled": { title: "На контра", text: "Спечелете с партньора 5 раздавания на контра или реконтра", icon: "times" },
+    "belote-rout": { title: "Разгром", text: "Спечели игра на белот, в която другите имат под 50 точки", icon: "flame" },
+    "poker-1": { title: "Последният на масата", text: "Спечели покер турнир", icon: "chip" },
+    "poker-10": { title: "Покер шампион", text: "Спечели 10 покер турнира", icon: "crown" },
+    "poker-table": { title: "Пълна маса", text: "Спечели турнир с шестима играчи", icon: "star" },
+    "poker-hand": { title: "Силна ръка", text: "Спечели разкриване с Four of a kind или по-силна ръка", icon: "cards" },
+    "santase-10": { title: "Добър на 66", text: "Спечели 10 игри на сантасе", icon: "66" },
+    "santase-50": { title: "Майстор на 66", text: "Спечели 50 игри на сантасе", icon: "crown" },
+    "santase-closed": { title: "Затворено!", text: "Спечели 10 раздавания, в които ти затваряш", icon: "lock" },
+    "santase-shutout": { title: "На сухо", text: "Спечели игра на сантасе с 0 точки за другия", icon: "star" }
+};
+
+/** Earned ones first, latest on top; then the closest to done. Ids this version has no words for are left out. */
+export function orderAchievements(list: AchievementProgress[]): AchievementProgress[] {
+    const share = (item: AchievementProgress) => item.progress / item.target;
+    return list.filter(item => item.id in achievementTexts).sort((a, b) =>
+        a.earnedAt && b.earnedAt ? b.earnedAt.localeCompare(a.earnedAt) : a.earnedAt ? -1 : b.earnedAt ? 1 : share(b) - share(a));
 }
