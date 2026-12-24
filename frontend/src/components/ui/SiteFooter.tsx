@@ -1,4 +1,4 @@
-import { legalPages } from "../../services/legal";
+import { legal, legalPages } from "../../services/legal";
 import { rulesPages } from "../../services/rulesPages";
 import { LogoMark } from "./Brand";
 import { brand } from "../../services/brand";
@@ -11,7 +11,8 @@ const links = [
     { href: "#/leagues", title: "Лиги" },
     { href: "#/premium", title: "Премиум" },
     { href: "#/leaderboard", title: "Класиране" },
-    ...legalPages
+    ...legalPages,
+    { href: `mailto:${legal.contactEmail}`, title: "Контакт" }
 ];
 
 // The rules links go to the pre-rendered pages, which search engines can follow and index.

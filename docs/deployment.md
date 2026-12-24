@@ -231,23 +231,24 @@ service is awake.
 
 ### Premium (Paddle)
 
-Premium needs accounts. Until the switch below is on, `#/premium` says
-"Скоро", nothing loads Paddle and the webhook returns 404; cup prize days still
+Premium needs accounts. Until the switch below is on, `#/premium` shows the
+prices with "Скоро" and no buy button, nothing loads Paddle and the webhook returns 404; cup prize days still
 give premium. Paddle is the merchant of record: it sells to the player, charges
 VAT and sends invoices, and pays you out.
 
-**Before selling, have a lawyer read the terms** (`#/terms`, section 8) and the
-privacy page.
+**Before selling, have a lawyer read the terms** (`#/terms`, section 8), the
+refund policy (`#/refunds`) and the privacy page.
 
 1. **Sandbox first.** Sign up at <https://sandbox-vendors.paddle.com> (free,
    no verification). Do every step there and test, then repeat them in the live
    account at <https://vendors.paddle.com>, which needs Paddle's seller
    verification and an approved website domain (**Checkout → Website approval**;
-   do it once the final domain is live, with the terms, privacy and pricing
-   pages public).
+   do it once the final domain is live, with the terms, privacy, refund and
+   pricing pages public).
 2. **Catalog → Products:** one product "Премиум" (tax category *Standard digital
-   goods*) with two recurring prices in EUR: monthly (e.g. €2.99) and yearly
-   (e.g. €19.99). Copy both price ids (`pri_…`).
+   goods*) with two recurring prices in EUR: monthly (€2.99) and yearly
+   (€19.99), both **tax inclusive**. Copy both price ids (`pri_…`). The site shows
+   the same prices from `listPrices` in `services/premium.ts`; change them together.
 3. **Developer tools → Authentication:** create a **client-side token**
    (`test_…` in sandbox, `live_…` in production) and an **API key** with
    *Customer portal sessions: write* (the server only opens the portal).
@@ -276,6 +277,10 @@ privacy page.
    100): after paying, the premium page shows "Премиум до …" within seconds.
    Cancel from "Управлявай абонамента": premium stays until the period ends.
    Paddle's **Notifications** log shows each delivery and its response.
+
+**Refunds.** The site promises a full refund within 14 days of the first payment
+(`#/refunds`). A refund in Paddle doesn't end the subscription, so also cancel
+it there with immediate effect; premium then stops through the webhook.
 
 The webhook trusts only signed notifications from the last five minutes and
 ignores duplicates and out-of-order events (`billing_events`,

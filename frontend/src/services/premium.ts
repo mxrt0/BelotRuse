@@ -24,6 +24,12 @@ export type Plan = "monthly" | "yearly";
 /** Recent games on the profile, as the server sends them (AccountEndpoints.RecentMatches / PremiumRecentMatches). */
 export const historyLength = { free: 10, premium: 100 } as const;
 
+/** The prices shown before Paddle's own load. They must match the prices in the Paddle catalog. */
+export const listPrices: Record<Plan, string> = { monthly: "2,99 €", yearly: "19,99 €" };
+
+/** Days after the first payment in which a buyer gets a full refund, no reason needed. */
+export const refundDays = 14;
+
 /** What premium adds. Nothing here changes how a game is played or scored. */
 export const premiumPerks = [
     { icon: "🎨", title: "Още маси и гърбове", text: "Махагон и Полунощ за масата, Кралско синьо и Черно-златно за картите." },
