@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import PokerCard from "../poker/PokerCard";
 import RulesLayout from "./RulesLayout";
 import { rulesPages } from "../../services/rulesPages";
-import { Example, Fact, Prose, Table } from "./RulesParts";
+import { Example, Fact, Prose, Questions, Table } from "./RulesParts";
 
 // Every rule here mirrors the poker engine (PokerGame, PokerHandEvaluator) and PokerRooms.
 
@@ -14,8 +14,16 @@ const sections = [
     { id: "actions", title: "Действия" },
     { id: "hands", title: "Комбинации" },
     { id: "pots", title: "Пот и разделяне" },
-    { id: "room", title: "Стая, време и ботове" }
+    { id: "room", title: "Стая, време и ботове" },
+    { id: "faq", title: "Чести въпроси" }
 ] as const;
+
+const questions = [
+    { q: "Играе ли се с истински пари?", a: "Не. Чиповете важат само за текущата игра, не се купуват и не се обменят." },
+    { q: "Каква е разликата между Texas Hold’em и Ante?", a: "В Texas Hold’em двама играчи плащат blinds преди раздаването. В Ante няма blinds: всички плащат един и същ вход." },
+    { q: "Колко души могат да играят?", a: "От двама до шестима. Празните места може да заемат ботове." },
+    { q: "Как се печели?", a: "Който остане последен с чипове. Щом някой отпадне, blinds или входът се удвояват." }
+];
 
 type SectionId = typeof sections[number]["id"];
 type Card = { rank: string; suit: string };
@@ -159,6 +167,7 @@ function content(id: SectionId): ReactNode {
             <p><strong>Напускане.</strong> Който напусне по време на игра, се отказва от текущата ръка и отпада. Ако домакинът напусне, друг играч поема стаята.</p>
             <p><strong>Край.</strong> Когато остане един играч с чипове, играта свършва. Домакинът може да започне нова игра със същата стая.</p>
         </Prose>;
+        case "faq": return <Questions items={questions} />;
     }
 }
 

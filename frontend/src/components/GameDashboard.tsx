@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { rulesPages } from "../services/rulesPages";
 import PlayingCard from "./PlayingCard";
 import CardBack from "./CardBack";
 import PlayerAvatar from "./PlayerAvatar";
@@ -78,7 +77,7 @@ function HeroTable() {
 }
 
 // Small art for each game card.
-const beloteArt = <div className="relative h-[70px] w-[92px] lg:-translate-y-9">
+const beloteArt = <div className="relative h-[70px] w-[92px] -translate-y-9">
     {jacks.map((card, index) => <div key={card.suit} className="absolute left-1/2 top-0 -ml-[27px] origin-[50%_140%] scale-[.82]"
         style={{ transform: `translateX(${(index - 1.5) * 13}px) rotate(${(index - 1.5) * 10}deg) scale(.82)` }}>
         <PlayingCard card={card} small />
@@ -103,17 +102,18 @@ const tones: Record<GameSection, string> = {
     santase: "hover:border-teal-300/50 [--glow:#3bb3b833]"
 };
 
-function GameCard({ game, title, badge, subtitle, art, children, onPrepare }: {
+function GameCard({ game, title, badge, subtitle, tags, art, onPrepare }: {
     game: GameSection;
     title: string;
     badge: string;
-    subtitle: string;
+    subtitle?: string;
+    /** The ways to play it, shown as chips instead of a sentence. */
+    tags?: readonly string[];
     art: ReactNode;
-    children?: ReactNode;
     onPrepare?: () => void;
 }) {
     return <a href={`#/${game}`} onPointerDown={onPrepare} onFocus={onPrepare}
-        className={`group relative flex min-h-32 gap-4 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111d19] p-4 shadow-[0_14px_40px_#0007] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-5 lg:items-center lg:gap-7 lg:pr-16 lg:hover:bg-[#14241e] ${tones[game]}`}>
+        className={`group relative flex min-h-32 items-center gap-4 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111d19] p-4 shadow-[0_14px_40px_#0007] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-5 md:max-lg:flex-col md:max-lg:items-stretch lg:gap-7 lg:pr-16 lg:hover:bg-[#14241e] ${tones[game]}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_15%_20%,var(--glow),transparent_65%)]" />
         <span aria-hidden="true" className="relative shrink-0">{art}</span>
         <span className="relative min-w-0 flex-1">
@@ -121,8 +121,10 @@ function GameCard({ game, title, badge, subtitle, art, children, onPrepare }: {
                 <span className="text-xl font-semibold">{title}</span>
                 <span className="rounded-full border border-gold-500/35 px-2 py-0.5 text-[11px] font-semibold text-gold-400">{badge}</span>
             </span>
-            <span className="mt-1 block text-sm leading-6 text-soft">{subtitle}</span>
-            {children}
+            {subtitle && <span className="mt-1 block text-sm leading-6 text-soft">{subtitle}</span>}
+            {tags && <span className="mt-2.5 flex flex-wrap gap-1.5">
+                {tags.map(tag => <span key={tag} className="rounded-md bg-white/[0.07] px-2 py-1 text-xs font-medium leading-4 text-soft transition-colors group-hover:bg-white/[0.11] group-hover:text-ink">{tag}</span>)}
+            </span>}
         </span>
         <span aria-hidden="true" className="absolute right-4 top-1/2 hidden size-9 -translate-y-1/2 place-items-center rounded-full border border-white/12 text-soft transition group-hover:border-gold-500 group-hover:bg-gold-500 group-hover:text-felt-950 group-focus-visible:border-gold-500 group-focus-visible:text-gold-400 lg:grid">
             <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
@@ -131,19 +133,21 @@ function GameCard({ game, title, badge, subtitle, art, children, onPrepare }: {
 }
 
 const benefits = [
-    { icon: "♣", title: "Избери правилата", text: "Русенски, класически или персонализирани. Домакинът настройва масата." },
+    { icon: "♣", title: "Играй по твоя начин", text: "Избери игра, маса и настройки." },
     { icon: "♦", title: "Маса с приятели", text: "Прати код или линк. Може и само да гледат." },
     { icon: "♥", title: "Ботове на три нива", text: "Лесен, нормален и труден за празните места." }
 ];
 
 const steps = ["Въведи име", "Седни на маса", "Покани приятели"];
 
+// Questions about the site itself; each game's own are at the end of its rules page.
 const questions = [
     { q: "Безплатно ли е?", a: "Да. Няма такси за игра и залози с истински пари." },
+    { q: "Трябва ли да инсталирам нещо?", a: "Не. Играеш направо в браузъра, на телефона или на компютъра." },
     { q: "За какво ми е профил?", a: "Профилът пази снимка, настройки, статистика и място в класирането. Без него играеш като гост." },
-    { q: "Русенски, класически или персонализирани правила?", a: "Русенските са с кертик, капо 44 в Без коз и 400 за четири аса. Класическите са без тях. В настройките на правилата домакинът може да смени и всяко поотделно. Бързата игра е по русенски.", link: { href: rulesPages.belote.path, text: "Виж правилата" } },
-    { q: "Какво е сантасе?", a: "Игра на 66 за двама с 24 карти: с обяви 20 и 40, затваряне и мач до 11. Играй срещу приятел или бот.", link: { href: rulesPages.santase.path, text: "Виж правилата" } },
-    { q: "Какво става, ако връзката прекъсне?", a: "Приложението се свързва отново и те връща на мястото ти." }
+    { q: "Как да поканя приятели?", a: "Създай маса и им прати кода или линка ѝ. Могат да влязат и без профил." },
+    { q: "Мога ли да играя сам?", a: "Да. Сложи ботове на празните места. Има ги във всяка игра." },
+    { q: "Какво става, ако връзката прекъсне?", a: "Сайтът се свързва отново и те връща на мястото ти." }
 ];
 
 const primaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gold-500 px-6 font-bold text-felt-950 shadow-[0_8px_24px_#e5be7833] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
@@ -232,9 +236,9 @@ export default function GameDashboard({ onPrepare }: {
                         </div>}
                         {open === "code" && <div id="hero-code-panel"><JoinByCode signedIn={account.status === "signedIn" && !!account.displayName} /></div>}
                         <a href="#/belote?quick" onPointerDown={() => onPrepare?.("belote")}
-                            className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:decoration-gold-400">
-                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>
-                            Или бърза игра на белот
+                            className="group mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] pl-3.5 pr-4 text-sm font-medium text-soft transition hover:border-gold-500/45 hover:bg-gold-500/10 hover:text-ink active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400">
+                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-gold-400" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>
+                            Бърза игра на Белот
                         </a>
                     </div>
                     <HeroTable />
@@ -246,21 +250,15 @@ export default function GameDashboard({ onPrepare }: {
 
                 <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4">
                     <GameCard game="belote" title="Белот" badge="32 карти" art={beloteArt} onPrepare={() => onPrepare?.("belote")}
-                        subtitle="Русенски, класически или персонализирани правила">
-                        <span className="mt-2.5 block text-xs font-medium text-emerald-200/90 lg:hidden">Избери правилата, които предпочиташ.</span>
-                    </GameCard>
-                    <GameCard game="poker" title="Покер" badge="Texas Hold’em" art={pokerArt} onPrepare={() => onPrepare?.("poker")}
-                        subtitle="Texas Hold’em с приятели" />
+                        tags={["Русенски", "Класически", "Персонализирани"]} />
+                    <GameCard game="poker" title="Покер" badge="52 карти" art={pokerArt} onPrepare={() => onPrepare?.("poker")}
+                        tags={["Texas Hold’em", "Ante"]} />
                     <GameCard game="santase" title="Сантасе" badge="24 карти" art={santaseArt} onPrepare={() => onPrepare?.("santase")}
                         subtitle="Бърза игра за двама" />
                 </section>
                 </div>
 
-                <p className="mt-6 border-y border-white/[0.06] py-4 text-center text-sm text-muted lg:mt-8">
-                    Безплатна игра без залози, на телефона и на компютъра. Като гост или с профил.
-                </p>
-
-                <section aria-label="Защо тук" className="mt-10 sm:mt-14">
+                <section aria-label="Защо тук" className="mt-8 sm:mt-10">
                     <ul className="grid gap-3 sm:grid-cols-3 sm:gap-5">
                         {benefits.map(benefit => <li key={benefit.title} className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-4 sm:flex-col sm:gap-2">
                             <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-gold-500/10 text-lg text-gold-500">{benefit.icon}</span>
@@ -291,10 +289,7 @@ export default function GameDashboard({ onPrepare }: {
                                     {item.q}
                                     <span aria-hidden="true" className="text-lg text-gold-500 transition-transform group-open:rotate-45">+</span>
                                 </summary>
-                                <p className="pb-4 text-sm leading-6 text-soft">
-                                    {item.a}
-                                    {item.link && <> <a href={item.link.href} className="text-gold-400 underline underline-offset-4">{item.link.text}</a></>}
-                                </p>
+                                <p className="pb-4 text-sm leading-6 text-soft">{item.a}</p>
                             </details>)}
                         </div>
                     </section>
