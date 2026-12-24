@@ -65,7 +65,7 @@ export default function AccountButton({ className = "" }: { className?: string }
                     className="mt-3 flex min-h-9 w-full items-center justify-center rounded-lg bg-[#e5be78] text-sm font-semibold text-[#17241d] hover:bg-[#f0cd8b]">
                     Профил и настройки
                 </a>
-                <button type="button" onClick={() => { setMenu(false); void signOut(); }}
+                <button type="button" onClick={() => { setMenu(false); void signOut(); window.location.hash = "/"; }}
                     className="mt-2 flex min-h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-red-400/25 bg-red-500/[0.07] text-sm font-semibold text-red-300 transition hover:bg-red-500/[0.14] hover:text-red-200">
                     <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" /><path d="m12 6.5 3.5 3.5-3.5 3.5M15.5 10H8" />
