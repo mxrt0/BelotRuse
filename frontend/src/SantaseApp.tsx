@@ -12,6 +12,7 @@ import { useCreateRequest } from "./hooks/useCreateRequest";
 import { usePlayerName } from "./hooks/usePlayerName";
 import RoomCodeCard from "./components/ui/RoomCodeCard";
 import { ConnectionNotice } from "./components/ui/Loading";
+import LeaveMatchDialog from "./components/ui/LeaveMatchDialog";
 import SpectatorChip from "./components/ui/SpectatorChip";
 import WatcherCount from "./components/ui/WatcherCount";
 import { useAccountOnSeat } from "./hooks/useAccountOnSeat";
@@ -124,6 +125,7 @@ export default function SantaseApp() {
     const you = state?.players.find(player => player.seat === state.yourSeat);
     const host = !!you?.isHost;
     const disabled = busy || !connected;
+    const [leaving, setLeaving] = useState(false);
     const savedPending = restoring && !state;
     const entry = !state && !savedPending && !queue;
     async function copyCode() {
@@ -165,8 +167,8 @@ export default function SantaseApp() {
                                 <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} className="size-11" />
                                 <SettingsMenu game="santase" />
                                 <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
-                                    title={state.isSpectator ? "Спри да гледаш" : state.phase === "Playing" || state.phase === "DealOver" ? "Напусни: бот ще довърши играта вместо теб" : "Напусни стаята"}
-                                    onClick={() => void santase.leave()} className="grid size-11 cursor-pointer place-items-center rounded-lg text-red-300 hover:bg-red-950/50 disabled:opacity-40">
+                                    title={state.isSpectator ? "Спри да гледаш" : state.phase === "Playing" || state.phase === "DealOver" ? "Напусни играта" : "Напусни стаята"}
+                                    onClick={() => state.leavingIsALoss ? setLeaving(true) : void santase.leave()} className="grid size-11 cursor-pointer place-items-center rounded-lg text-red-300 hover:bg-red-950/50 disabled:opacity-40">
                                     <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>
                                 </button>
                             </div>
@@ -186,6 +188,9 @@ export default function SantaseApp() {
                     </>}
             </div>
             {nameDialog}
+            {leaving && state?.leavingIsALoss && <LeaveMatchDialog disabled={disabled} onClose={() => setLeaving(false)} onLeave={() => void santase.leave()}>
+                {`Мачът свършва веднага и е загуба за теб. ${state.players.find(player => player.seat !== state.yourSeat)?.name ?? "Противникът"} печели.`}
+            </LeaveMatchDialog>}
             {state && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
                 mySeat={state.isSpectator ? null : String(state.yourSeat)} canWrite={!state.isSpectator} hidden={hiddenInChat} onSend={chat.send} />}
         </main>

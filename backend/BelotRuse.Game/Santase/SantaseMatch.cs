@@ -32,6 +32,13 @@ public sealed class SantaseMatch
         if (_score[result.Winner] >= WinningScore) Winner = result.Winner;
     }
 
+    /// <summary>A player gives up the match: the other one wins it at once, with the score as it stands.</summary>
+    public void Forfeit(int seat)
+    {
+        if (Winner is not null) throw new InvalidOperationException("Мачът е приключил.");
+        Winner = 1 - seat;
+    }
+
     public void StartNextDeal() => StartNextDeal(SantaseCards.Shuffled());
 
     internal void StartNextDeal(IReadOnlyList<Card> deck)

@@ -206,6 +206,23 @@ public sealed class CupTests
         });
     }
 
+    [Test]
+    public void LeavingACupGameWithBotsStillEndsTheStreak()
+    {
+        var rooms = Belote();
+        var me = Guid.NewGuid();
+        rooms.FindCupMatch("c1", "Cup1", me, BeloteCup);
+        _clock.Now = _clock.Now.AddSeconds(20);
+        rooms.ProcessQuickMatches();
+        Assert.That(rooms.SyncRoom("c1").LeavingIsALoss, Is.True);
+        rooms.LeaveRoom("c1");
+
+        var match = _recorder.Matches.Single();
+        Assert.That(match.Cup?.Id, Is.EqualTo(BeloteCup.Id));
+        Assert.That(match.Seats.Single(seat => seat.UserId == me), Has.Property("Left").True.And.Property("Place").EqualTo(2));
+        Assert.That(match.Seats.Select(match.CountsFor), Is.All.False, "bots played, so only the cup sees it");
+    }
+
     // ---- Santase cup quick match ----
 
     [Test]

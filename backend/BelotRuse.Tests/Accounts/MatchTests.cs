@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using BelotRuse.Api.Accounts;
+using BelotRuse.Api.Cups;
 using BelotRuse.Api.Poker;
 using BelotRuse.Api.Rooms;
 using BelotRuse.Game.Announcements;
@@ -77,24 +78,183 @@ public sealed class MatchTests
         });
     }
 
-    [TestCase(false, ExpectedResult = false)]
-    [TestCase(true, ExpectedResult = true)]
-    public bool OnlyAMatchOfPeopleFromStartToEndIsABotFreeGame(bool someoneLeaves)
+    private static readonly string[] People = ["a", "b", "c", "d"];
+
+    /// <summary>A started match of four signed-in people; each account id by connection.</summary>
+    private static (RoomManager Rooms, string Code, Dictionary<string, Guid> Ids) FourPeople(Clock clock, Recorder recorder)
+    {
+        var rooms = Belote(clock, recorder);
+        var code = rooms.CreateRoom("a", "A").Code;
+        foreach (var name in People[1..]) rooms.JoinRoom(name, code, name.ToUpperInvariant());
+        var ids = People.ToDictionary(name => name, _ => Guid.NewGuid());
+        foreach (var name in People) rooms.SetAccount(name, new PlayerAccount(ids[name], null));
+        rooms.StartGame("a");
+        return (rooms, code, ids);
+    }
+
+    [Test]
+    public void AMatchOfPeopleCountsForAllOfThemEvenWhenSomeDropOff()
+    {
+        var (clock, recorder) = (new Clock(), new Recorder());
+        var (rooms, _, _) = FourPeople(clock, recorder);
+        // The server plays for those who drop off, and the host's turns time out, so the timer finishes the match.
+        foreach (var name in People[1..]) rooms.Disconnect(name);
+        PlayOut(rooms, clock, recorder);
+        var match = recorder.Matches.Single();
+        Assert.That(match.HasBots, Is.False);
+        Assert.That(match.Seats.Select(match.CountsFor), Is.All.True);
+        Assert.That(match.Seats.Select(seat => seat.Left), Is.All.False);
+    }
+
+    // Which side wins is down to the cards, so several matches cover a leaver on the winning and on the losing team.
+    [Test]
+    public void WhoeverLeavesLosesAndTheOthersKeepOnlyAWin([Values(1, 2)] int leavers)
+    {
+        var (leaverTeamWon, leaverTeamLost) = (false, false);
+        for (var game = 0; game < 60 && !(leaverTeamWon && leaverTeamLost); game++)
+        {
+            var (clock, recorder) = (new Clock(), new Recorder());
+            var (rooms, _, ids) = FourPeople(clock, recorder);
+            Assert.That(rooms.SyncRoom("d").LeavingIsALoss, Is.True);
+            var gone = People[^leavers..];
+            foreach (var name in gone) rooms.LeaveRoom(name);
+            foreach (var name in People[1..^leavers]) rooms.Disconnect(name);
+            PlayOut(rooms, clock, recorder);
+
+            var match = recorder.Matches.Single();
+            var winners = match.Scores![0] > match.Scores[1] ? 0 : 1;
+            var changes = RatingRules.Changes(match, new Dictionary<Guid, PlayerRating>());
+            Assert.That(match.Seats, Has.Count.EqualTo(4));
+            foreach (var name in People)
+            {
+                var seat = match.Seats.Single(seat => seat.UserId == ids[name]);
+                var left = gone.Contains(name);
+                var won = seat.Team == winners;
+                if (left && won) leaverTeamWon = true;
+                if (left && !won) leaverTeamLost = true;
+                Assert.Multiple(() =>
+                {
+                    Assert.That(seat.IsBot, Is.False);
+                    Assert.That(seat.Left, Is.EqualTo(left));
+                    Assert.That(seat.Place, Is.EqualTo(won && !left ? 1 : 2));
+                    Assert.That(match.CountsFor(seat), Is.EqualTo(left || won));
+                    Assert.That(changes.GetValueOrDefault(ids[name]), left ? Is.Negative : won ? Is.Positive : Is.Zero);
+                });
+            }
+        }
+        Assert.That((leaverTeamWon, leaverTeamLost), Is.EqualTo((true, true)));
+    }
+
+    [Test]
+    public void WhenEveryoneLeavesEachOfThemLosesOnce()
+    {
+        var (clock, recorder) = (new Clock(), new Recorder());
+        var (rooms, _, ids) = FourPeople(clock, recorder);
+        foreach (var name in People) rooms.LeaveRoom(name);
+        var match = recorder.Matches.Single();
+        Assert.That(match.Seats.Select(seat => seat.UserId), Is.EquivalentTo(ids.Values.Cast<Guid?>()));
+        Assert.That(match.Seats.All(seat => seat.Left && seat.Place == 2 && match.CountsFor(seat)), Is.True);
+        Assert.That(RatingRules.Changes(match, new Dictionary<Guid, PlayerRating>()).Values, Is.All.Negative);
+    }
+
+    [Test]
+    public void AnAbandonedMatchIsALossOnlyForThoseWhoLeft()
     {
         var clock = new Clock();
         var recorder = new Recorder();
-        var rooms = Belote(clock, recorder);
+        var deals = new DealService();
+        var announcements = new AnnouncementService();
+        var rooms = new RoomManager(deals, new BiddingService(deals), new TrickService(new PlayRules(), announcements),
+            new ScoringService(new RuseScoringRules(), announcements), announcements, new DropCardsService(),
+            new RuseScoringOptions(), clock, new ActionTimingOptions(), new RoomLifecycleOptions { AbandonedMinutes = 5 }, recorder);
         var code = rooms.CreateRoom("a", "A").Code;
-        foreach (var name in new[] { "b", "c", "d" }) rooms.JoinRoom(name, code, name.ToUpperInvariant());
-        rooms.SetAccount("b", new PlayerAccount(Guid.NewGuid(), null));
+        foreach (var name in People[1..]) rooms.JoinRoom(name, code, name.ToUpperInvariant());
+        var leaver = Guid.NewGuid();
+        foreach (var name in People) rooms.SetAccount(name, new PlayerAccount(name == "d" ? leaver : Guid.NewGuid(), null));
         rooms.StartGame("a");
-        if (someoneLeaves) rooms.LeaveRoom("d");
-        // The server plays for those who drop off, and the host's turns time out, so the timer finishes the match.
-        foreach (var name in new[] { "b", "c", "d" }) rooms.Disconnect(name);
+        rooms.LeaveRoom("d");
+        foreach (var name in People[..3]) rooms.Disconnect(name);
+        clock.Now = clock.Now.AddMinutes(6);
+        rooms.ProcessExpiredActions();
 
+        var match = recorder.Matches.Single();
+        Assert.That(match.Seats, Has.Count.EqualTo(4));
+        Assert.That(match.Seats.Single(seat => seat.UserId is not null), Has.Property("UserId").EqualTo(leaver).And.Property("Left").True);
+    }
+
+    [Test]
+    public void TakingOverALeaversSeatChangesNothingForEither()
+    {
+        var (clock, recorder) = (new Clock(), new Recorder());
+        var (rooms, code, ids) = FourPeople(clock, recorder);
+        rooms.LeaveRoom("d");
+        rooms.JoinRoom("e", code, "E");
+        var newcomer = Guid.NewGuid();
+        rooms.SetAccount("e", new PlayerAccount(newcomer, null));
+        Assert.That(rooms.SyncRoom("e").LeavingIsALoss, Is.False);
+        foreach (var name in new[] { "b", "c", "e" }) rooms.Disconnect(name);
         PlayOut(rooms, clock, recorder);
-        Assert.That(recorder.Matches.Single().HasAccounts, Is.True);
-        return recorder.Matches.Single().HasBots;
+        var match = recorder.Matches.Single();
+        Assert.That(match.Seats.Select(seat => seat.UserId), Is.EquivalentTo(ids.Values.Cast<Guid?>()));
+        Assert.That(match.Seats.Single(seat => seat.UserId == ids["d"]).Left, Is.True);
+    }
+
+    [Test]
+    public void LeavingAFinishedMatchOrAGameWithBotsIsFree()
+    {
+        var (clock, recorder) = (new Clock(), new Recorder());
+        var (rooms, _, _) = FourPeople(clock, recorder);
+        foreach (var name in People[1..]) rooms.Disconnect(name);
+        PlayOut(rooms, clock, recorder);
+        Assert.That(rooms.SyncRoom("a").LeavingIsALoss, Is.False);
+        rooms.LeaveRoom("a");
+        Assert.That(recorder.Matches, Has.Count.EqualTo(1));
+
+        rooms.CreateRoom("solo", "Solo");
+        rooms.SetAccount("solo", new PlayerAccount(Guid.NewGuid(), null));
+        rooms.FillWithBots("solo");
+        rooms.StartGame("solo");
+        Assert.That(rooms.SyncRoom("solo").LeavingIsALoss, Is.False);
+        rooms.LeaveRoom("solo");
+        Assert.That(recorder.Matches, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task LeavingCountsInStatsCupsAndStreaksButEarnsNothing()
+    {
+        var (leaver, winner, spoiled) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        MatchRecord Match(bool left) => new(MatchRecord.Belote, HasBots: false,
+        [
+            new MatchSeat(0, leaver, "Ана", false, 0, left ? 2 : 1) { Left = left },
+            new MatchSeat(1, winner, "Борис", false, 1, left ? 1 : 2),
+            new MatchSeat(2, spoiled, "Вики", false, 0, left ? 2 : 1) { Counted = !left },
+            new MatchSeat(3, null, "Гост", false, 1, left ? 1 : 2)
+        ], left ? [90, 151] : [151, 90]);
+        var store = new InMemoryMatchStore();
+        var cups = new InMemoryCupStore();
+        var achievements = new InMemoryAchievementStore(TimeProvider.System);
+        var cup = new CupWindow("test", "belote", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(1));
+        foreach (var match in new[] { Match(false), Match(true), Match(false) })
+        {
+            await store.Save(match, default);
+            await cups.Record(cup, match, default);
+            await achievements.Record(match, default);
+        }
+        async Task<int> Progress(Guid user, string id) => (await achievements.For(user, default)).Single(item => item.Id == id).Progress;
+        var mine = await store.Stats(leaver, 10, default);
+        var theirs = await store.Stats(spoiled, 10, default);
+        Assert.Multiple(async () =>
+        {
+            Assert.That(mine.Belote, Is.EqualTo(new MatchStats(3, 2)));
+            Assert.That(mine.Recent[1], Has.Property("Left").True.And.Property("Counted").True);
+            Assert.That(theirs.Belote, Is.EqualTo(new MatchStats(2, 2)));
+            Assert.That(theirs.Recent[1], Has.Property("Left").False.And.Property("Counted").False);
+            Assert.That((await cups.Standing(cup.Id, leaver, default))!.Points, Is.EqualTo(2 * CupScoring.Win), "the streak ended");
+            Assert.That((await cups.Standing(cup.Id, spoiled, default))!.Points, Is.EqualTo(CupScoring.Win + CupScoring.StreakWin));
+            Assert.That(await Progress(leaver, "streak"), Is.EqualTo(1));
+            Assert.That(await Progress(leaver, "regular"), Is.EqualTo(2));
+            Assert.That(await Progress(spoiled, "streak"), Is.EqualTo(2));
+        });
     }
 
     [Test]

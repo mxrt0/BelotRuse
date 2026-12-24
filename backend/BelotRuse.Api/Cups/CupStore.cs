@@ -52,7 +52,7 @@ public sealed class PostgresCupStore(NpgsqlDataSource database) : ICupStore
             if (await final.ExecuteScalarAsync(cancellation) is true) return;
 
         await using var batch = new NpgsqlBatch(connection, transaction);
-        foreach (var seat in match.Seats.Where(seat => seat.UserId is not null))
+        foreach (var seat in match.Seats.Where(seat => seat.UserId is not null && seat.Counted))
         {
             var won = seat.Place == 1;
             batch.BatchCommands.Add(new NpgsqlBatchCommand("""
@@ -210,7 +210,7 @@ public sealed class InMemoryCupStore : ICupStore
             _cups.TryAdd(cup.Id, cup);
             if (_final.Contains(cup.Id)) return Task.CompletedTask;
             var entries = _entries.TryGetValue(cup.Id, out var found) ? found : _entries[cup.Id] = [];
-            foreach (var seat in match.Seats.Where(seat => seat.UserId is not null))
+            foreach (var seat in match.Seats.Where(seat => seat.UserId is not null && seat.Counted))
             {
                 if (!entries.TryGetValue(seat.UserId!.Value, out var entry))
                     entries[seat.UserId.Value] = entry = new Entry { UserId = seat.UserId.Value, Name = seat.Name };

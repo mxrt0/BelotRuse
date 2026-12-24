@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using BelotRuse.Api.Social;
+using BelotRuse.Game.Santase;
 using Microsoft.AspNetCore.SignalR;
 using Npgsql;
 
@@ -62,7 +63,7 @@ public static class AchievementRules
         new("santase-10", MatchRecord.Santase, 10, Win),
         new("santase-50", MatchRecord.Santase, 50, Win),
         new("santase-closed", MatchRecord.Santase, 10, Did(Feat.ClosedDeal)),
-        new("santase-shutout", MatchRecord.Santase, 1, (match, seat) => seat.Place == 1 && match.Scores?.Min() == 0 ? 1 : 0)
+        new("santase-shutout", MatchRecord.Santase, 1, (match, seat) => seat.Place == 1 && match.Scores?.Min() == 0 && match.Scores.Max() >= SantaseMatch.WinningScore ? 1 : 0)
     ];
 
     private static int? Win(MatchRecord match, MatchSeat seat) => seat.Place == 1 ? 1 : 0;
@@ -73,8 +74,9 @@ public static class AchievementRules
     public static IEnumerable<(Achievement Achievement, int? Gain)> Changes(MatchRecord match, MatchSeat seat) =>
         from achievement in All
         where achievement.Game is null || achievement.Game == match.Game
-        where achievement.WithBots || !match.HasBots
-        let gain = achievement.Count(match, seat)
+        where achievement.WithBots || match.CountsFor(seat)
+        // Leaving earns nothing; it only ends a winning streak.
+        let gain = seat.Left ? achievement.Count(match, seat) is null ? null : 0 : achievement.Count(match, seat)
         where gain != 0
         select (achievement, gain);
 

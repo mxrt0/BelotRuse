@@ -209,6 +209,8 @@ export interface RoomSyncSnapshot {
     legalActions: LegalActionsSnapshot | null;
     /** Spectators see the table from South's side, with no hand and no actions. */
     isSpectator?: boolean;
+    /** Leaving now would be saved as your loss, so the table asks first. */
+    leavingIsALoss?: boolean;
     /** Seats of players you blocked; their reactions stay hidden. */
     mutedSeats?: string[];
 }

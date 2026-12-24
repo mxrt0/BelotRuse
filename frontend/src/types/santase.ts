@@ -79,6 +79,10 @@ export interface SantaseSnapshot {
     spectatorCount: number;
     lastCall: SantaseCall | null;
     readyForNext: boolean;
+    /** Leaving now loses the match, so the table asks first. */
+    leavingIsALoss?: boolean;
+    /** Who left, when that ended the match. */
+    leftName?: string | null;
     /** Seats of players you blocked; their reactions stay hidden. */
     mutedSeats?: number[];
 }

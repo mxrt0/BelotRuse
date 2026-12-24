@@ -214,17 +214,55 @@ public sealed class SantaseRoomTests
     }
 
     [Test]
-    public void LeavingMidMatchHandsTheSeatToABot()
+    public void LeavingLosesTheMatchAtOnce([Values] bool afterADeal, [Values("host", "guest")] string leaver)
     {
-        var (rooms, code) = Table(Rooms());
+        var (rooms, _) = Table(Rooms());
+        rooms.SetAccount("host", new PlayerAccount(Guid.NewGuid(), null));
+        rooms.SetAccount("guest", new PlayerAccount(Guid.NewGuid(), null));
+        rooms.Start("host");
+        for (var step = 0; afterADeal && step < 1000 && rooms.Sync("host").History.Count == 0; step++)
+        {
+            _clock.Advance(31);
+            rooms.Tick();
+        }
+        var (stayed, leaverSeat) = leaver == "host" ? ("guest", 0) : ("host", 1);
+        Assert.That(rooms.Sync(leaver).LeavingIsALoss, Is.True);
+        rooms.Disconnect(leaver, leave: true);
+
+        var view = rooms.Sync(stayed);
+        var record = _recorder.Matches.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.Phase, Is.EqualTo("Complete"));
+            Assert.That(view.Winner, Is.EqualTo(1 - leaverSeat));
+            Assert.That(view.LeftName, Is.Not.Empty);
+            Assert.That(view.LeavingIsALoss, Is.False);
+            Assert.That(view.DeadlineUtc, Is.Null);
+            var (left, other) = (record.Seats.Single(seat => seat.Seat == leaverSeat), record.Seats.Single(seat => seat.Seat != leaverSeat));
+            Assert.That(left, Has.Property("Left").True.And.Property("Place").EqualTo(2));
+            Assert.That(record.CountsFor(left), Is.True);
+            Assert.That(other.Place, Is.EqualTo(1));
+            Assert.That(record.CountsFor(other), Is.EqualTo(afterADeal), "a win needs at least one finished deal");
+            Assert.That(AchievementRules.Changes(record, other).Select(change => change.Achievement.Id), Has.No.Member("santase-shutout"));
+        });
+        rooms.ReturnToLobby(stayed);
+        Assert.That(rooms.Sync(stayed), Has.Property("Phase").EqualTo("Lobby").And.Property("LeftName").Null);
+        rooms.Disconnect(stayed, leave: true);
+        Assert.That(_recorder.Matches, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void LeavingAnOpponentWhoIsLongGoneIsFree()
+    {
+        var (rooms, _) = Table(Rooms());
         rooms.SetAccount("host", new PlayerAccount(Guid.NewGuid(), null));
         rooms.Start("host");
-        rooms.Disconnect("guest", leave: true);
-        var view = rooms.Sync("host");
-        Assert.That(view.Players.Single(player => player.Seat == 1).IsBot, Is.True);
-        PlayOut(rooms, "host");
-        Assert.That(_recorder.Matches.Single().HasBots, Is.True);
-        Assert.That(code, Is.EqualTo(view.Code));
+        rooms.Disconnect("guest");
+        Assert.That(rooms.Sync("host").LeavingIsALoss, Is.True, "they may still come back");
+        _clock.Advance(SantaseRooms.OpponentAway.TotalSeconds);
+        Assert.That(rooms.Sync("host").LeavingIsALoss, Is.False);
+        rooms.Disconnect("host", leave: true);
+        Assert.That(_recorder.Matches, Is.Empty);
     }
 
     [Test]

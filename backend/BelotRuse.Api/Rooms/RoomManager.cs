@@ -61,8 +61,10 @@ public sealed partial class RoomManager
     private readonly IMatchRecorder _matches;
     // Blocks between signed-in players: kept apart in quick match, and muted for the player who blocked.
     private readonly BlockList? _blocks;
-    // Rooms whose current match has had a bot at any point; those results never count in the stats.
+    // Rooms whose current match started with a bot; those results never count in the stats.
     private readonly HashSet<string> _botMatches = [];
+    // Who left each current match, by the seat they had. The match is their loss (RecordMatch).
+    private readonly Dictionary<string, Dictionary<PlayerSeat, RoomPlayer>> _leavers = [];
     // Spectators watch a room without a seat (connection → room code). They never receive a hand.
     private readonly Dictionary<string, string> _spectators = [];
     public const int MaxSpectators = 8;
@@ -712,6 +714,7 @@ public sealed partial class RoomManager
     /// <summary>Forgets everything about a room. Every per-room dictionary must be cleared here.</summary>
     private void RemoveRoomLocked(string code)
     {
+        RecordAbandonedMatch(code);
         RemoveGameLocked(code);
         _rooms.Remove(code);
         _roomVersions.Remove(code);
@@ -737,6 +740,7 @@ public sealed partial class RoomManager
         _trickWinners.Remove(code);
         _deadlines.Remove(code);
         _botMatches.Remove(code);
+        _leavers.Remove(code);
     }
 
     /// <summary>A host away for 30 seconds hands the room to someone who is here, so the others can go on. Returns the rooms that changed.</summary>
@@ -1012,8 +1016,40 @@ public sealed partial class RoomManager
 
     private void RecordMatch(string code, TeamId winners, MatchScoreboard scoreboard)
     {
-        var seats = _rooms[code].Select(player => new MatchSeat((int)player.Seat, player.IsBot ? null : player.UserId,
-            player.DisplayName, player.IsBot, (int)player.Seat.GetTeam(), player.Seat.GetTeam() == winners ? 1 : 2) { Feats = FeatsOf(code, player.Seat.GetTeam()) });
+        var leavers = _leavers.GetValueOrDefault(code);
+        SaveMatch(code, scoreboard, _rooms[code].Select(player =>
+        {
+            if (leavers?.GetValueOrDefault(player.Seat) is { } leaver) return LeaverSeat(leaver);
+            var won = player.Seat.GetTeam() == winners;
+            // With a bot in for someone who left, a win counts and a loss doesn't.
+            return new MatchSeat((int)player.Seat, player.IsBot ? null : player.UserId, player.DisplayName, player.IsBot,
+                (int)player.Seat.GetTeam(), won ? 1 : 2) { Feats = FeatsOf(code, player.Seat.GetTeam()), Counted = won || leavers is null };
+        }));
+    }
+
+    /// <summary>A match nobody finished is still a loss for those who left it. The others get no result at all.</summary>
+    private void RecordAbandonedMatch(string code)
+    {
+        if (!_leavers.TryGetValue(code, out var leavers) || !_scoreboards.TryGetValue(code, out var scoreboard) || scoreboard.Winner is not null) return;
+        SaveMatch(code, scoreboard, _rooms[code].Select(player => leavers.TryGetValue(player.Seat, out var leaver)
+            ? LeaverSeat(leaver)
+            : new MatchSeat((int)player.Seat, null, player.DisplayName, player.IsBot, (int)player.Seat.GetTeam(), 2) { Counted = false }));
+    }
+
+    private static MatchSeat LeaverSeat(RoomPlayer leaver) =>
+        new((int)leaver.Seat, leaver.UserId, leaver.DisplayName, false, (int)leaver.Seat.GetTeam(), 2) { Left = true };
+
+    /// <summary>
+    /// Whether leaving now is saved as a loss for this seat: the match isn't over, people started it (or it is a cup game),
+    /// and nobody has already left from this seat.
+    /// </summary>
+    private bool LeavingCounts(string code, PlayerSeat seat) =>
+        _scoreboards.TryGetValue(code, out var scoreboard) && scoreboard.Winner is null &&
+        (!_botMatches.Contains(code) || _cupRooms.ContainsKey(code)) &&
+        _leavers.GetValueOrDefault(code)?.ContainsKey(seat) != true;
+
+    private void SaveMatch(string code, MatchScoreboard scoreboard, IEnumerable<MatchSeat> seats)
+    {
         _matches.Record(new MatchRecord(MatchRecord.Belote, _botMatches.Contains(code), MatchRecord.Distinct(seats),
             [scoreboard.NorthSouthScore, scoreboard.WestEastScore]) { RuleSet = RuleSetNameFor(code), Cup = _cupRooms.GetValueOrDefault(code) });
     }
@@ -1556,6 +1592,11 @@ public sealed partial class RoomManager
             {
                 var leaverIndex = players.FindIndex(player => player.ConnectionId == connectionId);
                 var leaver = players[leaverIndex];
+                if (LeavingCounts(code, leaver.Seat))
+                {
+                    if (!_leavers.TryGetValue(code, out var leavers)) _leavers[code] = leavers = [];
+                    leavers.Add(leaver.Seat, leaver);
+                }
 
                 // The last human closes the game; otherwise a bot keeps the seat and the match going.
                 if (players.Count(player => !player.IsBot) <= 1)
@@ -1565,7 +1606,6 @@ public sealed partial class RoomManager
                 }
 
                 players[leaverIndex] = CreateBot(leaver.Seat);
-                _botMatches.Add(code);
                 RescheduleCurrentTurn(code, game, leaver.Seat, nowBot: true);
                 if (players.Where(player => !player.IsBot).All(player => !player.IsConnected))
                     _abandonedSince.TryAdd(code, _time.GetUtcNow());
@@ -1803,6 +1843,7 @@ public sealed partial class RoomManager
             LegalActions: spectator ? null : legalActions)
         {
             IsSpectator = spectator,
+            LeavingIsALoss = !spectator && player?.UserId is not null && LeavingCounts(code, seat),
             MutedSeats = MutedSeatsLocked(code, player),
             DealAnnouncements = lastDeal.Announcements ?? [],
             DealHistory = _dealHistory.TryGetValue(code, out var history) ? history.ToArray() : [],

@@ -10,6 +10,10 @@ export interface RecentMatch {
     players: RecentPlayer[];
     /** How much this match moved the Belote or Santase rating; null when it wasn't rated. */
     ratingChange?: number | null;
+    /** You left this game, so it is your loss. */
+    left?: boolean;
+    /** False for games with bots, and for a loss after someone else left. */
+    counted?: boolean;
 }
 export interface PlayerRating { rating: number; peak: number; games: number }
 export interface PlayerStats {
@@ -37,6 +41,7 @@ export const gameLabels: Record<GameKind, string> = { belote: "Белот", poke
 
 /** "Победа" / "Загуба" for Belote and Santase; the finishing place for poker. */
 export function resultLabel(match: RecentMatch): string {
+    if (match.left) return "Напусна";
     if (match.game !== "poker") return match.place === 1 ? "Победа" : "Загуба";
     return `${ordinals[match.place] ?? `${match.place}-то`} място`;
 }
@@ -58,10 +63,17 @@ export function matchDetails(match: RecentMatch): string {
     return [partner && `с ${partner.name}`, opponents.length > 0 && `срещу ${opponents.join(" и ")}`].filter(Boolean).join(" · ");
 }
 
+/** Why a game changed nothing in your stats, or "" when it counted. */
+export function uncountedNote(match: RecentMatch): string {
+    return match.hasBots ? "с ботове" : match.counted === false ? "не се брои" : "";
+}
+
 /** The final score with the player's own side first, e.g. "151 : 80". */
 export function scoreLine(match: RecentMatch): string | null {
     // Santase scores follow the seats, which aren't sent; the winner is the one who reached 11.
+    // A match ended by leaving has no 11, so whose points are whose can't be told.
     if (match.game === "santase" && match.scores?.length === 2) {
+        if (Math.max(...match.scores) < 11) return null;
         const [high, low] = [Math.max(...match.scores), Math.min(...match.scores)];
         return isWin(match) ? `${high} : ${low}` : `${low} : ${high}`;
     }

@@ -19,7 +19,10 @@ public static class RatingRules
 
     public static bool Counts(MatchRecord match) =>
         match.Game is MatchRecord.Belote or MatchRecord.Santase && !match.HasBots && match.HasAccounts && match.RuleSet != "custom" &&
-        match.Seats.Any(seat => seat.Place == 1) && match.Seats.Any(seat => seat.Place != 1);
+        match.Seats.Select(Side).Distinct().Count() == 2;
+
+    // Partners share a Belote team; in Santase each seat is its own side.
+    private static int Side(MatchSeat seat) => seat.Team ?? seat.Seat;
 
     /// <summary>Probability that a team rated <paramref name="team"/> beats one rated <paramref name="opponents"/>.</summary>
     public static double Expected(double team, double opponents) => 1 / (1 + Math.Pow(10, (opponents - team) / 400));
@@ -29,18 +32,16 @@ public static class RatingRules
     {
         if (!Counts(match)) return new Dictionary<Guid, int>();
         int RatingOf(MatchSeat seat) => seat.UserId is { } id && current.TryGetValue(id, out var rating) ? rating.Rating : Start;
-        var winners = match.Seats.Where(seat => seat.Place == 1).ToArray();
-        var losers = match.Seats.Where(seat => seat.Place != 1).ToArray();
-        var winnersRating = winners.Average(RatingOf);
-        var losersRating = losers.Average(RatingOf);
-        var winnersGain = 1 - Expected(winnersRating, losersRating);
+        // By side, not by result: someone who left a team that went on to win still loses.
+        var strength = match.Seats.GroupBy(Side).ToDictionary(side => side.Key, side => side.Average(RatingOf));
 
         var changes = new Dictionary<Guid, int>();
         foreach (var seat in match.Seats)
         {
-            if (seat.UserId is not { } id) continue;
+            if (seat.UserId is not { } id || !match.CountsFor(seat)) continue;
             var k = K(current.TryGetValue(id, out var rating) ? rating.Games : 0);
-            var gap = seat.Place == 1 ? winnersGain : -winnersGain;
+            var expected = Expected(strength[Side(seat)], strength.Single(side => side.Key != Side(seat)).Value);
+            var gap = (seat.Place == 1 ? 1 : 0) - expected;
             changes[id] = (int)Math.Round(k * gap, MidpointRounding.AwayFromZero);
         }
         return changes;
