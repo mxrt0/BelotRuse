@@ -14,6 +14,8 @@ export const achievementTexts: Record<string, AchievementText> = {
     "regular": { title: "Редовен играч", text: "Изиграй 100 игри", icon: "cards" },
     "cup": { title: "Медалист", text: "Завърши седмична купа в първите трима", icon: "medal" },
     "cup-winner": { title: "Носител на купата", text: "Спечели седмична купа", icon: "medal" },
+    "daily-7": { title: "Седмица поред", text: "Изпълни предизвикателството на деня 7 дни поред", icon: "flame" },
+    "daily-30": { title: "Месец поред", text: "Изпълни предизвикателството на деня 30 дни поред", icon: "star" },
     "belote-10": { title: "Добър на белот", text: "Спечели 10 игри на белот", icon: "spade" },
     "belote-100": { title: "Белот крал", text: "Спечели 100 игри на белот", icon: "crown" },
     "belote-capot": { title: "Капо!", text: "Вземете с партньора всички взятки в едно раздаване", icon: "star" },

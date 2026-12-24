@@ -147,6 +147,15 @@ try {
     assert.ok(members.find(member => member.name === boyan).id, "the owner gets the other members' ids");
     assert.ok((await api(`/api/leagues/${code}`, boyan)).body.members.every(member => member.id === null), "members don't");
 
+    // The day's challenge: everyone sees the goal, only signed-in players have progress.
+    const goal = (await api("/api/challenge")).body;
+    assert.equal(goal.you, null);
+    assert.ok(goal.target >= 1 && Date.parse(goal.endsAt) > Date.parse(goal.serverTime));
+    assert.deepEqual((await api("/api/challenge", ana)).body.you, { progress: 0, completed: false, streak: 0, bestStreak: 0 });
+    const challenged = { [ana]: [], [boyan]: [] };
+    anaSocial.on("ChallengeCompleted", done => { challenged[ana].push(done); });
+    boyanSocial.on("ChallengeCompleted", done => { challenged[boyan].push(done); });
+
     // Achievements: nothing yet, and what the league match brings is announced to open tabs.
     assert.equal((await api("/api/profile/achievements")).status, 401);
     const before = (await api("/api/profile/achievements", ana)).body;
@@ -174,6 +183,14 @@ try {
     const earned = (await api("/api/profile/achievements", winner)).body;
     assert.ok(earned.find(item => item.id === "first-win").earnedAt);
     assert.equal(earned.find(item => item.id === "santase-10").progress, 1);
+
+    // Which goal it is depends on the date; these are the ones a single Santase match can complete for certain.
+    if (["any-win", "santase-win"].includes(goal.id) && (await api("/api/challenge")).body.id === goal.id) {
+        await eventually(async () => challenged[winner].length === 1, "the completed challenge");
+        assert.deepEqual(challenged[winner][0], { id: goal.id, streak: 1 });
+        assert.deepEqual((await api("/api/challenge", winner)).body.you, { progress: 1, completed: true, streak: 1, bestStreak: 1 });
+        assert.equal((await api("/api/profile/achievements", winner)).body.find(item => item.id === "daily-7").progress, 1);
+    }
 
     // A cup match (the server's cup schedule must have Santase open).
     const cups = (await api("/api/cups", ana)).body;

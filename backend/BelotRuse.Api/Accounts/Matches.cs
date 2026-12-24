@@ -127,20 +127,22 @@ public sealed class NoMatchRecorder : IMatchRecorder
 
 /// <summary>Saves finished games in the background, so a game never waits on the database.</summary>
 public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRecorder> logger, Cups.ICupStore? cups = null,
-    IAchievementStore? achievements = null, IAchievementNotifier? notifier = null)
+    IAchievementStore? achievements = null, IAchievementNotifier? notifier = null,
+    IChallengeStore? challenges = null, ChallengeCalendar? calendar = null, TimeProvider? time = null)
     : BackgroundService, IMatchRecorder
 {
-    private readonly Channel<MatchRecord> _queue = Channel.CreateBounded<MatchRecord>(
+    // The time is when the game finished: a slow database must not move it to the next day's challenge.
+    private readonly Channel<(MatchRecord Match, DateTimeOffset At)> _queue = Channel.CreateBounded<(MatchRecord, DateTimeOffset)>(
         new BoundedChannelOptions(1000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
 
     public void Record(MatchRecord match)
     {
-        if (match.HasAccounts) _queue.Writer.TryWrite(match);
+        if (match.HasAccounts) _queue.Writer.TryWrite((match, (time ?? TimeProvider.System).GetUtcNow()));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var match in _queue.Reader.ReadAllAsync(stoppingToken))
+        await foreach (var (match, at) in _queue.Reader.ReadAllAsync(stoppingToken))
         {
             await Attempt(() => store.Save(match, stoppingToken), $"save a finished {match.Game} game", stoppingToken);
             // Separate from saving the match, so a retry never saves the match twice.
@@ -149,6 +151,20 @@ public sealed class QueuedMatchRecorder(IMatchStore store, ILogger<QueuedMatchRe
             if (achievements is null) continue;
             IReadOnlyList<EarnedAchievement> earned = [];
             await Attempt(async () => earned = await achievements.Record(match, stoppingToken), $"count a {match.Game} game for achievements", stoppingToken);
+            if (earned.Count > 0 && notifier is not null) await notifier.Tell(earned);
+            if (challenges is not null && calendar is not null) await CountForChallenge(match, calendar.Day(at), stoppingToken);
+        }
+    }
+
+    private async Task CountForChallenge(MatchRecord match, DateOnly day, CancellationToken stoppingToken)
+    {
+        IReadOnlyList<CompletedChallenge> completed = [];
+        await Attempt(async () => completed = await challenges!.Record(match, day, stoppingToken), $"count a {match.Game} game for the daily challenge", stoppingToken);
+        foreach (var player in completed)
+        {
+            if (notifier is not null) await notifier.Tell(player);
+            IReadOnlyList<EarnedAchievement> earned = [];
+            await Attempt(async () => earned = await achievements!.RecordStreak(player.UserId, player.Streak, stoppingToken), "award a challenge streak", stoppingToken);
             if (earned.Count > 0 && notifier is not null) await notifier.Tell(earned);
         }
     }

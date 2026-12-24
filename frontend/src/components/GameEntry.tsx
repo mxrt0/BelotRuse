@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import CreateTableDialog from "./CreateTableDialog";
 import type { TableDraft } from "./CreateTableDialog";
+import DailyChallenge from "./DailyChallenge";
 import FriendsPanel from "./FriendsPanel";
 import RoomBrowser from "./RoomBrowser";
 import { roomActionPrimary, roomActionSecondary, WatchIcon } from "./RoomCard";
@@ -113,6 +114,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
                 {!invitedCode && byCode}
             </div>
 
+            {!invitedCode && <DailyChallenge here={game} className="shrink-0" />}
             <FriendsPanel className="hidden lg:block" />
 
             {/* Always in reach, however long the friends list is. */}

@@ -36,6 +36,7 @@ public sealed class AchievementTests
             Told.TrySetResult(earned);
             return Task.CompletedTask;
         }
+        public Task Tell(CompletedChallenge completed) => Task.CompletedTask;
     }
 
     private readonly Guid _me = Guid.NewGuid();

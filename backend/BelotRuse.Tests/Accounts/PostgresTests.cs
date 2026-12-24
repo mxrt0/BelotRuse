@@ -172,6 +172,43 @@ public sealed class PostgresTests
     }
 
     [Test]
+    public async Task ADaysChallengeIsCompletedOnceAndItsStreakIsAwarded()
+    {
+        var (me, other, gone) = (await Account(), await Account(), Guid.NewGuid());
+        var store = new PostgresChallengeStore(_database);
+        var achievements = new PostgresAchievementStore(_database);
+        var first = Enumerable.Range(0, ChallengeRules.All.Count).Select(day => new DateOnly(2030, 1, 1).AddDays(day))
+            .Single(day => ChallengeRules.For(day).Id == "two-games");
+        // A win in a game that satisfies whatever the day asks for.
+        MatchRecord Game(DateOnly day) => new(ChallengeRules.For(day).Game ?? MatchRecord.Belote, HasBots: true,
+        [
+            new MatchSeat(0, me, "Ана", false, 0, 1) { Feats = new Dictionary<Feat, int> { [Feat.ClosedDeal] = 1 } },
+            new MatchSeat(1, gone, "Вики", false, 1, 2), new MatchSeat(2, null, "Бот", true, 0, 3)
+        ], [151, 90]);
+
+        Assert.That(await store.Record(Game(first), first, default), Is.Empty);
+        Assert.That(await store.For(me, first, default), Is.EqualTo(new ChallengeProgress(1, false, 0, 0)));
+        Assert.That(await store.Record(Game(first), first, default), Is.EqualTo(new[] { new CompletedChallenge(me, "two-games", 1) }));
+        Assert.That(await store.Record(Game(first), first, default), Is.Empty, "once a day");
+
+        for (var day = 1; day < 7; day++)
+        {
+            CompletedChallenge? done = null;
+            for (var game = 0; game < 2 && done is null; game++) done = (await store.Record(Game(first.AddDays(day)), first.AddDays(day), default)).SingleOrDefault();
+            Assert.That(done?.Streak, Is.EqualTo(day + 1));
+            var earned = await achievements.RecordStreak(me, done!.Streak, default);
+            Assert.That(earned.Select(item => item.Id), Is.EqualTo(day == 6 ? new[] { "daily-7" } : []));
+        }
+        Assert.That(await achievements.RecordStreak(me, 7, default), Is.Empty);
+        Assert.That(await store.For(me, first.AddDays(8), default), Is.EqualTo(new ChallengeProgress(0, false, 0, 7)));
+        Assert.That(await store.History(me, default), Has.Count.EqualTo(7));
+        Assert.That(await store.For(other, first, default), Is.EqualTo(new ChallengeProgress(0, false, 0, 0)));
+
+        await Run("delete from auth.users where id = $1", me);
+        Assert.That(await store.History(me, default), Is.Empty);
+    }
+
+    [Test]
     public async Task ACancelledSubscriptionKeepsItsPaidTimeAndPrizeDaysFollowIt()
     {
         var user = await Account();
