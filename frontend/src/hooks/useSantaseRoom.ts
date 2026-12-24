@@ -5,7 +5,7 @@ import type { QuickQueueStatus } from "../types/game";
 import type { SantaseReaction, SantaseSession, SantaseSnapshot } from "../types/santase";
 import { loadSantaseSession, saveSantaseSession } from "../services/santaseSession";
 import { retryDelay } from "../services/connection";
-import { getAccessToken, saveDisplayName, showPhotoOnSeat } from "../services/account";
+import { getAccessToken, showPhotoOnSeat } from "../services/account";
 import { clearMutes, markBlocked, setBlockedSeats } from "../services/mutes";
 import { localizedError } from "../services/localization";
 import { apiBase } from "../services/apiBase";
@@ -31,7 +31,6 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     // performance.now() when the current snapshot arrived, so countdowns run on the local clock.
     const [receivedAt, setReceivedAt] = useState(0);
     const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean; league?: boolean }) | null>(null);
-    const quickName = useRef("");
     const [connected, setConnected] = useState(false);
     const [restoring, setRestoring] = useState(() => !!loadSantaseSession());
     const [busy, setBusy] = useState(false);
@@ -76,7 +75,6 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
             if (disposed) return;
             setQueue(null);
             seat(session);
-            void saveDisplayName(quickName.current);
             showPhotoOnSeat(hub);
             track("quick_match_found", { game: "santase", bots: session.snapshot.players.filter(player => player.isBot).length });
         });
@@ -162,7 +160,6 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
             const session = method === "CreateRoom"
                 ? await hub.invoke<SantaseSession>(method, name)
                 : await hub.invoke<SantaseSession>(method, code, name);
-            void saveDisplayName(name);
             showPhotoOnSeat(hub);
             seat(session);
             if (method === "CreateRoom") track("room_created", { game: "santase" });
@@ -188,7 +185,6 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
     /** Quick match; with cup set the open weekly cup, with a league code that league (signed-in players only). */
     async function findMatch(name: string, cup = false, league: string | null = null) {
         await run(async hub => {
-            quickName.current = name;
             const status = await (league ? hub.invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())
                 : hub.invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken()));
             setQueue({ ...status, receivedAt: performance.now(), cup: cup && !league, league: !!league });
@@ -211,7 +207,6 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
         await run(async hub => {
             await hub.invoke("LeaveRoom");
             forget();
-            quickName.current = name;
             const league = leagueCodeOf(cupId);
             const cup = !!cupId && !league;
             const status = await (league ? hub.invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())

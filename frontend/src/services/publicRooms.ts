@@ -54,3 +54,11 @@ export function filterRooms(rooms: PublicRoom[], query: string, filter: RoomFilt
         return [roomTitle(room), room.hostName, room.code].some(value => value.toLocaleLowerCase("bg").includes(text));
     });
 }
+
+export type RoomOrder = "newest" | "fullest";
+
+/** "По запълненост" puts the tables closest to starting first and the ones nobody can join last; otherwise the server's order. */
+export function sortRooms(rooms: PublicRoom[], order: RoomOrder): PublicRoom[] {
+    if (order === "newest") return rooms;
+    return [...rooms].sort((a, b) => Number(b.joinable) - Number(a.joinable) || freeSeats(a) - freeSeats(b));
+}

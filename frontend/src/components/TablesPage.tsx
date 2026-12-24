@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import SiteTopbar from "./ui/SiteTopbar";
-import RoomCard, { filterChip, filterTrack, inviteTile, roomActionPrimary, roomActionSecondary, roomGrid, WatchIcon } from "./RoomCard";
+import RoomCard, { filterChip, inviteTile, roomActionPrimary, roomActionSecondary, roomGrid, WatchIcon } from "./RoomCard";
 import { SkeletonRows } from "./ui/Loading";
 import { loadPublicTables, type PublicTables } from "../services/roomLookup";
 import { filterRooms, joinLabel, listRefreshMs } from "../services/publicRooms";
 import { tableHash } from "../services/invite";
 import { createHash, createLabels, gameNames, type GameSection } from "../services/siteNav";
-import { useAccount } from "../services/account";
 
 type Filter = "all" | GameSection;
 const filters: { id: Filter; label: string }[] = [
@@ -15,7 +14,6 @@ const filters: { id: Filter; label: string }[] = [
 
 /** "Маси": every game's public tables in one list, refreshed every few seconds while the tab is visible. */
 export default function TablesPage() {
-    const account = useAccount();
     const [tables, setTables] = useState<PublicTables | null | "failed">(null);
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
@@ -38,7 +36,6 @@ export default function TablesPage() {
         return () => { current = false; window.clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
     }, []);
 
-    const signedInName = account.status === "signedIn" && !!account.displayName;
     const games: GameSection[] = filter === "all" ? ["belote", "poker", "santase"] : [filter];
     const rows = tables && tables !== "failed"
         ? games.flatMap(game => filterRooms(tables[game], query, openOnly ? "open" : "all").map(room => ({ game, room })))
@@ -63,7 +60,7 @@ export default function TablesPage() {
                     <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Търси по име или код"
                         className="min-h-11 w-full rounded-xl border border-white/10 bg-black/25 pl-10 pr-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-gold-500/60" />
                 </label>
-                <div role="radiogroup" aria-label="Игра" className={`flex flex-wrap gap-1.5 ${filterTrack}`}>
+                <div role="radiogroup" aria-label="Игра" className="flex flex-wrap gap-2">
                     {filters.map(item => <button key={item.id} type="button" role="radio" aria-checked={filter === item.id} onClick={() => setFilter(item.id)}
                         className={filterChip}>
                         {item.label}
@@ -86,9 +83,9 @@ export default function TablesPage() {
                         </div>
                     </div>
                         : <ul className={`mt-6 ${roomGrid}`}>
-                            {rows.map(({ game, room }) => <li key={`${game}-${room.code}`}>
+                            {rows.map(({ game, room }) => <li key={`${game}-${room.code}`} className="min-w-0">
                                 <RoomCard room={room} game={game} showGame={filter === "all"} actions={<>
-                                    {room.joinable ? <a href={signedInName ? tableHash(game, room.code, "join") : `#/${game}?room=${encodeURIComponent(room.code)}`} className={roomActionPrimary}>{joinLabel(room)}</a>
+                                    {room.joinable ? <a href={tableHash(game, room.code, "join")} className={roomActionPrimary}>{joinLabel(room)}</a>
                                         : !room.inGame && <span aria-disabled="true" className={roomActionPrimary}>Масата е пълна</span>}
                                     <a href={tableHash(game, room.code, "watch")} className={roomActionSecondary}><WatchIcon />Наблюдавай</a>
                                 </>} />

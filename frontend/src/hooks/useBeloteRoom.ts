@@ -5,7 +5,7 @@ import type {
     DealReview, AvailableAnnouncement, CardDto, PlayerCallout, QuickQueueStatus, RoomChanged, RoomSession, RoomSyncSnapshot, VisibleCallout
 } from "../types/game";
 import { clearSession, loadSession, saveSession } from "../services/session";
-import { getAccessToken, saveDisplayName, showPhotoOnSeat } from "../services/account";
+import { getAccessToken, showPhotoOnSeat } from "../services/account";
 import { clearMutes, isMuted, markBlocked, setBlockedSeats } from "../services/mutes";
 import { addCallout, announcementKinds, calloutText } from "../services/callouts";
 import type { TableReaction } from "../services/callouts";
@@ -45,7 +45,6 @@ export function useBeloteRoom() {
     const [error, setError] = useState<string | null>(null);
     // Set while looking for a quick match; receivedAt lets the countdown run on the local clock.
     const [queue, setQueue] = useState<(QuickQueueStatus & { receivedAt: number; cup?: boolean; league?: boolean }) | null>(null);
-    const quickNameRef = useRef("");
 
     useEffect(() => () => {
         if (redealTimerRef.current !== null) window.clearTimeout(redealTimerRef.current);
@@ -208,7 +207,6 @@ export function useBeloteRoom() {
         });
         connection.on("MatchFound", (session: RoomSession) => {
             if (disposed) return;
-            void saveDisplayName(quickNameRef.current);
             showPhotoOnSeat(connection);
             saveSession({ roomCode: session.room.code, reconnectToken: session.reconnectToken });
             roomCodeRef.current = session.room.code;
@@ -314,8 +312,7 @@ export function useBeloteRoom() {
     };
 
     /** Takes the seat a create, join or quick match handed out. */
-    const takeSeat = (session: RoomSession, name: string) => {
-        void saveDisplayName(name);
+    const takeSeat = (session: RoomSession) => {
         showPhotoOnSeat(connectionRef.current);
         saveSession({ roomCode: session.room.code, reconnectToken: session.reconnectToken });
         roomCodeRef.current = session.room.code;
@@ -323,7 +320,7 @@ export function useBeloteRoom() {
     };
 
     const createRoom = (name: string, listing: NewRoom) => perform(async () => {
-        takeSeat(await invoke<RoomSession>("CreateRoom", name), name);
+        takeSeat(await invoke<RoomSession>("CreateRoom", name));
         track("room_created", { game: "belote" });
         // The picked rules go first, so a public table is listed with them.
         try { for (const [method, ...args] of ruleCalls(listing.rules ?? defaultTableRules)) await invoke(method, ...args); }
@@ -336,7 +333,7 @@ export function useBeloteRoom() {
     });
 
     const joinRoom = (code: string, name: string) => perform(async () => {
-        takeSeat(await invoke<RoomSession>("JoinRoom", code, name), name);
+        takeSeat(await invoke<RoomSession>("JoinRoom", code, name));
     });
 
     const spectate = (code: string) => perform(async () => {
@@ -361,7 +358,6 @@ export function useBeloteRoom() {
 
     /** Quick match; with cup set the open weekly cup, with a league code that league (signed-in players only). */
     const findMatch = (name: string, cup = false, league: string | null = null) => perform(async () => {
-        quickNameRef.current = name;
         const status = await (league ? invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())
             : invoke<QuickQueueStatus>(cup ? "FindCupMatch" : "FindMatch", name, getAccessToken()));
         setQueue({ ...status, receivedAt: performance.now(), cup: cup && !league, league: !!league });
@@ -377,7 +373,6 @@ export function useBeloteRoom() {
     const playQuickAgain = (name: string, cupId: string | null = null) => perform(async () => {
         await invoke("LeaveRoom");
         forgetRoom();
-        quickNameRef.current = name;
         const league = leagueCodeOf(cupId);
         const cup = !!cupId && !league;
         const status = await (league ? invoke<QuickQueueStatus>("FindLeagueMatch", league, name, getAccessToken())

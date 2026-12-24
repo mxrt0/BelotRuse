@@ -3,12 +3,14 @@ import AvatarPicker from "./components/AvatarPicker";
 import GameTable from "./components/GameTable";
 import MatchViewport from "./components/MatchViewport";
 import ScoreSheet from "./components/ScoreSheet";
-import EntryScreen from "./components/belote/EntryScreen";
+import GameEntry from "./components/GameEntry";
 import LobbyScreen from "./components/belote/LobbyScreen";
 import RoomBar from "./components/belote/RoomBar";
 import QuickMatchSearch from "./components/belote/QuickMatchSearch";
 import SiteTopbar from "./components/ui/SiteTopbar";
 import { useCreateRequest } from "./hooks/useCreateRequest";
+import { usePlayerName } from "./hooks/usePlayerName";
+import { loadSession } from "./services/session";
 import { ConnectionNotice } from "./components/ui/Loading";
 import ErrorBanner from "./components/ui/ErrorBanner";
 import { useAccountOnSeat } from "./hooks/useAccountOnSeat";
@@ -35,14 +37,7 @@ function BeloteApp() {
     const closeScoreSheet = useCallback(() => setScoreSheetOpen(false), []);
     const closePicker = useCallback(() => setPickerOpen(false), []);
 
-    const [displayName, setDisplayName] = useState("");
     const account = useAccount();
-    // Signed-in players start with their saved name; whatever they type afterwards wins.
-    const [accountName, setAccountName] = useState("");
-    if (account.displayName !== accountName) {
-        setAccountName(account.displayName);
-        if (account.displayName && !displayName.trim()) setDisplayName(account.displayName);
-    }
     // Send the chosen look whenever we are in a room: after creating, joining or rejoining, and on each change.
     const { avatar, color } = useSettings();
     const roomCode = roomState?.room.code;
@@ -59,7 +54,11 @@ function BeloteApp() {
     const me = spectating ? undefined : room?.players.find(player => player.seat === roomState?.yourSeat);
     const game = roomState?.game;
     const isHost = me?.isHost ?? false;
-    const name = displayName.trim();
+    const entry = !room && !belote.queue;
+    const [createRequest, requestCreate] = useCreateRequest(!entry);
+    const { name, ready: nameReady, signedIn, withName, askName, nameDialog } = usePlayerName({
+        lobby: entry && connected && !busy && !createRequest && !loadSession(), error, clearError: () => setError(null)
+    });
 
     const chatOpen = useChatOpen();
     const chat = useTableChat({ getConnection, connected, room: room?.code ?? null, open: chatOpen.open,
@@ -78,14 +77,13 @@ function BeloteApp() {
         if (room?.cupId) track(leagueCodeOf(room.cupId) ? "league_game" : "cup_game", { game: "belote" });
     }, [finished, room]);
     const { invitedCode } = useTableLink({
-        game: "belote", ready: connected && !busy, room: roomCode ?? null, spectating, searching: !!belote.queue,
-        savedName: !!name && name === account.displayName,
-        follow: link => void (link.mode === "watch" ? belote.spectate(link.code)
+        game: "belote", ready: connected && nameReady && !busy, room: roomCode ?? null, spectating, searching: !!belote.queue,
+        withName,
+        follow: (link, name) => void (link.mode === "watch" ? belote.spectate(link.code)
             : link.mode === "join" ? belote.joinRoom(link.code, name)
                 : belote.findMatch(name, link.mode === "cup", link.mode === "league" ? link.code : null)),
         leave: belote.leaveRoom, cancelSearch: belote.cancelMatch, refuse: setError
     });
-    const [createRequest, requestCreate] = useCreateRequest(!!room || !!belote.queue);
     useAccountOnSeat(getConnection, !!me);
 
     return (
@@ -94,21 +92,24 @@ function BeloteApp() {
             {room && <h1 className="sr-only">Белот, маса {room.code}</h1>}
             {/* In a lobby or a search only the wordmark shows, so a stray tap can't leave the table. */}
             {!game && <SiteTopbar active="belote" locked={!!room || !!belote.queue}
-                create={!room && !belote.queue ? { game: "belote", onCreate: requestCreate } : undefined} />}
+                create={entry ? { game: "belote", onCreate: requestCreate } : undefined} />}
 
-            <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : "max-w-7xl px-4 sm:px-7 lg:max-w-page lg:px-8"}`}>
+            <div className={`relative mx-auto ${game ? "flex h-full flex-col px-2 sm:px-4" : entry ? "max-w-7xl px-4 sm:px-7 lg:max-w-[120rem] lg:px-0" : "max-w-7xl px-4 sm:px-7 lg:max-w-page lg:px-8"}`}>
 
-                <ErrorBanner message={error} onClose={() => setError(null)} />
-                {!game && <ConnectionNotice connected={connected} className="mt-3" />}
+                <div className={entry ? "lg:px-6" : "contents"}>
+                    <ErrorBanner message={error} onClose={() => setError(null)} />
+                    {!game && <ConnectionNotice connected={connected} className="mt-3" />}
+                </div>
 
                 {!room && belote.queue ? (
                     <QuickMatchSearch queue={belote.queue} busy={busy} onCancel={() => void belote.cancelMatch()} />
                 ) : !room ? (
-                    <EntryScreen name={displayName} onName={setDisplayName} invitedCode={invitedCode} createRequest={createRequest}
-                        publicRooms={publicRooms} disabled={disabled} busy={busy}
-                        onQuickMatch={() => void belote.findMatch(name)}
-                        onCreate={listing => void belote.createRoom(name, listing)}
-                        onJoin={code => void belote.joinRoom(code, name)}
+                    <GameEntry game="belote" name={name} signedIn={signedIn} onAskName={askName} invitedCode={invitedCode}
+                        createRequest={createRequest} onRequestCreate={requestCreate}
+                        publicRooms={publicRooms} disabled={disabled || !nameReady} busy={busy}
+                        onQuickMatch={() => withName(name => void belote.findMatch(name))}
+                        onCreate={listing => withName(name => void belote.createRoom(name, listing))}
+                        onJoin={code => withName(name => void belote.joinRoom(code, name))}
                         onWatch={code => void belote.spectate(code)} />
                 ) : (
                     <section className={game ? "flex min-h-0 flex-1 flex-col py-2" : "py-10 sm:py-14"}>
@@ -150,6 +151,7 @@ function BeloteApp() {
             </div>
             {room && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
                 mySeat={spectating ? null : roomState!.yourSeat} canWrite={!spectating} hidden={hiddenInChat} onSend={chat.send} />}
+            {nameDialog}
             {pickerOpen && <AvatarPicker name={name || me?.displayName || ""} current={me} onClose={closePicker} />}
         </main>
     );

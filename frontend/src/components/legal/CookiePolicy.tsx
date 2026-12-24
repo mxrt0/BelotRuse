@@ -5,6 +5,7 @@ const stored = [
     { name: "belotruse_session", where: "sessionStorage", why: "Връща ви на мястото на масата за белот, ако връзката прекъсне. Изтрива се със затваряне на раздела." },
     { name: "belotruse_poker_session", where: "sessionStorage", why: "Същото за покер масата." },
     { name: "belotruse_santase_session", where: "sessionStorage", why: "Същото за масата за сантасе." },
+    { name: "belotruse.guest-name", where: "sessionStorage", why: "Името, с което играете като гост, за да важи във всички игри. Изтрива се със затваряне на раздела." },
     { name: "belotruse_mutes", where: "sessionStorage", why: "Играчите, чиито реакции сте скрили на масата. Изтрива се, когато напуснете масата или затворите раздела." },
     { name: "belotruse_chunk_reload", where: "sessionStorage", why: "Бележка, че страницата вече се презареди веднъж след обновяване на сайта, за да не се презарежда отново. Изтрива се при следващото успешно зареждане." },
     { name: "belotruse.settings", where: "localStorage", why: "Вашите настройки: звук, вибрация, подредба на картите, аватар, цвят и тема." },

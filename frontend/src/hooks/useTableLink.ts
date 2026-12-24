@@ -10,16 +10,16 @@ import { useLatest } from "./useLatest";
  * and any followed while it is open. Each link acts once and then leaves the address. A restored seat wins over
  * the link the page opened with.
  */
-export function useTableLink({ game, ready, room, spectating, searching, savedName, follow, leave, cancelSearch, refuse }: {
+export function useTableLink({ game, ready, room, spectating, searching, withName, follow, leave, cancelSearch, refuse }: {
     game: TableGame;
-    /** Connected, any saved seat restored, and no other action running. */
+    /** Connected, the account loaded, any saved seat restored, and no other action running. */
     ready: boolean;
     room: string | null;
     spectating: boolean;
     searching: boolean;
-    /** The name in the field is the account's own. Without one a link only fills in the code, so typing can't start a game. */
-    savedName: boolean;
-    follow: (link: TableLink) => void;
+    /** Runs an action with the player's name, asking for it first when there is none. */
+    withName: (then: (name: string) => void) => void;
+    follow: (link: TableLink, name: string) => void;
     leave: () => unknown;
     cancelSearch?: () => unknown;
     refuse: (message: string) => void;
@@ -58,14 +58,14 @@ export function useTableLink({ game, ready, room, spectating, searching, savedNa
         return () => window.removeEventListener("hashchange", onHashChange);
     }, [game, latest]);
 
-    // Checked after every render: the link waits for the connection, the account's name and the last table to close.
+    // Checked after every render: the link waits for the connection, the account and the last table to close.
     useEffect(() => {
         const link = pending.current;
         if (!link || !ready || room || searching) return;
-        if (link.mode !== "watch" && !savedName) return;
         pending.current = null;
         clearLink(game);
-        follow(link);
+        if (link.mode === "watch") follow(link, "");
+        else withName(name => follow(link, name));
     });
 
     return { invitedCode };
