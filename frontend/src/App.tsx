@@ -22,6 +22,7 @@ const BeloteApp = lazyPage(() => import("./BeloteApp"));
 const PokerApp = lazyPage(() => import("./PokerApp"));
 const SantaseApp = lazyPage(() => import("./SantaseApp"));
 const BeloteRules = lazyPage(() => import("./components/rules/BeloteRules"));
+const BeloteLessonPage = lazyPage(() => import("./components/BeloteLessonPage"));
 const PokerRules = lazyPage(() => import("./components/rules/PokerRules"));
 const SantaseRules = lazyPage(() => import("./components/rules/SantaseRules"));
 const ProfilePage = lazyPage(() => import("./components/ProfilePage"));
@@ -105,6 +106,8 @@ export default function App() {
         if (route === "santase") return <ServerWakeup section="santase"><SantaseApp /></ServerWakeup>;
         // The rules screens are also pre-rendered without the app, so the app hands them its own topbar.
         if (route === "belote/rules") return <BeloteRules topbar={<SiteTopbar active="belote" />} />;
+        // Runs entirely in the browser, so it never waits for the server to wake up.
+        if (route === "belote/learn") return <BeloteLessonPage />;
         if (route === "poker/rules") return <PokerRules topbar={<SiteTopbar active="poker" />} />;
         if (route === "santase/rules") return <SantaseRules topbar={<SiteTopbar active="santase" />} />;
         if (route === "profile") return <ProfilePage onBack={() => navigate("dashboard")} />;

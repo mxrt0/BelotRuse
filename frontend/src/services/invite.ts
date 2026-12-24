@@ -19,6 +19,12 @@ export function wantsQuickMatch(hash: string): boolean {
     return !!query && new URLSearchParams(query).has("quick");
 }
 
+// "#/belote?bots" (the end of the lesson) sits you at a new table with three easy bots.
+export function wantsBots(hash: string): boolean {
+    const query = hash.split("?")[1];
+    return hashRoute(hash) === "#/belote" && !!query && new URLSearchParams(query).has("bots");
+}
+
 // "#/belote?cup" (the cups page's "Играй в купата") starts looking for a cup game.
 export function wantsCupMatch(hash: string): boolean {
     const query = hash.split("?")[1];

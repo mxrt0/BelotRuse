@@ -52,6 +52,10 @@ function RulesRow({ onNavigate }: { onNavigate: () => void }) {
         <div id={id} ref={list} onTransitionEnd={event => { if (open && event.target === list.current) list.current?.scrollIntoView({ block: "nearest" }); }}
             className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
             <ul className={`min-h-0 overflow-hidden transition-[visibility] duration-200 motion-reduce:transition-none ${open ? "visible" : "invisible"}`}>
+                <li className="pl-[52px]">
+                    <a href="#/belote/learn" onClick={onNavigate}
+                        className="flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-gold-400 transition hover:text-gold-500 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">Научи белот, урок</a>
+                </li>
                 {rulesNav.map(item => <li key={item.hash} className="pl-[52px]">
                     <a href={item.hash} onClick={onNavigate} aria-label={`Правила на ${item.of}`}
                         className="flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-soft transition hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">{item.label}</a>

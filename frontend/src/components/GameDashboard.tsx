@@ -143,11 +143,12 @@ const benefits = [
 const steps = ["Въведи име", "Седни на маса", "Покани приятели"];
 
 // Questions about the site itself; each game's own are at the end of its rules page.
-const questions = [
+const questions: { q: string; a: string; link?: { href: string; label: string } }[] = [
     { q: "Безплатно ли е?", a: "Да. Няма такси за игра и залози с истински пари." },
     { q: "Трябва ли да инсталирам нещо?", a: "Не. Играеш направо в браузъра, на телефона или на компютъра." },
     { q: "За какво ми е профил?", a: "Профилът пази снимка, настройки, статистика и място в класирането. Без него играеш като гост." },
     { q: "Как да поканя приятели?", a: "Създай маса и им прати кода или линка ѝ. Могат да влязат и без профил." },
+    { q: "Не знам белот. Откъде да започна?", a: "Има кратък урок: едно раздаване стъпка по стъпка, без профил.", link: { href: "#/belote/learn", label: "Към урока" } },
     { q: "Мога ли да играя сам?", a: "Да. Сложи ботове на празните места. Има ги във всяка игра." },
     { q: "Какво става, ако връзката прекъсне?", a: "Сайтът се свързва отново и те връща на мястото ти." }
 ];
@@ -293,7 +294,7 @@ export default function GameDashboard({ onPrepare }: {
                                     {item.q}
                                     <span aria-hidden="true" className="text-lg text-gold-500 transition-transform group-open:rotate-45">+</span>
                                 </summary>
-                                <p className="pb-4 text-sm leading-6 text-soft">{item.a}</p>
+                                <p className="pb-4 text-sm leading-6 text-soft">{item.a}{item.link && <> <a href={item.link.href} className="font-medium text-gold-400 underline underline-offset-4">{item.link.label}</a></>}</p>
                             </details>)}
                         </div>
                     </section>

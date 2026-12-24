@@ -206,6 +206,7 @@ function content(id: SectionId): ReactNode {
 
 export default function BeloteRules({ topbar, staticPage }: { topbar?: ReactNode; staticPage?: boolean }) {
     return <RulesLayout sections={sections} render={content} topbar={topbar} staticPage={staticPage} section="belote"
-        playLabel="Играй белот онлайн" playHref="/#/belote" pageHref={rulesPages.belote.path}
+        playLabel="Играй белот онлайн" playHref="/#/belote"
+        extra={<p className="mt-3 text-sm text-soft">Не си играл досега? <a href="/#/belote/learn" className="font-medium text-gold-400 underline underline-offset-4">Започни с краткия урок</a>.</p>} pageHref={rulesPages.belote.path}
         title="Правила на белота" intro="Всичко, по което играта брои точките — от обявяването до последната ръка. Описани са русенските правила; класическите се различават само в точкуването." />;
 }

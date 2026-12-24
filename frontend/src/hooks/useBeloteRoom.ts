@@ -332,6 +332,17 @@ export function useBeloteRoom() {
         }
     });
 
+    /** A private table with three easy bots, started at once. */
+    const playWithBots = (name: string) => perform(async () => {
+        const session = await invoke<RoomSession>("CreateRoom", name);
+        takeSeat(session);
+        track("room_created", { game: "belote" });
+        const mine = session.room.players[0].seat;
+        await invoke("FillWithBots");
+        for (const seat of ["South", "East", "North", "West"]) if (seat !== mine) await invoke("SetBotLevel", seat, "Easy");
+        await invoke("StartGame");
+    });
+
     const joinRoom = (code: string, name: string) => perform(async () => {
         takeSeat(await invoke<RoomSession>("JoinRoom", code, name));
     });
@@ -396,7 +407,7 @@ export function useBeloteRoom() {
     return {
         status, roomState, error, setError, busy, callouts, resultsVisible, setResultsVisible,
         getConnection,
-        createRoom, joinRoom, spectate, leaveRoom, queue, findMatch, cancelMatch, playQuickAgain, block, report,
+        createRoom, playWithBots, joinRoom, spectate, leaveRoom, queue, findMatch, cancelMatch, playQuickAgain, block, report,
         lobbyAction: (method: LobbyMethod, ...args: unknown[]) =>
             perform(() => invoke(method, ...args), { syncOnError: true, needsConnection: true }).then(() => undefined),
         startGame: () => perform(() => invoke("StartGame")),
