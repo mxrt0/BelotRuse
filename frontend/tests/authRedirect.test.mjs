@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { authReturnUrl, cleanAuthUrl, hasPasswordLogin, nameFromProfile, readAuthRedirect } from "../src/services/authRedirect.ts";
 
 test("reset links are recognised, and Supabase failures are reported", () => {
-    assert.deepEqual(readAuthRedirect("https://site.test/?reset&code=abc#/"), { reset: true, failed: false });
-    assert.deepEqual(readAuthRedirect("https://site.test/?code=abc"), { reset: false, failed: false });
-    assert.deepEqual(readAuthRedirect("https://site.test/?reset&error=access_denied&error_code=otp_expired#/profile"), { reset: true, failed: true });
+    assert.deepEqual(readAuthRedirect("https://site.test/?reset&code=abc#/"), { reset: true, confirm: false, failed: false });
+    assert.deepEqual(readAuthRedirect("https://site.test/?code=abc"), { reset: false, confirm: false, failed: false });
+    assert.deepEqual(readAuthRedirect("https://site.test/?reset&error=access_denied&error_code=otp_expired#/profile"), { reset: true, confirm: false, failed: true });
+    assert.deepEqual(readAuthRedirect("https://site.test/?confirm&code=abc"), { reset: false, confirm: true, failed: false });
 });
 
 test("cleaning the address drops the sign-in parameters and keeps the hash route", () => {
@@ -16,7 +17,9 @@ test("cleaning the address drops the sign-in parameters and keeps the hash route
 
 test("return addresses point at the site's root", () => {
     assert.equal(authReturnUrl("https://site.test"), "https://site.test/");
-    assert.equal(authReturnUrl("https://site.test", true), "https://site.test/?reset");
+    assert.equal(authReturnUrl("https://site.test", "reset"), "https://site.test/?reset");
+    assert.equal(authReturnUrl("https://site.test", "confirm"), "https://site.test/?confirm");
+    assert.equal(cleanAuthUrl("https://site.test/?confirm&code=abc#/"), "https://site.test/#/");
 });
 
 test("a Google name is cleaned and trimmed to the 24 characters the server allows", () => {

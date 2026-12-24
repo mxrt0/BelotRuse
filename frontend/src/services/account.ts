@@ -5,7 +5,7 @@ import { loadConfig } from "./config.ts";
 import { retryDelay } from "./connection.ts";
 import { track } from "./monitoring.ts";
 import { authErrorText, devNameMax, devToken, minPasswordLength, parseAccountConfig, wantsDevAccounts } from "./accountText.ts";
-import { authReturnUrl, cleanAuthUrl, hasPasswordLogin, nameFromProfile, readAuthRedirect } from "./authRedirect.ts";
+import { authReturnUrl, cleanAuthUrl, confirmMarker, hasPasswordLogin, nameFromProfile, readAuthRedirect, resetMarker } from "./authRedirect.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
 
@@ -14,8 +14,12 @@ import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
 
 export type AccountStatus = "loading" | "off" | "guest" | "signedIn";
 
-/** What to show after a sign-in or reset link brings the player back: the new-password form, or why the link failed. */
-export type AuthPrompt = "none" | "newPassword" | "resetFailed" | "signInFailed";
+/**
+ * What to show after a sign-in, reset or confirmation link brings the player back: the new-password form, or why the
+ * link failed. "confirmed" is a confirmation link opened in another browser: the email is confirmed, but only the
+ * browser that signed up can be signed in by the link.
+ */
+export type AuthPrompt = "none" | "newPassword" | "resetFailed" | "signInFailed" | "confirmed" | "confirmFailed";
 
 export interface AccountState {
     status: AccountStatus;
@@ -91,7 +95,7 @@ async function start() {
         // one that is still there was opened in another browser (the verifier lives in this one) or had expired.
         await client.auth.getSession();
         const failed = redirect.failed || (hadCode && new URL(window.location.href).searchParams.has("code"));
-        if (failed) setState({ prompt: redirect.reset ? "resetFailed" : "signInFailed" });
+        if (failed) setState({ prompt: redirect.reset ? "resetFailed" : !redirect.confirm ? "signInFailed" : redirect.failed ? "confirmFailed" : "confirmed" });
         const clean = cleanAuthUrl(window.location.href);
         if (clean) window.history.replaceState(window.history.state, "", clean);
     } catch {
@@ -150,7 +154,7 @@ async function loadSignedIn(email: string | null, fallbackName: string, attempt 
     try {
         const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
         if (accessToken === null) return; // Signed out while it loaded.
-        // A new Google account starts with the name on the Google profile.
+        // A new account starts with the name typed at sign-up or the one on the Google profile.
         let displayName = profile.displayName || pendingName || fallbackName;
         pendingName = "";
         const blank = isBlankRemote(profile.settings);
@@ -203,22 +207,40 @@ subscribeSettings(() => {
 });
 
 export type AccountResult = { ok: true } | { ok: false; error: string };
+/** "confirm": Supabase waits for the player to open the link it emailed them. */
+export type SignInResult = AccountResult | { ok: "confirm" };
 
-export async function signIn(email: string, password: string): Promise<AccountResult> {
+export async function signIn(email: string, password: string): Promise<SignInResult> {
     if (!client) return { ok: false, error: authErrorText(null) };
     const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+    if (error?.code === "email_not_confirmed") return { ok: "confirm" };
     return error ? { ok: false, error: authErrorText(error) } : { ok: true };
 }
 
-export async function signUp(email: string, password: string, displayName: string): Promise<AccountResult> {
+export async function signUp(email: string, password: string, displayName: string): Promise<SignInResult> {
     if (!client) return { ok: false, error: authErrorText(null) };
     pendingName = displayName.trim().slice(0, 24);
-    const { data, error } = await client.auth.signUp({ email: email.trim(), password });
+    // The name also goes with the account, because the confirmation link opens a new page, maybe on another device.
+    const { data, error } = await client.auth.signUp({
+        email: email.trim(), password, options: { data: { name: pendingName }, emailRedirectTo: authReturnUrl(window.location.origin, confirmMarker) }
+    });
     if (error) { pendingName = ""; return { ok: false, error: authErrorText(error) }; }
-    // With email confirmation off, sign-up returns a session straight away.
-    if (!data.session) return { ok: false, error: authErrorText({ code: "email_not_confirmed" }) };
+    // With "Confirm email" on there is no session until the link is opened. An address that already has an account gets
+    // the same answer and no email, so the form never reveals who has one; it is not a sign-up either.
+    if (!data.session) {
+        pendingName = "";
+        if (data.user?.identities?.length) track("signed_up");
+        return { ok: "confirm" };
+    }
     track("signed_up");
     return { ok: true };
+}
+
+/** Sends the confirmation email again. */
+export async function resendConfirmation(email: string): Promise<AccountResult> {
+    if (!client) return { ok: false, error: authErrorText(null) };
+    const { error } = await client.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: authReturnUrl(window.location.origin, confirmMarker) } });
+    return error ? { ok: false, error: authErrorText(error) } : { ok: true };
 }
 
 /** Leaves for Google's sign-in page; Supabase brings the player back to the site's root. */
@@ -233,7 +255,7 @@ export async function signInWithGoogle(): Promise<AccountResult> {
 /** Emails a reset link. Succeeds for unknown addresses too, so the form never reveals who has an account. */
 export async function sendPasswordReset(email: string): Promise<AccountResult> {
     if (!client) return { ok: false, error: authErrorText(null) };
-    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: authReturnUrl(window.location.origin, true) });
+    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: authReturnUrl(window.location.origin, resetMarker) });
     if (error && error.code !== "user_not_found") return { ok: false, error: authErrorText(error) };
     return { ok: true };
 }

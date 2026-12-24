@@ -8,7 +8,7 @@ import DialogOverlay from "./ui/DialogOverlay";
 const input = "mt-1.5 min-h-11 w-full rounded-lg border border-[#466052] bg-[#0b1812] px-3 text-[#f6f4eb] outline-none transition focus:border-[#e5be78]";
 const primary = "min-h-11 w-full cursor-pointer rounded-xl bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-wait disabled:opacity-60";
 
-// Shown on any page after a reset or Google link brings the player back: the new-password form,
+// Shown on any page after a reset, confirmation or Google link brings the player back: the new-password form,
 // or what went wrong with the link. Rendered once, beside SocialLayer.
 export default function AuthPrompt() {
     const account = useAccount();
@@ -27,6 +27,17 @@ export default function AuthPrompt() {
             <button type="button" className={`${primary} mt-5`} onClick={() => { closeAuthPrompt(); setRetry(reset ? "forgot" : "signIn"); }}>
                 {reset ? "Поискай нов линк" : "Опитай отново"}
             </button>
+        </Sheet>;
+    }
+    if (account.prompt === "confirmed" || account.prompt === "confirmFailed") {
+        const confirmed = account.prompt === "confirmed";
+        return <Sheet title={confirmed ? "Имейлът е потвърден" : "Линкът не работи"} onClose={closeAuthPrompt}>
+            <p className="text-sm leading-6 text-[#d6e0d9]">
+                {confirmed
+                    ? "Влез с имейла и паролата си, за да започнеш."
+                    : "Линкът е изтекъл или вече е използван. Влез с имейла и паролата си. Ако имейлът още не е потвърден, ще можеш да поискаш нов линк."}
+            </p>
+            <button type="button" className={`${primary} mt-5`} onClick={() => { closeAuthPrompt(); setRetry("signIn"); }}>Влез</button>
         </Sheet>;
     }
     return null;
