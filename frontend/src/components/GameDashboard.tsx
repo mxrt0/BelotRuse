@@ -7,6 +7,7 @@ import SiteFooter from "./ui/SiteFooter";
 import SiteTopbar from "./ui/SiteTopbar";
 import { useAccount } from "../services/account";
 import CupBanner from "./CupBanner";
+import DailyChallenge from "./DailyChallenge";
 import { createHash, gameNames } from "../services/siteNav";
 import type { GameSection } from "../services/siteNav";
 import { findRoom } from "../services/roomLookup";
@@ -244,11 +245,12 @@ export default function GameDashboard({ onPrepare }: {
                     <HeroTable />
                 </section>
 
-                <div className="flex flex-col">
-                {/* Cups need accounts, so a guest-only site has none. On desktop the strip follows the games. */}
-                {accounts && <CupBanner className="lg:order-last lg:mb-0 lg:mt-4" />}
+                <div className="flex flex-col lg:flex-row lg:flex-wrap lg:gap-4">
+                {/* Cups and the daily challenge need accounts, so a guest-only site has none. On desktop they share the row under the games. */}
+                {accounts && <CupBanner className="lg:order-1 lg:mb-0 lg:flex-1" />}
+                {accounts && <DailyChallenge className="order-2 mt-3 md:mt-4 lg:mt-0 lg:flex-1" />}
 
-                <section aria-label="Игри" className="grid gap-3 md:grid-cols-3 md:gap-4">
+                <section aria-label="Игри" className="grid gap-3 lg:w-full md:grid-cols-3 md:gap-4">
                     <GameCard game="belote" title="Белот" badge="32 карти" art={beloteArt} onPrepare={() => onPrepare?.("belote")}
                         tags={["Русенски", "Класически", "Персонализирани"]} />
                     <GameCard game="poker" title="Покер" badge="52 карти" art={pokerArt} onPrepare={() => onPrepare?.("poker")}

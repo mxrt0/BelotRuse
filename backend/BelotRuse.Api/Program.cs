@@ -91,6 +91,7 @@ builder.Services.AddSingleton(new BelotRuse.Api.Leagues.LeagueSeasons());
 builder.Services.AddSingleton(new CupSchedule(builder.Configuration.GetSection("Cups").Get<CupOptions>() ?? new CupOptions()));
 builder.Services.AddHostedService<ActionTimerService>();
 builder.Services.AddSingleton<RoomQuota>();
+builder.Services.AddSingleton(new ChallengeCalendar());
 builder.Services.AddSingleton(new ClientAddress(builder.Configuration["ReverseProxy:ClientIpHeader"]));
 builder.Services.AddSingleton<PokerRooms>();
 builder.Services.AddSingleton<Presence>();
@@ -127,6 +128,7 @@ if (accounts.Supabase)
     builder.Services.AddSingleton<IReportStore, PostgresReportStore>();
     builder.Services.AddSingleton<ICupStore, PostgresCupStore>();
     builder.Services.AddSingleton<IAchievementStore, PostgresAchievementStore>();
+    builder.Services.AddSingleton<IChallengeStore, PostgresChallengeStore>();
     builder.Services.AddSingleton<IPremiumStore, PostgresPremiumStore>();
     builder.Services.AddSingleton<BelotRuse.Api.Leagues.ILeagueStore, BelotRuse.Api.Leagues.PostgresLeagueStore>();
     builder.Services.AddSingleton<CupBoard>();
@@ -161,6 +163,7 @@ else if (accounts.Dev)
     builder.Services.AddSingleton<IReportStore, InMemoryReportStore>();
     builder.Services.AddSingleton<ICupStore, InMemoryCupStore>();
     builder.Services.AddSingleton<IAchievementStore, InMemoryAchievementStore>();
+    builder.Services.AddSingleton<IChallengeStore, InMemoryChallengeStore>();
     builder.Services.AddSingleton<IPremiumStore, InMemoryPremiumStore>();
     builder.Services.AddSingleton<BelotRuse.Api.Leagues.ILeagueStore>(services =>
         new BelotRuse.Api.Leagues.InMemoryLeagueStore(services.GetRequiredService<TimeProvider>(), profiles.DisplayName));
@@ -249,6 +252,7 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapAccounts(accounts, monitoring);
 app.MapCups();
+if (accounts.Enabled) app.MapChallenge();
 app.MapRoomDirectory();
 app.MapBilling();
 if (accounts.Dev) app.MapDevAccounts();

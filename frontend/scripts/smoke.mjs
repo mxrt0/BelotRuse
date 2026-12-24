@@ -185,6 +185,8 @@ try {
     assert.equal(quickTable.room.isQuick, true);
     assert.equal(quickTable.game.phase, "Cutting");
     for (const { connection } of seekers) await connection.invoke("LeaveRoom");
+    // So does the daily challenge.
+    assert.equal((await fetch(`${base}/api/challenge`, { signal: AbortSignal.timeout(10000) })).status, 404);
     // Weekly cups need accounts: a guest-only server reports none and turns a guest away.
     const cups = await (await fetch(`${base}/api/cups`, { signal: AbortSignal.timeout(10000) })).json();
     assert.equal(cups.enabled, false);

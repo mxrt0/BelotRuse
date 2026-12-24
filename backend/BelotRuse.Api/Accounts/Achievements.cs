@@ -51,6 +51,8 @@ public static class AchievementRules
         new("regular", null, 100, (_, _) => 1),
         new(Cup, null, 1, NotFromGames),
         new(CupWinner, null, 1, NotFromGames),
+        new("daily-7", null, 7, NotFromGames),
+        new("daily-30", null, 30, NotFromGames),
         new("belote-10", MatchRecord.Belote, 10, Win),
         new("belote-100", MatchRecord.Belote, 100, Win),
         new("belote-capot", MatchRecord.Belote, 1, Did(Feat.Capot)),
@@ -65,6 +67,13 @@ public static class AchievementRules
         new("santase-closed", MatchRecord.Santase, 10, Did(Feat.ClosedDeal)),
         new("santase-shutout", MatchRecord.Santase, 1, (match, seat) => seat.Place == 1 && match.Scores?.Min() == 0 && match.Scores.Max() >= SantaseMatch.WinningScore ? 1 : 0)
     ];
+
+    /// <summary>Days in a row with the daily challenge completed (Challenges.cs).</summary>
+    public static readonly IReadOnlyList<Achievement> Streaks = [.. All.Where(item => item.Id.StartsWith("daily-", StringComparison.Ordinal))];
+
+    /// <summary>An unearned streak shows the days in a row right now, so a missed day is seen at once.</summary>
+    public static IReadOnlyList<AchievementView> WithStreak(IReadOnlyList<AchievementView> views, int days) =>
+        [.. views.Select(view => view.EarnedAt is null && Streaks.Any(item => item.Id == view.Id) ? view with { Progress = Math.Min(days, view.Target) } : view)];
 
     private static int? Win(MatchRecord match, MatchSeat seat) => seat.Place == 1 ? 1 : 0;
     private static int? NotFromGames(MatchRecord match, MatchSeat seat) => 0;
@@ -94,6 +103,9 @@ public interface IAchievementStore
     /// <summary>Awards a cup's top three. Safe to repeat: only new awards are returned.</summary>
     Task<IReadOnlyList<EarnedAchievement>> RecordCup(IReadOnlyList<(Guid UserId, int Place)> places, CancellationToken cancellation);
 
+    /// <summary>Awards the daily challenge's streaks: how many days in a row a player has just reached.</summary>
+    Task<IReadOnlyList<EarnedAchievement>> RecordStreak(Guid userId, int days, CancellationToken cancellation);
+
     Task<IReadOnlyList<AchievementView>> For(Guid userId, CancellationToken cancellation);
 }
 
@@ -121,6 +133,10 @@ public sealed class PostgresAchievementStore(NpgsqlDataSource database) : IAchie
         Write([.. from place in places
                   from id in place.Place == 1 ? new[] { AchievementRules.Cup, AchievementRules.CupWinner } : [AchievementRules.Cup]
                   select (place.UserId, id, (int?)1, 1)], cancellation);
+
+    // Only a reached streak is stored; the days so far come from the challenge itself (WithStreak).
+    public Task<IReadOnlyList<EarnedAchievement>> RecordStreak(Guid userId, int days, CancellationToken cancellation) =>
+        Write([.. AchievementRules.Streaks.Where(item => days >= item.Target).Select(item => (userId, item.Id, (int?)item.Target, item.Target))], cancellation);
 
     private async Task<IReadOnlyList<EarnedAchievement>> Write(
         IReadOnlyList<(Guid User, string Id, int? Gain, int Target)> changes, CancellationToken cancellation)
@@ -181,6 +197,10 @@ public sealed class InMemoryAchievementStore(TimeProvider time) : IAchievementSt
             where Add(place.UserId, id, 1, 1)
             select new EarnedAchievement(place.UserId, id)]);
 
+    public Task<IReadOnlyList<EarnedAchievement>> RecordStreak(Guid userId, int days, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<EarnedAchievement>>([.. AchievementRules.Streaks
+            .Where(item => days >= item.Target && Add(userId, item.Id, item.Target, item.Target)).Select(item => new EarnedAchievement(userId, item.Id))]);
+
     public Task<IReadOnlyList<AchievementView>> For(Guid userId, CancellationToken cancellation)
     {
         var mine = _players.GetOrAdd(userId, _ => []);
@@ -206,6 +226,9 @@ public sealed class InMemoryAchievementStore(TimeProvider time) : IAchievementSt
 public interface IAchievementNotifier
 {
     Task Tell(IReadOnlyList<EarnedAchievement> earned);
+
+    /// <summary>The day's challenge is done; the streak includes today.</summary>
+    Task Tell(CompletedChallenge completed);
 }
 
 /// <summary>Presence is looked up when needed: it depends on the rooms, which depend on the match recorder that uses this.</summary>
@@ -213,16 +236,22 @@ public sealed class AchievementNotifier(IHubContext<SocialHub> hub, IServiceProv
 {
     public async Task Tell(IReadOnlyList<EarnedAchievement> earned)
     {
+        foreach (var player in earned.GroupBy(item => item.UserId))
+            await Send(player.Key, "AchievementsEarned", player.Select(item => item.Id).ToArray());
+    }
+
+    public Task Tell(CompletedChallenge completed) => Send(completed.UserId, "ChallengeCompleted", new { completed.Id, completed.Streak });
+
+    private async Task Send(Guid userId, string message, object content)
+    {
         try
         {
-            var presence = services.GetRequiredService<Presence>();
-            foreach (var player in earned.GroupBy(item => item.UserId))
-                if (presence.Connections(player.Key) is { Count: > 0 } connections)
-                    await hub.Clients.Clients(connections).SendAsync("AchievementsEarned", player.Select(item => item.Id).ToArray());
+            if (services.GetRequiredService<Presence>().Connections(userId) is { Count: > 0 } connections)
+                await hub.Clients.Clients(connections).SendAsync(message, content);
         }
         catch (Exception error)
         {
-            logger.LogWarning(error, "Could not announce achievements.");
+            logger.LogWarning(error, "Could not send {Message}.", message);
         }
     }
 }

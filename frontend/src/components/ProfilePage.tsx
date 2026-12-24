@@ -20,6 +20,7 @@ import type { AchievementProgress } from "../services/achievements";
 import AchievementBadge from "./ui/AchievementBadge";
 import Sheet from "./ui/Sheet";
 import AccountDialog from "./AccountDialog";
+import DailyChallenge from "./DailyChallenge";
 import PlayerAvatar from "./PlayerAvatar";
 import { useToast } from "./Toast";
 import type { ToastTone } from "./Toast";
@@ -306,7 +307,7 @@ function Achievements() {
                 </section>)}
             </div>
         </Sheet>}
-        {items && <p className="mt-3 text-xs leading-5 text-muted">Игрите с ботове се броят само за „Първи стъпки“ и за купите.</p>}
+        {items && <p className="mt-3 text-xs leading-5 text-muted">Игрите с ботове се броят само за „Първи стъпки“, купите и предизвикателствата.</p>}
         {!!awards?.length && <><h3 className="mt-5 text-sm font-semibold">Места в купи</h3>
             <ul className="mt-2 flex flex-wrap gap-2">
                 {awards.map(award => <li key={award.cupId} title={cupTitles[award.game]} className="rounded-full border border-gold-500/30 bg-gold-500/[0.07] px-3 py-1 text-xs">
@@ -560,6 +561,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                         </div>
                     </div>
                     <Hero stats={stats} onEdit={() => setEditing(true)} />
+                    <DailyChallenge />
                     <StatsArea stats={stats} />
                     <h2 className="px-1 pt-4 font-bold uppercase tracking-[0.03em]">Акаунт</h2>
                     <div className="space-y-4 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-4 lg:[&>*]:break-inside-avoid">
