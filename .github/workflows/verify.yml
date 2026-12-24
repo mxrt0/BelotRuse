@@ -68,10 +68,12 @@ jobs:
           output=$(timeout 60 docker run --name belotruse-refused -e DevAccounts__Enabled=true belotruse:verify 2>&1 || true)
           echo "$output" | tail -5
           echo "$output" | grep -q "refused in Production"
+      # The push key is the public example from RFC 8291, not a real one.
       - name: Run with test accounts
         run: >
           docker run --detach --name belotruse-accounts -p 127.0.0.1:8081:8080
           -e ASPNETCORE_ENVIRONMENT=Testing -e DevAccounts__Enabled=true
+          -e Push__PrivateKey=yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw
           -e Cups__Schedule__0__Game=santase -e Cups__Schedule__0__Daily=true
           -e Cups__Schedule__0__Start=00:00 -e Cups__Schedule__0__Minutes=1440
           belotruse:verify

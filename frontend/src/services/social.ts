@@ -160,6 +160,14 @@ export async function inviteFriend(id: string): Promise<InviteResult | null> {
     catch { return null; }
 }
 
+/** Friends who are away but get invites as a notification. */
+export async function notifiableFriends(): Promise<string[]> {
+    const hub = connection;
+    if (!connected(hub)) return [];
+    try { return await hub.invoke<string[]>("Notifiable"); }
+    catch { return []; }
+}
+
 /** Conversations with unread counts; only current friends appear. */
 export async function refreshConversations(): Promise<void> {
     try {

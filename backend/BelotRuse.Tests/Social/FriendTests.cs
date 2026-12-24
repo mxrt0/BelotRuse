@@ -188,6 +188,28 @@ public sealed class FriendTests
     }
 
     [Test]
+    public void AFriendWhoIsAwayCanBeInvitedByANotificationButNotOften()
+    {
+        var rooms = Rooms();
+        var clock = new Clock();
+        var presence = new Presence(rooms, new PokerRooms(TimeProvider.System, new RoomLifecycleOptions()), Santase(), clock);
+        Guid ana = Guid.NewGuid(), boris = Guid.NewGuid(), vera = Guid.NewGuid();
+        presence.Join("ana", ana, [boris]);
+        rooms.CreateRoom("ana-game", "Ана");
+        rooms.SetAccount("ana-game", new PlayerAccount(ana, null));
+
+        Assert.That(presence.Invite(ana, vera, notifiable: true).Result, Is.EqualTo(InviteResult.NotFriends));
+        Assert.That(presence.Invite(ana, boris, notifiable: true).Result, Is.EqualTo(InviteResult.Sent));
+        clock.Now += Presence.InviteInterval;
+        Assert.That(presence.Invite(ana, boris, notifiable: true).Result, Is.EqualTo(InviteResult.TooSoon));
+        presence.Leave("ana");
+        presence.Join("ana-again", ana, [boris]);
+        Assert.That(presence.Invite(ana, boris, notifiable: true).Result, Is.EqualTo(InviteResult.TooSoon), "reconnecting doesn't reset the pause");
+        clock.Now += Presence.AwayInviteInterval;
+        Assert.That(presence.Invite(ana, boris, notifiable: true).Result, Is.EqualTo(InviteResult.Sent));
+    }
+
+    [Test]
     public async Task WithoutAccountsTheSocialHubSaysNoToEveryone()
     {
         var presence = new Presence(Rooms(), new PokerRooms(TimeProvider.System, new RoomLifecycleOptions()), Santase(), TimeProvider.System);

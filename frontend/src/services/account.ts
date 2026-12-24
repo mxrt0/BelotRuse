@@ -281,8 +281,18 @@ export function closeAuthPrompt(): void {
     setState({ prompt: "none" });
 }
 
+/** This device stops getting the player's notifications. Loaded only if it has any, and never holds up signing out. */
+async function stopNotifications(): Promise<void> {
+    try {
+        if (!await navigator.serviceWorker?.getRegistration("/")) return;
+        const { forgetDevice } = await import("./push.ts");
+        await Promise.race([forgetDevice(), new Promise(resolve => setTimeout(resolve, 3000))]);
+    } catch { /* Signing out matters more. */ }
+}
+
 export async function signOut(): Promise<void> {
     clearTimeout(saveTimer);
+    await stopNotifications();
     if (state.dev) { devSignOut(); return; }
     await client?.auth.signOut();
 }
@@ -421,6 +431,7 @@ export async function deleteAccount(): Promise<string | null> {
         return "Няма връзка със сървъра.";
     }
     clearTimeout(saveTimer);
+    await stopNotifications();
     // The account no longer exists, so only this device's session is left to clear.
     if (state.dev) devSignOut();
     else await client?.auth.signOut({ scope: "local" });

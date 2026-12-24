@@ -27,10 +27,20 @@ public sealed class SocialHub(Presence presence, IPlayerAccounts accounts, IServ
     public async Task<string> Invite(Guid friendId)
     {
         if (presence.UserOf(Context.ConnectionId) is not { } id) return Name(InviteResult.NotSignedIn);
-        var (result, invite) = presence.Invite(id, friendId);
-        if (invite is not null) await Clients.Clients(presence.Connections(friendId)).SendAsync("Invited", invite);
+        var push = services.GetService<PushNotifications>();
+        var friends = presence.Friends(id) ?? [];
+        var notifiable = push is not null && friends.Contains(friendId) && (await push.Reachable([friendId], Context.ConnectionAborted)).Count > 0;
+        var (result, invite) = presence.Invite(id, friendId, notifiable);
+        if (invite is null) return Name(result);
+        if (presence.Connections(friendId) is { Count: > 0 } connections) await Clients.Clients(connections).SendAsync("Invited", invite);
+        else if (notifiable) await push!.Invite(invite, friendId, Context.ConnectionAborted);
         return Name(result);
     }
+
+    /// <summary>Friends who are away but get invites as a notification, so the invite list can offer them.</summary>
+    public async Task<IReadOnlyList<Guid>> Notifiable() =>
+        presence.UserOf(Context.ConnectionId) is { } id && services.GetService<PushNotifications>() is { } push
+            ? await push.Reachable(presence.Friends(id) ?? [], Context.ConnectionAborted) : [];
 
     /// <summary>
     /// Sends a message to a friend: stored for 30 days, pushed to the friend's open tabs and to the sender's other tabs.
@@ -44,6 +54,8 @@ public sealed class SocialHub(Presence presence, IPlayerAccounts accounts, IServ
         catch (InvalidOperationException error) { throw new HubException(error.Message); }
         var others = presence.Connections(friendId).Concat(presence.Connections(id).Where(connection => connection != Context.ConnectionId)).ToArray();
         if (others.Length > 0) await Clients.Clients(others).SendAsync("DirectMessage", message);
+        // In the background: the sender doesn't wait for it.
+        if (services.GetService<PushNotifications>() is { } push) _ = push.Message(id, friendId, CancellationToken.None);
         return message;
     }
 

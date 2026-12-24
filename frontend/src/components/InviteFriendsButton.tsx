@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "../services/account";
-import { inviteFriend, useSocial } from "../services/social";
+import { inviteFriend, notifiableFriends, useSocial } from "../services/social";
 import { groupFriends, inviteResultText, presenceLabel } from "../services/friends";
 import type { FriendPerson, InviteResult } from "../services/friends";
 import PlayerAvatar from "./PlayerAvatar";
@@ -33,7 +33,15 @@ function InviteList() {
     const [sent, setSent] = useState<Record<string, InviteResult | "busy">>({});
     const friends = social.data?.friends ?? [];
     const groups = groupFriends(friends, social.presence);
-    const ordered = [...groups.online, ...groups.playing, ...groups.offline];
+    // Away, but an invite reaches their phone or computer.
+    const [notifiable, setNotifiable] = useState<string[]>([]);
+    useEffect(() => {
+        let live = true;
+        void notifiableFriends().then(ids => { if (live) setNotifiable(ids); });
+        return () => { live = false; };
+    }, []);
+    const reachable = (friend: FriendPerson) => notifiable.includes(friend.id);
+    const ordered = [...groups.online, ...groups.playing, ...groups.offline.filter(reachable), ...groups.offline.filter(friend => !reachable(friend))];
 
     if (!social.loaded) return <LoadingBlock className="py-8" />;
     if (friends.length === 0) return (
@@ -54,6 +62,7 @@ function InviteList() {
         {ordered.map(friend => {
             const presence = social.presence[friend.id];
             const online = presence?.state === "online";
+            const away = (!presence || presence.state === "offline") && reachable(friend);
             const result = sent[friend.id];
             return <li key={friend.id} className="flex items-center gap-3 rounded-2xl px-2 py-2">
                 <span className="relative size-11 shrink-0">
@@ -64,7 +73,7 @@ function InviteList() {
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{friend.name}</span>
                     <span className={`block truncate text-xs ${result && result !== "busy" && result !== "sent" ? "text-red-300" : "text-[#8fa197]"}`}>
-                        {result && result !== "busy" ? inviteResultText[result] : presenceLabel(presence)}
+                        {result && result !== "busy" ? inviteResultText[result] : away ? "Офлайн, ще получи известие" : presenceLabel(presence)}
                     </span>
                 </span>
                 {result === "sent"
@@ -72,7 +81,7 @@ function InviteList() {
                         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8" /></svg>
                         Поканен
                     </span>
-                    : <button type="button" disabled={!online || result === "busy"} onClick={() => void invite(friend)}
+                    : <button type="button" disabled={!(online || away) || result === "busy"} onClick={() => void invite(friend)}
                         className="min-h-10 cursor-pointer rounded-full bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-not-allowed disabled:bg-white/[0.06] disabled:text-[#6f8178]">
                         Покани
                     </button>}

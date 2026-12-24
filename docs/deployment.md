@@ -296,6 +296,33 @@ ignores duplicates and out-of-order events (`billing_events`,
 `subscriptions.last_event_at`). A player can't delete their account while a
 subscription would still renew; they cancel first.
 
+### Notifications (web push)
+
+Off until the API has a key; until then the site doesn't mention them. They need
+accounts. Players turn them on in their profile, separately for table invites,
+friend messages and cups, and get one only while the site isn't open.
+
+1. Make a key. It is a secret: paste it only into Render, never into the repository.
+
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+2. In Render → Environment on the API service, set `Push__PrivateKey` to it and
+   save. Keep it: with a new key every player has to turn notifications on again.
+3. After the restart `GET /api/config` shows a `pushKey` (the public half, safe
+   to see) and the profile page shows "Известия на това устройство". If the key is
+   wrong, the log says so and notifications stay off.
+
+**Cup reminders.** The free server sleeps, so `.github/workflows/cup-reminders.yml`
+wakes it in the half hour before each cup, and the server sends each reminder once.
+GitHub may start the job late, and pauses it after 60 days without a commit (it
+emails you, and one click turns it on again). If you change `Cups:Schedule` or the
+API's address, change that file too. On a paid plan that never sleeps it isn't needed.
+
+On iPhone and iPad notifications work only after the site is added to the home
+screen (iOS 16.4 or newer); the profile page explains how.
+
 ## Static frontend (instant first load)
 
 On the free plan the API sleeps, and a sleeping service also delays the page

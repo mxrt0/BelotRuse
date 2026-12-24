@@ -223,6 +223,25 @@ try {
     assert.deepEqual([(await open(ana)).status, (await open(boyan)).status], [200, 404]);
     await setVisibility("players");
 
+    // Notifications: hidden without a key on the server; with one, only real push services are accepted.
+    const { pushKey } = (await api("/api/config")).body;
+    if (pushKey) {
+        const device = {
+            endpoint: `https://web.push.apple.com/smoke-${run}`, auth: "BTBZMqHH6r4Tts7J_aSIgg", invites: true, messages: false, cups: true,
+            p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+        };
+        const push = (path, name, body, method = "POST") => api(`/api/push${path}`, name, { method, body: JSON.stringify(body) });
+        assert.equal((await push("", undefined, device, "PUT")).status, 401);
+        assert.equal((await push("", ana, { ...device, endpoint: "https://localhost/" }, "PUT")).status, 400);
+        assert.equal((await push("", ana, { ...device, invites: false, cups: false }, "PUT")).status, 400);
+        assert.equal((await push("", ana, device, "PUT")).status, 204);
+        assert.deepEqual((await push("/status", ana, device)).body, { invites: true, messages: false, cups: true });
+        assert.equal((await push("/status", boyan, device)).status, 204, "another player on the same browser sees them off");
+        assert.equal((await push("/remove", ana, device)).status, 204);
+        assert.equal((await push("/status", ana, device)).status, 204);
+    }
+    assert.deepEqual(await anaSocial.invoke("Notifiable"), []);
+
     // Taking premium away pauses the league; standings stay.
     await api("/api/dev/premium", ana, { method: "POST", body: JSON.stringify({ days: 0 }) });
     const paused = (await api(`/api/leagues/${code}`, boyan)).body;

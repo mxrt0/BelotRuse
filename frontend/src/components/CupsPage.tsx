@@ -8,6 +8,7 @@ import type { PreparedShare } from "../services/cupShare";
 import { track } from "../services/monitoring";
 import AccountDialog from "./AccountDialog";
 import StandingRow from "./ui/StandingRow";
+import { usePushKey } from "../services/push";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
 
@@ -101,6 +102,7 @@ export default function CupsPage() {
         return () => { current = false; window.clearInterval(timer); };
     }, [account.status]);
 
+    const pushKey = usePushKey();
     const games = view?.games ?? [];
     const cup = games.find(item => item.game === game) ?? games[0];
     const shownId = cup?.current?.id ?? cup?.previous?.id;
@@ -133,6 +135,7 @@ export default function CupsPage() {
                     {cup && <>
                         <h2 className="mb-3 text-center text-lg font-semibold">{cupTitles[cup.game]}</h2>
                         <Status cup={cup} now={now} signedIn={signedIn} onSignIn={() => setSignIn(true)} />
+                        {signedIn && pushKey && <p className="mt-2 text-center"><a href="#/profile?notifications" className="inline-flex min-h-11 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">Напомняй ми с известие</a></p>}
                         {cup.you && shownId && <YourResult game={cup.game} row={cup.you} final={!cup.current} />}
 
                         <h3 className="mb-2 mt-8 text-sm font-semibold text-[#c9d4cd]">

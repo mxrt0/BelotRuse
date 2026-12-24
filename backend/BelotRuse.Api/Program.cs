@@ -109,6 +109,11 @@ builder.Services.AddSingleton(accounts);
 var billing = builder.Configuration.GetSection("Billing").Get<BillingOptions>() ?? new BillingOptions();
 builder.Services.AddSingleton(billing);
 builder.Services.AddHttpClient("paddle", client => client.Timeout = TimeSpan.FromSeconds(10));
+// Optional notifications on phones and computers, for signed-in players who turn them on.
+var push = builder.Configuration.GetSection("Push").Get<PushOptions>() ?? new PushOptions();
+var pushOn = accounts.Enabled && push.Ready;
+builder.Services.AddSingleton(push);
+if (pushOn) builder.Services.AddPushNotifications();
 if (accounts.Enabled) builder.Services.AddPlayerPages();
 if (accounts.Supabase)
 {
@@ -136,6 +141,7 @@ if (accounts.Supabase)
     builder.Services.AddHostedService<CupFinalizer>();
     builder.Services.AddSingleton<SocialNotifier>();
     builder.Services.AddSingleton<IMessageStore, PostgresMessageStore>();
+    builder.Services.AddSingleton<IPushStore, PostgresPushStore>();
     builder.Services.AddSingleton<Messenger>();
     builder.Services.AddHostedService<MessageCleanup>();
     builder.Services.AddSingleton<IAchievementNotifier, AchievementNotifier>();
@@ -172,6 +178,7 @@ else if (accounts.Dev)
     builder.Services.AddHostedService<CupFinalizer>();
     builder.Services.AddSingleton<SocialNotifier>();
     builder.Services.AddSingleton<IMessageStore, InMemoryMessageStore>();
+    builder.Services.AddSingleton<IPushStore, InMemoryPushStore>();
     builder.Services.AddSingleton<Messenger>();
     builder.Services.AddHostedService<MessageCleanup>();
     builder.Services.AddSingleton<IAchievementNotifier, AchievementNotifier>();
@@ -204,6 +211,9 @@ var app = builder.Build();
 }
 if (accounts.Dev)
     app.Logger.LogWarning("Test accounts are on (DevAccounts:Enabled): anyone can sign in as anyone and nothing is saved. Never use this in production.");
+
+if (!string.IsNullOrWhiteSpace(push.PrivateKey) && !push.Ready)
+    app.Logger.LogError("Push:PrivateKey is not a valid key (32 bytes in base64url), so notifications are off.");
 
 if (app.Environment.IsDevelopment())
 {
@@ -251,7 +261,8 @@ if (accounts.Enabled) app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapAccounts(accounts, monitoring);
+app.MapAccounts(accounts, monitoring, pushOn ? push.PublicKey : null);
+if (pushOn) app.MapPush();
 app.MapCups();
 if (accounts.Enabled) app.MapChallenge();
 app.MapRoomDirectory();
