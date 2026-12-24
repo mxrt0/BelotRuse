@@ -124,6 +124,7 @@ if (accounts.Supabase)
     builder.Services.AddSingleton<IBlockStore, PostgresBlockStore>();
     builder.Services.AddSingleton<IReportStore, PostgresReportStore>();
     builder.Services.AddSingleton<ICupStore, PostgresCupStore>();
+    builder.Services.AddSingleton<IAchievementStore, PostgresAchievementStore>();
     builder.Services.AddSingleton<IPremiumStore, PostgresPremiumStore>();
     builder.Services.AddSingleton<BelotRuse.Api.Leagues.ILeagueStore, BelotRuse.Api.Leagues.PostgresLeagueStore>();
     builder.Services.AddSingleton<CupBoard>();
@@ -132,6 +133,7 @@ if (accounts.Supabase)
     builder.Services.AddSingleton<IMessageStore, PostgresMessageStore>();
     builder.Services.AddSingleton<Messenger>();
     builder.Services.AddHostedService<MessageCleanup>();
+    builder.Services.AddSingleton<IAchievementNotifier, AchievementNotifier>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());
@@ -156,6 +158,7 @@ else if (accounts.Dev)
     builder.Services.AddSingleton<IBlockStore, InMemoryBlockStore>();
     builder.Services.AddSingleton<IReportStore, InMemoryReportStore>();
     builder.Services.AddSingleton<ICupStore, InMemoryCupStore>();
+    builder.Services.AddSingleton<IAchievementStore, InMemoryAchievementStore>();
     builder.Services.AddSingleton<IPremiumStore, InMemoryPremiumStore>();
     builder.Services.AddSingleton<BelotRuse.Api.Leagues.ILeagueStore>(services =>
         new BelotRuse.Api.Leagues.InMemoryLeagueStore(services.GetRequiredService<TimeProvider>(), profiles.DisplayName));
@@ -165,6 +168,7 @@ else if (accounts.Dev)
     builder.Services.AddSingleton<IMessageStore, InMemoryMessageStore>();
     builder.Services.AddSingleton<Messenger>();
     builder.Services.AddHostedService<MessageCleanup>();
+    builder.Services.AddSingleton<IAchievementNotifier, AchievementNotifier>();
     builder.Services.AddSingleton<QueuedMatchRecorder>();
     builder.Services.AddSingleton<IMatchRecorder>(services => services.GetRequiredService<QueuedMatchRecorder>());
     builder.Services.AddHostedService(services => services.GetRequiredService<QueuedMatchRecorder>());

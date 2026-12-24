@@ -1,4 +1,6 @@
+using BelotRuse.Api.Accounts;
 using BelotRuse.Game.Match;
+using BelotRuse.Game.Scoring;
 
 namespace BelotRuse.Api.Rooms;
 
@@ -18,6 +20,8 @@ public sealed partial class RoomManager
     {
         public List<DealReviewBid> Bids { get; } = [];
         public DealReview? Last { get; set; }
+        // For achievements, over the whole match: what each team did.
+        public Dictionary<(TeamId Team, Feat Feat), int> Feats { get; } = [];
     }
 
     // Per room: the calls of the deal in progress and the review of the last finished one.
@@ -30,6 +34,17 @@ public sealed partial class RoomManager
 
     /// <summary>A new deal (or a redeal after four passes) starts with no calls.</summary>
     private void ClearBids(string code) => DealLogFor(code).Bids.Clear();
+
+    private void CountFeats(string code, GameState state, DealScore score)
+    {
+        var feats = DealLogFor(code).Feats;
+        void Add(TeamId team, Feat feat) => feats[(team, feat)] = feats.GetValueOrDefault((team, feat)) + 1;
+        if (score.IsCapot) Add(_trickWinners[code][0].GetTeam(), Feat.Capot);
+        if (state.ContractMultiplier > 1 && score.WinningTeam is { } winners) Add(winners, Feat.DoubledDeal);
+    }
+
+    private Dictionary<Feat, int> FeatsOf(string code, TeamId team) =>
+        DealLogFor(code).Feats.Where(item => item.Key.Team == team).ToDictionary(item => item.Key.Feat, item => item.Value);
 
     private void RememberDeal(string code, GameState state, IReadOnlyList<DealAnnouncement> announcements)
     {

@@ -154,7 +154,7 @@ const primaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-cen
 const secondaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-emerald-400/40 bg-emerald-400/[0.06] px-6 font-semibold text-emerald-200 transition hover:border-emerald-300/70 hover:bg-emerald-400/10 aria-expanded:border-emerald-300/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
 
 /** "Влез с код": finds which game the code belongs to and opens it there. */
-function JoinByCode({ signedIn }: { signedIn: boolean }) {
+function JoinByCode() {
     const [code, setCode] = useState("");
     const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
 
@@ -165,8 +165,8 @@ function JoinByCode({ signedIn }: { signedIn: boolean }) {
         setState({ busy: true, error: null });
         const found = await findRoom(target);
         if (found.game) {
-            // A saved name joins at once; a guest lands on the game's screen with the code filled in.
-            window.location.hash = signedIn ? tableHash(found.game, target, "join") : `#/${found.game}?room=${encodeURIComponent(target)}`;
+            // The game's page asks a guest for their name first, then joins.
+            window.location.hash = tableHash(found.game, target, "join");
             return;
         }
         setState({ busy: false, error: found.error });
@@ -234,7 +234,7 @@ export default function GameDashboard({ onPrepare }: {
                                 </li>)}
                             </ul>
                         </div>}
-                        {open === "code" && <div id="hero-code-panel"><JoinByCode signedIn={account.status === "signedIn" && !!account.displayName} /></div>}
+                        {open === "code" && <div id="hero-code-panel"><JoinByCode /></div>}
                         <a href="#/belote?quick" onPointerDown={() => onPrepare?.("belote")}
                             className="group mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] pl-3.5 pr-4 text-sm font-medium text-soft transition hover:border-gold-500/45 hover:bg-gold-500/10 hover:text-ink active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400">
                             <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-gold-400" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>

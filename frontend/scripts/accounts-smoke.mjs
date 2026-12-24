@@ -147,6 +147,14 @@ try {
     assert.ok(members.find(member => member.name === boyan).id, "the owner gets the other members' ids");
     assert.ok((await api(`/api/leagues/${code}`, boyan)).body.members.every(member => member.id === null), "members don't");
 
+    // Achievements: nothing yet, and what the league match brings is announced to open tabs.
+    assert.equal((await api("/api/profile/achievements")).status, 401);
+    const before = (await api("/api/profile/achievements", ana)).body;
+    assert.ok(before.length >= 19 && before.every(item => item.progress === 0 && item.earnedAt === null));
+    const announced = { [ana]: [], [boyan]: [] };
+    anaSocial.on("AchievementsEarned", ids => { announced[ana].push(...ids); });
+    boyanSocial.on("AchievementsEarned", ids => { announced[boyan].push(...ids); });
+
     // A league match: both queue with the code, play it out, and the season table counts it.
     const leagueHubs = await pair((hub, name) => hub.invoke("FindLeagueMatch", code, name, token(name)));
     // Premium reactions only for premium seats.
@@ -158,6 +166,14 @@ try {
     const season = (await api(`/api/leagues/${code}`, ana)).body.season.standings;
     assert.deepEqual(season.map(row => row.games), [1, 1]);
     assert.deepEqual(season.map(row => row.points), [2, 0], "a win is 2 points");
+
+    await eventually(async () => announced[ana].includes("first-game") && announced[boyan].includes("first-game"), "the first achievements");
+    const winner = season[0].name;
+    assert.ok(announced[winner].includes("first-win"));
+    assert.ok(!announced[winner === ana ? boyan : ana].includes("first-win"));
+    const earned = (await api("/api/profile/achievements", winner)).body;
+    assert.ok(earned.find(item => item.id === "first-win").earnedAt);
+    assert.equal(earned.find(item => item.id === "santase-10").progress, 1);
 
     // A cup match (the server's cup schedule must have Santase open).
     const cups = (await api("/api/cups", ana)).body;

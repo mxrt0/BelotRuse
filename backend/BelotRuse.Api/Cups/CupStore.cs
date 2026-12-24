@@ -22,6 +22,8 @@ public interface ICupStore
     /// <summary>Gives the top three their trophies once. Returns false when the cup was already final.</summary>
     Task<bool> Finalize(CupWindow cup, CancellationToken cancellation);
     Task<IReadOnlyList<CupAward>> Awards(Guid userId, CancellationToken cancellation);
+    /// <summary>A final cup's top three.</summary>
+    Task<IReadOnlyList<(Guid UserId, int Place)>> Winners(string cupId, CancellationToken cancellation);
     Task<IReadOnlyList<CupResult>> Results(Guid userId, CancellationToken cancellation);
 }
 
@@ -151,6 +153,16 @@ public sealed class PostgresCupStore(NpgsqlDataSource database) : ICupStore
         return awards;
     }
 
+    public async Task<IReadOnlyList<(Guid UserId, int Place)>> Winners(string cupId, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand("select user_id, place from public.cup_awards where cup_id = $1 order by place");
+        command.Parameters.Add(new() { Value = cupId });
+        var winners = new List<(Guid, int)>();
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        while (await reader.ReadAsync(cancellation)) winners.Add((reader.GetGuid(0), reader.GetInt16(1)));
+        return winners;
+    }
+
     public async Task<IReadOnlyList<CupResult>> Results(Guid userId, CancellationToken cancellation)
     {
         await using var command = database.CreateCommand(
@@ -241,6 +253,13 @@ public sealed class InMemoryCupStore : ICupStore
         lock (_lock)
             return Task.FromResult<IReadOnlyList<CupAward>>(_awards.Where(award => award.UserId == userId)
                 .Select(award => award.Award).OrderByDescending(award => award.StartsAt).ToArray());
+    }
+
+    public Task<IReadOnlyList<(Guid UserId, int Place)>> Winners(string cupId, CancellationToken cancellation)
+    {
+        lock (_lock)
+            return Task.FromResult<IReadOnlyList<(Guid, int)>>(_awards.Where(award => award.Award.CupId == cupId)
+                .Select(award => (award.UserId, award.Award.Place)).ToArray());
     }
 
     public Task<IReadOnlyList<CupResult>> Results(Guid userId, CancellationToken cancellation)

@@ -4,9 +4,22 @@ import { authReturnUrl, cleanAuthUrl, hasPasswordLogin, nameFromProfile, readAut
 
 test("reset links are recognised, and Supabase failures are reported", () => {
     assert.deepEqual(readAuthRedirect("https://site.test/?reset&code=abc#/"), { reset: true, confirm: false, failed: false });
-    assert.deepEqual(readAuthRedirect("https://site.test/?code=abc"), { reset: false, confirm: false, failed: false });
+    assert.deepEqual(readAuthRedirect("https://site.test/?google&code=abc"), { reset: false, confirm: false, failed: false });
     assert.deepEqual(readAuthRedirect("https://site.test/?reset&error=access_denied&error_code=otp_expired#/profile"), { reset: true, confirm: false, failed: true });
     assert.deepEqual(readAuthRedirect("https://site.test/?confirm&code=abc"), { reset: false, confirm: true, failed: false });
+});
+
+test("a link without a marker is an email confirmation, never Google", () => {
+    assert.deepEqual(readAuthRedirect("https://site.test/?code=abc"), { reset: false, confirm: true, failed: false });
+    assert.deepEqual(readAuthRedirect("https://site.test/#error=access_denied&error_code=otp_expired&sb="), { reset: false, confirm: true, failed: true });
+    assert.deepEqual(readAuthRedirect("https://site.test/?error=invalid_request&error_code=bad_oauth_state"), { reset: false, confirm: false, failed: true });
+});
+
+test("an email link's error arrives in the hash", () => {
+    const hash = "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&sb=";
+    assert.deepEqual(readAuthRedirect(`https://site.test/?confirm${hash}`), { reset: false, confirm: true, failed: true });
+    assert.deepEqual(readAuthRedirect(`https://site.test/?reset${hash}`), { reset: true, confirm: false, failed: true });
+    assert.equal(cleanAuthUrl(`https://site.test/?confirm${hash}`), "https://site.test/");
 });
 
 test("cleaning the address drops the sign-in parameters and keeps the hash route", () => {
@@ -16,7 +29,7 @@ test("cleaning the address drops the sign-in parameters and keeps the hash route
 });
 
 test("return addresses point at the site's root", () => {
-    assert.equal(authReturnUrl("https://site.test"), "https://site.test/");
+    assert.equal(authReturnUrl("https://site.test", "google"), "https://site.test/?google");
     assert.equal(authReturnUrl("https://site.test", "reset"), "https://site.test/?reset");
     assert.equal(authReturnUrl("https://site.test", "confirm"), "https://site.test/?confirm");
     assert.equal(cleanAuthUrl("https://site.test/?confirm&code=abc#/"), "https://site.test/#/");

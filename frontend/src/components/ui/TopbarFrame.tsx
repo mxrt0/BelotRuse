@@ -34,7 +34,9 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
                 : <a href={href("#/")} aria-label={`${brand.name}, начало`} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400">
                     <Brand />
                 </a>}
-            {!locked && <nav aria-label="Раздели на сайта" className="hidden self-stretch border-l border-white/[0.08] pl-3 lg:flex">
+            {!locked && <nav aria-label="Раздели на сайта" className="hidden self-stretch lg:flex">
+                {/* A short hairline between the brand and the sections: 24px from the logo, 24px from the first label. */}
+                <span aria-hidden="true" className="mr-3 h-10 w-px self-center bg-[#8fb5a2]/20" />
                 <ul className="flex">
                     {items.map(item => {
                         const current = item.id === active;

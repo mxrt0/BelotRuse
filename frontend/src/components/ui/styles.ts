@@ -7,6 +7,9 @@ export const ghostButton =
     "min-h-11 cursor-pointer rounded-lg border border-felt-700 px-5 py-3.5 font-semibold text-slate-200 transition hover:border-gold-500/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50";
 export const goldOutlineButton =
     "min-h-11 cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40";
+/** The site's main action: a gold pill in capitals, as in the topbar. */
+export const pillPrimary =
+    "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[#f6dda6]/60 bg-gradient-to-b from-[#f0cd8b] to-[#d9ab58] px-6 text-sm font-bold uppercase tracking-[0.04em] text-felt-950 shadow-[0_6px_22px_#e5be7833] transition hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 disabled:cursor-not-allowed disabled:opacity-50";
 export const textField =
     "w-full rounded-lg border border-felt-700 bg-felt-900 px-4 py-3 text-slate-100 outline-none transition placeholder:text-[#8a9e93] focus:border-gold-500";
 export const panel = "rounded-2xl border border-felt-700 bg-felt-800";

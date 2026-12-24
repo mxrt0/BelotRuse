@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { PokerSnapshot } from "./types/poker";
-import { useAccount } from "./services/account";
 import PokerTable from "./components/poker/PokerTable";
-import PokerEntry from "./components/poker/PokerEntry";
+import GameEntry from "./components/GameEntry";
 import PokerLobby from "./components/poker/PokerLobby";
 import SettingsMenu from "./components/SettingsMenu";
 import SiteTopbar from "./components/ui/SiteTopbar";
 import { useCreateRequest } from "./hooks/useCreateRequest";
+import { usePlayerName } from "./hooks/usePlayerName";
 import RoomCodeCard from "./components/ui/RoomCodeCard";
 import { ConnectionNotice } from "./components/ui/Loading";
 import SpectatorChip from "./components/ui/SpectatorChip";
@@ -25,29 +25,24 @@ import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 export default function PokerApp() {
     const poker = usePokerRoom();
     const { state, connected, restoring, busy, error, setError, send } = poker;
-    const [name, setName] = useState("");
-    const account = useAccount();
-    // Signed-in players start with their saved name; whatever they type afterwards wins.
-    const [accountName, setAccountName] = useState("");
-    if (account.displayName !== accountName) {
-        setAccountName(account.displayName);
-        if (account.displayName && !name.trim()) setName(account.displayName);
-    }
+    const [createRequest, requestCreate] = useCreateRequest(!!state);
+    const { name, ready: nameReady, signedIn, withName, askName, nameDialog } = usePlayerName({
+        lobby: !state && !restoring && connected && !busy && !createRequest, error, clearError: () => setError(null)
+    });
     const copy = useCopyFeedback();
     const chatOpen = useChatOpen();
     const chat = useTableChat({ getConnection: poker.getConnection, connected, room: state?.code ?? null, open: chatOpen.open,
         seats: state?.players.map(player => ({ seat: String(player.seat), name: player.name, isBot: player.isBot })) ?? [] });
     const { invitedCode } = useTableLink({
-        game: "poker", ready: connected && !restoring && !busy, room: state?.code ?? null, spectating: !!state?.isSpectator, searching: false,
-        savedName: !!name.trim() && name.trim() === account.displayName,
+        game: "poker", ready: connected && nameReady && !restoring && !busy, room: state?.code ?? null, spectating: !!state?.isSpectator, searching: false,
+        withName,
         // Poker has no quick match, so its links only join or watch.
-        follow: link => {
+        follow: (link, name) => {
             if (link.mode === "watch") void poker.watch(link.code);
-            else if (link.mode === "join") void poker.enter("JoinRoom", name.trim(), link.code);
+            else if (link.mode === "join") void poker.enter("JoinRoom", name, link.code);
         },
         leave: poker.leave, refuse: setError
     });
-    const [createRequest, requestCreate] = useCreateRequest(!!state);
     useAccountOnSeat(poker.getConnection, !!state && !state.isSpectator);
 
     // Table sounds come from comparing each snapshot with the one before it.
@@ -79,6 +74,7 @@ export default function PokerApp() {
     const host = !!you?.isHost;
     const disabled = busy || !connected;
     const savedPending = restoring && !state;
+    const entry = !state && !savedPending;
     async function copyCode() {
         try { await navigator.clipboard.writeText(state!.code); copy.mark(state!.code); }
         catch { setError("Кодът не беше копиран. Копирай го ръчно."); }
@@ -89,16 +85,19 @@ export default function PokerApp() {
             {state && <h1 className="sr-only">Покер, маса {state.code}</h1>}
             {/* At the table the room bar is enough on desktop, as in Belote: the height goes to the felt. */}
             <div className={state && state.phase !== "Lobby" ? "lg:hidden" : "contents"}><SiteTopbar active="poker" locked={!!state || savedPending}
-                create={!state && !savedPending ? { game: "poker", onCreate: requestCreate } : undefined} /></div>
-            <div className="mx-auto max-w-6xl px-3 sm:px-7 lg:max-w-page lg:px-8">
+                create={entry ? { game: "poker", onCreate: requestCreate } : undefined} /></div>
+            <div className={`mx-auto max-w-6xl px-3 sm:px-7 ${entry ? "lg:max-w-[120rem] lg:px-0" : "lg:max-w-page lg:px-8"}`}>
+                <div className={entry ? "lg:px-6" : "contents"}>
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
                     {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}
                 <ConnectionNotice connected={connected} className="mt-3" />
+                </div>
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p> : (
-                    <PokerEntry name={name} onName={setName} invitedCode={invitedCode} createRequest={createRequest} publicRooms={publicRooms} disabled={disabled} busy={busy}
-                        onCreate={listing => void poker.enter("CreateRoom", name.trim(), "", listing)}
-                        onJoin={code => void poker.enter("JoinRoom", name.trim(), code)}
+                    <GameEntry game="poker" name={name} signedIn={signedIn} onAskName={askName} invitedCode={invitedCode}
+                        createRequest={createRequest} onRequestCreate={requestCreate} publicRooms={publicRooms} disabled={disabled || !nameReady} busy={busy}
+                        onCreate={listing => withName(name => void poker.enter("CreateRoom", name, "", listing))}
+                        onJoin={code => withName(name => void poker.enter("JoinRoom", name, code))}
                         onWatch={code => void poker.watch(code)} />
                 ) : <>
                     <nav aria-label="Покер стая" className="flex h-12 items-center justify-between">
@@ -135,6 +134,7 @@ export default function PokerApp() {
                             onReturn={() => send("ReturnToLobby")} />}
                 </>}
             </div>
+            {nameDialog}
             {state && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
                 mySeat={state.isSpectator ? null : String(state.yourSeat)} canWrite={!state.isSpectator} onSend={chat.send} />}
         </main>

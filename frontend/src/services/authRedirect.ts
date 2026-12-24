@@ -5,9 +5,12 @@
 export const resetMarker = "reset";
 /** The same on the link that confirms a new account's email. */
 export const confirmMarker = "confirm";
+/** And on the return from Google. */
+export const googleMarker = "google";
 
-// Supabase adds the code (and on failure error fields) to the query; the hash stays ours for routing.
-const authParams = ["code", "sb_flow_id", "error", "error_code", "error_description", resetMarker, confirmMarker];
+// Supabase adds the code to the query. A failed email link puts its error fields in the hash instead ("#error=…"),
+// where our routes live, so both are read and cleaned.
+const authParams = ["code", "sb_flow_id", "error", "error_code", "error_description", resetMarker, confirmMarker, googleMarker];
 
 export interface AuthRedirect {
     /** The address came from a password-reset email. */
@@ -18,22 +21,36 @@ export interface AuthRedirect {
     failed: boolean;
 }
 
+/** The error fields Supabase left in the hash, or null when the hash is one of our routes (or empty). */
+function hashError(url: URL): URLSearchParams | null {
+    const params = new URLSearchParams(url.hash.slice(1));
+    return params.has("error") || params.has("error_code") ? params : null;
+}
+
 export function readAuthRedirect(href: string): AuthRedirect {
-    const params = new URL(href).searchParams;
-    return { reset: params.has(resetMarker), confirm: params.has(confirmMarker), failed: params.has("error") || params.has("error_code") };
+    const url = new URL(href);
+    const params = url.searchParams;
+    const error = hashError(url) ?? (params.has("error") || params.has("error_code") ? params : null);
+    const reset = params.has(resetMarker);
+    // A link without a marker is a confirmation email from before it had one: Google's return always carries its own.
+    // Only an error that isn't about an email link can then still be Google's.
+    const linkError = !error || error.get("error_code") === "otp_expired";
+    return { reset, confirm: !reset && (params.has(confirmMarker) || !params.has(googleMarker) && linkError), failed: !!error };
 }
 
 /** The address without Supabase's and our sign-in query parameters, hash kept; null when there is nothing to remove. */
 export function cleanAuthUrl(href: string): string | null {
     const url = new URL(href);
-    if (!authParams.some(name => url.searchParams.has(name))) return null;
+    const error = hashError(url);
+    if (!error && !authParams.some(name => url.searchParams.has(name))) return null;
+    if (error) url.hash = "";
     for (const name of authParams) url.searchParams.delete(name);
     return url.toString();
 }
 
-/** Where Supabase should send the player back: the site's root, with a marker on reset and confirmation links. */
-export function authReturnUrl(origin: string, marker?: typeof resetMarker | typeof confirmMarker): string {
-    return `${origin}/${marker ? `?${marker}` : ""}`;
+/** Where Supabase should send the player back: the site's root, with a marker for what they came from. */
+export function authReturnUrl(origin: string, marker: typeof resetMarker | typeof confirmMarker | typeof googleMarker): string {
+    return `${origin}/?${marker}`;
 }
 
 /** A display name from the account's metadata (a Google profile, or the name typed at sign-up), within the 24 characters the server allows. */

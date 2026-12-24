@@ -9,6 +9,7 @@ import SantaseTable from "./components/santase/SantaseTable";
 import SettingsMenu from "./components/SettingsMenu";
 import SiteTopbar from "./components/ui/SiteTopbar";
 import { useCreateRequest } from "./hooks/useCreateRequest";
+import { usePlayerName } from "./hooks/usePlayerName";
 import RoomCodeCard from "./components/ui/RoomCodeCard";
 import { ConnectionNotice } from "./components/ui/Loading";
 import SpectatorChip from "./components/ui/SpectatorChip";
@@ -48,24 +49,20 @@ export default function SantaseApp() {
     const santase = useSantaseRoom(onReaction);
     const { state, receivedAt, queue, connected, restoring, busy, error, setError, send } = santase;
     useEffect(() => { table.current = state; }, [state]);
-    const [name, setName] = useState("");
     const account = useAccount();
-    // Signed-in players start with their saved name; whatever they type afterwards wins.
-    const [accountName, setAccountName] = useState("");
-    if (account.displayName !== accountName) {
-        setAccountName(account.displayName);
-        if (account.displayName && !name.trim()) setName(account.displayName);
-    }
+    const [createRequest, requestCreate] = useCreateRequest(!!state || !!queue);
+    const { name, ready: nameReady, signedIn, withName, askName, nameDialog } = usePlayerName({
+        lobby: !state && !queue && !restoring && connected && !busy && !createRequest, error, clearError: () => setError(null)
+    });
     const copy = useCopyFeedback();
     const { invitedCode } = useTableLink({
-        game: "santase", ready: connected && !restoring && !busy, room: state?.code ?? null, spectating: !!state?.isSpectator, searching: !!queue,
-        savedName: !!name.trim() && name.trim() === account.displayName,
-        follow: link => void (link.mode === "watch" ? santase.watch(link.code)
-            : link.mode === "join" ? santase.enter("JoinRoom", name.trim(), link.code)
-                : santase.findMatch(name.trim(), link.mode === "cup", link.mode === "league" ? link.code : null)),
+        game: "santase", ready: connected && nameReady && !restoring && !busy, room: state?.code ?? null, spectating: !!state?.isSpectator, searching: !!queue,
+        withName,
+        follow: (link, name) => void (link.mode === "watch" ? santase.watch(link.code)
+            : link.mode === "join" ? santase.enter("JoinRoom", name, link.code)
+                : santase.findMatch(name, link.mode === "cup", link.mode === "league" ? link.code : null)),
         leave: santase.leave, cancelSearch: santase.cancelMatch, refuse: setError
     });
-    const [createRequest, requestCreate] = useCreateRequest(!!state || !!queue);
     useAccountOnSeat(santase.getConnection, !!state && !state.isSpectator);
 
     const chatOpen = useChatOpen();
@@ -128,6 +125,7 @@ export default function SantaseApp() {
     const host = !!you?.isHost;
     const disabled = busy || !connected;
     const savedPending = restoring && !state;
+    const entry = !state && !savedPending && !queue;
     async function copyCode() {
         try { await navigator.clipboard.writeText(state!.code); copy.mark(state!.code); }
         catch { setError("Кодът не беше копиран. Копирай го ръчно."); }
@@ -138,19 +136,22 @@ export default function SantaseApp() {
             {state && <h1 className="sr-only">Сантасе, маса {state.code}</h1>}
             {/* At the table the room bar is enough on desktop, as in Belote: the height goes to the felt. */}
             <div className={state && state.phase !== "Lobby" ? "lg:hidden" : "contents"}><SiteTopbar active="santase" locked={!!state || savedPending || !!queue}
-                create={!state && !savedPending && !queue ? { game: "santase", onCreate: requestCreate } : undefined} /></div>
-            <div className="mx-auto max-w-6xl px-3 sm:px-7 lg:max-w-page lg:px-8">
+                create={entry ? { game: "santase", onCreate: requestCreate } : undefined} /></div>
+            <div className={`mx-auto max-w-6xl px-3 sm:px-7 ${entry ? "lg:max-w-[120rem] lg:px-0" : "lg:max-w-page lg:px-8"}`}>
+                <div className={entry ? "lg:px-6" : "contents"}>
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
                     {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}
                 <ConnectionNotice connected={connected} className="mt-3" />
+                </div>
                 {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p>
                     : queue ? <QuickMatchSearch queue={queue} busy={busy} seats={2} onCancel={() => void santase.cancelMatch()} />
-                        : <GameEntry game="santase" title="Сантасе" rulesHref="#/santase/rules" name={name} onName={setName} invitedCode={invitedCode} createRequest={createRequest}
-                            publicRooms={publicRooms} disabled={disabled} busy={busy}
-                            onQuickMatch={() => void santase.findMatch(name.trim())}
-                            onCreate={listing => void santase.enter("CreateRoom", name.trim(), "", listing)}
-                            onJoin={code => void santase.enter("JoinRoom", name.trim(), code)}
+                        : <GameEntry game="santase" name={name} signedIn={signedIn} onAskName={askName} invitedCode={invitedCode}
+                            createRequest={createRequest} onRequestCreate={requestCreate}
+                            publicRooms={publicRooms} disabled={disabled || !nameReady} busy={busy}
+                            onQuickMatch={() => withName(name => void santase.findMatch(name))}
+                            onCreate={listing => withName(name => void santase.enter("CreateRoom", name, "", listing))}
+                            onJoin={code => withName(name => void santase.enter("JoinRoom", name, code))}
                             onWatch={code => void santase.watch(code)} />
                     : <>
                         <nav aria-label="Стая за сантасе" className="flex h-12 items-center justify-between">
@@ -179,11 +180,12 @@ export default function SantaseApp() {
                                 onAct={santase.act}
                                 onNext={() => send("NextDeal")}
                                 onReturn={() => send("ReturnToLobby")}
-                                onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name.trim(), state.cupId ?? null)}
+                                onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name, state.cupId ?? null)}
                                 onReaction={santase.sendReaction}
                                 onBlock={santase.block} onReport={santase.report} signedIn={account.status === "signedIn"} />}
                     </>}
             </div>
+            {nameDialog}
             {state && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
                 mySeat={state.isSpectator ? null : String(state.yourSeat)} canWrite={!state.isSpectator} hidden={hiddenInChat} onSend={chat.send} />}
         </main>

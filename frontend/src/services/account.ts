@@ -1,3 +1,4 @@
+import type { AchievementProgress } from "./achievements.ts";
 import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
@@ -5,7 +6,7 @@ import { loadConfig } from "./config.ts";
 import { retryDelay } from "./connection.ts";
 import { track } from "./monitoring.ts";
 import { authErrorText, devNameMax, devToken, minPasswordLength, parseAccountConfig, wantsDevAccounts } from "./accountText.ts";
-import { authReturnUrl, cleanAuthUrl, confirmMarker, hasPasswordLogin, nameFromProfile, readAuthRedirect, resetMarker } from "./authRedirect.ts";
+import { authReturnUrl, cleanAuthUrl, confirmMarker, googleMarker, hasPasswordLogin, nameFromProfile, readAuthRedirect, resetMarker } from "./authRedirect.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
 
@@ -93,9 +94,10 @@ async function start() {
         void loadProviders(config.supabaseUrl, config.publishableKey);
         // getSession waits for the client to finish reading the link. A successful exchange removes the code;
         // one that is still there was opened in another browser (the verifier lives in this one) or had expired.
-        await client.auth.getSession();
+        const { data } = await client.auth.getSession();
         const failed = redirect.failed || (hadCode && new URL(window.location.href).searchParams.has("code"));
-        if (failed) setState({ prompt: redirect.reset ? "resetFailed" : !redirect.confirm ? "signInFailed" : redirect.failed ? "confirmFailed" : "confirmed" });
+        // Someone already signed in who opens an old confirmation link has nothing left to do.
+        if (failed && !(redirect.confirm && data.session)) setState({ prompt: redirect.reset ? "resetFailed" : !redirect.confirm ? "signInFailed" : redirect.failed ? "confirmFailed" : "confirmed" });
         const clean = cleanAuthUrl(window.location.href);
         if (clean) window.history.replaceState(window.history.state, "", clean);
     } catch {
@@ -246,7 +248,7 @@ export async function resendConfirmation(email: string): Promise<AccountResult> 
 /** Leaves for Google's sign-in page; Supabase brings the player back to the site's root. */
 export async function signInWithGoogle(): Promise<AccountResult> {
     if (!client) return { ok: false, error: authErrorText(null) };
-    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authReturnUrl(window.location.origin) } });
+    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authReturnUrl(window.location.origin, googleMarker) } });
     if (error) return { ok: false, error: authErrorText(error) };
     track("google_sign_in");
     return { ok: true };
@@ -410,6 +412,17 @@ export async function loadStats(): Promise<PlayerStats | null> {
     try {
         const response = await fetch(`${apiBase}/api/profile/stats`, { headers: { Authorization: `Bearer ${accessToken}` } });
         return response.ok ? await response.json() as PlayerStats : null;
+    } catch {
+        return null;
+    }
+}
+
+/** The signed-in player's achievements with their progress; null on failure. */
+export async function loadAchievements(): Promise<AchievementProgress[] | null> {
+    if (!accessToken) return null;
+    try {
+        const response = await fetch(`${apiBase}/api/profile/achievements`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        return response.ok ? await response.json() as AchievementProgress[] : null;
     } catch {
         return null;
     }

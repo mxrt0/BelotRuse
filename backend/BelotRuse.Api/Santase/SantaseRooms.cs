@@ -45,6 +45,8 @@ internal sealed class SantaseRoom(string code)
     public Cups.CupWindow? Cup { get; set; }
     // A bot sat in this match at some point, so it appears in history but not in win rates or ratings.
     public bool HadBot { get; set; }
+    // Deals each seat won after closing the talon, for achievements.
+    public int[] ClosedDeals { get; } = new int[2];
     public SantaseCallView? LastCall { get; set; }
     public long CallCount { get; set; }
     // Seats that asked to start the next deal before the pause ran out.
@@ -629,6 +631,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     {
         room.Match = new SantaseMatch(RandomNumberGenerator.GetInt32(2));
         room.HadBot = room.Members.Any(member => member.IsBot);
+        Array.Clear(room.ClosedDeals);
         room.LastCall = null;
         room.ReadyForNext.Clear();
         Schedule(room);
@@ -663,6 +666,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 Call(room, seat, deal.Result?.Reason == SantaseDealEnd.WrongDeclaration ? "WrongDeclaration" : "Declare");
                 break;
         }
+        if (deal.Result is { } result && deal.ClosedBy == result.Winner) room.ClosedDeals[result.Winner]++;
         if (match.Winner is not null && deal.IsOver) Record(room);
         Schedule(room);
     }
@@ -674,7 +678,8 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     {
         var match = room.Match!;
         var seats = room.Members.OrderBy(member => member.Seat).Select(member => new MatchSeat(member.Seat,
-            member.IsBot ? null : member.UserId, member.Name, member.IsBot, null, member.Seat == match.Winner ? 1 : 2));
+            member.IsBot ? null : member.UserId, member.Name, member.IsBot, null, member.Seat == match.Winner ? 1 : 2)
+            { Feats = new Dictionary<Feat, int> { [Feat.ClosedDeal] = room.ClosedDeals[member.Seat] } });
         matches?.Record(new MatchRecord(MatchRecord.Santase, room.HadBot, MatchRecord.Distinct(seats), [.. match.Score]) { Cup = room.Cup });
     }
 

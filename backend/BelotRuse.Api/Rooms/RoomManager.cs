@@ -1013,7 +1013,7 @@ public sealed partial class RoomManager
     private void RecordMatch(string code, TeamId winners, MatchScoreboard scoreboard)
     {
         var seats = _rooms[code].Select(player => new MatchSeat((int)player.Seat, player.IsBot ? null : player.UserId,
-            player.DisplayName, player.IsBot, (int)player.Seat.GetTeam(), player.Seat.GetTeam() == winners ? 1 : 2));
+            player.DisplayName, player.IsBot, (int)player.Seat.GetTeam(), player.Seat.GetTeam() == winners ? 1 : 2) { Feats = FeatsOf(code, player.Seat.GetTeam()) });
         _matches.Record(new MatchRecord(MatchRecord.Belote, _botMatches.Contains(code), MatchRecord.Distinct(seats),
             [scoreboard.NorthSouthScore, scoreboard.WestEastScore]) { RuleSet = RuleSetNameFor(code), Cup = _cupRooms.GetValueOrDefault(code) });
     }
@@ -1225,6 +1225,7 @@ public sealed partial class RoomManager
 
             scoreboard.Apply(dealScore);
             RecordDeal(code, state, dealScore, scoreboard);
+            CountFeats(code, state, dealScore);
             if (scoreboard.Winner is { } winners) RecordMatch(code, winners, scoreboard);
 
             var declarations = state.AnnouncementClaims

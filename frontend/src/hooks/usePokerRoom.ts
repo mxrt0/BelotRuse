@@ -3,7 +3,7 @@ import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } fro
 import type { PokerSession, PokerSnapshot } from "../types/poker";
 import { loadPokerSession, savePokerSession } from "../services/pokerSession";
 import { retryDelay } from "../services/connection";
-import { saveDisplayName, showPhotoOnSeat } from "../services/account";
+import { showPhotoOnSeat } from "../services/account";
 import { pokerErrorText } from "../services/pokerText";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
@@ -116,7 +116,6 @@ export function usePokerRoom() {
             const session = method === "CreateRoom"
                 ? await hub.invoke<PokerSession>(method, name)
                 : await hub.invoke<PokerSession>(method, code, name);
-            void saveDisplayName(name);
             showPhotoOnSeat(hub);
             credentials.current = { code: session.snapshot.code, token: session.token };
             savePokerSession(credentials.current);

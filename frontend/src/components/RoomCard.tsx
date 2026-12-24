@@ -45,7 +45,7 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
     // Names fit under the seats of the two- and four-player tables; poker's six stay compact.
     const small = room.maxPlayers > 4;
     const status = room.inGame ? "В игра" : !room.joinable ? "Пълна" : open === 0 ? "Място на бот" : "Чака играчи";
-    const badge = "rounded-md px-2 py-0.5";
+    const badge = "rounded-full px-2.5 py-0.5";
 
     return <article className="flex h-full flex-col rounded-2xl border border-white/[0.08] bg-[#111d19] shadow-[0_12px_32px_#0006] transition-colors focus-within:border-emerald-400/35 hover:border-emerald-400/35" aria-label={`${roomTitle(room)}, ${tag.label}`}>
         <header className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
@@ -53,7 +53,7 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
                 <h3 className="truncate font-semibold">{roomTitle(room)}</h3>
                 <p className="mt-0.5 truncate text-xs text-muted">Домакин: {room.hostName}</p>
             </div>
-            <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${room.inGame ? "bg-gold-500/15 text-gold-400" : room.joinable ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-soft"}`}>
+            <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${room.inGame ? "border-gold-500/35 bg-gold-500/10 text-gold-400" : room.joinable ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-300" : "border-white/12 bg-white/[0.06] text-soft"}`}>
                 {status}
             </span>
         </header>
@@ -75,24 +75,22 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
             {open > 0 && <span className={`${badge} bg-emerald-400/12 text-emerald-300`}>{open === 1 ? "1 свободно място" : `${open} свободни места`}</span>}
             {showGame && <span className={`${badge} ${tag.className}`}>{tag.label}</span>}
             {game === "belote" && <span className={`${badge} border border-white/10 text-soft`}>{tableRulesNames[room.ruleSet ?? "ruse"]}</span>}
-            <span className={`${badge} border border-white/10 text-soft`}>Публична</span>
         </div>
         <div className="mt-auto flex flex-wrap gap-2 px-4 pb-4">{actions}</div>
     </article>;
 }
 
-export const roomActionPrimary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl bg-emerald-600 px-3 lg:min-h-11 text-sm font-bold text-white shadow-[0_6px_18px_#05966940] transition hover:bg-emerald-500 aria-disabled:cursor-not-allowed aria-disabled:bg-white/10 aria-disabled:text-muted aria-disabled:shadow-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
-export const roomActionSecondary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500/55 px-3 lg:min-h-11 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
+export const roomActionPrimary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-emerald-300/25 bg-gradient-to-b from-[#1f9a64] to-[#14774b] px-3 lg:min-h-11 text-xs font-bold uppercase tracking-[0.03em] text-white shadow-[0_6px_18px_#05966940] transition hover:brightness-115 aria-disabled:cursor-not-allowed aria-disabled:border-white/10 aria-disabled:bg-none aria-disabled:bg-white/10 aria-disabled:text-muted aria-disabled:shadow-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
+export const roomActionSecondary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500/55 bg-gold-500/[0.07] px-3 lg:min-h-11 text-xs font-bold uppercase tracking-[0.03em] text-gold-400 transition hover:bg-gold-500/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
 
 /** The eye on every "Наблюдавай". */
 export function WatchIcon() {
     return <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" /><circle cx="10" cy="10" r="2.5" /></svg>;
 }
 
-/** Filter chips that read as one control on desktop: a filled choice inside a single track. Phones keep separate chips. */
-export const filterTrack = "lg:gap-1 lg:rounded-xl lg:border lg:border-white/10 lg:bg-black/25 lg:p-1";
-export const filterChip = "min-h-10 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-white/12 px-3.5 text-sm font-medium text-soft transition hover:text-ink aria-checked:border-emerald-400/60 aria-checked:bg-emerald-500/20 aria-checked:text-emerald-100 lg:min-h-9 lg:rounded-lg lg:border-transparent lg:hover:bg-white/[0.06] lg:aria-checked:border-transparent lg:aria-checked:bg-emerald-600 lg:aria-checked:text-white";
+/** Filter chips: separate pills, the chosen one filled. */
+export const filterChip = "min-h-10 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-white/12 bg-white/[0.03] px-4 text-sm font-medium text-soft transition hover:border-white/25 hover:text-ink focus-visible:outline-2 focus-visible:outline-gold-400 aria-checked:border-emerald-400/50 aria-checked:bg-[#177a4e] aria-checked:text-white";
 /** Room cards fill the width: as many equal columns as fit. */
-export const roomGrid = "grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(19rem,1fr))] lg:gap-4";
+export const roomGrid = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(19rem,1fr))] lg:gap-4";
 /** A dashed tile that closes a short list, so a quiet lobby still offers something to do. */
 export const inviteTile = "hidden min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.015] p-5 text-center lg:flex";

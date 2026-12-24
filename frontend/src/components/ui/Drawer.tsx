@@ -40,7 +40,7 @@ export default function Drawer({ title, heading, side = "left", onClose, childre
                 className="sheet-backdrop absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
             <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
                 className={`${side === "left" ? "drawer-left left-0 border-r pl-[env(safe-area-inset-left)]" : "drawer-right right-0 border-l pr-[env(safe-area-inset-right)]"} absolute inset-y-0 flex w-[min(20rem,86vw)] flex-col border-white/10 bg-[radial-gradient(ellipse_at_top_left,#1b3f30_0%,#0f1b16_55%)] text-ink shadow-[0_0_60px_#00000090] outline-none`}>
-                <div className="flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-white/[0.06] pl-4 pr-3 pt-[env(safe-area-inset-top)]">
+                <div className="flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 pl-4 pr-3 pt-[env(safe-area-inset-top)]">
                     {heading && <div aria-hidden="true" className="mr-auto">{heading}</div>}
                     <h2 id={titleId} className={heading ? "sr-only" : "mr-auto text-base font-semibold"}>{title}</h2>
                     <button type="button" aria-label="Затвори" onClick={onClose}
