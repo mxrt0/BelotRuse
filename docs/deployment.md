@@ -176,7 +176,10 @@ that cover a launch; these steps use Resend.
    emails an hour. Resend's free plan stops at 100 a day, so raise it only on a
    paid plan.
 5. **Confirm new accounts.** Now that email works, turn **Confirm email** back
-   on (Sign In / Providers → Email). It keeps throwaway sign-ups down.
+   on (Sign In / Providers → Email). It keeps throwaway sign-ups down. After
+   signing up, the player sees "Потвърди имейла си" and can ask for the link
+   again. The link signs them in on the browser they signed up with; anywhere
+   else it confirms the email and asks them to sign in.
 6. **Templates in Bulgarian** (Authentication → Emails → Templates). Keep
    `{{ .ConfirmationURL }}` as the link in each:
    - **Confirm signup:** subject `Потвърди профила си`. Body: `<p>Здравей! Натисни, за да потвърдиш профила си и да започнеш да играеш:</p><p><a href="{{ .ConfirmationURL }}">Потвърди профила</a></p><p>Ако не си се регистрирал(а), просто игнорирай това писмо.</p>`

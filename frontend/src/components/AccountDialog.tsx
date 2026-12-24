@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { devSignIn, sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
+import { devSignIn, resendConfirmation, sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
 import { devNameMax, minPasswordLength, validEmail } from "../services/accountText";
 import { useLatest } from "../hooks/useLatest";
 import DialogOverlay from "./ui/DialogOverlay";
 
 export type AccountDialogMode = "signIn" | "signUp" | "forgot";
-type Mode = AccountDialogMode;
+/** "confirm" follows a sign-up, or a sign-in before the emailed link was opened. */
+type Mode = AccountDialogMode | "confirm";
 
 const input = "mt-1.5 min-h-11 w-full rounded-lg border border-[#466052] bg-[#0b1812] px-3 text-[#f6f4eb] outline-none transition focus:border-[#e5be78]";
 const link = "cursor-pointer font-semibold text-[#e5be78] underline-offset-4 hover:underline";
 
-const titles: Record<Mode, string> = { signIn: "Вход в профила", signUp: "Нов профил", forgot: "Забравена парола" };
+const titles: Record<Mode, string> = { signIn: "Вход в профила", signUp: "Нов профил", forgot: "Забравена парола", confirm: "Потвърди имейла си" };
 const subtitles: Record<Mode, string> = {
     signIn: "Името и настройките ти ще те следват на всяко устройство.",
     signUp: "Името и настройките ти ще те следват на всяко устройство.",
-    forgot: "Ще ти изпратим линк, с който да зададеш нова парола."
+    forgot: "Ще ти изпратим линк, с който да зададеш нова парола.",
+    confirm: "Остава една стъпка, за да влезеш в профила си."
 };
 
 function GoogleMark() {
@@ -113,7 +115,18 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
         setError(null);
         const result = mode === "signIn" ? await signIn(email, password) : await signUp(email, password, name);
         setBusy(false);
-        if (result.ok) onClose();
+        if (result.ok === "confirm") switchMode("confirm");
+        else if (result.ok) onClose();
+        else setError(result.error);
+    }
+
+    async function resend() {
+        setBusy(true);
+        setError(null);
+        setSent(false);
+        const result = await resendConfirmation(email);
+        setBusy(false);
+        if (result.ok) setSent(true);
         else setError(result.error);
     }
 
@@ -138,7 +151,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                         className="-mr-2 -mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-[#b5c2b9] hover:bg-white/10">×</button>
                 </div>
 
-                {mode !== "forgot" && account.google && <>
+                {(mode === "signIn" || mode === "signUp") && account.google && <>
                     <button type="button" disabled={busy} onClick={() => void google()}
                         className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-[#466052] bg-[#f6f4eb] px-4 text-sm font-semibold text-[#1f2a24] transition hover:bg-white disabled:cursor-wait disabled:opacity-60">
                         <GoogleMark />Продължи с Google
@@ -148,7 +161,18 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                     </div>
                 </>}
 
-                {mode === "forgot" && sent ? <div role="status" className="space-y-3">
+                {mode === "confirm" ? <div className="space-y-3">
+                    <p role="status" className="rounded-lg border border-[#e5be78]/30 bg-[#e5be78]/[0.08] px-3 py-3 text-sm leading-6 text-[#f6f4eb]">
+                        Изпратихме линк на <strong className="break-words font-semibold">{email.trim()}</strong>. Отвори го, за да потвърдиш профила си.
+                    </p>
+                    <p className="text-xs leading-5 text-[#b5c2b9]">Не виждаш имейла? Провери папката за спам. Ако вече имаш потвърден профил с този имейл, нов линк няма да дойде: просто влез.</p>
+                    {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}
+                    {sent && <p role="status" className="text-sm text-[#e5be78]">Изпратихме линка отново.</p>}
+                    <button type="button" disabled={busy} onClick={() => void resend()}
+                        className="min-h-11 w-full cursor-pointer rounded-xl border border-[#e5be78]/45 px-4 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:cursor-wait disabled:opacity-60">
+                        {busy ? "Момент…" : "Изпрати линка отново"}
+                    </button>
+                </div> : mode === "forgot" && sent ? <div role="status" className="space-y-3">
                     <p className="rounded-lg border border-[#e5be78]/30 bg-[#e5be78]/[0.08] px-3 py-3 text-sm leading-6 text-[#f6f4eb]">
                         Ако <strong className="font-semibold">{email.trim()}</strong> има профил, ще получиш имейл с линк. Отвори го в този браузър, за да зададеш нова парола.
                     </p>
@@ -180,14 +204,14 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                 </form>}
 
                 <p className="mt-4 text-center text-sm text-[#b5c2b9]">
-                    {mode === "forgot" ? <button type="button" onClick={() => switchMode("signIn")} className={link}>Назад към вход</button> : <>
+                    {mode === "forgot" || mode === "confirm" ? <button type="button" onClick={() => switchMode("signIn")} className={link}>Назад към вход</button> : <>
                         {mode === "signIn" ? "Нямаш профил? " : "Вече имаш профил? "}
                         <button type="button" onClick={() => switchMode(mode === "signIn" ? "signUp" : "signIn")} className={link}>
                             {mode === "signIn" ? "Регистрирай се" : "Влез"}
                         </button>
                     </>}
                 </p>
-                {mode !== "forgot" && <button type="button" onClick={onClose} className="mx-auto mt-2 block cursor-pointer text-sm text-[#b5c2b9] underline-offset-4 hover:text-[#f6f4eb] hover:underline">
+                {(mode === "signIn" || mode === "signUp") && <button type="button" onClick={onClose} className="mx-auto mt-2 block cursor-pointer text-sm text-[#b5c2b9] underline-offset-4 hover:text-[#f6f4eb] hover:underline">
                     Продължи като гост
                 </button>}
             </section>
