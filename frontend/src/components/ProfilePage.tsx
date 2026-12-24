@@ -22,6 +22,8 @@ import Sheet from "./ui/Sheet";
 import AccountDialog from "./AccountDialog";
 import DailyChallenge from "./DailyChallenge";
 import ProfileNote from "./ProfileNote";
+import NotificationSettings from "./NotificationSettings";
+import { usePushKey } from "../services/push";
 import { playerHash, visibilityChoices } from "../services/players";
 import type { ProfileVisibility } from "../services/players";
 import PlayerAvatar from "./PlayerAvatar";
@@ -48,6 +50,7 @@ const icons = {
     shield: <><path d="M10 2.5 4 5v4.5c0 3.7 2.6 6.6 6 8 3.4-1.4 6-4.3 6-8V5Z" /><path d="m7.5 10 1.8 1.8 3.4-3.6" /></>,
     block: <><circle cx="10" cy="10" r="6.5" /><path d="m5.4 5.4 9.2 9.2" /></>,
     star: <path d="m10 3 2.100 4.500 4.900.600-3.600 3.400.900 4.900L10 14l-4.300 2.400.900-4.900L3 8.100l4.900-.600Z" />,
+    bell: <><path d="M5.500 8a4.500 4.500 0 0 1 9 0c0 4.500 2 5.500 2 5.500h-13s2-1 2-5.500" /><path d="M8.500 16.500a1.700 1.700 0 0 0 3 0" /></>,
     pencil: <><path d="m4 16 .700-3.200L13.200 4.300a1.400 1.400 0 0 1 2 0l.500.500a1.400 1.400 0 0 1 0 2L7.200 15.300Z" /><path d="m11.800 5.700 2.500 2.500" /></>,
     trophy: <><path d="M6.5 3.5h7v4a3.5 3.5 0 0 1-7 0Z" /><path d="M6.5 5H4a2 2 0 0 0 2.5 3M13.5 5H16a2 2 0 0 1-2.5 3M10 11v3m-3 2.5h6" /></>
 };
@@ -407,6 +410,19 @@ function RecentRow({ match }: { match: RecentMatch }) {
 }
 
 /** People you blocked. Shown only when there is someone in it, so most players never see it. */
+function NotificationsCard({ notify, settled }: { notify: Notify; settled: boolean }) {
+    const pushKey = usePushKey();
+    const card = useRef<HTMLDivElement>(null);
+    // "#/profile?notifications" comes from the cups page. Again once the statistics above have their final height.
+    useEffect(() => {
+        if (pushKey && window.location.hash.endsWith("?notifications")) card.current?.scrollIntoView({ block: "center" });
+    }, [pushKey, settled]);
+    if (!pushKey) return null;
+    return <div ref={card}><Card icon="bell" title="Известия на това устройство" hint="Идват, когато сайтът не е отворен.">
+        <NotificationSettings pushKey={pushKey} notify={notify} />
+    </Card></div>;
+}
+
 function BlockedCard({ notify }: { notify: Notify }) {
     const [people, setPeople] = useState<FriendPerson[] | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
@@ -595,6 +611,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <h2 className="px-1 pt-4 font-bold uppercase tracking-[0.03em]">Акаунт</h2>
                     <div className="space-y-4 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-4 lg:[&>*]:break-inside-avoid">
                     <PremiumLink />
+                    <NotificationsCard notify={notify} settled={stats !== undefined} />
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
                         <p className="text-sm leading-6 text-[#a9b8af]">{account.dev
                             ? "Тестов профил: влиза се само с име, без парола, и изчезва при рестарт на сървъра."

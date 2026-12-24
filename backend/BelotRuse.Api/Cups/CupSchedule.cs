@@ -63,6 +63,9 @@ public sealed class CupSchedule(CupOptions options)
     public CupWindow? Previous(string game, DateTimeOffset now) =>
         options.Enabled ? Windows(game, now.AddDays(-15), now).LastOrDefault(window => window.EndsAt <= now) : null;
 
+    /// <summary>"20:00": a moment on the clock the schedule is written in.</summary>
+    public string LocalTime(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, _zone).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>Every cup window for a game that starts between two times, in order.</summary>
     public IEnumerable<CupWindow> Windows(string game, DateTimeOffset from, DateTimeOffset to)
     {

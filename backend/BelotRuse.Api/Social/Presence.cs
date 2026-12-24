@@ -26,6 +26,8 @@ public enum InviteResult { Sent, NotSignedIn, NotFriends, FriendOffline, NotSeat
 public sealed class Presence(RoomManager rooms, PokerRooms poker, SantaseRooms santase, TimeProvider time)
 {
     public static readonly TimeSpan InviteInterval = TimeSpan.FromSeconds(30);
+    /// <summary>The same for a friend who is away: that invite is a notification on their phone.</summary>
+    public static readonly TimeSpan AwayInviteInterval = TimeSpan.FromMinutes(10);
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Guid> _users = [];
@@ -59,7 +61,9 @@ public sealed class Presence(RoomManager rooms, PokerRooms poker, SantaseRooms s
             if (connections.Count > 0) return null;
             _connections.Remove(userId);
             _friends.Remove(userId);
-            foreach (var key in _invites.Keys.Where(key => key.From == userId).ToArray()) _invites.Remove(key);
+            // Recent ones stay, so closing the tab doesn't reset the pause between invites.
+            var now = time.GetUtcNow();
+            foreach (var old in _invites.Where(item => now - item.Value >= AwayInviteInterval).Select(item => item.Key).ToArray()) _invites.Remove(old);
             return userId;
         }
     }
@@ -105,18 +109,22 @@ public sealed class Presence(RoomManager rooms, PokerRooms poker, SantaseRooms s
 
     private TableSeat? Seat(Guid userId) => rooms.FindAccount(userId) ?? poker.FindAccount(userId) ?? santase.FindAccount(userId);
 
-    /// <summary>Checks an invite from <paramref name="from"/> to a friend and records it for the rate limit.</summary>
-    public (InviteResult Result, TableInvite? Invite) Invite(Guid from, Guid to)
+    /// <summary>
+    /// Checks an invite from <paramref name="from"/> to a friend and records it for the rate limit. A friend who is away
+    /// can still be invited when <paramref name="notifiable"/>: they have notifications for invites on.
+    /// </summary>
+    public (InviteResult Result, TableInvite? Invite) Invite(Guid from, Guid to, bool notifiable = false)
     {
         if (Friends(from) is not { } friends) return (InviteResult.NotSignedIn, null);
         if (!friends.Contains(to)) return (InviteResult.NotFriends, null);
-        if (!IsOnline(to)) return (InviteResult.FriendOffline, null);
+        var online = IsOnline(to);
+        if (!online && !notifiable) return (InviteResult.FriendOffline, null);
         if (Seat(from) is not { } seat) return (InviteResult.NotSeated, null);
         if (seat.Started || seat.Quick) return (InviteResult.TableStarted, null);
         lock (_lock)
         {
             var now = time.GetUtcNow();
-            if (_invites.TryGetValue((from, to), out var last) && now - last < InviteInterval) return (InviteResult.TooSoon, null);
+            if (_invites.TryGetValue((from, to), out var last) && now - last < (online ? InviteInterval : AwayInviteInterval)) return (InviteResult.TooSoon, null);
             _invites[(from, to)] = now;
         }
         return (InviteResult.Sent, new TableInvite(from, seat.Name, seat.Photo, seat.Game, seat.RoomCode));

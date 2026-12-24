@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { createHash, createLabels, gameNames, gameOf } from "../../services/siteNav";
 import { createButton, PlusIcon } from "./topbarStyles";
 import { LogoMark } from "./Brand";
+import InstallRow from "../InstallHelp";
 import { moreNav, rulesNav, siteNav } from "../../services/siteNav";
 import type { GameSection, MoreSection, Section } from "../../services/siteNav";
 
@@ -136,6 +137,7 @@ export default function SiteMenu({ active, accounts, premium, requests, onNaviga
             {visible.filter(item => !(item.id in tiles)).map(item => row(item.id as keyof typeof rows, item.label, item.hash))}
             {accounts && moreNav.map(item => row(item.id, item.label, item.hash))}
             <RulesRow onNavigate={onNavigate} />
+            <InstallRow className={rowClass} iconClass={iconClass} />
         </ul>
     </nav>;
 }

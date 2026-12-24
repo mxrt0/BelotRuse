@@ -13,6 +13,8 @@ public sealed record ClientConfig(bool Accounts, string? SupabaseUrl, string? Pu
     public string? UmamiScriptUrl { get; init; }
     /// <summary>Test accounts (development and CI only): the browser signs in with just a name, no Supabase.</summary>
     public bool DevAccounts { get; init; }
+    /// <summary>The site's public key for notifications; null while they are off.</summary>
+    public string? PushKey { get; init; }
 }
 
 /// <summary>What GET and PUT /api/profile return: the saved profile plus the photo address, if any.</summary>
@@ -50,14 +52,16 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
     public IReadOnlyList<MadeReport> Reports { get; init; } = [];
     /** Friend messages sent or received in the last 30 days; the other person appears by id only. */
     public IReadOnlyList<Social.DirectMessage> Messages { get; init; } = [];
+    /** Devices with notifications on, by what each is told about. */
+    public IReadOnlyList<Social.PushChoices> NotificationDevices { get; init; } = [];
 }
 
 public static class AccountEndpoints
 {
-    public static void MapAccounts(this WebApplication app, AccountsOptions options, MonitoringOptions monitoring)
+    public static void MapAccounts(this WebApplication app, AccountsOptions options, MonitoringOptions monitoring, string? pushKey = null)
     {
         var api = app.MapGroup("/api");
-        api.MapGet("/config", () => Config(options, monitoring));
+        api.MapGet("/config", () => Config(options, monitoring, pushKey));
         api.MapGet("/leaderboard", (string? game, ClaimsPrincipal user, IServiceProvider services, CancellationToken cancel) =>
             Leaderboard(game, user, services.GetService<Leaderboard>(), cancel));
         if (options.Enabled)
@@ -86,7 +90,7 @@ public static class AccountEndpoints
                     : Results.Unauthorized());
             profile.MapGet("/export", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, IFriendStore friends, BlockList blocks, IReportStore reports, Cups.ICupStore cups, Billing.IPremiumStore premium, IServiceProvider services, CancellationToken cancel) =>
                 Export(user, store, matches, time, cancel, friends, blocks, reports, cups, premium, services.GetService<Leagues.ILeagueStore>(),
-                    services.GetService<Social.IMessageStore>(), services.GetService<IAchievementStore>(), services.GetService<IChallengeStore>()));
+                    services.GetService<Social.IMessageStore>(), services.GetService<IAchievementStore>(), services.GetService<IChallengeStore>(), services.GetService<Social.IPushStore>()));
             profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, Billing.IPremiumStore premium, CancellationToken cancel) =>
                 DeleteAccount(user, store, matches, cancel, premium));
             profile.MapPut("/visibility", async (VisibilityBody body, ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) =>
@@ -109,11 +113,12 @@ public static class AccountEndpoints
         api.MapFallback(() => TypedResults.NotFound());
     }
 
-    public static Ok<ClientConfig> Config(AccountsOptions options, MonitoringOptions? monitoring = null) => TypedResults.Ok((options.Supabase
+    public static Ok<ClientConfig> Config(AccountsOptions options, MonitoringOptions? monitoring = null, string? pushKey = null) => TypedResults.Ok((options.Supabase
         ? new ClientConfig(true, options.Origin, options.PublishableKey)
         : new ClientConfig(false, null, null)) with
         {
             DevAccounts = options.Dev,
+            PushKey = pushKey,
             SentryDsn = monitoring?.BrowserDsn,
             UmamiWebsiteId = monitoring?.Analytics == true ? monitoring.UmamiWebsiteId : null,
             UmamiScriptUrl = monitoring?.Analytics == true ? monitoring.UmamiScriptUrl : null
@@ -160,7 +165,7 @@ public static class AccountEndpoints
     public static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> Export(
         ClaimsPrincipal user, IProfileStore store, IMatchStore matches, TimeProvider time, CancellationToken cancel, IFriendStore? friends = null,
         BlockList? blocks = null, IReportStore? reports = null, Cups.ICupStore? cups = null, Billing.IPremiumStore? premium = null,
-        Leagues.ILeagueStore? leagues = null, Social.IMessageStore? messages = null, IAchievementStore? achievements = null, IChallengeStore? challenges = null)
+        Leagues.ILeagueStore? leagues = null, Social.IMessageStore? messages = null, IAchievementStore? achievements = null, IChallengeStore? challenges = null, Social.IPushStore? push = null)
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var profile = await store.GetOrCreate(id, cancel);
@@ -184,7 +189,8 @@ public static class AccountEndpoints
             Leagues = leagues is null ? [] : (await leagues.ForUser(id, cancel)).Select(league => league.Name).ToArray(),
             Achievements = achievements is null ? [] : await achievements.For(id, cancel),
             DailyChallenges = challenges is null ? [] : await challenges.History(id, cancel),
-            Messages = messages is null ? [] : await messages.Export(id, cancel)
+            Messages = messages is null ? [] : await messages.Export(id, cancel),
+            NotificationDevices = push is null ? [] : await push.Export(id, cancel)
         };
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJson);
         return TypedResults.File(json, "application/json", "my-data.json");

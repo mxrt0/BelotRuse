@@ -95,6 +95,38 @@ public sealed class PostgresTests
     }
 
     [Test]
+    public async Task NotificationDevicesFollowTheirOwnerAndGoWithTheAccount()
+    {
+        var (ana, boris) = (await Account(), await Account());
+        var store = new Api.Social.PostgresPushStore(_database);
+        static Api.Social.PushSubscription Device(Guid owner, int number) => new($"https://web.push.apple.com/{owner:N}-{number}", "key", "auth");
+        var all = new Api.Social.PushChoices(true, true, true);
+        for (var number = 0; number <= Api.Social.PushRules.MaxDevices; number++) await store.Save(ana, Device(ana, number), all, default);
+        Assert.That(await store.Export(ana, default), Has.Count.EqualTo(Api.Social.PushRules.MaxDevices));
+        Assert.That(await store.Choices(ana, Device(ana, 0).Endpoint, default), Is.Null, "the oldest went");
+
+        // Changing the oldest one left keeps every device.
+        await store.Save(ana, Device(ana, 1), new(false, false, true), default);
+        Assert.That(await store.Export(ana, default), Has.Count.EqualTo(Api.Social.PushRules.MaxDevices));
+        Assert.That(await store.Choices(ana, Device(ana, 1).Endpoint, default), Is.EqualTo(new Api.Social.PushChoices(false, false, true)));
+        Assert.That(await store.Devices(ana, Api.Social.PushKind.Invites, default), Has.Count.EqualTo(Api.Social.PushRules.MaxDevices - 1));
+
+        await store.Save(boris, Device(ana, 1), new(true, false, false), default);
+        await store.Remove(ana, Device(ana, 1).Endpoint, default);
+        Assert.That(await store.Choices(boris, Device(ana, 1).Endpoint, default), Is.EqualTo(new Api.Social.PushChoices(true, false, false)));
+        Assert.That(await store.Reachable([ana, boris], Api.Social.PushKind.Messages, default), Is.EqualTo(new[] { ana }));
+        Assert.That((await store.CupDevices(default)).Count(item => item.UserId == ana), Is.EqualTo(Api.Social.PushRules.MaxDevices - 1));
+        await store.Forget(Device(ana, 1).Endpoint, default);
+        Assert.That(await store.Export(boris, default), Is.Empty);
+
+        var cup = $"test-{Guid.NewGuid():N}";
+        Assert.That((await store.ClaimReminder(cup, default), await store.ClaimReminder(cup, default)), Is.EqualTo((true, false)));
+
+        await Run("delete from auth.users where id = $1", ana);
+        Assert.That(await store.Export(ana, default), Is.Empty);
+    }
+
+    [Test]
     public async Task LeavingCountsForTheLeaverAndSpoiledResultsDoNot()
     {
         var (leaver, winner, spoiled) = (await Account(), await Account(), await Account());
