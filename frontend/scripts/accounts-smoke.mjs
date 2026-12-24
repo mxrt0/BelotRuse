@@ -204,6 +204,25 @@ try {
     // Both matches are in each player's history.
     await eventually(async () => (await api("/api/profile/stats", boyan)).body.santase?.played === 2, "the profile stats");
 
+    // Public pages: the seat and the lists carry a random address, and the owner decides who opens it.
+    const anaPage = (await api("/api/profile", ana)).body.publicId;
+    assert.equal(finished[0].players.find(player => player.name === ana).playerId, anaPage);
+    assert.ok(anaPage !== anaId);
+    assert.equal((await api("/api/friends", boyan)).body.friends[0].playerId, anaPage);
+    const open = name => api(`/api/players/${anaPage}`, name);
+    const setVisibility = async visibility =>
+        assert.equal((await api("/api/profile/visibility", ana, { method: "PUT", body: JSON.stringify({ visibility }) })).status, 204);
+    assert.equal((await open()).status, 401, "guests can't open pages");
+    const shown = (await open(boyan)).body;
+    assert.deepEqual([shown.name, shown.relation, shown.santase.played], [ana, "friends", 2]);
+    const stranger = `Васил ${run}`;
+    assert.equal((await open(stranger)).body.relation, "none");
+    await setVisibility("friends");
+    assert.deepEqual([(await open(boyan)).status, (await open(stranger)).status], [200, 404]);
+    await setVisibility("nobody");
+    assert.deepEqual([(await open(ana)).status, (await open(boyan)).status], [200, 404]);
+    await setVisibility("players");
+
     // Taking premium away pauses the league; standings stay.
     await api("/api/dev/premium", ana, { method: "POST", body: JSON.stringify({ days: 0 }) });
     const paused = (await api(`/api/leagues/${code}`, boyan)).body;
@@ -214,6 +233,7 @@ try {
 
     // A block ends the friendship: messages stop and the conversation is hidden from both.
     assert.equal((await api(`/api/blocks/${anaId}`, boyan, { method: "POST" })).status, 204);
+    assert.equal((await open(boyan)).status, 404, "a block hides the page");
     await assert.rejects(() => anaSocial.invoke("SendMessage", boyanId, "Още ли си там?"), /само на приятели/);
     assert.deepEqual((await api("/api/messages", ana)).body, []);
     assert.equal((await api(`/api/messages/${boyanId}`, ana)).status, 404);

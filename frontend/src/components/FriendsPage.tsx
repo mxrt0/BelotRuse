@@ -14,6 +14,7 @@ import type { FriendPerson, FriendPresence, FriendRequestResult } from "../servi
 import { tableHash } from "../services/invite";
 import { track } from "../services/monitoring";
 import AccountDialog from "./AccountDialog";
+import { playerHash } from "../services/players";
 import PlayerAvatar from "./PlayerAvatar";
 import SuitIcon from "./SuitIcon";
 import { useToast } from "./Toast";
@@ -368,7 +369,9 @@ function Requests({ people, onToast }: { people: FriendPerson[]; onToast: ShowTo
                 {people.map(person => <li key={person.id} className="flex items-center gap-3 py-2.5">
                     <span className="size-10 shrink-0"><PlayerAvatar avatar={person.avatar ?? undefined} color={person.color ?? undefined} photo={person.photo} className="rounded-full" /></span>
                     <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{person.name}</span>
+                        {person.playerId
+                            ? <a href={playerHash(person.playerId)} className="block truncate text-sm font-medium underline-offset-4 hover:text-gold-400 hover:underline">{person.name}</a>
+                            : <span className="block truncate text-sm font-medium">{person.name}</span>}
                         {person.rating != null && <RankBadge rating={person.rating} className="mt-0.5 scale-90 origin-left" />}
                     </span>
                     {declining === person.id ? <>
@@ -499,6 +502,10 @@ function FriendDetails({ friend, presence, onToast, onDone, onMessage }: {
                         ? "border border-white/15 text-[#f6f4eb] hover:bg-white/5" : "bg-[#e5be78] text-[#17241d] hover:bg-[#f0cd8b]"}`}>
                     Напиши съобщение
                 </button>
+                {friend.playerId && <a href={playerHash(friend.playerId)}
+                    className="flex min-h-12 items-center justify-center rounded-full border border-white/15 font-semibold text-[#f6f4eb] transition hover:bg-white/5">
+                    Виж профила
+                </a>}
                 {!confirming
                     ? <div className="grid grid-cols-2 gap-2">
                         <button type="button" onClick={() => setConfirming("remove")}

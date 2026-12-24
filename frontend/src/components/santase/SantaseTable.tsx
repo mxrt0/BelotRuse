@@ -87,7 +87,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             <div className="flex items-start justify-between gap-2 lg:flex-col lg:items-center lg:gap-1.5">
                 <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="below"
                     onOpenMenu={!state.isSpectator && opponent && !opponent.isBot ? () => setMenuOpen(true) : undefined} canBlock={signedIn && !!onBlock} />
-                {menuOpen && opponent && <PlayerMenu game="santase" code={state.code} seat={String(opponent.seat)} name={opponent.name}
+                {menuOpen && opponent && <PlayerMenu game="santase" code={state.code} seat={String(opponent.seat)} name={opponent.name} playerId={opponent.playerId}
                     signedIn={signedIn && !!onBlock} onBlock={async () => { await onBlock!(opponent.seat); }}
                     onReport={onReport && (reason => onReport(opponent.seat, reason))} onClose={() => setMenuOpen(false)} />}
                 <div className="flex min-w-0 justify-end pr-1" aria-label={`${opponent?.name ?? "Противник"}: ${opponent?.cardCount ?? 0} карти`}>
@@ -225,7 +225,7 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
         <span className="min-w-0">
             <span className="flex items-center gap-1.5">
                 {onOpenMenu
-                    ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog" aria-label={`${player.name}: ${canBlock ? "скрий реакциите или блокирай" : "скрий реакциите"}`}
+                    ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog" aria-label={`${player.name}: ${canBlock ? "виж профила, скрий реакциите или блокирай" : "скрий реакциите"}`}
                         className="relative flex max-w-[9rem] cursor-pointer items-center gap-1 rounded bg-[var(--felt-label)] px-1.5 text-sm font-semibold text-white before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] transition hover:bg-black/50">
                         <span className="truncate">{player.name}</span>{muted && <MutedIcon />}
                     </button>

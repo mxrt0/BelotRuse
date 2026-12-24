@@ -90,7 +90,7 @@ async function refreshPresence(): Promise<void> {
 }
 
 /** Sends a friend request by code or to someone you played with. Returns the outcome, or null when the server could not be reached. */
-export async function requestFriend(target: { code: string } | { userId: string }): Promise<FriendRequestResult | null> {
+export async function requestFriend(target: { code: string } | { userId: string } | { playerId: string }): Promise<FriendRequestResult | null> {
     try {
         const { data } = await api<{ result: FriendRequestResult }>("POST", "", target);
         void refreshFriends();

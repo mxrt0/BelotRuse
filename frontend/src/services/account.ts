@@ -1,4 +1,5 @@
 import type { AchievementProgress } from "./achievements.ts";
+import type { ProfileVisibility } from "./players.ts";
 import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { apiBase } from "./apiBase.ts";
@@ -37,10 +38,14 @@ export interface AccountState {
     dev: boolean;
     /** Premium is active (paid or a cup prize); the server decides, this only unlocks the menus. */
     premium: boolean;
+    /** The address of the player's own page (#/player); null until the profile has loaded. */
+    publicId: string | null;
+    /** Who may open that page; null when never chosen (then every signed-in player may, and ProfileNote says so once). */
+    visibility: ProfileVisibility | null;
 }
 
 const listeners = new Set<() => void>();
-let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none", premium: false, dev: false };
+let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none", premium: false, dev: false, publicId: null, visibility: null };
 let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -122,7 +127,7 @@ async function applySession(event: string, session: Session | null) {
         accessToken = null;
         forgetProfile();
         // The first event for a guest is INITIAL_SESSION, which must not hide a "link failed" prompt.
-        setState({ status: "guest", email: null, displayName: "", photo: null, passwordLogin: true, premium: false, ...(event === "SIGNED_OUT" ? { prompt: "none" as const } : {}) });
+        setState({ status: "guest", email: null, displayName: "", photo: null, passwordLogin: true, premium: false, publicId: null, visibility: null, ...(event === "SIGNED_OUT" ? { prompt: "none" as const } : {}) });
         return;
     }
     if (event === "PASSWORD_RECOVERY") setState({ prompt: "newPassword" });
@@ -154,7 +159,7 @@ async function loadSignedIn(email: string | null, fallbackName: string, attempt 
     if (attempt === 0) forgetProfile();
     void refreshPremium();
     try {
-        const profile = await request<{ displayName: string; settings: unknown; photo: string | null }>("GET");
+        const profile = await request<{ displayName: string; settings: unknown; photo: string | null; publicId?: string; visibility?: ProfileVisibility | null }>("GET");
         if (accessToken === null) return; // Signed out while it loaded.
         // A new account starts with the name typed at sign-up or the one on the Google profile.
         let displayName = profile.displayName || pendingName || fallbackName;
@@ -167,7 +172,7 @@ async function loadSignedIn(email: string | null, fallbackName: string, attempt 
             try { await saveNow(displayName); }
             catch (error) { if (error instanceof Error && error.message === nameRejected) displayName = profile.displayName; }
         }
-        setState({ status: "signedIn", email, displayName, photo: profile.photo ?? null });
+        setState({ status: "signedIn", email, displayName, photo: profile.photo ?? null, publicId: profile.publicId ?? null, visibility: profile.visibility ?? null });
     } catch {
         if (accessToken === null) return;
         // The profile could not load (for example the database is waking up): stay signed in with local settings and try again.
@@ -306,6 +311,22 @@ export async function saveDisplayName(name: string): Promise<"saved" | "rejected
         return "saved";
     } catch (error) {
         return error instanceof Error && error.message === nameRejected ? "rejected" : "failed";
+    }
+}
+
+/** Saves who may open the player's page. */
+export async function saveVisibility(visibility: ProfileVisibility): Promise<boolean> {
+    if (!accessToken) return false;
+    try {
+        const response = await fetch(`${apiBase}/api/profile/visibility`, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ visibility })
+        });
+        if (response.ok) setState({ visibility });
+        return response.ok;
+    } catch {
+        return false;
     }
 }
 

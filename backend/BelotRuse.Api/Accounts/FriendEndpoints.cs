@@ -6,7 +6,11 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace BelotRuse.Api.Accounts;
 
 /// <summary>Body of POST /api/friends: a friend code someone shared, or a suggested player you played with.</summary>
-public sealed record FriendRequestBody(string? Code, Guid? UserId);
+public sealed record FriendRequestBody(string? Code, Guid? UserId)
+{
+    /// <summary>The address of a player's page, when asked from there.</summary>
+    public Guid? PlayerId { get; init; }
+}
 
 public sealed record FriendRequestView(string Result);
 
@@ -16,9 +20,10 @@ public static class FriendEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         var friends = api.MapGroup("/friends").RequireAuthorization();
-        friends.MapGet("", (ClaimsPrincipal user, IFriendStore store, BlockList blocks, CancellationToken cancel) => List(user, store, cancel, blocks));
-        friends.MapPost("", (FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, BlockList blocks, CancellationToken cancel) =>
-            Request(body, user, store, notifier, cancel, blocks));
+        friends.MapGet("", (ClaimsPrincipal user, IFriendStore store, BlockList blocks, IProfileStore profiles, CancellationToken cancel) =>
+            List(user, store, cancel, blocks, profiles));
+        friends.MapPost("", (FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, BlockList blocks, PlayerPages pages, CancellationToken cancel) =>
+            Request(body, user, store, notifier, cancel, blocks, pages));
         friends.MapPost("/{friendId:guid}/accept", (Guid friendId, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, CancellationToken cancel) =>
             Accept(friendId, user, store, notifier, cancel));
         friends.MapDelete("/{friendId:guid}", (Guid friendId, ClaimsPrincipal user, IFriendStore store, SocialNotifier notifier, CancellationToken cancel) =>
@@ -26,10 +31,17 @@ public static class FriendEndpoints
     }
 
     public static async Task<Results<Ok<FriendsData>, UnauthorizedHttpResult>> List(ClaimsPrincipal user, IFriendStore store, CancellationToken cancel,
-        BlockList? blocks = null)
+        BlockList? blocks = null, IProfileStore? profiles = null)
     {
         if (AccountEndpoints.UserId(user) is not { } id) return TypedResults.Unauthorized();
         var data = await store.List(id, cancel);
+        if (profiles is not null)
+        {
+            var pages = await profiles.PublicIds([.. data.Friends.Concat(data.Incoming).Concat(data.Outgoing).Concat(data.Suggestions).Select(person => person.Id)], cancel);
+            IReadOnlyList<FriendPerson> WithPages(IReadOnlyList<FriendPerson> people) =>
+                [.. people.Select(person => person with { PlayerId = pages.TryGetValue(person.Id, out var page) ? page : null })];
+            data = new FriendsData(data.Code, WithPages(data.Friends), WithPages(data.Incoming), WithPages(data.Outgoing), WithPages(data.Suggestions));
+        }
         if (blocks is null) return TypedResults.Ok(data);
         // Someone either of you blocked is never suggested.
         await blocks.Load(id, cancel);
@@ -37,7 +49,8 @@ public static class FriendEndpoints
     }
 
     public static async Task<Results<Ok<FriendRequestView>, BadRequest<string>, NotFound<FriendRequestView>, UnauthorizedHttpResult>> Request(
-        FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier? notifier, CancellationToken cancel, BlockList? blocks = null)
+        FriendRequestBody body, ClaimsPrincipal user, IFriendStore store, SocialNotifier? notifier, CancellationToken cancel, BlockList? blocks = null,
+        PlayerPages? pages = null)
     {
         if (AccountEndpoints.UserId(user) is not { } id) return TypedResults.Unauthorized();
         Guid? target;
@@ -50,6 +63,11 @@ public static class FriendEndpoints
         {
             // Only someone you sat at a table with can be added without their code.
             target = await store.PlayedTogether(id, other, cancel) ? other : null;
+        }
+        else if (body.PlayerId is { } page && pages is not null)
+        {
+            // The same rule from their page: someone you played with, or who has already asked you.
+            target = await pages.Find(id, page, cancel) is { } found && await pages.Relation(id, found.UserId, cancel) is not "none" ? found.UserId : null;
         }
         else return TypedResults.BadRequest("Send a friend code.");
 

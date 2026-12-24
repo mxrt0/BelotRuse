@@ -8,6 +8,7 @@ import SiteTopbar from "./ui/SiteTopbar";
 import { useAccount } from "../services/account";
 import CupBanner from "./CupBanner";
 import DailyChallenge from "./DailyChallenge";
+import ProfileNote from "./ProfileNote";
 import { createHash, gameNames } from "../services/siteNav";
 import type { GameSection } from "../services/siteNav";
 import { findRoom } from "../services/roomLookup";
@@ -247,6 +248,7 @@ export default function GameDashboard({ onPrepare }: {
 
                 <div className="flex flex-col lg:flex-row lg:flex-wrap lg:gap-4">
                 {/* Cups and the daily challenge need accounts, so a guest-only site has none. On desktop they share the row under the games. */}
+                {accounts && <ProfileNote className="mb-3 md:mb-4 lg:mb-0 lg:w-full" />}
                 {accounts && <CupBanner className="lg:order-1 lg:mb-0 lg:flex-1" />}
                 {accounts && <DailyChallenge className="order-2 mt-3 md:mt-4 lg:mt-0 lg:flex-1" />}
 

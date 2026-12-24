@@ -27,6 +27,7 @@ const SantaseRules = lazyPage(() => import("./components/rules/SantaseRules"));
 const ProfilePage = lazyPage(() => import("./components/ProfilePage"));
 const LeaderboardPage = lazyPage(() => import("./components/LeaderboardPage"));
 const FriendsPage = lazyPage(() => import("./components/FriendsPage"));
+const PlayerPage = lazyPage(() => import("./components/PlayerPage"));
 const CupsPage = lazyPage(() => import("./components/CupsPage"));
 const PremiumPage = lazyPage(() => import("./components/PremiumPage"));
 const LeaguesPage = lazyPage(() => import("./components/LeaguesPage"));
@@ -113,6 +114,7 @@ export default function App() {
         if (route === "leagues") return <ServerWakeup><LeaguesPage /></ServerWakeup>;
         if (route === "premium") return <ServerWakeup><PremiumPage /></ServerWakeup>;
         if (route === "friends") return <FriendsPage />;
+        if (route === "player") return <ServerWakeup><PlayerPage /></ServerWakeup>;
         if (route === "privacy") return <PrivacyPolicy />;
         if (route === "terms") return <TermsOfUse />;
         if (route === "refunds") return <RefundPolicy />;

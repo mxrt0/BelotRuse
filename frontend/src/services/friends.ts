@@ -4,6 +4,8 @@ import type { TableGame } from "./invite.ts";
 
 export interface FriendPerson {
     id: string; name: string; avatar: string | null; color: string | null; photo: string | null; rating: number | null;
+    /** The address of their page. */
+    playerId?: string | null;
 }
 export interface FriendsData {
     code: string; friends: FriendPerson[]; incoming: FriendPerson[]; outgoing: FriendPerson[]; suggestions: FriendPerson[];

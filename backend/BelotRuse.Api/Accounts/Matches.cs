@@ -72,10 +72,15 @@ public sealed record StatsView(MatchStats Belote, MatchStats Poker, IReadOnlyLis
 
 /// <summary>A ranked player as the store returns it; the endpoint turns UserId into IsYou before it leaves the server.</summary>
 public sealed record LeaderboardPlayer(Guid UserId, string Name, string? Avatar, string? Color, long? PhotoVersion, int Played, int Wins,
-    int? Rating = null);
+    int? Rating = null)
+{
+    public Guid? PublicId { get; init; }
+}
 public sealed record LeaderboardEntry(int Rank, string Name, string? Avatar, string? Color, string? Photo, int Played, int Wins, bool IsYou)
 {
     public int? Rating { get; init; }
+    /// <summary>The address of their page (Players.cs). Given even for a hidden one, so a link never tells who hid it from whom.</summary>
+    public Guid? PlayerId { get; init; }
 }
 
 public static class LeaderboardRules
@@ -107,7 +112,7 @@ public static class LeaderboardRules
             var tied = previous is not null && previous.Wins == player.Wins && previous.Played == player.Played && previous.Rating == player.Rating;
             entries.Add(new LeaderboardEntry(tied ? entries[^1].Rank : index + 1, player.Name, player.Avatar, player.Color,
                 player.PhotoVersion is { } version ? PhotoRules.Url(player.UserId, version) : null,
-                player.Played, player.Wins, player.UserId == viewer) { Rating = player.Rating });
+                player.Played, player.Wins, player.UserId == viewer) { Rating = player.Rating, PlayerId = player.PublicId });
         }
         return entries;
     }
@@ -473,7 +478,7 @@ public sealed class InMemoryMatchStore : IMatchStore
 }
 
 /// <summary>Keeps each game's ranking for a minute, so a busy page never hammers the database.</summary>
-public sealed class Leaderboard(IMatchStore store, TimeProvider time)
+public sealed class Leaderboard(IMatchStore store, TimeProvider time, IProfileStore? profiles = null)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, Task<IReadOnlyList<LeaderboardPlayer>> Ranking)> _cache = new();
@@ -486,6 +491,11 @@ public sealed class Leaderboard(IMatchStore store, TimeProvider time)
         return LeaderboardRules.View(await cached.Ranking.WaitAsync(cancellation), viewer);
     }
 
-    private async Task<IReadOnlyList<LeaderboardPlayer>> Load(string game) =>
-        LeaderboardRules.Rank(await store.Totals(game, CancellationToken.None), byRating: game != MatchRecord.Poker);
+    private async Task<IReadOnlyList<LeaderboardPlayer>> Load(string game)
+    {
+        var ranked = LeaderboardRules.Rank(await store.Totals(game, CancellationToken.None), byRating: game != MatchRecord.Poker);
+        if (profiles is null) return ranked;
+        var pages = await profiles.PublicIds([.. ranked.Select(player => player.UserId)], CancellationToken.None);
+        return [.. ranked.Select(player => player with { PublicId = pages.TryGetValue(player.UserId, out var page) ? page : null })];
+    }
 }

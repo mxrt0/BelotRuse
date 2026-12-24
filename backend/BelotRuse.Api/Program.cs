@@ -109,6 +109,7 @@ builder.Services.AddSingleton(accounts);
 var billing = builder.Configuration.GetSection("Billing").Get<BillingOptions>() ?? new BillingOptions();
 builder.Services.AddSingleton(billing);
 builder.Services.AddHttpClient("paddle", client => client.Timeout = TimeSpan.FromSeconds(10));
+if (accounts.Enabled) builder.Services.AddPlayerPages();
 if (accounts.Supabase)
 {
     builder.Services.AddSingleton(NpgsqlDataSource.Create(accounts.ConnectionString!));

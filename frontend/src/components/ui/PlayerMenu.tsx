@@ -1,4 +1,5 @@
 import { useState } from "react";
+import PlayerProfile from "../PlayerProfile";
 import Sheet from "./Sheet";
 import { ghostButton, primaryButton } from "./styles";
 import { isBlockedSeat, isMuted, setMuted, useMutes } from "../../services/mutes";
@@ -17,11 +18,13 @@ export function MutedIcon() {
  * What you can do about another player at the table: hide their reactions for yourself, or (signed in) block them,
  * so quick match never seats you together and they can't add or invite you. The game itself goes on.
  */
-export default function PlayerMenu({ game, code, seat, name, signedIn, onBlock, onReport, onClose }: {
+export default function PlayerMenu({ game, code, seat, name, playerId, signedIn, onBlock, onReport, onClose }: {
     game: MuteGame;
     code: string;
     seat: string;
     name: string;
+    /** The address of their page, when they are signed in. It opens in this panel, so nobody leaves the table for it. */
+    playerId?: string | null;
     signedIn: boolean;
     onBlock: () => Promise<boolean | void>;
     /** Resolves false when the server refused; the page shows why. */
@@ -32,6 +35,7 @@ export default function PlayerMenu({ game, code, seat, name, signedIn, onBlock, 
     const [confirming, setConfirming] = useState(false);
     const [reporting, setReporting] = useState<"choose" | "sending" | "sent" | null>(null);
     const [blocking, setBlocking] = useState(false);
+    const [viewing, setViewing] = useState(false);
     const blocked = isBlockedSeat(game, code, seat);
     const muted = isMuted(game, code, seat, name);
 
@@ -51,7 +55,12 @@ export default function PlayerMenu({ game, code, seat, name, signedIn, onBlock, 
     }
 
     return <Sheet title={name} onClose={onClose}>
-        {reporting === "sent"
+        {viewing && playerId
+            ? <div className="grid gap-5">
+                <PlayerProfile id={playerId} inPanel />
+                <button type="button" className={ghostButton} onClick={() => setViewing(false)}>Назад</button>
+            </div>
+        : reporting === "sent"
             ? <div className="grid gap-3">
                 <p role="status" className="text-sm leading-6 text-[#c8d3cb]">
                     Благодарим! Ще прегледаме сигнала. Ако не искаш да играеш с {name}, можеш и да блокираш.
@@ -83,6 +92,10 @@ export default function PlayerMenu({ game, code, seat, name, signedIn, onBlock, 
                     </div>
                 </div>
                 : <div className="grid gap-2">
+                    {signedIn && playerId && <button type="button" className={`${ghostButton} text-left`} onClick={() => setViewing(true)}>
+                        Виж профила
+                        <span className="block text-xs font-normal text-[#9fb0a6]">Ранг, победи и постижения.</span>
+                    </button>}
                     <button type="button" className={`${ghostButton} text-left`}
                         onClick={() => { setMuted(game, code, seat, name, !muted); onClose(); }}>
                         {muted ? `Покажи реакциите на ${name}` : `Скрий реакциите на ${name}`}

@@ -5,7 +5,13 @@ using Npgsql;
 namespace BelotRuse.Api.Accounts;
 
 /// <summary>Another player as a friend list shows them. Only friends and people you played with ever see an Id.</summary>
-public sealed record FriendPerson(Guid Id, string Name, string? Avatar, string? Color, string? Photo, int? Rating);
+public sealed record FriendPerson(Guid Id, string Name, string? Avatar, string? Color, string? Photo, int? Rating)
+{
+    /// <summary>The address of their page (Players.cs).</summary>
+    public Guid? PlayerId { get; init; }
+}
+
+public enum FriendRelation { None, Friends, Requested, Incoming }
 
 public sealed record FriendsData(string Code, IReadOnlyList<FriendPerson> Friends, IReadOnlyList<FriendPerson> Incoming,
     IReadOnlyList<FriendPerson> Outgoing, IReadOnlyList<FriendPerson> Suggestions);
@@ -49,6 +55,7 @@ public interface IFriendStore
     /// <summary>Removes a friend, declines a request or cancels your own.</summary>
     Task<bool> Remove(Guid userId, Guid other, CancellationToken cancellation);
     Task<bool> AreFriends(Guid a, Guid b, CancellationToken cancellation);
+    Task<FriendRelation> Relation(Guid me, Guid other, CancellationToken cancellation);
     Task<IReadOnlyList<Guid>> FriendIds(Guid userId, CancellationToken cancellation);
     Task<bool> PlayedTogether(Guid a, Guid b, CancellationToken cancellation);
 }
@@ -197,6 +204,17 @@ public sealed class PostgresFriendStore(NpgsqlDataSource database) : IFriendStor
         return (bool)(await command.ExecuteScalarAsync(cancellation))!;
     }
 
+    public async Task<FriendRelation> Relation(Guid me, Guid other, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand(
+            "select accepted, requester = $1 from public.friendships where (requester = $1 and addressee = $2) or (requester = $2 and addressee = $1)");
+        command.Parameters.Add(new() { Value = me });
+        command.Parameters.Add(new() { Value = other });
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        if (!await reader.ReadAsync(cancellation)) return FriendRelation.None;
+        return reader.GetBoolean(0) ? FriendRelation.Friends : reader.GetBoolean(1) ? FriendRelation.Requested : FriendRelation.Incoming;
+    }
+
     public async Task<IReadOnlyList<Guid>> FriendIds(Guid userId, CancellationToken cancellation)
     {
         await using var command = database.CreateCommand(
@@ -310,6 +328,16 @@ public sealed class InMemoryFriendStore(InMemoryMatchStore? matches = null, Func
         lock (_lock)
             return Task.FromResult(_links.Any(link => link.Accepted &&
                 ((link.Requester == a && link.Addressee == b) || (link.Requester == b && link.Addressee == a))));
+    }
+
+    public Task<FriendRelation> Relation(Guid me, Guid other, CancellationToken cancellation)
+    {
+        lock (_lock)
+        {
+            var link = _links.FirstOrDefault(link => (link.Requester == me && link.Addressee == other) || (link.Requester == other && link.Addressee == me));
+            return Task.FromResult(link == default ? FriendRelation.None : link.Accepted ? FriendRelation.Friends
+                : link.Requester == me ? FriendRelation.Requested : FriendRelation.Incoming);
+        }
     }
 
     public Task<IReadOnlyList<Guid>> FriendIds(Guid userId, CancellationToken cancellation)

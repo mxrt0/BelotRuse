@@ -33,6 +33,8 @@ public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating
 {
     /// <summary>Premium (paid or a cup prize) runs until then; the seat shows it and unlocks premium reactions.</summary>
     public DateTimeOffset? PremiumUntil { get; init; }
+    /// <summary>The address of the player's page, which others at the table may open.</summary>
+    public Guid? PublicId { get; init; }
 }
 
 /// <summary>Identifies the player behind an access token that a game hub receives.</summary>
@@ -62,7 +64,7 @@ public sealed class SupabasePlayerAccounts(IAccountTokens tokens, IProfileStore 
             var santase = await matches.Rating(id, MatchRecord.Santase, CancellationToken.None);
             var status = premium is null ? null : await premium.Status(id, CancellationToken.None);
             return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null, belote?.Rating, santase?.Rating)
-                { PremiumUntil = status?.Until };
+                { PremiumUntil = status?.Until, PublicId = (await store.Address(id, CancellationToken.None)).PublicId };
         }
         catch (Exception error)
         {

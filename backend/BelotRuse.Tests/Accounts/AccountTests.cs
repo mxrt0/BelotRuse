@@ -74,7 +74,8 @@ public class AccountTests
         var user = SignedIn(UserId.ToString());
 
         var first = await AccountEndpoints.Get(user, store, CancellationToken.None);
-        Assert.That(((Ok<ProfileView>)first.Result).Value, Is.EqualTo(new ProfileView("", new ProfileSettings(), null)));
+        var page = (await store.Address(UserId, CancellationToken.None)).PublicId;
+        Assert.That(((Ok<ProfileView>)first.Result).Value, Is.EqualTo(new ProfileView("", new ProfileSettings(), null) { PublicId = page }));
 
         var saved = await AccountEndpoints.Put(user, store, """{"displayName":"Ани","settings":{"avatar":"owl"}}""", CancellationToken.None);
         Assert.That(saved.Result, Is.TypeOf<Ok<ProfileView>>());
