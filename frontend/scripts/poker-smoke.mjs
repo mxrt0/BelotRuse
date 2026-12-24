@@ -26,7 +26,8 @@ try {
     await host.invoke("SetListing", true, "Smoke poker");
     assert.deepEqual(await listed(), {
         code: session.snapshot.code, name: "Smoke poker", hostName: "Poker host",
-        humans: 1, bots: 0, maxPlayers: 6, inGame: false, joinable: true
+        humans: 1, bots: 0, maxPlayers: 6, inGame: false, joinable: true,
+        players: [{ name: "Poker host", isHost: true, isBot: false }]
     });
     for (let index = 1; index < 6; index++) {
         const guest = client();

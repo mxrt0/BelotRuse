@@ -233,7 +233,11 @@ public sealed class PokerRoomTests
         rooms.SetBot("host", 2, true);
         Assert.That(rooms.Sync("guest").IsPublic, Is.True);
         Assert.That(rooms.Sync("guest").RoomName, Is.EqualTo("Покер вечер"));
-        Assert.That(rooms.ListPublic().Single(), Is.EqualTo(
+        var card = rooms.ListPublic().Single();
+        Assert.That(card.Players.Select(player => (player.Name, player.IsHost, player.IsBot)).Take(2),
+            Is.EqualTo(new[] { ("Host", true, false), ("Guest", false, false) }));
+        Assert.That(card.Players.Select(player => player.IsBot), Is.EqualTo(new[] { false, false, true }));
+        Assert.That(card with { Players = [] }, Is.EqualTo(
             new PublicRoomView(code, "Покер вечер", "Host", Humans: 2, Bots: 1, MaxPlayers: 6, InGame: false, Joinable: true)));
         Assert.Throws<ArgumentException>(() => rooms.SetListing("host", true, new string('x', 31)));
 

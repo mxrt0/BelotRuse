@@ -44,7 +44,12 @@ public sealed class PublicRoomTests
         var listed = _rooms.SetListing("host", true, "  Петъчна   игра ");
         Assert.That(listed.IsPublic, Is.True);
         Assert.That(listed.RoomName, Is.EqualTo("Петъчна игра"));
-        Assert.That(_rooms.ListPublicRooms().Single(), Is.EqualTo(
+        var card = _rooms.ListPublicRooms().Single();
+        Assert.That(card.Players.Select(player => (player.Name, player.IsHost, player.IsBot)).Take(2),
+            Is.EqualTo(new[] { ("Host", true, false), ("Guest", false, false) }));
+        Assert.That(card.Players[0].Avatar, Is.Not.Null);
+        Assert.That(card.Players[2], Has.Property("IsBot").True.And.Property("Photo").Null);
+        Assert.That(card with { Players = [] }, Is.EqualTo(
             new PublicRoomView(code, "Петъчна игра", "Host", Humans: 2, Bots: 1, MaxPlayers: 4, InGame: false, Joinable: true) { RuleSet = "ruse" }));
 
         _rooms.SetListing("host", false, "Петъчна игра");

@@ -262,8 +262,11 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 var bots = room.Members.Count(member => member.IsBot);
                 var humans = room.Members.Count - bots;
                 var joinable = room.Match is null && (room.Members.Count < 2 || bots > 0);
-                rooms.Add((new PublicRoomView(room.Code, room.Name, host.Name, humans, bots, 2, room.Match is not null, joinable),
-                    room.CreatedAt));
+                rooms.Add((new PublicRoomView(room.Code, room.Name, host.Name, humans, bots, 2, room.Match is not null, joinable)
+                    {
+                        Players = PublicRoomView.Order(room.Members
+                            .Select(member => new PublicSeatView(member.Name, member == host, member.IsBot) { Photo = member.IsBot ? null : member.Photo }))
+                    }, room.CreatedAt));
             }
             return RoomNames.Order(rooms);
         }

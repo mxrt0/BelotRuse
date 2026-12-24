@@ -90,6 +90,8 @@ builder.Services.AddSingleton(builder.Configuration.GetSection("RoomLifecycle").
 builder.Services.AddSingleton(new BelotRuse.Api.Leagues.LeagueSeasons());
 builder.Services.AddSingleton(new CupSchedule(builder.Configuration.GetSection("Cups").Get<CupOptions>() ?? new CupOptions()));
 builder.Services.AddHostedService<ActionTimerService>();
+builder.Services.AddSingleton<RoomQuota>();
+builder.Services.AddSingleton(new ClientAddress(builder.Configuration["ReverseProxy:ClientIpHeader"]));
 builder.Services.AddSingleton<PokerRooms>();
 builder.Services.AddSingleton<Presence>();
 builder.Services.AddHostedService<PokerTimerService>();
@@ -185,9 +187,13 @@ else
 
 var app = builder.Build();
 
-// Table chat lives in memory beside the rooms and is forgotten with each room.
+// Table chat lives in memory beside the rooms and is forgotten with each room; so is the creator's place in the room limit.
 {
     var chat = app.Services.GetRequiredService<TableChat>();
+    var quota = app.Services.GetRequiredService<RoomQuota>();
+    app.Services.GetRequiredService<RoomManager>().RoomRemoved += code => quota.Removed("belote", code);
+    app.Services.GetRequiredService<PokerRooms>().RoomRemoved += code => quota.Removed("poker", code);
+    app.Services.GetRequiredService<SantaseRooms>().RoomRemoved += code => quota.Removed("santase", code);
     app.Services.GetRequiredService<RoomManager>().RoomRemoved += code => chat.Remove("belote", code);
     app.Services.GetRequiredService<PokerRooms>().RoomRemoved += code => chat.Remove("poker", code);
     app.Services.GetRequiredService<SantaseRooms>().RoomRemoved += code => chat.Remove("santase", code);

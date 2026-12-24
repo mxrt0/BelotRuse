@@ -70,7 +70,8 @@ try {
     await host.invoke("SetListing", true, "Smoke table");
     assert.deepEqual(await listed(), {
         code: session.room.code, name: "Smoke table", hostName: "Smoke North",
-        humans: 1, bots: 0, maxPlayers: 4, inGame: false, joinable: true, ruleSet: "ruse"
+        humans: 1, bots: 0, maxPlayers: 4, inGame: false, joinable: true, ruleSet: "ruse",
+        players: [{ name: "Smoke North", isHost: true, isBot: false, avatar: "fox", color: "gold" }]
     });
     // The host picks the rules in the lobby; the listing shows them. The rest of the run plays Ruse rules.
     await host.invoke("SetRuleSet", "classic");

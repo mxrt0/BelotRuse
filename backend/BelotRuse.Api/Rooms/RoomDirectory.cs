@@ -20,7 +20,7 @@ public sealed record RoomLookup(string Game);
 public static class RoomDirectory
 {
     public const string LookupPolicy = "room-lookup";
-    // Generous on purpose: behind a proxy without ReverseProxy:KnownProxies many visitors share one address, and with
+    // Generous on purpose: behind a proxy without ReverseProxy:ClientIpHeader many visitors share one address, and with
     // about a billion codes for a few dozen live rooms, guessing at this rate finds nothing anyway.
     public const int LookupsPerMinute = 120;
 
@@ -29,7 +29,8 @@ public static class RoomDirectory
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(LookupPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                context.RequestServices.GetRequiredService<ClientAddress>().Of(context)
+                    ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = LookupsPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
 

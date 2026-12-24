@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace BelotRuse.Api.Poker;
 
-public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts, TableChat chat) : Hub
+public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts, TableChat chat, RoomQuota quota, ClientAddress addresses) : Hub
 {
     /// <summary>
     /// A signed-in player sends their access token after joining. The server links the seat to the account,
@@ -38,7 +38,8 @@ public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts, TableCh
         catch (InvalidOperationException error) { throw new HubException(error.Message); }
     }
 
-    public Task<PokerSession> CreateRoom(string name) => Connect(() => rooms.Create(Context.ConnectionId, name));
+    public Task<PokerSession> CreateRoom(string name) => Connect(() =>
+        quota.Create(addresses.Of(Context.GetHttpContext()), "poker", () => rooms.Create(Context.ConnectionId, name), session => session.Snapshot.Code));
     public Task<PokerSession> JoinRoom(string code, string name) => Connect(() => rooms.Join(Context.ConnectionId, code, name));
     public async Task<PokerSnapshot> Spectate(string code)
     {
