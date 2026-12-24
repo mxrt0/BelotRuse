@@ -9,7 +9,8 @@ namespace BelotRuse.Api.Santase;
 /// Santase tables. Like poker, every change pushes each viewer their own snapshot ("SantaseChanged"):
 /// a seated player sees their hand, a spectator sees none.
 /// </summary>
-public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, BlockList blocks, IServiceProvider services) : Hub
+public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, BlockList blocks, IServiceProvider services,
+    RoomQuota quota, ClientAddress addresses) : Hub
 {
     public const string Path = "/hubs/santase";
 
@@ -22,7 +23,8 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
         await Execute(() => rooms.SetAccount(Context.ConnectionId, account));
     }
 
-    public Task<SantaseSession> CreateRoom(string name) => Connect(() => rooms.Create(Context.ConnectionId, name));
+    public Task<SantaseSession> CreateRoom(string name) => Connect(() =>
+        quota.Create(addresses.Of(Context.GetHttpContext()), "santase", () => rooms.Create(Context.ConnectionId, name), session => session.Snapshot.Code));
     public Task<SantaseSession> JoinRoom(string code, string name) => Connect(() => rooms.Join(Context.ConnectionId, code, name));
     public Task<SantaseSession> RejoinRoom(string code, string token) => Connect(() => rooms.Rejoin(Context.ConnectionId, code, token));
 

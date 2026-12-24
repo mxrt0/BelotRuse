@@ -28,6 +28,16 @@ test("lobby filters: search by title, host or code, then the chosen chip", async
     assert.deepEqual(codes(filterRooms(rooms, "иван", "playing")), ["CCCCCC"]);
 });
 
+test("a card shows everyone at the table, then the open places", async () => {
+    const { filterRooms, seatsOf } = await import("../src/services/publicRooms.ts");
+    const room = { code: "AAAAAA", name: "Маса", hostName: "Иван", humans: 2, bots: 1, maxPlayers: 4, inGame: false, joinable: true,
+        players: [{ name: "Иван", isHost: true, isBot: false }, { name: "Мария", isHost: false, isBot: false }, { name: "Бот Х", isHost: false, isBot: true }] };
+    assert.deepEqual(seatsOf(room).map(seat => seat?.name ?? null), ["Иван", "Мария", "Бот Х", null]);
+    assert.deepEqual(seatsOf({ ...room, players: undefined }).map(seat => seat?.name ?? null), ["Иван", "Играч", "Бот", null], "an older server");
+    assert.equal(filterRooms([room], "мари", "all").length, 1, "found by any player's name");
+    assert.equal(filterRooms([room], "бот", "all").length, 0);
+});
+
 test("sorting by fullness puts tables closest to starting first and full ones last", async () => {
     const { sortRooms } = await import("../src/services/publicRooms.ts");
     const room = (code, humans, joinable = true) => ({ code, name: null, hostName: "Иван", humans, bots: 0, maxPlayers: 4, inGame: false, joinable });

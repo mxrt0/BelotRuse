@@ -35,7 +35,8 @@ try {
     assert.equal(await listed(), undefined);
     await host.invoke("SetListing", true, "Smoke 66");
     assert.deepEqual(await listed(), {
-        code, name: "Smoke 66", hostName: "Santase host", humans: 1, bots: 0, maxPlayers: 2, inGame: false, joinable: true
+        code, name: "Smoke 66", hostName: "Santase host", humans: 1, bots: 0, maxPlayers: 2, inGame: false, joinable: true,
+        players: [{ name: "Santase host", isHost: true, isBot: false }]
     });
 
     let guest = await client();

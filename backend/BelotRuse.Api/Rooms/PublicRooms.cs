@@ -18,6 +18,24 @@ public sealed record PublicRoomView(
     /// <summary>"ruse" or "classic" for Belote rooms; left out for poker.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RuleSet { get; init; }
+
+    /// <summary>Who sits at the table: people first with the host leading, then bots.</summary>
+    public IReadOnlyList<PublicSeatView> Players { get; init; } = [];
+
+    public static IReadOnlyList<PublicSeatView> Order(IEnumerable<PublicSeatView> players) =>
+        [.. players.OrderBy(player => player.IsBot).ThenByDescending(player => player.IsHost)];
+}
+
+/// <summary>Someone at a public table, as anyone who opens the table to watch would see them.</summary>
+public sealed record PublicSeatView(string Name, bool IsHost, bool IsBot)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Photo { get; init; }
+    /// <summary>Belote only: the drawn avatar and its colour.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Avatar { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Color { get; init; }
 }
 
 public static class RoomNames

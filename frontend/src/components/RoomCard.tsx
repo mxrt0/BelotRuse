@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { freeSeats, roomTitle, type PublicRoom } from "../services/publicRooms";
+import PlayerAvatar from "./PlayerAvatar";
+import { freeSeats, roomTitle, seatsOf, type PublicRoom, type PublicSeat } from "../services/publicRooms";
 import { tableRulesNames } from "../services/ruleSets";
 import type { GameSection } from "../services/siteNav";
 
@@ -9,17 +10,16 @@ const gameTags: Record<GameSection, { label: string; className: string }> = {
     santase: { label: "Сантасе", className: "bg-teal-400/12 text-teal-200" }
 };
 
-type SeatKind = "person" | "bot" | "open";
-const seatNames: Record<SeatKind, string> = { person: "Играч", bot: "Бот", open: "Свободно място" };
-
-/** One seat in the row: a person, a bot, or an open place. */
-function Seat({ kind, small }: { kind: SeatKind; small: boolean }) {
+/** One place in the row: a person's picture, a bot, or an open place. */
+function Seat({ player, small }: { player: PublicSeat | null; small: boolean }) {
     const size = small ? "size-9 lg:size-7" : "size-9 lg:size-10";
-    if (kind === "open") return <span className={`grid ${size} place-items-center rounded-full border border-dashed border-emerald-300/45 text-emerald-200/80`}>
+    if (!player) return <span className={`grid ${size} place-items-center rounded-full border border-dashed border-emerald-300/45 text-emerald-200/80`}>
         <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M10 5v10M5 10h10" /></svg>
     </span>;
-    return <span className={`grid ${size} place-items-center rounded-full border ${kind === "bot" ? "border-white/15 bg-white/[0.06] text-base" : "border-gold-500/40 bg-[radial-gradient(circle_at_50%_35%,#e5be7855,#1d3b33)] text-[#e9dcc0]"}`}>
-        {kind === "bot" ? "🤖" : <svg viewBox="0 0 48 48" className="size-6" fill="currentColor"><circle cx="24" cy="17" r="8" /><path d="M9 44a15 15 0 0 1 30 0Z" /></svg>}
+    return <span className={`block ${size}`}>
+        {player.isBot
+            ? <span className="grid size-full place-items-center rounded-full border border-white/15 bg-white/[0.06] text-base">🤖</span>
+            : <PlayerAvatar photo={player.photo} avatar={player.avatar} color={player.color} className={`rounded-full ${player.isHost ? "!border-gold-500/70" : ""}`} />}
     </span>;
 }
 
@@ -35,12 +35,8 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
 }) {
     const seated = room.humans + room.bots;
     const open = freeSeats(room);
-    const seats: SeatKind[] = [
-        ...Array<"person">(room.humans).fill("person"),
-        ...Array<"bot">(room.bots).fill("bot"),
-        ...Array<"open">(open).fill("open")
-    ];
-    const shown = seats.slice(0, 6);
+    const shown = seatsOf(room).slice(0, 6);
+    const people = (room.players ?? []).filter(player => !player.isBot).map(player => player.name).join(", ");
     const tag = gameTags[game];
     // Names fit under the seats of the two- and four-player tables; poker's six stay compact.
     const small = room.maxPlayers > 4;
@@ -58,11 +54,12 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
             </span>
         </header>
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:gap-2">
-            <ul aria-label={`${room.humans} ${room.humans === 1 ? "играч" : "играчи"}${room.bots ? `, ${room.bots} ${room.bots === 1 ? "бот" : "бота"}` : ""}, ${open === 1 ? "1 свободно място" : `${open} свободни места`}`} className={`flex flex-wrap gap-1.5 ${small ? "" : "lg:grid lg:w-[13rem] lg:grid-cols-4 lg:gap-0"}`}>
-                {shown.map((kind, index) => <li key={index} aria-hidden="true" title={index === 0 ? `Домакин: ${room.hostName}` : seatNames[kind]} className="flex min-w-0 flex-col items-center gap-1">
-                    <Seat kind={kind} small={small} />
-                    {!small && <span className={`hidden w-full truncate px-px text-center lg:block ${kind === "open" ? "text-[10px] text-emerald-300" : "text-[11px] text-soft"}`}>
-                        {index === 0 ? room.hostName : kind === "open" ? "Свободно" : seatNames[kind]}
+            <ul aria-label={`${room.humans} ${room.humans === 1 ? "играч" : "играчи"}${people ? ` (${people})` : ""}${room.bots ? `, ${room.bots} ${room.bots === 1 ? "бот" : "бота"}` : ""}, ${open === 1 ? "1 свободно място" : `${open} свободни места`}`} className={`flex min-w-0 flex-wrap gap-1.5 ${small ? "" : "lg:grid lg:w-[13rem] lg:grid-cols-4 lg:gap-0"}`}>
+                {shown.map((player, index) => <li key={index} aria-hidden="true" title={!player ? "Свободно място" : player.isHost ? `Домакин: ${player.name}` : player.name}
+                    className={`flex min-w-0 flex-col items-center gap-1 ${small ? "" : "w-12 lg:w-auto"}`}>
+                    <Seat player={player} small={small} />
+                    {!small && <span className={`w-full truncate px-px text-center ${player ? "text-[11px] text-soft" : "text-[10px] text-emerald-300"}`}>
+                        {!player ? "Място" : player.isBot ? "Бот" : player.name}
                     </span>}
                 </li>)}
             </ul>

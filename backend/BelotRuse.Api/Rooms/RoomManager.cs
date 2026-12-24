@@ -507,7 +507,16 @@ public sealed partial class RoomManager
                 // The same rules JoinRoom applies: a free seat or a bot to replace, and only a bot once playing.
                 var joinable = inGame ? bots > 0 : players.Count < MaxPlayers || bots > 0;
                 rooms.Add((new PublicRoomView(code, listing.Name, host.DisplayName, players.Count - bots, bots,
-                    MaxPlayers, inGame, joinable) { RuleSet = RuleSetNameFor(code) }, listing.CreatedAt));
+                    MaxPlayers, inGame, joinable) 
+                {
+                    RuleSet = RuleSetNameFor(code),
+                    Players = PublicRoomView.Order(players.Select(player => new PublicSeatView(player.DisplayName, player == host, player.IsBot)
+                    {
+                        Photo = player.IsBot ? null : player.Photo,
+                        Avatar = player.IsBot ? null : player.Avatar ?? Appearance.DefaultAvatar(player.Seat),
+                        Color = player.IsBot ? null : player.Color ?? Appearance.DefaultColor(player.Seat)
+                    }))
+                }, listing.CreatedAt));
             }
             return RoomNames.Order(rooms);
         }

@@ -11,9 +11,13 @@ public sealed class BelotHub : Hub
     private readonly IPlayerAccounts _accounts;
     private readonly BlockList _blocks;
     private readonly IServiceProvider _services;
+    private readonly RoomQuota _quota;
+    private readonly ClientAddress _addresses;
 
-    public BelotHub(RoomManager rooms, IPlayerAccounts accounts, BlockList blocks, IServiceProvider services)
+    public BelotHub(RoomManager rooms, IPlayerAccounts accounts, BlockList blocks, IServiceProvider services, RoomQuota quota, ClientAddress addresses)
     {
+        _quota = quota;
+        _addresses = addresses;
         _rooms = rooms;
         _accounts = accounts;
         _blocks = blocks;
@@ -26,9 +30,8 @@ public sealed class BelotHub : Hub
 
         try
         {
-            snapshot = _rooms.CreateRoom(
-                Context.ConnectionId,
-                displayName);
+            snapshot = _quota.Create(_addresses.Of(Context.GetHttpContext()), "belote",
+                () => _rooms.CreateRoom(Context.ConnectionId, displayName), room => room.Code);
         }
         catch (ArgumentException ex)
         {

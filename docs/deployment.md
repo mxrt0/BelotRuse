@@ -32,6 +32,12 @@ therefore disables application-level HTTPS redirection with
 and can configure trusted proxy IPs through `ReverseProxy__KnownProxies__0`.
 The blueprint does not enable blanket trust of forwarded headers.
 
+One address may keep 10 rooms open and create 10 in 10 minutes. The visitor's
+address comes from `CF-Connecting-IP` (`ReverseProxy:ClientIpHeader` in
+`appsettings.Production.json`), because Render sits behind Cloudflare, which
+refuses requests that bring that header themselves. On another host, set the
+header its proxy overwrites, or an empty value to turn the limit off.
+
 ## Free-plan behavior
 
 Render Free services sleep after 15 minutes without incoming traffic and take

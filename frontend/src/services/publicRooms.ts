@@ -7,6 +7,16 @@ export interface NewRoom {
     rules?: NewTableRules;
 }
 
+/** Someone at a public table (BelotRuse.Api.Rooms.PublicSeatView). Avatar and colour come only from Belote. */
+export interface PublicSeat {
+    name: string;
+    isHost: boolean;
+    isBot: boolean;
+    photo?: string | null;
+    avatar?: string;
+    color?: string;
+}
+
 // A public room as the server lists it (BelotRuse.Api.Rooms.PublicRoomView).
 export interface PublicRoom {
     code: string;
@@ -20,6 +30,8 @@ export interface PublicRoom {
     /** Belote only; null or absent means Ruse rules. */
     /** "custom" for tables with house rules. */
     ruleSet?: TableRules | null;
+    /** People first, the host leading, then bots. Missing only while an older server is still running. */
+    players?: PublicSeat[];
 }
 
 export const roomNameLimit = 30;
@@ -32,6 +44,15 @@ export function roomTitle(room: Pick<PublicRoom, "name" | "hostName">): string {
 /** Free places at the table right now; bots count as taken. */
 export function freeSeats(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayers">): number {
     return Math.max(0, room.maxPlayers - room.humans - room.bots);
+}
+
+/** Every place at the table in the order the card shows them; null is an open one. */
+export function seatsOf(room: PublicRoom): (PublicSeat | null)[] {
+    const players = room.players ?? [
+        ...Array.from({ length: room.humans }, (_, index) => ({ name: index === 0 ? room.hostName : "Играч", isHost: index === 0, isBot: false })),
+        ...Array.from({ length: room.bots }, () => ({ name: "Бот", isHost: false, isBot: true }))
+    ];
+    return [...players, ...Array.from({ length: freeSeats(room) }, () => null)];
 }
 
 /** What the join button does: takes a free place, or a bot's place when none is free. Null when nobody can join. */
@@ -51,7 +72,7 @@ export function filterRooms(rooms: PublicRoom[], query: string, filter: RoomFilt
         if (filter === "playing" && !room.inGame) return false;
         if (filter !== "all" && filter !== "open" && filter !== "playing" && (room.ruleSet ?? "ruse") !== filter) return false;
         if (!text) return true;
-        return [roomTitle(room), room.hostName, room.code].some(value => value.toLocaleLowerCase("bg").includes(text));
+        return [roomTitle(room), room.hostName, room.code, ...(room.players ?? []).filter(player => !player.isBot).map(player => player.name)].some(value => value.toLocaleLowerCase("bg").includes(text));
     });
 }
 

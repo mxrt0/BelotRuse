@@ -347,7 +347,11 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 // Poker is joined only in the lobby: a free seat or a bot to replace.
                 var joinable = room.Game is null && (room.Members.Count < MaxSeats || bots > 0);
                 rooms.Add((new PublicRoomView(room.Code, room.Name, host.Name, humans, bots, MaxSeats,
-                    room.Game is not null, joinable), room.CreatedAt));
+                    room.Game is not null, joinable)
+                    {
+                        Players = PublicRoomView.Order(room.Members.Where(member => !member.Left)
+                            .Select(member => new PublicSeatView(member.Name, member == host, member.IsBot) { Photo = member.IsBot ? null : member.Photo }))
+                    }, room.CreatedAt));
             }
             return RoomNames.Order(rooms);
         }
