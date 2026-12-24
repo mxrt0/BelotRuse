@@ -29,6 +29,14 @@ public static class ProfileRules
     public const int MaxRequestBytes = 2048;
     private const int MaxThemeId = 20;
 
+    // Who may open a player's page.
+    public const string Players = "players";
+    public const string Friends = "friends";
+    public const string Nobody = "nobody";
+    public static readonly IReadOnlySet<string> Visibilities = new HashSet<string>(StringComparer.Ordinal) { Players, Friends, Nobody };
+    /// <summary>Shown when a player never chose a name.</summary>
+    public const string Unnamed = "Играч";
+
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull

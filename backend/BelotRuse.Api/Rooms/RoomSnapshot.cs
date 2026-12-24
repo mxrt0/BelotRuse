@@ -16,6 +16,8 @@ public sealed record RoomPlayerInfo(
     public int? Rating { get; init; }
     /// <summary>Shown as a gold frame on the seat; public, like the rating.</summary>
     public bool IsPremium { get; init; }
+    /// <summary>The address of a signed-in player's page; null for guests and bots.</summary>
+    public Guid? PlayerId { get; init; }
 }
 
 public sealed record RoomSnapshot(

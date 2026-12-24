@@ -6,6 +6,7 @@ import type { GameKind, LeaderboardEntry } from "../services/stats";
 import PlayerAvatar from "./PlayerAvatar";
 import SiteFooter from "./ui/SiteFooter";
 import RankBadge from "./ui/RankBadge";
+import { playerHash } from "../services/players";
 import { track } from "../services/monitoring";
 import { LoadingBlock } from "./ui/Loading";
 
@@ -14,7 +15,7 @@ const medals = ["", "bg-[#e5be78] text-[#17241d]", "bg-[#c9d1d6] text-[#1c2427]"
 
 function Row({ entry }: { entry: LeaderboardEntry }) {
     return (
-        <li className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 ${entry.isYou
+        <li className={`relative flex items-center gap-3 rounded-2xl px-3 py-2.5 ${entry.isYou
             ? "bg-[#e5be78]/[0.08] ring-1 ring-[#e5be78]/40" : "odd:bg-white/[0.025]"}`}>
             <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums ${medals[entry.rank] ?? "text-[#8fa197]"}`}>
                 {entry.rank}
@@ -24,9 +25,9 @@ function Row({ entry }: { entry: LeaderboardEntry }) {
             </span>
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-[#f6f4eb]">
-                    {entry.name}{entry.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(ти)</span>}
+                    {entry.playerId ? <a href={playerHash(entry.playerId)} className="outline-none after:absolute after:inset-0 after:rounded-2xl hover:text-gold-400 focus-visible:after:outline-2 focus-visible:after:outline-gold-400">{entry.name}</a> : entry.name}{entry.isYou && <span className="ml-1.5 text-xs font-normal text-[#e5be78]">(ти)</span>}
                 </span>
-                <span className="flex items-center gap-1.5 text-xs tabular-nums text-[#8fa197]">
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-[#8fa197]">
                     {entry.rating != null && <RankBadge rating={entry.rating} />}
                     <span className="truncate">{entry.rating != null ? `${entry.played} игри` : `${entry.wins} победи · ${entry.played} игри`}</span>
                 </span>

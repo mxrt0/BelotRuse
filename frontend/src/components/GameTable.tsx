@@ -151,7 +151,7 @@ function Player({
             </div>
             {onOpenMenu
                 ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog"
-                    aria-label={`${person?.displayName ?? seat}: ${canBlock ? "скрий реакциите или блокирай" : "скрий реакциите"}`}
+                    aria-label={`${person?.displayName ?? seat}: ${canBlock ? "виж профила, скрий реакциите или блокирай" : "скрий реакциите"}`}
                     className="pointer-events-auto relative flex max-w-full cursor-pointer items-center gap-0.5 rounded before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white transition hover:bg-black/50 sm:px-1.5 sm:text-sm">
                     <span className="truncate">{person?.displayName ?? seat}</span>
                     {muted && <MutedIcon />}
@@ -414,7 +414,7 @@ export default function GameTable({
     return (
         <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] shadow-2xl sm:rounded-3xl">
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
-            {menuSeat && menuPerson && <PlayerMenu game="belote" code={state.room.code} seat={menuSeat} name={menuPerson.displayName}
+            {menuSeat && menuPerson && <PlayerMenu game="belote" code={state.room.code} seat={menuSeat} name={menuPerson.displayName} playerId={menuPerson.playerId}
                 signedIn={signedIn && !!onBlock} onBlock={() => onBlock!(menuSeat)} onReport={onReport && (reason => onReport(menuSeat, reason))} onClose={() => setMenuSeat(null)} />}
             {/* One menu for the whole deal: it stays open and usable through bids, declarations and phase changes. */}
             {!scoring && !spectating && <TableReactionMenu

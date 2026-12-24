@@ -5,7 +5,10 @@ namespace BelotRuse.Api.Cups;
 
 /// <summary>One row of a cup's standings. The user id never leaves the server.</summary>
 public sealed record CupStanding(int Place, Guid UserId, string Name, string? Avatar, string? Color, string? Photo,
-    int Points, int Games, int Wins);
+    int Points, int Games, int Wins)
+{
+    public Guid? PublicId { get; init; }
+}
 
 /// <summary>A trophy: a top-three place in a finished cup.</summary>
 public sealed record CupAward(string CupId, string Game, int Place, DateTimeOffset StartsAt, int PrizeDays);

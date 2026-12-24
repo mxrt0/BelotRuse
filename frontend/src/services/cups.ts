@@ -19,6 +19,8 @@ export interface CupRow {
     games: number;
     wins: number;
     isYou: boolean;
+    /** The address of their page. */
+    playerId?: string | null;
 }
 
 export interface CupGameView {

@@ -7,7 +7,11 @@ namespace BelotRuse.Api.Cups;
 public sealed record CupTime(string Id, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 
 /// <summary>One standings row as clients see it: never the account id.</summary>
-public sealed record CupRow(int Place, string Name, string? Avatar, string? Color, string? Photo, int Points, int Games, int Wins, bool IsYou);
+public sealed record CupRow(int Place, string Name, string? Avatar, string? Color, string? Photo, int Points, int Games, int Wins, bool IsYou)
+{
+    /// <summary>The address of their page.</summary>
+    public Guid? PlayerId { get; init; }
+}
 
 /// <summary>A game's cup as the home page and #/cups show it.</summary>
 public sealed record CupGameView(string Game, CupTime? Current, CupTime? Next, CupTime? Previous,
@@ -19,7 +23,7 @@ public sealed record CupsView(bool Enabled, DateTimeOffset ServerTime, IReadOnly
 /// Reads standings for the API with a short cache, so a page that polls every 10 s costs one query per cup,
 /// however many people watch it.
 /// </summary>
-public sealed class CupBoard(ICupStore store, CupSchedule schedule, TimeProvider time)
+public sealed class CupBoard(ICupStore store, CupSchedule schedule, TimeProvider time, IProfileStore? profiles = null)
 {
     public const int Size = 20;
     private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(10);
@@ -54,6 +58,11 @@ public sealed class CupBoard(ICupStore store, CupSchedule schedule, TimeProvider
         var now = time.GetUtcNow();
         if (_cache.TryGetValue(cupId, out var cached) && now - cached.At < Lifetime) return cached.Rows;
         var rows = await store.Standings(cupId, Size, cancellation);
+        if (profiles is not null)
+        {
+            var pages = await profiles.PublicIds([.. rows.Select(row => row.UserId)], cancellation);
+            rows = [.. rows.Select(row => row with { PublicId = pages.TryGetValue(row.UserId, out var page) ? page : null })];
+        }
         _cache[cupId] = (now, rows);
         return rows;
     }
@@ -61,7 +70,7 @@ public sealed class CupBoard(ICupStore store, CupSchedule schedule, TimeProvider
     private static CupTime? Time(CupWindow? window) => window is null ? null : new(window.Id, window.StartsAt, window.EndsAt);
 
     private static CupRow View(CupStanding row, Guid? viewer) =>
-        new(row.Place, row.Name, row.Avatar, row.Color, row.Photo, row.Points, row.Games, row.Wins, row.UserId == viewer);
+        new(row.Place, row.Name, row.Avatar, row.Color, row.Photo, row.Points, row.Games, row.Wins, row.UserId == viewer) { PlayerId = row.PublicId };
 }
 
 /// <summary>Gives each finished cup's top three their trophies once its games have had time to finish.</summary>

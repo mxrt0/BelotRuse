@@ -11,6 +11,13 @@ public interface IProfileStore
 
     Task Save(Guid userId, Profile profile, CancellationToken cancellation);
 
+    /// <summary>The player's page address and who may open it; creates the profile on first use.</summary>
+    Task<ProfileAddress> Address(Guid userId, CancellationToken cancellation);
+    Task SetVisibility(Guid userId, string visibility, CancellationToken cancellation);
+    Task<FoundProfile?> FindPublic(Guid publicId, CancellationToken cancellation);
+    /// <summary>The page addresses of several players at once, for lists. Players without a profile are left out.</summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> PublicIds(IReadOnlyCollection<Guid> userIds, CancellationToken cancellation);
+
     /// <summary>The current photo's version, or null when the player has none.</summary>
     Task<long?> PhotoVersion(Guid userId, CancellationToken cancellation);
 
@@ -50,6 +57,57 @@ public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileSt
         command.Parameters.Add(new() { Value = profile.DisplayName });
         command.Parameters.Add(new() { Value = JsonSerializer.Serialize(profile.Settings, ProfileRules.Json) });
         await command.ExecuteNonQueryAsync(cancellation);
+    }
+
+    public async Task<ProfileAddress> Address(Guid userId, CancellationToken cancellation)
+    {
+        await using var batch = database.CreateBatch();
+        batch.BatchCommands.Add(new NpgsqlBatchCommand("insert into public.profiles (user_id) values ($1) on conflict (user_id) do nothing")
+            { Parameters = { new() { Value = userId } } });
+        batch.BatchCommands.Add(new NpgsqlBatchCommand("select public_id, visibility from public.profiles where user_id = $1")
+            { Parameters = { new() { Value = userId } } });
+        await using var reader = await batch.ExecuteReaderAsync(cancellation);
+        await reader.ReadAsync(cancellation);
+        return new ProfileAddress(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1));
+    }
+
+    public async Task SetVisibility(Guid userId, string visibility, CancellationToken cancellation)
+    {
+        await using var command = database.CreateCommand("""
+            insert into public.profiles (user_id, visibility) values ($1, $2)
+            on conflict (user_id) do update set visibility = excluded.visibility, updated_at = now()
+            """);
+        command.Parameters.Add(new() { Value = userId });
+        command.Parameters.Add(new() { Value = visibility });
+        await command.ExecuteNonQueryAsync(cancellation);
+    }
+
+    public async Task<FoundProfile?> FindPublic(Guid publicId, CancellationToken cancellation)
+    {
+        // A name never chosen falls back to the one last played under, as in the other lists.
+        await using var command = database.CreateCommand($"""
+            select pr.user_id, coalesce(nullif(pr.display_name, ''),
+                    (select mp.name from public.match_players mp where mp.user_id = pr.user_id order by mp.match_id desc limit 1), '{ProfileRules.Unnamed}'),
+                pr.settings ->> 'avatar', pr.settings ->> 'color',
+                (select (extract(epoch from a.updated_at) * 1000)::bigint from public.avatars a where a.user_id = pr.user_id), pr.visibility
+            from public.profiles pr where pr.public_id = $1
+            """);
+        command.Parameters.Add(new() { Value = publicId });
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        if (!await reader.ReadAsync(cancellation)) return null;
+        string? Text(int column) => reader.IsDBNull(column) ? null : reader.GetString(column);
+        return new FoundProfile(reader.GetGuid(0), reader.GetString(1), Text(2), Text(3), reader.IsDBNull(4) ? null : reader.GetInt64(4), Text(5));
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, Guid>> PublicIds(IReadOnlyCollection<Guid> userIds, CancellationToken cancellation)
+    {
+        var found = new Dictionary<Guid, Guid>();
+        if (userIds.Count == 0) return found;
+        await using var command = database.CreateCommand("select user_id, public_id from public.profiles where user_id = any($1)");
+        command.Parameters.Add(new() { Value = userIds.ToArray() });
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        while (await reader.ReadAsync(cancellation)) found[reader.GetGuid(0)] = reader.GetGuid(1);
+        return found;
     }
 
     public async Task<long?> PhotoVersion(Guid userId, CancellationToken cancellation)
@@ -111,11 +169,29 @@ public sealed class InMemoryProfileStore : IProfileStore
 {
     private readonly ConcurrentDictionary<Guid, Profile> _profiles = new();
     private readonly ConcurrentDictionary<Guid, StoredPhoto> _photos = new();
+    private readonly ConcurrentDictionary<Guid, ProfileAddress> _addresses = new();
     private long _clock;
 
     /// <summary>The saved name, or null; the other in-memory stores use it where Postgres joins profiles.</summary>
     public string? DisplayName(Guid userId) =>
         _profiles.TryGetValue(userId, out var profile) && profile.DisplayName.Length > 0 ? profile.DisplayName : null;
+
+    public Task<ProfileAddress> Address(Guid userId, CancellationToken cancellation) =>
+        Task.FromResult(_addresses.GetOrAdd(userId, _ => new ProfileAddress(Guid.NewGuid(), null)));
+
+    public async Task SetVisibility(Guid userId, string visibility, CancellationToken cancellation) =>
+        _addresses[userId] = await Address(userId, cancellation) with { Visibility = visibility };
+
+    public Task<FoundProfile?> FindPublic(Guid publicId, CancellationToken cancellation)
+    {
+        var (userId, address) = _addresses.FirstOrDefault(item => item.Value.PublicId == publicId);
+        var settings = _profiles.GetValueOrDefault(userId, Profile.Empty).Settings;
+        return Task.FromResult(address is null ? null : new FoundProfile(userId, DisplayName(userId) ?? ProfileRules.Unnamed,
+            settings.Avatar, settings.Color, _photos.GetValueOrDefault(userId)?.Version, address.Visibility));
+    }
+
+    public Task<IReadOnlyDictionary<Guid, Guid>> PublicIds(IReadOnlyCollection<Guid> userIds, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, Guid>>(userIds.Distinct().Where(_addresses.ContainsKey).ToDictionary(id => id, id => _addresses[id].PublicId));
 
     public Task<long?> PhotoVersion(Guid userId, CancellationToken cancellation) =>
         Task.FromResult(_photos.TryGetValue(userId, out var photo) ? photo.Version : (long?)null);
@@ -145,6 +221,7 @@ public sealed class InMemoryProfileStore : IProfileStore
     {
         _profiles.TryRemove(userId, out _);
         _photos.TryRemove(userId, out _);
+        _addresses.TryRemove(userId, out _);
         return Task.CompletedTask;
     }
 

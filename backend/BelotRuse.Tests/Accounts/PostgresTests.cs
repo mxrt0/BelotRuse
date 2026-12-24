@@ -172,6 +172,41 @@ public sealed class PostgresTests
     }
 
     [Test]
+    public async Task APlayersPageHasItsOwnAddressAndVisibility()
+    {
+        var (me, friend, stranger) = (await Account(), await Account(), await Account());
+        var profiles = new PostgresProfileStore(_database);
+        var friends = new PostgresFriendStore(_database);
+        var pages = new PlayerPages(profiles, friends, new BlockList(new PostgresBlockStore(_database)));
+
+        var address = await profiles.Address(me, default);
+        Assert.That(address, Is.EqualTo(await profiles.Address(me, default)), "it never changes");
+        Assert.That(address.Visibility, Is.Null);
+        Assert.That(address.PublicId, Is.Not.EqualTo((await profiles.Address(friend, default)).PublicId).And.Not.EqualTo(me));
+        await profiles.Save(me, new Profile("Ана", new ProfileSettings { Avatar = "fox" }), default);
+        Assert.That(await profiles.FindPublic(address.PublicId, default), Is.EqualTo(new FoundProfile(me, "Ана", "fox", null, null, null)));
+        Assert.That(await profiles.PublicIds([me, Guid.NewGuid()], default), Is.EqualTo(new Dictionary<Guid, Guid> { [me] = address.PublicId }));
+
+        Assert.That(await friends.Relation(me, friend, default), Is.EqualTo(FriendRelation.None));
+        await friends.Request(friend, me, default);
+        Assert.That(await friends.Relation(me, friend, default), Is.EqualTo(FriendRelation.Incoming));
+        Assert.That(await friends.Relation(friend, me, default), Is.EqualTo(FriendRelation.Requested));
+        await friends.Accept(me, friend, default);
+        Assert.That(await friends.Relation(me, friend, default), Is.EqualTo(FriendRelation.Friends));
+
+        await profiles.SetVisibility(me, ProfileRules.Friends, default);
+        Assert.That(await pages.Find(friend, address.PublicId, default), Is.Not.Null);
+        Assert.That(await pages.Find(stranger, address.PublicId, default), Is.Null);
+        Assert.That((await profiles.GetOrCreate(me, default)).DisplayName, Is.EqualTo("Ана"), "the rest of the profile stays");
+        var view = await PlayerEndpoints.View(friend, address.PublicId, pages, new PostgresMatchStore(_database),
+            new PostgresAchievementStore(_database), new PostgresCupStore(_database), default);
+        Assert.That(view!.Relation, Is.EqualTo("friends"));
+
+        await Run("delete from auth.users where id = $1", me);
+        Assert.That(await profiles.FindPublic(address.PublicId, default), Is.Null);
+    }
+
+    [Test]
     public async Task ADaysChallengeIsCompletedOnceAndItsStreakIsAwarded()
     {
         var (me, other, gone) = (await Account(), await Account(), Guid.NewGuid());

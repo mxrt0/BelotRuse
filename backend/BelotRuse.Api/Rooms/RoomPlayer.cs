@@ -26,4 +26,6 @@ public sealed record RoomPlayer(
     public int? Rating { get; init; }
     // Premium runs until then (from the account); the seat shows it and may send premium reactions.
     public DateTimeOffset? PremiumUntil { get; init; }
+    // The address of a signed-in player's page. Random, so it says nothing about the account.
+    public Guid? PublicId { get; init; }
 }

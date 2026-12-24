@@ -16,7 +16,14 @@ public sealed record ClientConfig(bool Accounts, string? SupabaseUrl, string? Pu
 }
 
 /// <summary>What GET and PUT /api/profile return: the saved profile plus the photo address, if any.</summary>
-public sealed record ProfileView(string DisplayName, ProfileSettings Settings, string? Photo);
+public sealed record ProfileView(string DisplayName, ProfileSettings Settings, string? Photo)
+{
+    /// <summary>The address of the player's own page, and who may open it (null: never chosen, so the site explains it once).</summary>
+    public Guid? PublicId { get; init; }
+    public string? Visibility { get; init; }
+}
+
+public sealed record VisibilityBody(string? Visibility);
 
 public sealed record PhotoView(string? Photo);
 
@@ -24,6 +31,8 @@ public sealed record PhotoView(string? Photo);
 public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, string DisplayName, ProfileSettings Settings,
     bool HasPhoto, MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Matches)
 {
+    /** Who may open the player's page; "players" until they choose. */
+    public string ProfileVisibility { get; init; } = ProfileRules.Players;
     public PlayerRating? BeloteRating { get; init; }
     public MatchStats? Santase { get; init; }
     public PlayerRating? SantaseRating { get; init; }
@@ -80,7 +89,15 @@ public static class AccountEndpoints
                     services.GetService<Social.IMessageStore>(), services.GetService<IAchievementStore>(), services.GetService<IChallengeStore>()));
             profile.MapDelete("", (ClaimsPrincipal user, IProfileStore store, IMatchStore matches, Billing.IPremiumStore premium, CancellationToken cancel) =>
                 DeleteAccount(user, store, matches, cancel, premium));
+            profile.MapPut("/visibility", async (VisibilityBody body, ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) =>
+            {
+                if (UserId(user) is not { } id) return Results.Unauthorized();
+                if (body.Visibility is not { } visibility || !ProfileRules.Visibilities.Contains(visibility)) return Results.BadRequest("Unknown visibility.");
+                await store.SetVisibility(id, visibility, cancel);
+                return Results.NoContent();
+            });
             FriendEndpoints.Map(api);
+            PlayerEndpoints.Map(api);
             Social.MessageEndpoints.Map(api);
             BlockEndpoints.Map(api);
             profile.MapDelete("/photo", (ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) => DeletePhoto(user, store, cancel));
@@ -153,6 +170,7 @@ public static class AccountEndpoints
         var export = new AccountExport(time.GetUtcNow(), id, profile.DisplayName, profile.Settings,
             await store.PhotoVersion(id, cancel) is not null, stats.Belote, stats.Poker, stats.Recent)
         {
+            ProfileVisibility = (await store.Address(id, cancel)).Visibility ?? ProfileRules.Players,
             BeloteRating = stats.BeloteRating,
             Santase = stats.Santase,
             SantaseRating = stats.SantaseRating,
@@ -215,9 +233,12 @@ public static class AccountEndpoints
         return TypedResults.File(photo.Data, photo.ContentType);
     }
 
-    private static async Task<ProfileView> View(Guid id, Profile profile, IProfileStore store, CancellationToken cancel) =>
-        new(profile.DisplayName, profile.Settings,
-            await store.PhotoVersion(id, cancel) is { } version ? PhotoRules.Url(id, version) : null);
+    private static async Task<ProfileView> View(Guid id, Profile profile, IProfileStore store, CancellationToken cancel)
+    {
+        var address = await store.Address(id, cancel);
+        return new(profile.DisplayName, profile.Settings, await store.PhotoVersion(id, cancel) is { } version ? PhotoRules.Url(id, version) : null)
+            { PublicId = address.PublicId, Visibility = address.Visibility };
+    }
 
     /// <summary>Supabase puts the user's id in the token's "sub" claim.</summary>
     public static Guid? UserId(ClaimsPrincipal user) =>

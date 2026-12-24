@@ -1,7 +1,7 @@
 import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
-import { changePassword, deleteAccount, downloadMyData, getAccessToken, loadAchievements, loadStats, removePhoto, saveDisplayName, signOut, uploadPhoto, useAccount } from "../services/account";
+import { changePassword, deleteAccount, downloadMyData, getAccessToken, loadAchievements, loadStats, removePhoto, saveDisplayName, saveVisibility, signOut, uploadPhoto, useAccount } from "../services/account";
 import { cupDateLabel, cupGameNames, cupTitles, loadTrophies, placeNames } from "../services/cups";
 import type { CupAward } from "../services/cups";
 import SiteFooter from "./ui/SiteFooter";
@@ -21,6 +21,9 @@ import AchievementBadge from "./ui/AchievementBadge";
 import Sheet from "./ui/Sheet";
 import AccountDialog from "./AccountDialog";
 import DailyChallenge from "./DailyChallenge";
+import ProfileNote from "./ProfileNote";
+import { playerHash, visibilityChoices } from "../services/players";
+import type { ProfileVisibility } from "../services/players";
 import PlayerAvatar from "./PlayerAvatar";
 import { useToast } from "./Toast";
 import type { ToastTone } from "./Toast";
@@ -198,6 +201,30 @@ function NameField({ notify }: { notify: Notify }) {
             </div>
         </form>
     );
+}
+
+/** Who may open the player's page. Saved as soon as it is picked. */
+function VisibilityField({ notify }: { notify: Notify }) {
+    const { publicId, visibility } = useAccount();
+    const [busy, setBusy] = useState(false);
+    if (!publicId) return null;
+    async function choose(next: ProfileVisibility) {
+        setBusy(true);
+        const ok = await saveVisibility(next);
+        setBusy(false);
+        notify(ok ? "ok" : "error", ok ? "Запазено." : "Не можа да се запази. Опитай отново.");
+    }
+    return <fieldset disabled={busy}>
+        <legend className="text-sm font-semibold">Кой може да отваря страницата ти</legend>
+        <p className="text-xs leading-5 text-muted">На нея са рангът, победите, постиженията и местата ти в купи. <a href={playerHash(publicId)} className="text-gold-400 underline underline-offset-4">Виж я</a></p>
+        <div className="mt-2 grid gap-2">
+            {visibilityChoices.map(choice => <label key={choice.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 transition hover:border-white/20 has-checked:border-gold-500/60 has-checked:bg-gold-500/[0.08] has-focus-visible:outline-2 has-focus-visible:outline-gold-400">
+                <input type="radio" name="visibility" value={choice.id} checked={(visibility ?? "players") === choice.id} onChange={() => void choose(choice.id)} className="size-4 shrink-0 accent-[#e5be78]" />
+                <span><span className="block text-sm font-medium">{choice.label}</span><span className="block text-xs text-muted">{choice.hint}</span></span>
+            </label>)}
+        </div>
+        <p className="mt-2 text-xs leading-5 text-muted">В класирането, купите и на масата името ти се вижда при всеки избор.</p>
+    </fieldset>;
 }
 
 const gameArt: Record<GameKind, { cards: [string, string, string]; tile: string }> = {
@@ -531,7 +558,8 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
         const stop = onAchievements(load);
         return () => { open = false; stop(); };
     }, [signedIn]);
-    const [editing, setEditing] = useState(false);
+    // "#/profile?edit" comes from the note about the player's page and from the page itself.
+    const [editing, setEditing] = useState(() => window.location.hash.endsWith("?edit"));
 
     useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -560,6 +588,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                             <button type="button" onClick={() => { void signOut(); onBack(); }} className={headerButton}><Icon name="logout" className="size-4" />Изход</button>
                         </div>
                     </div>
+                    <ProfileNote onChoose={() => setEditing(true)} />
                     <Hero stats={stats} onEdit={() => setEditing(true)} />
                     <DailyChallenge />
                     <StatsArea stats={stats} />
@@ -575,7 +604,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <DataCard notify={notify} onDeleted={onBack} />
                     </div>
                     {editing && <Sheet title="Редактирай профила" onClose={() => setEditing(false)}>
-                        <div className="space-y-6"><PhotoField notify={notify} /><NameField notify={notify} /></div>
+                        <div className="space-y-6"><PhotoField notify={notify} /><NameField notify={notify} /><VisibilityField notify={notify} /></div>
                     </Sheet>}
                 </div>}
                 <SiteFooter />

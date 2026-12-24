@@ -340,7 +340,7 @@ public sealed partial class RoomManager
             var index = players.FindIndex(player => player.ConnectionId == connectionId);
             // A cup seat stays tied to the account that queued for the cup, so a failed token check can't lose its result.
             var userId = account?.UserId ?? (_cupRooms.ContainsKey(code) ? players[index].UserId : null);
-            var updated = players[index] with { Photo = account?.Photo, UserId = userId, Rating = account?.BeloteRating, PremiumUntil = account?.PremiumUntil };
+            var updated = players[index] with { Photo = account?.Photo, UserId = userId, Rating = account?.BeloteRating, PremiumUntil = account?.PremiumUntil, PublicId = account?.PublicId };
             if (updated == players[index]) return GetSnapshotInternal(code);
             players[index] = updated;
             IncrementVersion(code);
@@ -1989,7 +1989,8 @@ public sealed partial class RoomManager
                 Color = player.Color ?? Appearance.DefaultColor(player.Seat),
                 Photo = player.IsBot ? null : player.Photo,
                 Rating = player.IsBot ? null : player.Rating,
-                IsPremium = !player.IsBot && player.PremiumUntil > _time.GetUtcNow()
+                IsPremium = !player.IsBot && player.PremiumUntil > _time.GetUtcNow(),
+                PlayerId = player.IsBot ? null : player.PublicId
             })
             .ToArray();
 

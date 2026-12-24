@@ -25,6 +25,8 @@ export type GameKind = RecentMatch["game"];
 export interface LeaderboardEntry {
     rank: number; name: string; avatar: string | null; color: string | null; photo: string | null;
     played: number; wins: number; isYou: boolean;
+    /** The address of their page, also when it is hidden. */
+    playerId?: string | null;
     /** Belote and Santase: the player's rating, which orders those boards. */
     rating?: number | null;
 }
