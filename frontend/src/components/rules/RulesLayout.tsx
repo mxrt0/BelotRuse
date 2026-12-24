@@ -7,7 +7,7 @@ export interface RulesSection<Id extends string> { id: Id; title: string }
 
 // In the app the sections fold and the nav scrolls. With staticPage (the pre-rendered /pravila/... pages,
 // served without app JavaScript) everything is open and the nav uses plain anchor links.
-export default function RulesLayout<Id extends string>({ sections, render, title, intro, section, playLabel, playHref, pageHref, topbar, staticPage = false }: {
+export default function RulesLayout<Id extends string>({ sections, render, title, intro, section, playLabel, playHref, pageHref, topbar, staticPage = false, extra }: {
     sections: readonly RulesSection<Id>[];
     render: (id: Id) => ReactNode;
     title: string;
@@ -22,6 +22,8 @@ export default function RulesLayout<Id extends string>({ sections, render, title
     /** The app's topbar (with the account); the pre-rendered page draws a plain one instead. */
     topbar?: ReactNode;
     staticPage?: boolean;
+    /** Shown under the introduction, such as the way to the lesson. */
+    extra?: ReactNode;
 }) {
     const [wide] = useState(() => staticPage || window.matchMedia("(min-width: 1024px)").matches);
     const [open, setOpen] = useState<Set<Id>>(() => new Set(wide ? sections.map(section => section.id) : [sections[0].id]));
@@ -69,6 +71,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                     <p className="text-sm font-semibold uppercase tracking-[0.2em] text-gold-500">Научи правилата</p>
                     <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
                     <p className="mt-3 max-w-2xl text-muted">{intro}</p>
+                    {extra}
                     {staticPage
                         ? <a href={playHref} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-gold-500 px-5 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">{playLabel}</a>
                         : <a href={pageHref} className="mt-3 inline-flex min-h-6 items-center text-sm text-gold-400 underline-offset-4 hover:underline">Отвори като отделна страница</a>}

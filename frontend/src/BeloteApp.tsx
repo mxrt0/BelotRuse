@@ -83,6 +83,7 @@ function BeloteApp() {
         withName,
         follow: (link, name) => void (link.mode === "watch" ? belote.spectate(link.code)
             : link.mode === "join" ? belote.joinRoom(link.code, name)
+                : link.mode === "bots" ? belote.playWithBots(name)
                 : belote.findMatch(name, link.mode === "cup", link.mode === "league" ? link.code : null)),
         leave: belote.leaveRoom, cancelSearch: belote.cancelMatch, refuse: setError
     });

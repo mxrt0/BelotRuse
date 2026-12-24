@@ -94,6 +94,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
                     <a href={`#/${game}/rules`} className="inline-flex min-h-10 items-center rounded-full border border-white/12 px-4 text-sm font-medium text-soft transition hover:border-gold-500/50 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-gold-400">{labels.rules}</a>
                 </div>
                 <div className="mt-1">{player}</div>
+                {game === "belote" && !invitedCode && <a href="#/belote/learn" className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-400">Нов си? Мини краткия урок</a>}
             </header>
 
             {/* An invitation comes before everything else. */}
