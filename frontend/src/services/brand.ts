@@ -6,8 +6,8 @@ export const brand = {
     name: "Kartarena",
     /** The wordmark in two parts; the second is drawn in gold. */
     wordmark: ["Karta", "rena"] as const,
-    /** The page title and share title, with the name in Cyrillic as Bulgarian players search for it. */
-    title: "Картарена – Белот, Сантасе и Покер онлайн",
+    /** The page title and share title. */
+    title: "Kartarena — Белот, Покер и Сантасе онлайн",
     /** A short description for the installed app. */
     appDescription: "Белот, сантасе и покер с приятели"
 } as const;

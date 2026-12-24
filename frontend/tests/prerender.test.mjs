@@ -42,3 +42,11 @@ test("the Santase page has the 66 table and links to the Santase table", () => {
     for (const text of ["Шейсет и шест", "Затваряне", "11 точки", "+10"]) assert.ok(html.includes(text), `missing ${text}`);
     assert.match(html, /href="\/#\/santase"/);
 });
+
+test("each game answers its own questions at the end of its rules page", () => {
+    for (const [game, text] of [["belote", "Влизат ли мачовете в рейтинга?"], ["poker", "Играе ли се с истински пари?"], ["santase", "Какво е сантасе?"]]) {
+        const html = renderRules(game);
+        assert.match(html, /id="rules-faq"/);
+        assert.ok(html.includes(text), `missing ${text}`);
+    }
+});

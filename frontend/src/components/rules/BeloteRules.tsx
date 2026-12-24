@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import SuitIcon from "../SuitIcon";
 import RulesLayout from "./RulesLayout";
 import { rulesPages } from "../../services/rulesPages";
-import { Example, Fact, Fan, Prose, Table } from "./RulesParts";
+import { Example, Fact, Fan, Prose, Questions, Table } from "./RulesParts";
 import { noTrumpCapotPoints, ruleSetScoring } from "../../services/ruleSets";
 
 // Every number here mirrors the game engine (CardPointValues, CardRules, PlayRules,
@@ -19,8 +19,16 @@ const sections = [
     { id: "scoring", title: "Точкуване" },
     { id: "classic", title: "Класически правила — разлики" },
     { id: "house", title: "Настройки на правилата" },
-    { id: "table", title: "Сваляне, време и ботове" }
+    { id: "table", title: "Сваляне, време и ботове" },
+    { id: "faq", title: "Чести въпроси" }
 ] as const;
+
+const questions = [
+    { q: "Русенски, класически или персонализирани правила?", a: "Русенските са с кертик, капо 44 : 0 в Без коз и 400 точки за четири аса. Класическите са без кертик и без четирите аса, а капото в Без коз е 35 : 0. При персонализираните домакинът сменя всяко от трите поотделно." },
+    { q: "По кои правила е бързата игра?", a: "Винаги по русенски." },
+    { q: "Влизат ли мачовете в рейтинга?", a: "Да, ако в мача няма ботове и правилата са русенски или класически, без промени. Рейтинг имат само играчите с профил." },
+    { q: "Какво става, ако някой напусне?", a: "Бот заема мястото му и играта продължава. Нов играч може да го смени с кода на стаята." }
+];
 
 type SectionId = typeof sections[number]["id"];
 
@@ -191,6 +199,7 @@ function content(id: SectionId): ReactNode {
             <p><strong>Време.</strong> За цепене има 15 секунди. Времето за ход избира домакинът в стаята. Ако времето изтече, се пасува или се играе първата позволена карта.</p>
             <p><strong>Ботове.</strong> Домакинът може да постави ботове на празни места и да избере трудността им — лесен, нормален или труден. Трудният проиграва повече варианти за всяка карта и преценява ръката като истинското точкуване — изкарана или „вътре“. Ако играч напусне, бот заема мястото му и играта продължава; ако играч изпадне, ботът играе вместо него, докато се върне. С кода на стаята нов играч може да заеме мястото на бот по време на игра.</p>
         </Prose>;
+        case "faq": return <Questions items={questions} />;
     }
 }
 

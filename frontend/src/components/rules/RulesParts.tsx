@@ -54,3 +54,13 @@ export function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 export function Prose({ children }: { children: ReactNode }) {
     return <div className="space-y-4 text-[15px] leading-relaxed text-slate-200 [&_strong]:font-semibold [&_strong]:text-white">{children}</div>;
 }
+
+/** A game's common questions, the last section of its rules page. */
+export function Questions({ items }: { items: readonly { q: string; a: string }[] }) {
+    return <dl className="space-y-5">
+        {items.map(item => <div key={item.q}>
+            <dt className="font-semibold text-white">{item.q}</dt>
+            <dd className="mt-1 leading-relaxed text-[#d6e0d9]">{item.a}</dd>
+        </div>)}
+    </dl>;
+}

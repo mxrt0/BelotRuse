@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import RulesLayout from "./RulesLayout";
 import { rulesPages } from "../../services/rulesPages";
-import { Example, Fact, Fan, Prose, Table } from "./RulesParts";
+import { Example, Fact, Fan, Prose, Questions, Table } from "./RulesParts";
 
 // Every rule here mirrors docs/rules-santase.md, which the engine (BelotRuse.Game/Santase) implements.
 
@@ -13,8 +13,16 @@ const sections = [
     { id: "nine", title: "Смяна на деветката" },
     { id: "closing", title: "Затваряне" },
     { id: "declare", title: "Шейсет и шест" },
-    { id: "match", title: "Мач, време и ботове" }
+    { id: "match", title: "Мач, време и ботове" },
+    { id: "faq", title: "Чести въпроси" }
 ] as const;
+
+const questions = [
+    { q: "Какво е сантасе?", a: "Игра на 66 за двама с 24 карти: с обяви 20 и 40, затваряне и мач до 11 точки." },
+    { q: "Мога ли да играя срещу бот?", a: "Да. Домакинът избира лесен, нормален или труден бот." },
+    { q: "Влизат ли мачовете в класирането?", a: "Да, ако играят двама души. Мачовете с бот не се броят." },
+    { q: "Какво става, ако времето изтече?", a: "Играе се най-слабата ти позволена карта. Играта не обявява и не затваря вместо теб." }
+];
 
 type SectionId = typeof sections[number]["id"];
 const c = (rank: string, suit: string) => ({ rank, suit });
@@ -84,6 +92,7 @@ function content(id: SectionId): ReactNode {
             <p><strong>Напускане.</strong> Ако напуснеш по време на мач, мястото ти поема нормален бот. Мачовете без ботове влизат в класирането.</p>
             <p><strong>Ботовете</strong> знаят само това, което внимателен играч би знаел: своите карти, обърнатия коз, колко карти има в тестето, изиграните карти и обявите.</p>
         </Prose>;
+        case "faq": return <Questions items={questions} />;
     }
 }
 
