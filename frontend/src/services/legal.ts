@@ -5,14 +5,15 @@ export const legal = {
     contactEmail: "contact@martinterziev.dev",
     // Where Supabase keeps the database (Supabase dashboard → Project Settings → General → Region). It is shown in brackets, so no brackets here.
     databaseRegion: "ЕС, Франкфурт",
-    updated: "23 декември 2026 г."
+    updated: "24 декември 2026 г."
 } as const;
 
-export type LegalPage = "privacy" | "terms" | "cookies";
+export type LegalPage = "privacy" | "terms" | "refunds" | "cookies";
 
 export const legalPages: readonly { id: LegalPage; title: string; href: string }[] = [
     { id: "privacy", title: "Поверителност", href: "#/privacy" },
     { id: "terms", title: "Условия за ползване", href: "#/terms" },
+    { id: "refunds", title: "Връщане на суми", href: "#/refunds" },
     { id: "cookies", title: "Бисквитки и съхранение", href: "#/cookies" }
 ];
 

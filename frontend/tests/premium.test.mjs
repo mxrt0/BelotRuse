@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { tableEmojis, quickChats } from "../src/services/callouts.ts";
 import { allowedTheme, cardBacks, felts, isPremiumTheme } from "../src/services/theme.ts";
-import { historyLength, premiumDate, priceIdFor } from "../src/services/premium.ts";
+import { historyLength, listPrices, premiumDate, priceIdFor } from "../src/services/premium.ts";
 import { routeFor } from "../src/services/routes.ts";
 
 const reactions = readFileSync(new URL("../../backend/BelotRuse.Api/Rooms/TableReactions.cs", import.meta.url), "utf8");
@@ -31,6 +31,13 @@ test("premium themes fall back to the defaults without premium", () => {
     assert.deepEqual(allowedTheme("navy", "red", false), { felt: "navy", cardBack: "red" });
     assert.ok(felts.filter(felt => !isPremiumTheme(felt.id)).length >= 4 && cardBacks.filter(back => !isPremiumTheme(back.id)).length >= 4,
         "the free themes stay");
+});
+
+test("the public prices match the ones the setup guide puts in Paddle", () => {
+    const guide = readFileSync(new URL("../../docs/deployment.md", import.meta.url), "utf8");
+    const price = text => text.match(/€([\d.]+)/)[1].replace(".", ",") + " €";
+    assert.equal(price(guide.match(/monthly \(€[\d.]+\)/)[0]), listPrices.monthly);
+    assert.equal(price(guide.match(/yearly\s+\(€[\d.]+\)/)[0]), listPrices.yearly);
 });
 
 test("the premium page has a route and picks the plan's price", () => {

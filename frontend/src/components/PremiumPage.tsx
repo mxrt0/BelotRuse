@@ -1,7 +1,7 @@
 import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useState } from "react";
 import { getAccessToken, refreshPremium, useAccount } from "../services/account";
-import { loadBilling, loadPaddle, loadPrices, onCheckoutCompleted, openCheckout, portalUrl, premiumDate, premiumPerks } from "../services/premium";
+import { listPrices, loadBilling, loadPaddle, loadPrices, onCheckoutCompleted, openCheckout, portalUrl, premiumDate, premiumPerks, refundDays } from "../services/premium";
 import type { BillingView, Plan } from "../services/premium";
 import { track } from "../services/monitoring";
 import AccountDialog from "./AccountDialog";
@@ -132,6 +132,19 @@ export default function PremiumPage() {
                     Благодарим! Включваме премиум, това отнема няколко секунди…
                 </p>}
 
+                {/* The prices show even while selling is off or the API sleeps: Paddle's website review needs them in public. */}
+                {!(selling && premiumActive) && <section aria-label="Планове" className="mt-7 grid grid-cols-2 gap-2.5">
+                    {plans.map(plan => <div key={plan.id}
+                        className={`relative flex flex-col rounded-3xl border px-4 pb-4 pt-5 text-center ${plan.note ? "border-[#e5be78]/50 bg-[#e5be78]/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
+                        {plan.note && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#e5be78] px-2.5 py-0.5 text-[11px] font-semibold text-[#17241d]">{plan.note}</span>}
+                        <span className="text-sm font-medium text-[#c9d4cd]">{plan.title}</span>
+                        <span className="mt-1.5 min-h-8 text-2xl font-semibold tabular-nums">{prices[plan.id] ?? listPrices[plan.id]}</span>
+                        <span className="text-xs text-[#8fa197]">{plan.period}</span>
+                        {selling && <button type="button" onClick={() => void buy(plan.id)} disabled={paddleFailed || waiting} className={`${gold} mt-4 min-h-11`}>
+                            {signedIn ? "Абонирай се" : "Влез и се абонирай"}
+                        </button>}
+                    </div>)}
+                </section>}
                 {(accountsOff || billing && !selling) && <section className="mt-7 rounded-3xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 text-center">
                     <h2 className="text-base font-semibold">Скоро</h2>
                     <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-[#a9b8af]">
@@ -140,27 +153,16 @@ export default function PremiumPage() {
                     {!accountsOff && <a href="#/cups" className={`${outline} mt-4 inline-flex items-center`}>Към купите</a>}
                 </section>}
 
-                {selling && !premiumActive && <section aria-label="Планове" className="mt-7 grid grid-cols-2 gap-2.5">
-                    {plans.map(plan => <div key={plan.id}
-                        className={`relative flex flex-col rounded-3xl border px-4 pb-4 pt-5 text-center ${plan.note ? "border-[#e5be78]/50 bg-[#e5be78]/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
-                        {plan.note && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#e5be78] px-2.5 py-0.5 text-[11px] font-semibold text-[#17241d]">{plan.note}</span>}
-                        <span className="text-sm font-medium text-[#c9d4cd]">{plan.title}</span>
-                        <span className="mt-1.5 min-h-8 text-2xl font-semibold tabular-nums">{prices[plan.id] ?? (paddleFailed ? "—" : "…")}</span>
-                        <span className="text-xs text-[#8fa197]">{plan.period}</span>
-                        <button type="button" onClick={() => void buy(plan.id)} disabled={paddleFailed || waiting} className={`${gold} mt-4 min-h-11`}>
-                            {signedIn ? "Абонирай се" : "Влез и се абонирай"}
-                        </button>
-                    </div>)}
-                </section>}
                 {selling && paddleFailed && <p role="status" className="mt-3 text-center text-xs text-rose-200">
                     Плащането не се зареди. Спри блокирането на реклами за сайта или опитай от друг браузър.
                 </p>}
 
-                {selling && <p className="mt-6 text-center text-[11px] leading-5 text-[#8fa197]">
+                <p className="mt-6 text-center text-[11px] leading-5 text-[#8fa197]">
                     Абонаментът се подновява сам, докато не го откажеш; отказваш с два клика от „Управлявай абонамента“ и премиум остава до края на платения период.
+                    До {refundDays} дни след първото плащане връщаме цялата сума.
                     Поръчката се обработва от Paddle.com, който е продавачът и издава фактурата. Цените са с ДДС.
-                    Виж <a href="#/terms" className="underline underline-offset-2 hover:text-[#e5be78]">условията</a>.
-                </p>}
+                    Виж <a href="#/refunds" className="underline underline-offset-2 hover:text-[#e5be78]">връщането на суми</a> и <a href="#/terms" className="underline underline-offset-2 hover:text-[#e5be78]">условията</a>.
+                </p>
 
                 <SiteFooter />
             </div>

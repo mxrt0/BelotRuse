@@ -33,6 +33,7 @@ const LeaguesPage = lazyPage(() => import("./components/LeaguesPage"));
 const TablesPage = lazyPage(() => import("./components/TablesPage"));
 const PrivacyPolicy = lazyPage(() => import("./components/legal/PrivacyPolicy"));
 const TermsOfUse = lazyPage(() => import("./components/legal/TermsOfUse"));
+const RefundPolicy = lazyPage(() => import("./components/legal/RefundPolicy"));
 const CookiePolicy = lazyPage(() => import("./components/legal/CookiePolicy"));
 const games = { belote: BeloteApp, poker: PokerApp, santase: SantaseApp };
 
@@ -114,6 +115,7 @@ export default function App() {
         if (route === "friends") return <FriendsPage />;
         if (route === "privacy") return <PrivacyPolicy />;
         if (route === "terms") return <TermsOfUse />;
+        if (route === "refunds") return <RefundPolicy />;
         if (route === "cookies") return <CookiePolicy />;
         return <GameDashboard onPrepare={game => games[game].preload()} />;
     }

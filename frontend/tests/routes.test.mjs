@@ -12,5 +12,6 @@ test("every page has its own hash, and unknown hashes open the home page", () =>
     assert.equal(routeFor("#/santase/rules"), "santase/rules");
     assert.equal(routeFor("#/privacy"), "privacy");
     assert.equal(routeFor("#/terms"), "terms");
+    assert.equal(routeFor("#/refunds"), "refunds");
     assert.equal(routeFor("#/cookies"), "cookies");
 });
