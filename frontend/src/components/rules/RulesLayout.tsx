@@ -97,7 +97,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                                 <li key={section.id}>
                                     <NavLink staticPage={staticPage} id={section.id} current={active === section.id} onShow={show}
                                         className="-ml-px flex w-full cursor-pointer items-baseline gap-3 border-l-2 border-transparent py-1.5 pl-4 text-left text-sm text-muted transition hover:text-white aria-[current]:border-gold-500 aria-[current]:text-gold-400">
-                                        <span className="w-4 text-xs tabular-nums opacity-60">{index + 1}</span>{section.title}
+                                        <span className="w-4 text-xs tabular-nums opacity-80">{index + 1}</span>{section.title}
                                     </NavLink>
                                 </li>
                             ))}

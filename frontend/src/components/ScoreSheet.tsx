@@ -3,6 +3,7 @@ import type { DealRecord, DealReview, RoomSyncSnapshot } from "../types/game";
 import LastDealReview from "./LastDealReview";
 import SuitIcon from "./SuitIcon";
 import { useLatest } from "../hooks/useLatest";
+import { useReturnFocus } from "../hooks/useReturnFocus";
 import { RuleSetChip } from "./RuleSetPicker";
 import { tableRulesOf } from "../services/ruleSets";
 import { isSuitContract } from "../services/callouts";
@@ -49,6 +50,7 @@ export default function ScoreSheet({ state, hideLatest, onClose, loadLastDeal }:
     const [view, setView] = useState<"score" | "review">("score");
     const closeButton = useRef<HTMLButtonElement>(null);
     const close = useLatest(onClose);
+    useReturnFocus();
     const us = state.yourSeat === "North" || state.yourSeat === "South";
     const labels = teamLabels(state.isSpectator);
     const all = state.dealHistory ?? [];

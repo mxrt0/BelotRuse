@@ -42,6 +42,8 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - run: npm run size
+        working-directory: frontend
       - run: dotnet test BelotRuse.slnx --configuration Release
         env:
           TEST_DATABASE: Host=127.0.0.1;Username=postgres;Password=postgres
@@ -85,6 +87,10 @@ jobs:
           done
           exit 1
       - run: node scripts/accounts-smoke.mjs
+        working-directory: frontend
+        env:
+          SMOKE_BASE_URL: http://127.0.0.1:8081
+      - run: npm run a11y
         working-directory: frontend
         env:
           SMOKE_BASE_URL: http://127.0.0.1:8081

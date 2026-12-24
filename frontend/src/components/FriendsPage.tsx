@@ -246,7 +246,7 @@ function CallingCard({ code, onShare, onCopy }: { code: string | null; onShare: 
                         <p className="mt-2 font-mono text-[26px] font-bold leading-none tracking-[0.14em] tabular-nums text-[#0f2a20] sm:text-[28px] lg:text-[19px]">
                             {code ? spacedCode(code) : "···· ····"}
                         </p>
-                        <p className="mt-1.5 text-[11px] text-[#93a99d]">Кодът ти за приятели</p>
+                        <p className="mt-1.5 text-[11px] text-[#55645c]">Кодът ти за приятели</p>
                     </div>
                 </div>
             </div>

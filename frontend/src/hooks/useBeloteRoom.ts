@@ -52,7 +52,6 @@ export function useBeloteRoom() {
 
     // Browsers only allow audio after a tap or key press on the page.
     useEffect(() => {
-        preloadVoiceClips();
         document.addEventListener("pointerdown", unlockAudio);
         document.addEventListener("keydown", unlockAudio);
         return () => {
@@ -60,6 +59,10 @@ export function useBeloteRoom() {
             document.removeEventListener("keydown", unlockAudio);
         };
     }, []);
+
+    // Only at a table, so looking around the lobby doesn't download them.
+    const atTable = roomState !== null;
+    useEffect(() => { if (atTable) preloadVoiceClips(); }, [atTable]);
 
     const forgetRoom = useCallback(() => {
         clearMutes("belote", roomCodeRef.current);

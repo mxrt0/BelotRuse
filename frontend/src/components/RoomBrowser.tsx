@@ -82,7 +82,7 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
         </div>}
 
         <div className="mt-4" aria-live="polite">
-            {shown === null ? <SkeletonRows count={2} className="h-40" />
+            {shown === null ? <SkeletonRows count={1} className="h-52 lg:h-[26rem]" />
                 : rooms!.length === 0 ? <div className="rounded-2xl border border-dashed border-white/15 px-5 py-8 text-center lg:grid lg:min-h-[26rem] lg:content-center lg:justify-items-center lg:bg-white/[0.015]">
                     <LogoMark className="mb-4 hidden size-16 lg:block" />
                     <p className="font-medium lg:text-lg">Няма публични маси за {gameNames[game]} в момента.</p>

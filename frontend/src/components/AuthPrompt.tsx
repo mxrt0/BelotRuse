@@ -86,12 +86,6 @@ function NewPassword() {
 }
 
 function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
-    useEffect(() => {
-        const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-        document.addEventListener("keydown", onKey);
-        return () => document.removeEventListener("keydown", onKey);
-    }, [onClose]);
-
     return (
         <DialogOverlay onClose={onClose}>
             <section role="dialog" aria-modal="true" aria-labelledby="auth-prompt-title"

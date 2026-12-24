@@ -49,7 +49,7 @@ export default function PokerLobby({ state, host, disabled, send }: {
                             aria-label={`Премахни мястото на ${player.name}`} onClick={() => void send("RemovePlayer", player.seat)}
                             className="grid size-9 cursor-pointer place-items-center rounded-lg text-xl text-red-300 hover:bg-red-950/50 disabled:opacity-40">×</button>}
                         {host && (!player || player.isBot) && <button type="button" disabled={disabled}
-                            aria-label={player ? `Премахни ${player.name}` : `Добави бот на място ${seat + 1}`}
+                            aria-label={player ? `Махни бота ${player.name}` : `Добави бот на място ${seat + 1}`}
                             onClick={() => void send("SetBot", seat, !player)}
                             className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-500 transition hover:bg-gold-500/10 disabled:opacity-40">
                             {player ? "Махни бота" : "Добави бот"}

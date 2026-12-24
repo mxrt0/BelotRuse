@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { CardDto, VisibleCallout } from "../../types/game";
 import type { SantasePlayer, SantaseSnapshot } from "../../types/santase";
 import type { TableReaction } from "../../services/callouts";
+import { useTurnFocus } from "../../hooks/useTurnFocus";
 import PlayingCard from "../PlayingCard";
 import CardBack from "../CardBack";
 import SuitIcon from "../SuitIcon";
@@ -46,6 +47,8 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     const legal = deal?.legal ?? null;
     const yourTurn = !!legal && state.phase === "Playing";
     const hand = deal ? sortSantaseHand(deal.yourHand, deal.trump) : [];
+    const table = useRef<HTMLElement>(null);
+    useTurnFocus(table, yourTurn && !disabled);
     const playable = (card: CardDto) => !!legal?.plays.some(play => sameCard(play, card));
 
     // A finished trick stays in the middle for a moment, so the second card can be seen.
@@ -80,7 +83,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
 
     return <>
         <div className="lg:hidden"><Scoreboard state={state} names={names} bottomSeat={bottomSeat} /></div>
-        <section aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-3xl sm:px-5 sm:pb-20 lg:h-[clamp(540px,calc(100dvh-5.5rem),820px)] lg:max-w-5xl 2xl:max-w-6xl lg:border-0 lg:bg-transparent lg:px-2 lg:pt-1 lg:pb-3 lg:shadow-none">
+        <section ref={table} aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-3xl sm:px-5 sm:pb-20 lg:h-[clamp(540px,calc(100dvh-5.5rem),820px)] lg:max-w-5xl 2xl:max-w-6xl lg:border-0 lg:bg-transparent lg:px-2 lg:pt-1 lg:pb-3 lg:shadow-none">
             <TableFelt accent="teal" bare className="inset-x-1.5 inset-y-2 sm:inset-x-6 sm:inset-y-4 lg:inset-x-0 lg:bottom-[72px] lg:top-8 lg:!rounded-full" />
 
             {/* Opponent */}
@@ -90,7 +93,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                 {menuOpen && opponent && <PlayerMenu game="santase" code={state.code} seat={String(opponent.seat)} name={opponent.name} playerId={opponent.playerId}
                     signedIn={signedIn && !!onBlock} onBlock={async () => { await onBlock!(opponent.seat); }}
                     onReport={onReport && (reason => onReport(opponent.seat, reason))} onClose={() => setMenuOpen(false)} />}
-                <div className="flex min-w-0 justify-end pr-1" aria-label={`${opponent?.name ?? "Противник"}: ${opponent?.cardCount ?? 0} карти`}>
+                <div className="flex min-w-0 justify-end pr-1" role="group" aria-label={`${opponent?.name ?? "Противник"}: ${opponent?.cardCount ?? 0} карти`}>
                     {deal && <OpponentCards count={opponent?.cardCount ?? 0} known={state.yourSeat < 0 ? [] : deal.knownOpponentCards} />}
                 </div>
             </div>
@@ -98,7 +101,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             {/* Talon and trick */}
             <div className="relative my-3 grid min-h-[170px] grid-cols-[auto_1fr] items-center gap-2 sm:min-h-[210px] lg:my-0 lg:min-h-[180px] lg:flex-1 lg:grid-cols-[1fr_15rem_1fr] lg:gap-6">
                 {deal && <Talon state={state} />}
-                <div className="relative flex h-full min-h-[150px] items-center justify-center" aria-live="polite" aria-label="Ръката на масата">
+                <div className="relative flex h-full min-h-[150px] items-center justify-center" role="group" aria-live="polite" aria-label="Ръката на масата">
                     {trick.map(({ seat, card }) => {
                         const fromTop = seat === topSeat;
                         return <div key={`${card.suit}-${card.rank}`} className="trick-card-enter absolute"
@@ -109,7 +112,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                         </div>;
                     })}
                     {/* Whose turn shows on the plates; only the marriage rule stays visible, since it limits the play. */}
-                    {!trick.length && status && (yourTurn && deal?.announcedMarriage
+                    {status && (!trick.length && yourTurn && deal?.announcedMarriage
                         ? <p className="rounded-full bg-[var(--felt-label)] px-3 py-1 text-sm font-semibold text-white/90">{status}</p>
                         : <p className="sr-only">{status}</p>)}
                 </div>
@@ -147,7 +150,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                         </button>}
                     </div>}
                 </div>
-                <div className="flex justify-center lg:col-start-2 lg:row-start-2" aria-label="Твоите карти">
+                <div role="group" tabIndex={-1} data-turn className="flex justify-center outline-none lg:col-start-2 lg:row-start-2" aria-label={state.yourSeat < 0 ? undefined : "Твоите карти"}>
                     {state.yourSeat < 0
                         ? <OpponentCards count={me?.cardCount ?? 0} known={[]} />
                         : hand.map((card, index) => <div key={`${card.suit}-${card.rank}`} className={index ? "-ml-5 sm:-ml-2 lg:-ml-4" : ""}>
@@ -172,7 +175,7 @@ function Scoreboard({ state, names, bottomSeat }: { state: SantaseSnapshot; name
     const seats = [bottomSeat, 1 - bottomSeat];
     const label = (seat: number) => state.yourSeat === seat ? "Ти" : names[seat];
     return <div className="mx-auto mb-2 flex max-w-3xl items-center justify-between gap-3 px-1 text-sm">
-        <p aria-label={`Резултат: ${label(seats[0])} ${state.score[seats[0]]}, ${label(seats[1])} ${state.score[seats[1]]}`} className="flex min-w-0 items-baseline gap-2">
+        <p role="img" aria-label={`Резултат: ${label(seats[0])} ${state.score[seats[0]]}, ${label(seats[1])} ${state.score[seats[1]]}`} className="flex min-w-0 items-baseline gap-2">
             <span className="truncate text-soft">{label(seats[0])}</span>
             <span className="text-xl font-bold tabular-nums text-ink">{state.score[seats[0]]}</span>
             <span className="text-muted">:</span>
@@ -278,7 +281,7 @@ function Talon({ state }: { state: SantaseSnapshot }) {
     const backs = Math.max(0, deal.talonCount - (deal.trumpCard ? 1 : 0));
     const label = closed ? `Затворено от ${state.players.find(player => player.seat === deal.closedBy)?.name ?? ""}. Коз ${suitNames[deal.trump]}`
         : deal.talonCount ? `Тесте: ${deal.talonCount} карти. Коз ${suitNames[deal.trump]}` : `Тестето свърши. Коз ${suitNames[deal.trump]}`;
-    return <div aria-label={label} className="relative flex w-[88px] flex-col items-center gap-1 sm:w-[110px] lg:w-auto lg:flex-row lg:gap-3 lg:justify-self-end">
+    return <div role="group" aria-label={label} className="relative flex w-[88px] flex-col items-center gap-1 sm:w-[110px] lg:w-auto lg:flex-row lg:gap-3 lg:justify-self-end">
         <div className="relative h-[80px] w-[80px] shrink-0 sm:h-[96px] sm:w-[100px] lg:mr-8">
             {deal.trumpCard && !closed && <div className="absolute top-1/2 left-1/2 -translate-y-1/2 rotate-90"><PlayingCard card={deal.trumpCard} small /></div>}
             {backs > 0 && <span className={`${smallCard} absolute top-0 left-0 block ${closed ? "rotate-90 translate-x-3" : ""}`}>

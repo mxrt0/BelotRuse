@@ -9,6 +9,8 @@ import type {
 } from "../types/game";
 
 import PlayingCard from "./PlayingCard";
+import { useTurnFocus } from "../hooks/useTurnFocus";
+import { beloteSpeech } from "../services/tableSpeech";
 import CardBack from "./CardBack";
 import BiddingPanel from "./BiddingPanel";
 
@@ -130,7 +132,7 @@ function Player({
                     title={lastBid.toLocaleUpperCase("bg-BG")}>{lastBid}</span>}
                 <PlayerAvatar avatar={person?.avatar} color={person?.color} photo={person?.photo} active={active} premium={!!person?.isPremium} />
                 {person?.rating != null && <RankBadge rating={person.rating} variant="pip" className="pointer-events-auto absolute -left-2 -top-1 z-10" />}
-                {dealer && <span aria-label="Раздаващ" title="Раздаващ"
+                {dealer && <span role="img" aria-label="Раздаващ" title="Раздаващ"
                     className="pointer-events-none absolute -bottom-1 -right-2 z-10 grid size-5 place-items-center rounded-full border border-[#fff0bc] bg-[#edae2d] text-xs font-bold leading-none text-[#17241d] shadow-sm sm:size-6 sm:text-sm">D</span>}
                 {dealer && showDeck && <div
                     className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0 [transform:var(--mobile-deck-transform)] sm:[transform:var(--desktop-deck-transform)]"
@@ -363,6 +365,8 @@ export default function GameTable({
         return startTitleAlert();
     }, [yourDecision]);
 
+    useTurnFocus(tableRef, yourDecision && !busy && !dealBatch && !panelPause && !collectingTrick && !pendingCard);
+
     const [nextDealSeconds, setNextDealSeconds] = useState(5);
     const nextDealAt = game.nextDealAtUtc;
     const serverTime = game.serverTimeUtc;
@@ -421,6 +425,7 @@ export default function GameTable({
                 disabled={reactionsDisabled} cutting={cutting} promptOpen={!!pendingCard && !declarationAccepted}
                 clearingDropButton={showDropButton} onSend={onReaction}
                 premium={!!state.room.players.find(player => player.seat === state.yourSeat)?.isPremium} />}
+            <p role="status" className="sr-only">{showResults || dealBatch ? "" : beloteSpeech(state)}</p>
             <TableFelt />
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">
@@ -474,8 +479,8 @@ export default function GameTable({
                     </div>
 
                     {!cutting && <div className="sm:px-5">
-                        <div aria-label={spectating ? undefined : "Твоите карти"} data-hand-target={spectating ? undefined : positions.bottom}
-                            className="relative @container h-[90px] translate-y-3 [--card-height:102px] [--card-width:68px] [--fan-clearance:128px] sm:h-[132px] sm:translate-y-9 sm:[--card-height:135px] sm:[--card-width:92px] sm:[--fan-clearance:174px]">
+                        <div role="group" tabIndex={-1} data-turn={canChooseCard || undefined} aria-label={spectating ? undefined : "Твоите карти"} data-hand-target={spectating ? undefined : positions.bottom}
+                            className="outline-none relative @container h-[90px] translate-y-3 [--card-height:102px] [--card-width:68px] [--fan-clearance:128px] sm:h-[132px] sm:translate-y-9 sm:[--card-height:135px] sm:[--card-width:92px] sm:[--fan-clearance:174px]">
                             {showDropButton && <button type="button" aria-label="Свали картите"
                                 disabled={!canAct || !!pendingCard} onClick={() => void onDropRemaining()}
                                 className="absolute bottom-full left-1/2 z-10 mb-3 min-h-11 -translate-x-1/2 cursor-pointer rounded-lg border border-[#e5be78]/40 bg-[var(--felt-panel)] px-4 text-sm font-semibold text-[#f5d99c] transition-colors hover:bg-[var(--felt-panel-active)] disabled:cursor-default disabled:opacity-40">

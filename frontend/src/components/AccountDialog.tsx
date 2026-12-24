@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { devSignIn, resendConfirmation, sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
 import { devNameMax, minPasswordLength, validEmail } from "../services/accountText";
-import { useLatest } from "../hooks/useLatest";
 import DialogOverlay from "./ui/DialogOverlay";
 
 export type AccountDialogMode = "signIn" | "signUp" | "forgot";
@@ -79,15 +78,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
     const [busy, setBusy] = useState(false);
     const [sent, setSent] = useState(false);
     const emailInput = useRef<HTMLInputElement>(null);
-    // Focus the email field once, when the dialog opens; useLatest keeps later renders from re-running this.
-    const close = useLatest(onClose);
-
-    useEffect(() => {
-        emailInput.current?.focus();
-        const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") close.current(); };
-        document.addEventListener("keydown", onKey);
-        return () => document.removeEventListener("keydown", onKey);
-    }, [close]);
+    useEffect(() => { emailInput.current?.focus(); }, []);
 
     function switchMode(next: Mode) {
         setMode(next);
