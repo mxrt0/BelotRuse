@@ -20,6 +20,8 @@ public sealed record RoomSyncSnapshot(
     public IReadOnlyList<DealRecord> DealHistory { get; init; } = [];
     // Spectators see the table from South's side with no hand and no actions.
     public bool IsSpectator { get; init; }
+    /// <summary>Leaving now would be saved as this player's loss, so the table asks first.</summary>
+    public bool LeavingIsALoss { get; init; }
     // Seats whose players this viewer blocked; their reactions are hidden. Only ever about the viewer's own blocks.
     public IReadOnlyList<string> MutedSeats { get; init; } = [];
 }

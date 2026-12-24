@@ -45,6 +45,8 @@ internal sealed class SantaseRoom(string code)
     public Cups.CupWindow? Cup { get; set; }
     // A bot sat in this match at some point, so it appears in history but not in win rates or ratings.
     public bool HadBot { get; set; }
+    // The player whose leaving ended the match.
+    public SantaseMember? Leaver { get; set; }
     // Deals each seat won after closing the talon, for achievements.
     public int[] ClosedDeals { get; } = new int[2];
     public SantaseCallView? LastCall { get; set; }
@@ -77,6 +79,8 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     // A little longer when the bot is about to lead, so the finished trick can be seen.
     public const double BotLeadSeconds = 1.6;
     public const double DealPauseSeconds = 8;
+    /// <summary>After this long without the opponent, leaving costs nothing.</summary>
+    public static readonly TimeSpan OpponentAway = TimeSpan.FromSeconds(60);
     private const int SpectatorSeat = -1;
     private const string CodeCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static readonly string[] BotNames = ["Бот Х", "Бот Игрек"];
@@ -368,6 +372,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             room.Deadline = null;
             room.LastCall = null;
             room.HadBot = false;
+            room.Leaver = null;
             room.ReadyForNext.Clear();
             Changed(room);
             return room.Code;
@@ -445,8 +450,9 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     }
 
     /// <summary>
-    /// A dropped connection keeps its seat for a reconnect; leaving gives it up. Leaving mid-match hands the seat
-    /// to a Normal bot, so the opponent can finish (and the match no longer counts toward ratings).
+    /// A dropped connection keeps its seat for a reconnect; leaving gives it up. Leaving mid-match loses the match.
+    /// The exception is an opponent who has been away for a while: a Normal bot takes the seat then and nothing counts,
+    /// so nobody has to wait out every turn of someone who may not come back.
     /// </summary>
     public string? Disconnect(string connection, bool leave = false)
     {
@@ -459,6 +465,15 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             member.DisconnectedAt = time.GetUtcNow();
             if (leave)
             {
+                var loses = LeavingLoses(room, member);
+                if (loses)
+                {
+                    room.Match!.Forfeit(member.Seat);
+                    room.Leaver = member;
+                    room.LastCall = null;
+                    Record(room);
+                    Schedule(room);
+                }
                 room.Members.Remove(member);
                 if (room.Match is { Winner: null })
                 {
@@ -475,6 +490,14 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             Changed(room);
             return room.Code;
         }
+    }
+
+    /// <summary>Whether leaving now loses the match: it is under way between two people, or it is a cup game.</summary>
+    private bool LeavingLoses(SantaseRoom room, SantaseMember member)
+    {
+        if (room.Match is not { Winner: null } || room.HadBot && room.Cup is null) return false;
+        var opponent = room.Members.Single(other => other.Seat != member.Seat);
+        return opponent.IsBot || opponent.DisconnectedAt is not { } away || time.GetUtcNow() - away < OpponentAway;
     }
 
     /// <summary>Runs bot moves, timeouts, the pause between deals and room expiry. Returns the rooms that changed.</summary>
@@ -631,6 +654,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     {
         room.Match = new SantaseMatch(RandomNumberGenerator.GetInt32(2));
         room.HadBot = room.Members.Any(member => member.IsBot);
+        room.Leaver = null;
         Array.Clear(room.ClosedDeals);
         room.LastCall = null;
         room.ReadyForNext.Clear();
@@ -679,7 +703,12 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         var match = room.Match!;
         var seats = room.Members.OrderBy(member => member.Seat).Select(member => new MatchSeat(member.Seat,
             member.IsBot ? null : member.UserId, member.Name, member.IsBot, null, member.Seat == match.Winner ? 1 : 2)
-            { Feats = new Dictionary<Feat, int> { [Feat.ClosedDeal] = room.ClosedDeals[member.Seat] } });
+            {
+                Feats = new Dictionary<Feat, int> { [Feat.ClosedDeal] = room.ClosedDeals[member.Seat] },
+                Left = member == room.Leaver,
+                // Winning because someone left before a single deal was finished gives nothing, so it can't be arranged for points.
+                Counted = member == room.Leaver || room.Leaver is null || match.History.Count > 0
+            });
         matches?.Record(new MatchRecord(MatchRecord.Santase, room.HadBot, MatchRecord.Distinct(seats), [.. match.Score]) { Cup = room.Cup });
     }
 
@@ -847,7 +876,9 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 : [],
             SpectatorCount = room.Spectators.Count,
             LastCall = room.LastCall,
-            ReadyForNext = room.ReadyForNext.Contains(viewer.Seat)
+            ReadyForNext = room.ReadyForNext.Contains(viewer.Seat),
+            LeavingIsALoss = seated && LeavingLoses(room, viewer),
+            LeftName = room.Leaver?.Name
         };
     }
 }

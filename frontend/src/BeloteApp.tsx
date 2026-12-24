@@ -12,6 +12,7 @@ import { useCreateRequest } from "./hooks/useCreateRequest";
 import { usePlayerName } from "./hooks/usePlayerName";
 import { loadSession } from "./services/session";
 import { ConnectionNotice } from "./components/ui/Loading";
+import LeaveMatchDialog from "./components/ui/LeaveMatchDialog";
 import ErrorBanner from "./components/ui/ErrorBanner";
 import { useAccountOnSeat } from "./hooks/useAccountOnSeat";
 import { useTableLink } from "./hooks/useTableLink";
@@ -32,6 +33,7 @@ function BeloteApp() {
     const disabled = busy || !connected;
 
     const [scoreSheetOpen, setScoreSheetOpen] = useState(false);
+    const [leaving, setLeaving] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const openScoreSheet = useCallback(() => setScoreSheetOpen(true), []);
     const closeScoreSheet = useCallback(() => setScoreSheetOpen(false), []);
@@ -116,7 +118,10 @@ function BeloteApp() {
                         <RoomBar room={room} inGame={!!game} spectating={spectating} isHost={isHost} disabled={disabled}
                             onError={setError} onOpenScoreSheet={openScoreSheet} chatButton={chatButton}
                             onToggleListing={() => void belote.lobbyAction("SetListing", !room.isPublic, room.roomName)}
-                            onLeave={() => void belote.leaveRoom()} />
+                            onLeave={() => roomState?.leavingIsALoss ? setLeaving(true) : void belote.leaveRoom()} />
+                        {leaving && roomState?.leavingIsALoss && <LeaveMatchDialog disabled={disabled} onClose={() => setLeaving(false)} onLeave={() => void belote.leaveRoom()}>
+                            Бот ще заеме мястото ти, а играта ще се брои за загуба, каквото и да стане после.
+                        </LeaveMatchDialog>}
 
                         {game ? <>
                             <MatchViewport results={game.phase === "Scoring" && belote.resultsVisible}>

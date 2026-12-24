@@ -10,6 +10,15 @@ public sealed record MatchSeat(int Seat, Guid? UserId, string Name, bool IsBot, 
 {
     /// <summary>What the player did along the way, for achievements only; it isn't saved with the match.</summary>
     public IReadOnlyDictionary<Feat, int> Feats { get; init; } = new Dictionary<Feat, int>();
+
+    /// <summary>The player left before the end: a loss, whatever the others did afterwards.</summary>
+    public bool Left { get; init; }
+
+    /// <summary>
+    /// False when someone else's leaving spoiled this player's result (they stayed and lost), so it changes nothing for them.
+    /// A game that had bots from the start is <see cref="MatchRecord.HasBots"/> instead.
+    /// </summary>
+    public bool Counted { get; init; } = true;
 }
 
 /// <summary>A finished Belote or Santase match or poker tournament, built inside the room lock.</summary>
@@ -28,6 +37,9 @@ public sealed record MatchRecord(string Game, bool HasBots, IReadOnlyList<MatchS
     /// <summary>Only games with a signed-in player are worth saving.</summary>
     public bool HasAccounts => Seats.Any(seat => seat.UserId is not null);
 
+    /// <summary>Whether this result goes into the player's win rate, rating and achievements.</summary>
+    public bool CountsFor(MatchSeat seat) => !HasBots && seat.Counted;
+
     /// <summary>Keeps each account on one seat only, so a player in two tabs is counted once.</summary>
     public static IReadOnlyList<MatchSeat> Distinct(IEnumerable<MatchSeat> seats)
     {
@@ -43,6 +55,10 @@ public sealed record RecentMatch(string Game, DateTimeOffset FinishedAt, bool Ha
 {
     /// <summary>How much this match moved the player's Belote rating; null when it wasn't rated.</summary>
     public int? RatingChange { get; init; }
+    /// <summary>The player left this game, so it is their loss.</summary>
+    public bool Left { get; init; }
+    /// <summary>False for games with bots and for results someone else's leaving spoiled.</summary>
+    public bool Counted { get; init; } = true;
 }
 /// <summary>What GET /api/profile/stats returns. Games with bots appear in Recent but never count in the totals.</summary>
 public sealed record StatsView(MatchStats Belote, MatchStats Poker, IReadOnlyList<RecentMatch> Recent)
@@ -208,7 +224,7 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
         await using var batch = new NpgsqlBatch(connection, transaction);
         foreach (var seat in match.Seats)
             batch.BatchCommands.Add(new NpgsqlBatchCommand(
-                "insert into public.match_players (match_id, seat, user_id, name, is_bot, team, place, rating_change) values ($1, $2, $3, $4, $5, $6, $7, $8)")
+                "insert into public.match_players (match_id, seat, user_id, name, is_bot, team, place, rating_change, counted, left_early) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")
             {
                 Parameters =
                 {
@@ -219,7 +235,9 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
                     new() { Value = seat.IsBot },
                     new() { Value = seat.Team is { } team ? (short)team : DBNull.Value },
                     new() { Value = (short)seat.Place },
-                    new() { Value = seat.UserId is { } user && changes.TryGetValue(user, out var change) ? (short)change : DBNull.Value }
+                    new() { Value = seat.UserId is { } user && changes.TryGetValue(user, out var change) ? (short)change : DBNull.Value },
+                    new() { Value = match.CountsFor(seat) },
+                    new() { Value = seat.Left }
                 }
             });
         await batch.ExecuteNonQueryAsync(cancellation);
@@ -288,11 +306,11 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
         batch.BatchCommands.Add(new NpgsqlBatchCommand("""
             select m.game, count(*), count(*) filter (where p.place = 1)
             from public.match_players p join public.matches m on m.id = p.match_id
-            where p.user_id = $1 and not m.has_bots
+            where p.user_id = $1 and p.counted
             group by m.game
             """) { Parameters = { new() { Value = userId } } });
         batch.BatchCommands.Add(new NpgsqlBatchCommand("""
-            select m.game, m.finished_at, m.has_bots, p.place, m.summary::text, p.rating_change,
+            select m.game, m.finished_at, m.has_bots, p.place, m.summary::text, p.rating_change, p.left_early, p.counted,
                 (select json_agg(json_build_object('name', o.name, 'team', o.team, 'place', o.place, 'isBot', o.is_bot,
                         'isYou', o.seat = p.seat) order by o.place, o.seat)
                  from public.match_players o where o.match_id = m.id)::text
@@ -317,8 +335,8 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
             var summary = JsonSerializer.Deserialize<Summary>(reader.GetString(4), Json);
             matches.Add(new RecentMatch(reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetBoolean(2),
                 reader.GetInt16(3), summary?.Scores,
-                JsonSerializer.Deserialize<RecentPlayer[]>(reader.GetString(6), Json) ?? [])
-            { RatingChange = reader.IsDBNull(5) ? null : reader.GetInt16(5) });
+                JsonSerializer.Deserialize<RecentPlayer[]>(reader.GetString(8), Json) ?? [])
+            { RatingChange = reader.IsDBNull(5) ? null : reader.GetInt16(5), Left = reader.GetBoolean(6), Counted = reader.GetBoolean(7) });
         }
 
         await reader.NextResultAsync(cancellation);
@@ -348,7 +366,7 @@ public sealed class PostgresMatchStore(NpgsqlDataSource database) : IMatchStore
                 join public.matches m on m.id = p.match_id
                 left join public.profiles pr on pr.user_id = p.user_id
                 left join public.ratings r on r.user_id = p.user_id and r.game = m.game
-            where p.user_id is not null and not m.has_bots and m.game = $1
+            where p.user_id is not null and p.counted and m.game = $1
             group by p.user_id, pr.display_name, pr.settings, r.rating
             having count(*) >= {LeaderboardRules.MinimumGames}
             """);
@@ -409,14 +427,15 @@ public sealed class InMemoryMatchStore : IMatchStore
             .ToArray();
         MatchStats Totals(string game)
         {
-            var counted = mine.Where(item => item.Match.Game == game && !item.Match.HasBots).ToArray();
+            var counted = mine.Where(item => item.Match.Game == game && item.Match.CountsFor(item.Seat!)).ToArray();
             return new MatchStats(counted.Length, counted.Count(item => item.Seat!.Place == 1));
         }
         var latest = mine.Reverse().Take(recent).Select(item => new RecentMatch(item.Match.Game, item.FinishedAt, item.Match.HasBots,
             item.Seat!.Place, item.Match.Scores,
             item.Match.Seats.OrderBy(seat => seat.Place).ThenBy(seat => seat.Seat)
                 .Select(seat => new RecentPlayer(seat.Name, seat.Team, seat.Place, seat.IsBot, seat.Seat == item.Seat.Seat)).ToArray())
-            { RatingChange = item.Changes.TryGetValue(userId, out var change) ? change : null });
+            { RatingChange = item.Changes.TryGetValue(userId, out var change) ? change : null,
+                Left = item.Seat.Left, Counted = item.Match.CountsFor(item.Seat) });
         return Task.FromResult(new StatsView(Totals(MatchRecord.Belote), Totals(MatchRecord.Poker), latest.ToArray())
         {
             Santase = Totals(MatchRecord.Santase),
@@ -427,8 +446,8 @@ public sealed class InMemoryMatchStore : IMatchStore
 
     public Task<IReadOnlyList<LeaderboardPlayer>> Totals(string game, CancellationToken cancellation)
     {
-        var seats = _matches.Where(item => item.Match.Game == game && !item.Match.HasBots)
-            .SelectMany(item => item.Match.Seats.Where(seat => seat.UserId is not null));
+        var seats = _matches.Where(item => item.Match.Game == game)
+            .SelectMany(item => item.Match.Seats.Where(seat => seat.UserId is not null && item.Match.CountsFor(seat)));
         IReadOnlyList<LeaderboardPlayer> players = seats.GroupBy(seat => seat.UserId!.Value)
             .Select(group => new LeaderboardPlayer(group.Key, group.Last().Name, null, null, null, group.Count(), group.Count(seat => seat.Place == 1),
                 _ratings.GetValueOrDefault((group.Key, game))?.Rating))

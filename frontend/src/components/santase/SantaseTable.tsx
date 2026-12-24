@@ -42,7 +42,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     const topSeat = 1 - bottomSeat;
     const me = state.players.find(player => player.seat === bottomSeat);
     const opponent = state.players.find(player => player.seat === topSeat);
-    const names: [string, string] = [0, 1].map(seat => state.players.find(player => player.seat === seat)?.name ?? "—") as [string, string];
+    const names: [string, string] = [0, 1].map(seat => state.players.find(player => player.seat === seat)?.name ?? state.leftName ?? "—") as [string, string];
     const legal = deal?.legal ?? null;
     const yourTurn = !!legal && state.phase === "Playing";
     const hand = deal ? sortSantaseHand(deal.yourHand, deal.trump) : [];
@@ -338,6 +338,7 @@ function MatchResult({ state, names, bottomSeat, disabled, onReturn, onQuickAgai
     const seats = [bottomSeat, 1 - bottomSeat];
     return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-[#e5be78]/60 bg-[var(--felt-menu)] p-5 text-center text-white shadow-2xl">
         <h2 className={`text-2xl font-bold ${youWon ? "text-gold-400" : "text-white"}`}>{title}</h2>
+        {state.leftName && <p className="mt-1 text-sm text-white/80">{state.leftName} напусна масата.{state.history.length === 0 && " Мачът не се брои, защото нямаше завършено раздаване."}</p>}
         <p className="mt-2 text-3xl font-bold tabular-nums">{state.score[seats[0]]} : {state.score[seats[1]]}</p>
         <p className="text-xs text-white/70">{state.yourSeat === seats[0] ? "Ти" : names[seats[0]]} срещу {names[seats[1]]} · {state.history.length} раздавания</p>
         {state.isQuick && state.yourSeat >= 0

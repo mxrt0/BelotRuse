@@ -65,5 +65,6 @@ Signed off: the common Bulgarian rules, played to 11 game points. `BelotRuse.Gam
 
 ## Table rules (not card rules)
 
+- Leaving a match between two people ends it: the other player wins with the score as it stands. If no deal was finished yet, the winner's result doesn't count, but the leaver's loss does. When the opponent has been offline for a minute, leaving costs nothing: a bot takes the seat and the match doesn't count.
 - When the turn timer runs out, the lowest legal card is played. The player never announces, swaps, closes or declares on a timeout.
 - Bots see only what a careful player could know: their own hand, the face-up trump, the talon count, every card played and who took it, announced marriages, and the swapped trump.

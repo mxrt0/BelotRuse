@@ -13,7 +13,7 @@ import { defaultLook } from "../services/appearance";
 import { preparePhoto } from "../services/photo";
 import type { PreparedPhoto } from "../services/photo";
 import { useSettings } from "../services/settings";
-import { gameLabels, isWin, matchDetails, resultLabel, scoreLine, shortDate, winRate } from "../services/stats";
+import { gameLabels, isWin, matchDetails, resultLabel, scoreLine, shortDate, uncountedNote, winRate } from "../services/stats";
 import type { GameKind, MatchStats, PlayerStats, RecentMatch } from "../services/stats";
 import { achievementTexts, orderAchievements } from "../services/achievements";
 import type { AchievementProgress } from "../services/achievements";
@@ -372,7 +372,7 @@ function RecentRow({ match }: { match: RecentMatch }) {
         <span className={`justify-self-end whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums sm:justify-self-start ${won ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : match.game === "poker" ? "border-white/10 bg-white/[0.05] text-soft" : "border-red-400/25 bg-red-400/10 text-red-300"}`}>
             {resultLabel(match)}{match.ratingChange != null && ` (${ratingChangeLabel(match.ratingChange)})`}
         </span>
-        <span className="truncate text-xs text-muted sm:text-sm">{matchDetails(match)}{match.hasBots && ", с ботове"}</span>
+        <span className="truncate text-xs text-muted sm:text-sm">{[matchDetails(match), uncountedNote(match)].filter(Boolean).join(", ")}</span>
         <span className="text-right text-xs tabular-nums text-muted">{shortDate(match.finishedAt)}</span>
         <span className="hidden justify-self-end rounded-md bg-white/[0.07] px-2 py-0.5 text-xs font-semibold tabular-nums empty:hidden sm:block">{score}</span>
     </li>;

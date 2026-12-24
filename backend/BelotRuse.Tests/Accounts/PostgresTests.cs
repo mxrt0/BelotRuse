@@ -95,6 +95,33 @@ public sealed class PostgresTests
     }
 
     [Test]
+    public async Task LeavingCountsForTheLeaverAndSpoiledResultsDoNot()
+    {
+        var (leaver, winner, spoiled) = (await Account(), await Account(), await Account());
+        var match = new MatchRecord(MatchRecord.Belote, HasBots: false,
+        [
+            new MatchSeat(0, leaver, "Ана", false, 0, 2) { Left = true }, new MatchSeat(1, winner, "Борис", false, 1, 1),
+            new MatchSeat(2, spoiled, "Вики", false, 0, 2) { Counted = false }, new MatchSeat(3, null, "Гост", false, 1, 1)
+        ], [90, 151]) { RuleSet = "ruse" };
+        var store = new PostgresMatchStore(_database);
+        for (var game = 0; game < LeaderboardRules.MinimumGames; game++) await store.Save(match, default);
+
+        var (left, stayed) = (await store.Stats(leaver, 10, default), await store.Stats(spoiled, 10, default));
+        var board = (await store.Totals(MatchRecord.Belote, default)).Select(player => player.UserId).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(left.Belote, Is.EqualTo(new MatchStats(LeaderboardRules.MinimumGames, 0)));
+            Assert.That(left.Recent[0], Has.Property("Left").True.And.Property("Counted").True);
+            Assert.That(left.BeloteRating!.Rating, Is.LessThan(RatingRules.Start));
+            Assert.That(left.Recent[0].Players, Has.Count.EqualTo(4));
+            Assert.That(stayed.Belote, Is.EqualTo(new MatchStats(0, 0)));
+            Assert.That(stayed.Recent[0], Has.Property("Left").False.And.Property("Counted").False);
+            Assert.That(stayed.BeloteRating, Is.Null);
+            Assert.That(board, Has.Member(leaver).And.Member(winner).And.No.Member(spoiled));
+        });
+    }
+
+    [Test]
     public async Task AchievementsAreEarnedOnceAndOldGamesAreCountedTheSameWay()
     {
         var (me, other, gone) = (await Account(), await Account(), Guid.NewGuid());
