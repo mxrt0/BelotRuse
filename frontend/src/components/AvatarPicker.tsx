@@ -3,6 +3,7 @@ import { avatars, colors, defaultLook, isAvatar, isColor } from "../services/app
 import { updateSettings, useSettings } from "../services/settings";
 import PlayerAvatar from "./PlayerAvatar";
 import { useLatest } from "../hooks/useLatest";
+import { useReturnFocus } from "../hooks/useReturnFocus";
 
 // Until a look is saved, start from the one the seat already shows.
 export default function AvatarPicker({ name, current, onClose }: {
@@ -15,6 +16,7 @@ export default function AvatarPicker({ name, current, onClose }: {
     const color = settings.color ?? (isColor(current?.color) ? current.color : defaultLook.color);
     const doneButton = useRef<HTMLButtonElement>(null);
     const close = useLatest(onClose);
+    useReturnFocus();
 
     useEffect(() => {
         doneButton.current?.focus();

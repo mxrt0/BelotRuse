@@ -1,0 +1,102 @@
+// Runs axe-core's WCAG 2.2 A and AA rules over every page, on a phone and on a desktop, against a server with test
+// accounts (see CLAUDE.md). Only what a machine can judge: keyboard use and reading order still need a person.
+import { readFile } from "node:fs/promises";
+import { launch } from "./chrome.mjs";
+
+const base = (process.env.SMOKE_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+const axe = await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
+const sizes = { phone: { width: 390, height: 844 }, desktop: { width: 1366, height: 768 } };
+const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const verbose = process.argv.includes("--verbose");
+const run = Math.random().toString(36).slice(2, 6);
+
+/** Presses the last visible button or link with this text or label; a dialog's own comes before the page's. */
+const press = text => `(() => {
+    const root = [...document.querySelectorAll("[role=dialog]")].at(-1) ?? document;
+    const found = [...root.querySelectorAll("button, a")].filter(item => item.checkVisibility() && !item.disabled &&
+        [item.textContent.trim(), item.getAttribute("aria-label")].some(name => name?.startsWith(${JSON.stringify(text)}))).at(-1);
+    found?.click();
+    return !!found;
+})()`;
+const shows = text => `document.body.innerText.toLowerCase().includes(${JSON.stringify(text.toLowerCase())})`;
+
+async function sitWithBots(page, game, seats) {
+    await page.until(press("Създай маса"), "the create button");
+    await page.until(shows("Публична стая"), "the create pop-up");
+    await page.until(press("Създай маса"), "the pop-up's create button");
+    for (let bot = 0; bot < seats; bot++) await page.until(press(game === "santase" ? "Нормален" : "Добави бот"), "the bot button");
+    await page.until(shows("Започни"), "the start button");
+}
+
+// Each page: its address, a text that shows once it has loaded, and what to open first.
+const guest = [
+    ["#/", "Игри"], ["#/tables", "Маси"], ["#/belote", "Публични маси"], ["#/poker", "Публични маси"], ["#/santase", "Публични маси"],
+    ["#/belote/rules", "Правила"], ["#/poker/rules", "Правила"], ["#/santase/rules", "Правила"], ["#/belote/learn", "Двама срещу двама"],
+    ["#/cups", "Как се играе"], ["#/leaderboard", "Класиране"], ["#/leagues", "Лиги"], ["#/premium", "Премиум"], ["#/friends", "Приятели"],
+    ["#/profile", "Профил"], ["#/privacy", "поверителност"], ["#/terms", "Условия"], ["#/refunds", "Връщане"], ["#/cookies", "Бисквитки"]
+].map(([hash, text]) => ({ name: hash, hash, text }));
+const states = [
+    { name: "menu", hash: "#/", text: "Игри", only: "phone", open: page => page.until(press("Меню"), "the menu button") },
+    { name: "sign-in dialog", hash: "#/", text: "Игри", open: page => page.until(press("Вход"), "the sign-in button") },
+    { name: "create table", hash: "#/belote?create", text: "Публична стая" },
+    { name: "Belote lobby", hash: "#/belote", text: "Публични маси", open: page => sitWithBots(page, "belote", 3) },
+    { name: "Belote table", hash: "#/belote?bots", text: "Бот", open: page => page.until(`document.querySelectorAll("[role=group] button, section button").length > 4`, "the table") },
+    { name: "poker lobby", hash: "#/poker", text: "Публични маси", open: page => sitWithBots(page, "poker", 2) },
+    { name: "poker table", hash: "#/poker", text: "Публични маси", open: async page => { await sitWithBots(page, "poker", 2); await page.until(press("Започни"), "the start button"); await page.until(shows("Fold"), "your turn", 30_000); } },
+    { name: "Santase table", hash: "#/santase", text: "Публични маси", open: async page => { await sitWithBots(page, "santase", 1); await page.until(press("Започни"), "the start button"); await page.until(`!${shows("Започни")}`, "the table"); } }
+];
+const signedIn = [
+    { name: "own profile", hash: "#/profile", text: "Последни игри" },
+    { name: "edit profile", hash: "#/profile?edit", text: "Кой може да отваря" },
+    { name: "own friends", hash: "#/friends", text: "код" }
+];
+
+const problems = new Map();
+let checked = 0;
+const chrome = await launch();
+const failures = [];
+
+async function check(size, { name, hash, text, open }, account) {
+    const page = await chrome.page(sizes[size]);
+    try {
+        // No animations, so nothing is measured halfway through a fade.
+        await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: account
+            ? `localStorage.setItem("belotruse.dev-account", ${JSON.stringify(account)})`
+            : `sessionStorage.setItem("belotruse.guest-name", "Гост")` });
+        await page.send("Page.navigate", { url: `${base}/${hash}` });
+        await page.until(shows(text), `"${text}"`);
+        await open?.(page);
+        await new Promise(resolve => setTimeout(resolve, 700));
+        await page.run(axe);
+        const { violations, passes } = await page.run(`axe.run(document, { runOnly: ${JSON.stringify(tags)}, resultTypes: ["violations"] })
+            .then(result => ({ passes: result.passes.length, violations: result.violations.map(item => ({ id: item.id, help: item.help,
+                
+                // A card's drawn "Q" is hidden from screen readers and read as "Дама Пика", which is what it should say.
+                nodes: item.nodes.filter(node => item.id !== "label-content-name-mismatch" || !document.querySelector(node.target[0])?.querySelector(":scope > [aria-hidden=true]:only-child")).map(node => ({ html: node.html.slice(0, 200), why: node.any.concat(node.all, node.none).map(check => check.message).join("; ").slice(0, 220) })) })) }))`);
+        if (passes < 5) throw new Error("axe found almost nothing to check.");
+        checked++;
+        for (const { id, help, nodes } of violations) for (const node of nodes) {
+            const key = `${id}|${node.html}`;
+            const known = problems.get(key) ?? { id, help, ...node, where: [] };
+            known.where.push(`${name} (${size})`);
+            problems.set(key, known);
+        }
+    } catch (error) { failures.push(`${name} (${size}): ${error.message}`); }
+    finally { await page.close(); }
+}
+
+try {
+    const jobs = Object.keys(sizes).flatMap(size => [
+        ...[...guest, ...states].filter(item => !item.only || item.only === size).map(item => () => check(size, item)),
+        ...signedIn.map(item => () => check(size, item, `Мария ${run}`))
+    ]);
+    // A few at a time: enough to be quick without starving the pages of processor time.
+    await Promise.all(Array.from({ length: 5 }, async () => { for (let job; (job = jobs.shift());) await job(); }));
+} finally { await chrome.close(); }
+
+for (const { id, help, html, why, where } of [...problems.values()].sort((a, b) => a.id.localeCompare(b.id)))
+    console.error(`${id}: ${help}\n  ${verbose ? where.join(", ") : `${where[0]}${where.length > 1 ? ` and ${where.length - 1} more` : ""}`}\n  ${html}\n  ${why}`);
+failures.forEach(failure => console.error(failure));
+if (problems.size || failures.length) { console.error(`${problems.size} accessibility problems, ${failures.length} pages not checked.`); process.exit(1); }
+console.log(`Accessibility checks passed on ${checked} pages.`);

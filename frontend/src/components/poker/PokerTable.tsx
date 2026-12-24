@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTurnFocus } from "../../hooks/useTurnFocus";
 import type { CSSProperties } from "react";
 import type { PokerSnapshot } from "../../types/poker";
 import PokerCard from "./PokerCard";
@@ -44,8 +45,10 @@ function PokerActions({ state, disabled, onAct }: {
         { label: "Пот", value: potBet(1, state.pot, state.toCall, you?.bet ?? 0, limits) },
         { label: "All-in", value: limits.maximum }
     ];
+    const panel = useRef<HTMLDivElement>(null);
+    useTurnFocus(panel, !disabled);
     return (
-        <div aria-label="Твоят ход" className="[@media(min-height:760px)]:sticky bottom-0 z-30 mx-auto mt-3 max-w-xl rounded-xl border border-[#e5be78]/60 bg-[#1c2020] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_#0008]">
+        <div ref={panel} role="group" tabIndex={-1} aria-label="Твоят ход" className="outline-none [@media(min-height:760px)]:sticky bottom-0 z-30 mx-auto mt-3 max-w-xl rounded-xl border border-[#e5be78]/60 bg-[#1c2020] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_#0008]">
             <div className="grid grid-cols-3 gap-2">
                 <button type="button" disabled={disabled} onClick={() => void onAct("Fold")}
                     className={`${actionButton} border border-red-300/25 bg-[#38272a] text-red-200`}>Fold</button>
@@ -109,6 +112,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
     const results = state.phase === "Results" || state.phase === "Complete";
     const ante = state.variant === "Ante";
     const yourTurn = state.actorSeat === state.yourSeat && !results;
+    const actor = state.players.find(player => player.seat === state.actorSeat);
     // Spectators (seat -1) have no seat of their own; they see the table from seat 0.
     const you = state.players.find(player => player.seat === state.yourSeat);
     const anchor = state.yourSeat < 0 ? 0 : state.yourSeat;
@@ -134,7 +138,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                     <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-black/45 px-4 py-1.5 text-sm">
                         <span className="text-[#d6d0c4]">Пот</span><strong className="tabular-nums text-[#f1d39a]">{number(state.pot)}</strong>
                     </div>
-                    <div key={state.handNumber} aria-label="Общи карти" className="flex gap-1 sm:gap-1.5">
+                    <div key={state.handNumber} role="group" aria-label="Общи карти" className="flex gap-1 sm:gap-1.5">
                         {Array.from({ length: 5 }, (_, index) => (
                             <div key={index} className="h-[64px] w-[44px] rounded-md sm:h-[86px] sm:w-[60px]">
                                 {state.board[index]
@@ -152,7 +156,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                     return (
                         <div key={player.seat} className="absolute top-[var(--top)] flex w-[76px] -translate-x-1/2 -translate-y-1/2 flex-col items-center sm:w-28 lg:top-[var(--wide-top)]"
                             style={{ left: `${position.left}%`, "--top": `${position.top}%`, "--wide-top": `${position.wide}%` } as CSSProperties}>
-                            {!player.folded && player.cardCount > 0 && <div aria-label={own ? "Твоите карти" : `Карти на ${player.name}`}
+                            {!player.folded && player.cardCount > 0 && <div role="group" aria-label={own ? "Твоите карти" : `Карти на ${player.name}`}
                                 key={state.handNumber}
                                 className={`absolute bottom-full mb-6 flex lg:bottom-auto lg:top-1/2 lg:mb-0 lg:-translate-y-1/2 ${slot > 3 ? "lg:right-full lg:mr-1" : "lg:left-full lg:ml-1"} ${own || player.cards.length ? "-space-x-2" : "-space-x-3"}`}>
                                 {player.cards.length ? player.cards.map((card, index) => (
@@ -162,10 +166,10 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                                 )) : Array.from({ length: player.cardCount }, (_, index) => <div key={index} className={`h-8 w-6 sm:h-10 sm:w-7 ${index === 0 ? "-rotate-8" : "rotate-8"}`}><CardBack /></div>)}
                             </div>}
                             {player.lastAction && <span className={`absolute bottom-full mb-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase shadow-md sm:text-xs ${active ? "border-[#e5be78] bg-[#e5be78] text-[#17241d]" : "border-[#e5be78]/40 bg-[#262420] text-[#f1d39a]"}`}>{actionLabels[player.lastAction] ?? player.lastAction}</span>}
-                            <div aria-label={active ? `${player.name} е на ход` : undefined}
+                            <div
                                 className={`relative grid size-8 place-items-center rounded-full border text-sm font-semibold sm:size-10 lg:size-14 ${active || results && player.won > 0 ? "border-[#e5be78] bg-[#3b5246] text-[#f1d39a] ring-2 ring-[#e5be78]/40 shadow-[0_0_18px_#e5be7840]" : "border-white/30 bg-[#3a3a38] text-[#e2d8d2]"} ${player.folded || !player.connected ? "opacity-50" : ""}`}>
                                 <PlayerAvatar avatar={player.isBot ? "robot" : undefined} photo={player.photo} className="rounded-full border-0" />
-                                {player.seat === state.dealerSeat && <span aria-label="Дилър" className="absolute -bottom-1 -right-2 grid size-4 place-items-center rounded-full bg-[#f5ead7] text-[9px] font-bold text-[#352730]">D</span>}
+                                {player.seat === state.dealerSeat && <span role="img" aria-label="Дилър" className="absolute -bottom-1 -right-2 grid size-4 place-items-center rounded-full bg-[#f5ead7] text-[9px] font-bold text-[#352730]">D</span>}
                             </div>
                             <span className="mt-0.5 w-full truncate text-center text-[11px] font-medium sm:text-xs lg:text-sm">{own ? "Ти" : player.name}</span>
                             <span className={`rounded bg-[#161b18]/90 px-2 py-0.5 text-[11px] tabular-nums ${player.won ? "text-emerald-300" : "text-[#e5be78]"}`}>{player.inHand && !player.folded && !results && player.chips === 0 ? "All-in" : !player.inHand && player.chips === 0 ? "Отпаднал" : number(player.chips)}</span>
@@ -177,6 +181,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                     );
                 })}
             </section>
+            <p role="status" className="sr-only">{results || !actor ? "" : yourTurn ? `Твой ред е.${state.toCall > 0 ? ` За плащане: ${number(state.toCall)}.` : ""}` : `На ход е ${actor.name}.`}</p>
             {results ? <section aria-label="Резултат от ръката" className="mx-auto mt-3 max-w-xl rounded-xl border border-[#e5be78]/50 bg-[#15251f] p-3 text-center">
                 {state.potResults.length > 1 && <div className="mb-2 space-y-1 border-b border-[#e5be78]/20 pb-2">
                     {state.potResults.map((pot, index) => <p key={index} className="text-xs text-[#b5c2b9]">
@@ -190,7 +195,7 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                     <span className="ml-2 font-bold tabular-nums text-[#e5be78]">+{number(player.won)}</span>
                     {player.handName && <span className="ml-2 text-xs text-[#f1d39a]">{player.handName}</span>}
                 </button>)}
-                {winningCards.length > 0 && <div aria-label={`${focusedWinner.name}: ${focusedWinner.handName}, най-добрите пет карти`} className="mt-3 flex flex-wrap justify-center gap-1.5">
+                {winningCards.length > 0 && <div role="group" aria-label={`${focusedWinner.name}: ${focusedWinner.handName}, най-добрите пет карти`} className="mt-3 flex flex-wrap justify-center gap-1.5">
                     {[...winningCards].sort((left, right) => Number(makesCombination(right)) - Number(makesCombination(left))).map(card => <span key={card.rank + card.suit} className={`flex items-center gap-1 rounded border px-2 py-1 text-sm font-bold ${card.suit === "Hearts" || card.suit === "Diamonds" ? "text-[#ff9aa7]" : "text-white"} ${makesCombination(card) ? "border-[#e5be78] bg-[#e5be78]/20" : "border-white/20 opacity-60"}`}>
                         {cardRankLabels[card.rank] ?? card.rank}
                         <SuitIcon suit={card.suit} className="size-4" />

@@ -19,6 +19,7 @@ export default function DailyChallenge({ here, className = "" }: {
     const [challenge, setChallenge] = useState<Challenge | null>(null);
     const [offset, setOffset] = useState(0);
     const [now, setNow] = useState(() => Date.now());
+    const [failed, setFailed] = useState(false);
     const [signIn, setSignIn] = useState(false);
     const [day, setDay] = useState(0);
 
@@ -26,7 +27,9 @@ export default function DailyChallenge({ here, className = "" }: {
         if (status !== "guest" && status !== "signedIn") return;
         let current = true;
         const load = () => void loadChallenge(getAccessToken()).then(next => {
-            if (!current || !next) return;
+            if (!current) return;
+            setFailed(!next);
+            if (!next) return;
             setOffset(clockOffset(next.serverTime, Date.now()));
             setNow(Date.now());
             setChallenge(next);
@@ -46,6 +49,9 @@ export default function DailyChallenge({ here, className = "" }: {
         return () => window.clearInterval(timer);
     }, [challenge, offset]);
 
+    // A lobby keeps its place while it loads, so the tables under it don't jump.
+    if (here && !challenge && !failed && status !== "off")
+        return <div aria-hidden="true" className={`min-h-[7.25rem] animate-pulse rounded-2xl border border-emerald-400/15 bg-emerald-400/[0.03] motion-reduce:animate-none ${className}`} />;
     if (!challenge || (status !== "guest" && status !== "signedIn")) return null;
     const you = status === "signedIn" ? challenge.you : null;
     const done = !!you?.completed;

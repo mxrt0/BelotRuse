@@ -25,7 +25,7 @@ export default function BiddingPanel({ bidding, legalActions, yourSeat, busy, on
     const contracts = legalActions?.availableContracts ?? [];
     const canAct = bidding.currentPlayerSeat === yourSeat && !busy;
     return (
-        <section aria-label="Избери обява" className="relative z-60 w-36 rounded-lg border-2 border-[#e5be78]/70 bg-[#17313d] p-1.5 shadow-2xl sm:w-64">
+        <section tabIndex={-1} data-turn aria-label="Избери обява" className="outline-none relative z-60 w-36 rounded-lg border-2 border-[#e5be78]/70 bg-[#17313d] p-1.5 shadow-2xl sm:w-64">
             <div className="grid grid-cols-2 gap-1">
                 {bids.map(bid => {
                     const action = bid.value === "Contra" || bid.value === "Recontra" ? bid.value : "Bid";

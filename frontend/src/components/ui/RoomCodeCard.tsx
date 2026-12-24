@@ -39,11 +39,12 @@ export default function RoomCodeCard({ code, game, width = "max-w-2xl", children
 
     return <div className={`mx-auto mb-4 ${width}`}>
         <div className="flex items-stretch gap-2">
-            <button type="button" onClick={() => void write(code, code)} aria-label={`Копирай кода на стаята ${code}`}
+            <button type="button" onClick={() => void write(code, code)}
                 className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl border border-felt-700 bg-felt-800 px-4 text-left transition hover:border-gold-500/50">
                 <span className="min-w-0">
                     <span className="block text-xs text-muted">Код на стаята</span>
                     <span className="block font-mono text-2xl font-extrabold tracking-[0.15em] sm:text-3xl">{code}</span>
+                    <span className="sr-only">Копирай кода</span>
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-gold-400">
                     {copy.copied === code ? note("Копирано ✓") : <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /></svg>}

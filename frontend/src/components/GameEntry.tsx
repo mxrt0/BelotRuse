@@ -85,7 +85,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
         </div>
     </section>;
 
-    return <div className="mx-auto max-w-md pb-28 pt-6 sm:max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:pb-0 lg:pt-0">
+    return <div className="mx-auto max-w-md pb-28 pt-6 [@media(max-height:480px)]:pb-6 sm:max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:pb-0 lg:pt-0">
         <aside aria-label={`Лоби за ${gameNames[game]}`}
             className="flex flex-col gap-4 lg:sticky lg:top-[68px] lg:h-[calc(100dvh-68px)] lg:overflow-y-auto lg:border-r lg:border-white/[0.07] lg:bg-[#0d1714]/80 lg:px-5 lg:pt-6 lg:[scrollbar-width:thin]">
             <header>
@@ -136,8 +136,9 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
             <FriendsPanel className="lg:hidden" />
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 z-30 bg-[linear-gradient(transparent,#0b1413_35%)] px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-6 lg:hidden">
-            <button type="button" disabled={disabled} onClick={onRequestCreate} className={`${pillPrimary} mx-auto flex w-full max-w-md`}><PlusIcon />{labels.createRoom}</button>
+        {/* On a short window (zoomed in, or a phone on its side) it stands in the page instead of covering it. */}
+        <div className="fixed inset-x-0 bottom-0 z-30 flex justify-center [@media(max-height:480px)]:static bg-[linear-gradient(transparent,#0b1413_35%)] px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-6 lg:hidden">
+            <button type="button" disabled={disabled} onClick={onRequestCreate} className={`${pillPrimary} flex w-full max-w-md`}><PlusIcon />{labels.createRoom}</button>
         </div>
 
         {creating && <CreateTableDialog game={game} draft={draft} onDraft={setDraft} disabled={disabled} onClose={() => setCreating(false)}
