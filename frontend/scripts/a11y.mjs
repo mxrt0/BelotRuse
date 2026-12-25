@@ -68,6 +68,8 @@ async function check(size, { name, hash, text, open }, account) {
         await page.until(shows(text), `"${text}"`);
         await open?.(page);
         await new Promise(resolve => setTimeout(resolve, 700));
+        // A button that was just enabled fades in; without transitions it is measured as it ends up.
+        await page.run(`document.head.append(Object.assign(document.createElement("style"), { textContent: "* { transition: none !important }" }))`);
         await page.run(axe);
         const { violations, passes } = await page.run(`axe.run(document, { runOnly: ${JSON.stringify(tags)}, resultTypes: ["violations"] })
             .then(result => ({ passes: result.passes.length, violations: result.violations.map(item => ({ id: item.id, help: item.help,
