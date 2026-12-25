@@ -112,6 +112,13 @@ export default function FriendsPage() {
                         </section>}
 
                         {nothingYet && <EmptyFriends onShare={() => void shareCode(data.code, showToast)} onAdd={() => setAdding(true)} />}
+                        {/* Requests are waiting, so the full empty screen stays away, but the list still says why it is empty. */}
+                        {!nothingYet && data.friends.length === 0 && <div className="mt-8 text-center lg:mt-0 lg:py-8">
+                            <p className="font-medium">Още нямаш приятели</p>
+                            <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-[#8fa197]">{data.incoming.length > 0
+                                ? "Приеми поканата и приятелят ти ще се появи тук."
+                                : "Щом поканата ти бъде приета, приятелят ти ще се появи тук."}</p>
+                        </div>}
 
                         <FriendGroup title="На маса" friends={groups.playing} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
                         <FriendGroup title="Онлайн" friends={groups.online} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
@@ -177,7 +184,7 @@ function Messages({ conversations, friends, onOpen }: { conversations: Conversat
     });
     if (rows.length === 0) return <section className="hidden lg:col-start-2 lg:row-start-2 lg:mb-5 lg:block lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
         <h2 className="text-sm font-semibold text-[#c9d4cd]">Съобщения</h2>
-        <p className="mt-2 text-sm leading-6 text-[#8fa197]">Още няма разговори. Натисни „Съобщение“ до приятел, за да му пишеш.</p>
+        <p className="mt-2 text-sm leading-6 text-[#8fa197]">{friends.length > 0 ? "Още няма разговори. Натисни „Съобщение“ до приятел, за да му пишеш." : "Тук ще са разговорите с приятелите ти."}</p>
     </section>;
     return <section className="mt-7 lg:col-start-2 lg:row-start-2 lg:mb-5 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
         <h2 className="text-sm font-semibold text-[#c9d4cd]">Съобщения</h2>
