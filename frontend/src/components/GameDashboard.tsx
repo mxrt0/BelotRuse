@@ -140,7 +140,6 @@ const benefits = [
     { icon: "♥", title: "Ботове на три нива", text: "Лесен, нормален и труден за празните места." }
 ];
 
-const steps = ["Въведи име", "Седни на маса", "Покани приятели"];
 
 // Questions about the site itself; each game's own are at the end of its rules page.
 const questions: { q: string; a: string; link?: { href: string; label: string } }[] = [
@@ -275,30 +274,18 @@ export default function GameDashboard({ onPrepare }: {
                     </ul>
                 </section>
 
-                <div className="mx-auto max-w-4xl lg:grid lg:max-w-none lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-x-12">
-                    <section aria-labelledby="steps-title" className="mt-10 sm:mt-14">
-                        <h2 id="steps-title" className="text-lg font-semibold sm:text-xl">Как се играе</h2>
-                        <ol className="mt-4 grid grid-cols-3 gap-2 sm:gap-5 lg:grid-cols-1 lg:gap-3">
-                            {steps.map((step, index) => <li key={step} className="flex flex-col items-center gap-2 text-center text-sm sm:flex-row sm:text-left sm:text-base lg:gap-3 lg:rounded-xl lg:border lg:border-white/[0.06] lg:bg-white/[0.025] lg:p-3.5">
-                                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full border border-gold-500/50 font-bold text-gold-400">{index + 1}</span>
-                                <span className="font-medium">{step}</span>
-                            </li>)}
-                        </ol>
-                    </section>
-
-                    <section aria-labelledby="faq-title" className="mt-10 sm:mt-14">
-                        <h2 id="faq-title" className="text-lg font-semibold sm:text-xl">Въпроси</h2>
-                        <div className="mt-4 divide-y divide-line/50 rounded-xl border border-white/[0.06]">
-                            {questions.map(item => <details key={item.q} className="group px-4">
-                                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-soft transition hover:text-ink sm:text-base [&::-webkit-details-marker]:hidden">
-                                    {item.q}
-                                    <span aria-hidden="true" className="text-lg text-gold-500 transition-transform group-open:rotate-45">+</span>
-                                </summary>
-                                <p className="pb-4 text-sm leading-6 text-soft">{item.a}{item.link && <> <a href={item.link.href} className="font-medium text-gold-400 underline underline-offset-4">{item.link.label}</a></>}</p>
-                            </details>)}
-                        </div>
-                    </section>
-                </div>
+                <section aria-labelledby="faq-title" className="mx-auto mt-10 max-w-4xl sm:mt-14">
+                    <h2 id="faq-title" className="text-lg font-semibold sm:text-xl">Въпроси</h2>
+                    <div className="mt-4 divide-y divide-line/50 rounded-xl border border-white/[0.06]">
+                        {questions.map(item => <details key={item.q} className="group px-4">
+                            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-soft transition hover:text-ink sm:text-base [&::-webkit-details-marker]:hidden">
+                                {item.q}
+                                <span aria-hidden="true" className="text-lg text-gold-500 transition-transform group-open:rotate-45">+</span>
+                            </summary>
+                            <p className="pb-4 text-sm leading-6 text-soft">{item.a}{item.link && <> <a href={item.link.href} className="font-medium text-gold-400 underline underline-offset-4">{item.link.label}</a></>}</p>
+                        </details>)}
+                    </div>
+                </section>
                 <div className="mx-auto max-w-4xl lg:max-w-none"><SiteFooter /></div>
             </div>
         </main>

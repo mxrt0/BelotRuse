@@ -94,6 +94,6 @@ export default function PokerLobby({ state, host, disabled, send }: {
             <button type="button" disabled={disabled || startBlocker !== null}
                 onClick={() => void send("StartGame")} className={`${pokerButton} mt-4 w-full`}>{labels.startGame}</button>
             {startBlocker && <StartHint>{startBlocker}</StartHint>}
-        </> : <p className="mt-4 text-center text-sm text-soft">{state.isSpectator ? "Гледаш като зрител. Масата се показва, щом играта започне." : "Домакинът започва играта."}</p>}
+        </> : <p className="mt-4 text-center text-sm text-soft">{state.isSpectator ? "Гледаш като зрител." : "Домакинът започва играта."}</p>}
     </section>;
 }

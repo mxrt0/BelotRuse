@@ -86,7 +86,6 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
                 : rooms!.length === 0 ? <div className="rounded-2xl border border-dashed border-white/15 px-5 py-8 text-center lg:grid lg:min-h-[26rem] lg:content-center lg:justify-items-center lg:bg-white/[0.015]">
                     <LogoMark className="mb-4 hidden size-16 lg:block" />
                     <p className="font-medium lg:text-lg">Няма публични маси за {gameNames[game]} в момента.</p>
-                    <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-muted">Създай маса и я направи публична, за да се появи тук, или покани приятели с кода ѝ.</p>
                     <button type="button" disabled={busy} onClick={onCreate}
                         className="mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-gold-500/55 px-5 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:cursor-not-allowed disabled:opacity-50">
                         {createLabels[game]}

@@ -36,7 +36,7 @@ export default function QuickMatchSearch({ queue, busy, onCancel, seats = 4 }: {
             {queue.league ? "Сядаш само с хора от лигата" : queue.cup ? "Сядаш само с играчи от купата" : queue.waiting <= 1 ? "Засега чакаш само ти" : `${queue.waiting} души чакат`}
         </p>
         <p className="mt-6 text-sm text-gold-400">
-            {queue.league ? seats === 2 ? "Масата тръгва, щом дойде някой от лигата." : "Тръгваме, щом сте поне двама от лигата; празните места заемат ботове."
+            {queue.league ? seats === 2 ? "Масата тръгва, щом дойде някой от лигата." : "Тръгваме, щом сте поне двама от лигата."
                 : seconds > 0 ? seats === 2 ? `Ако никой не дойде, играеш срещу бот след ${seconds} сек.` : `Ботове заемат празните места след ${seconds} сек.` : "Сядаме на масата…"}
         </p>
         <button type="button" disabled={busy} onClick={onCancel} className={`${ghostButton} mt-8`}>Откажи</button>

@@ -112,7 +112,7 @@ export default function PremiumPage() {
 
                 <h1 className="mt-6 text-center text-3xl font-semibold tracking-tight">Премиум</h1>
                 <p className="mx-auto mt-2 max-w-xs text-center text-sm leading-6 text-[#a9b8af]">
-                    Повече за окото на масата и подкрепа за сайта. Играта, рейтингът и ботовете са едни и същи за всички.
+                    Играта е една и съща за всички.
                 </p>
 
                 {billing === undefined && !accountsOff && <LoadingBlock className="py-10" />}
@@ -148,7 +148,7 @@ export default function PremiumPage() {
                 {(accountsOff || billing && !selling) && <section className="mt-7 rounded-3xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 text-center">
                     <h2 className="text-base font-semibold">Скоро</h2>
                     <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-[#a9b8af]">
-                        Абонаментите още не са отворени. Дотогава премиум се печели в седмичните купи: първото място носи 30 дни, второто и третото по 7.
+                        Дотогава го печелиш в седмичните купи: 30 дни за първото място, 7 за второто и третото.
                     </p>
                     {!accountsOff && <a href="#/cups" className={`${outline} mt-4 inline-flex items-center`}>Към купите</a>}
                 </section>}

@@ -20,9 +20,9 @@ test("a number in the text is the server's", () => {
 
 test("the note says what happens to the streak", () => {
     const note = you => challengeNote({ id: "any-win", game: null, target: 1, serverTime: "", endsAt: "", you });
-    assert.match(note(null), /ботове/);
-    assert.match(note({ progress: 0, completed: false, streak: 0, bestStreak: 5 }), /ботове/);
-    assert.match(note({ progress: 0, completed: false, streak: 1, bestStreak: 5 }), /^1 ден поред\. Изпълни го днес/);
-    assert.match(note({ progress: 1, completed: true, streak: 4, bestStreak: 5 }), /^4 дни поред/);
+    assert.match(note(null), /серията/);
+    assert.equal(note({ progress: 0, completed: false, streak: 0, bestStreak: 5 }), "");
+    assert.match(note({ progress: 0, completed: false, streak: 1, bestStreak: 5 }), /^Серия: 1 ден$/);
+    assert.match(note({ progress: 1, completed: true, streak: 4, bestStreak: 5 }), /^Серия: 4 дни$/);
     assert.match(note({ progress: 1, completed: true, streak: 1, bestStreak: 1 }), /^Готово за днес/);
 });

@@ -30,14 +30,14 @@ async function sitWithBots(page, game, seats) {
 
 // Each page: its address, a text that shows once it has loaded, and what to open first.
 const guest = [
-    ["#/", "Игри"], ["#/tables", "Маси"], ["#/belote", "Публични маси"], ["#/poker", "Публични маси"], ["#/santase", "Публични маси"],
+    ["#/", "Въпроси"], ["#/tables", "Маси"], ["#/belote", "Публични маси"], ["#/poker", "Публични маси"], ["#/santase", "Публични маси"],
     ["#/belote/rules", "Правила"], ["#/poker/rules", "Правила"], ["#/santase/rules", "Правила"], ["#/belote/learn", "Двама срещу двама"],
     ["#/cups", "Как се играе"], ["#/leaderboard", "Класиране"], ["#/leagues", "Лиги"], ["#/premium", "Премиум"], ["#/friends", "Приятели"],
     ["#/profile", "Профил"], ["#/privacy", "поверителност"], ["#/terms", "Условия"], ["#/refunds", "Връщане"], ["#/cookies", "Бисквитки"]
 ].map(([hash, text]) => ({ name: hash, hash, text }));
 const states = [
-    { name: "menu", hash: "#/", text: "Игри", only: "phone", open: page => page.until(press("Меню"), "the menu button") },
-    { name: "sign-in dialog", hash: "#/", text: "Игри", open: page => page.until(press("Вход"), "the sign-in button") },
+    { name: "menu", hash: "#/", text: "Въпроси", only: "phone", open: page => page.until(press("Меню"), "the menu button") },
+    { name: "sign-in dialog", hash: "#/", text: "Въпроси", open: page => page.until(press("Вход"), "the sign-in button") },
     { name: "create table", hash: "#/belote?create", text: "Публична стая" },
     { name: "Belote lobby", hash: "#/belote", text: "Публични маси", open: page => sitWithBots(page, "belote", 3) },
     { name: "Belote table", hash: "#/belote?bots", text: "Бот", open: page => page.until(`document.querySelectorAll("[role=group] button, section button").length > 4`, "the table") },

@@ -21,10 +21,9 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
 
     if (!isHost) return (
         <p className="mt-4 text-center text-xs text-slate-400">
-            <span className={`mr-2 rounded-full px-2 py-0.5 font-semibold ${isPublic ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-slate-300"}`}>
+            <span className={`rounded-full px-2 py-0.5 font-semibold ${isPublic ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-slate-300"}`}>
                 {isPublic ? "Публична" : "Частна"}
             </span>
-            {isPublic ? "Стаята се вижда в списъка с публични стаи." : "Влиза се само с код или покана."}
         </p>
     );
 
@@ -40,9 +39,6 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
                     </button>
                 ))}
             </div>
-            <p className="mt-2 text-center text-xs text-slate-400">
-                {isPublic ? "Всеки може да я намери в списъка и да влезе." : "Влиза се само с код или покана."}
-            </p>
             {isPublic && <label className="mt-3 block text-xs text-slate-300">
                 Име на стаята
                 <input value={name} maxLength={roomNameLimit} placeholder={`Масата на ${hostName}`}
@@ -65,7 +61,7 @@ export function NewRoomVisibility({ isPublic, name, onToggle, onName }: {
         <div className="text-left">
             <button type="button" role="switch" aria-checked={isPublic} aria-label="Публична стая" onClick={() => onToggle(!isPublic)}
                 className="flex w-full cursor-pointer items-center justify-between min-h-11 gap-3 rounded-lg py-1 text-left text-sm text-slate-200">
-                <span>Публична стая <span className="block text-xs text-slate-400">{isPublic ? "Ще се вижда в списъка по-долу." : "Само с код или покана."}</span></span>
+                Публична стая
                 <span aria-hidden="true" className={`relative h-6 w-11 shrink-0 rounded-full transition ${isPublic ? "bg-[#e5be78]" : "bg-white/15"}`}>
                     <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${isPublic ? "left-[22px]" : "left-0.5"}`} />
                 </span>

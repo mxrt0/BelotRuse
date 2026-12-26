@@ -76,7 +76,7 @@ export default function FriendsPage() {
                 </div>
 
                 {account.status === "loading" && <LoadingBlock className="py-16" />}
-                {account.status === "off" && <Notice title="Приятелите са изключени" text="Този сървър работи без профили, затова няма списък с приятели." />}
+                {account.status === "off" && <Notice title="Приятелите са изключени" />}
                 {account.status === "guest" && <GuestPrompt />}
 
                 {account.status === "signedIn" && <div className="lg:mt-5 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -85,7 +85,6 @@ export default function FriendsPage() {
                     {data && <section aria-label="Добави приятел" className="hidden rounded-2xl border border-gold-500/30 bg-[#111d19]/90 p-5 lg:block">
                         <h2 className="font-semibold">Добави приятел</h2>
                         <AddByCode key={data.friends.length + data.outgoing.length} inline onToast={showToast} onDone={() => { /* the page updates itself */ }} ownCode={data.code} />
-                        <p className="mt-4 border-t border-white/[0.07] pt-3 text-xs leading-5 text-[#8fa197]">Можеш и да пратиш своя код или линк. Щом другият приеме, виждаш кога е онлайн и на коя маса седи.</p>
                     </section>}
                     </div>
 
@@ -113,12 +112,7 @@ export default function FriendsPage() {
 
                         {nothingYet && <EmptyFriends onShare={() => void shareCode(data.code, showToast)} onAdd={() => setAdding(true)} />}
                         {/* Requests are waiting, so the full empty screen stays away, but the list still says why it is empty. */}
-                        {!nothingYet && data.friends.length === 0 && <div className="mt-8 text-center lg:mt-0 lg:py-8">
-                            <p className="font-medium">Още нямаш приятели</p>
-                            <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-[#8fa197]">{data.incoming.length > 0
-                                ? "Приеми поканата и приятелят ти ще се появи тук."
-                                : "Щом поканата ти бъде приета, приятелят ти ще се появи тук."}</p>
-                        </div>}
+                        {!nothingYet && data.friends.length === 0 && <p className="mt-8 text-center font-medium lg:mt-0 lg:py-8">Още нямаш приятели</p>}
 
                         <FriendGroup title="На маса" friends={groups.playing} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
                         <FriendGroup title="Онлайн" friends={groups.online} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
@@ -127,7 +121,6 @@ export default function FriendsPage() {
 
                         {data.suggestions.length > 0 && <section className="mt-9 lg:col-start-2 lg:row-start-3 lg:mb-5 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
                             <h2 className="text-sm font-semibold text-[#c9d4cd]">Играхте заедно</h2>
-                            <p className="mt-0.5 text-xs text-[#8fa197]">Играчи с профил от последните ти игри.</p>
                             <Suggestions people={data.suggestions} onToast={showToast} />
                         </section>}
 
@@ -158,7 +151,6 @@ export default function FriendsPage() {
                 </div>}
             </Sheet>}
             {account.status === "signedIn" && linkCode && <Sheet title="Добави приятел" onClose={closeLink}>
-                <p className="text-sm leading-6 text-[#c9d4cd]">Това е линк за приятелство. Изпрати покана на играча с този код:</p>
                 <AddByCode onToast={showToast} onDone={closeLink} ownCode={data?.code ?? ""} initialCode={linkCode} />
             </Sheet>}
             {selected && <Sheet title={selected.name} onClose={closeFriend}>
@@ -184,7 +176,7 @@ function Messages({ conversations, friends, onOpen }: { conversations: Conversat
     });
     if (rows.length === 0) return <section className="hidden lg:col-start-2 lg:row-start-2 lg:mb-5 lg:block lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
         <h2 className="text-sm font-semibold text-[#c9d4cd]">Съобщения</h2>
-        <p className="mt-2 text-sm leading-6 text-[#8fa197]">{friends.length > 0 ? "Още няма разговори. Натисни „Съобщение“ до приятел, за да му пишеш." : "Тук ще са разговорите с приятелите ти."}</p>
+        <p className="mt-2 text-sm leading-6 text-[#8fa197]">Още няма разговори.</p>
     </section>;
     return <section className="mt-7 lg:col-start-2 lg:row-start-2 lg:mb-5 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-[#111d19]/90 lg:p-5">
         <h2 className="text-sm font-semibold text-[#c9d4cd]">Съобщения</h2>
@@ -461,8 +453,8 @@ function AddByCode({ onToast, onDone, ownCode, initialCode = "", inline = false 
                     placeholder="ABCD EFGH" aria-describedby={messageId}
                     className={`mt-2 w-full border border-white/10 bg-black/25 px-4 text-center font-mono font-bold tracking-[0.2em] ${inline ? "rounded-xl py-2.5 text-lg" : "rounded-2xl py-4 text-2xl"} text-[#f6f4eb] outline-none transition placeholder:text-[#8a9e93] focus:border-[#e5be78]`} />
             </label>
-            <p id={messageId} role={message ? "alert" : undefined} className={`mt-2 min-h-5 text-sm lg:empty:hidden ${message ? "text-red-300" : "text-[#8fa197]"}`}>
-                {message ?? (inline ? "" : "Приятелят ти вижда кода си на тази страница.")}
+            <p id={messageId} role={message ? "alert" : undefined} className={`mt-2 text-sm text-red-300 empty:hidden`}>
+                {message}
             </p>
             <button type="submit" disabled={!complete || busy}
                 className="mt-3 min-h-12 w-full cursor-pointer rounded-full lg:rounded-xl bg-[#e5be78] font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-not-allowed disabled:opacity-40">
@@ -554,9 +546,6 @@ function EmptyFriends({ onShare, onAdd }: { onShare: () => void; onAdd: () => vo
                 ))}
             </div>
             <h2 className="mt-4 text-base font-semibold">Още нямаш приятели тук</h2>
-            <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-[#a9b8af]">
-                Добави хората, с които играеш, и ще виждаш кой е онлайн и на коя маса седи.
-            </p>
             <div className="mt-5 flex justify-center gap-2.5">
                 <button type="button" onClick={onShare} className="min-h-11 cursor-pointer rounded-full bg-[#e5be78] px-5 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b]">Сподели кода си</button>
                 <button type="button" onClick={onAdd} className="min-h-11 cursor-pointer rounded-full border border-white/12 px-5 text-sm font-semibold transition hover:bg-white/5">Въведи код</button>
@@ -571,7 +560,7 @@ function GuestPrompt() {
         <section className="mt-12 text-center">
             <h2 className="text-xl font-semibold">Играй с приятелите си</h2>
             <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-[#a9b8af]">
-                С профил добавяш приятели, виждаш кой е онлайн и ги каниш на масата си с едно докосване.
+                Влез, за да добавяш приятели и да ги каниш на маса.
             </p>
             <div className="mt-6 flex justify-center gap-2.5">
                 <button type="button" onClick={() => setDialog("signIn")} className="min-h-11 cursor-pointer rounded-full border border-[#e5be78]/45 px-5 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10">Вход</button>
@@ -582,9 +571,9 @@ function GuestPrompt() {
     );
 }
 
-function Notice({ title, text }: { title: string; text: string }) {
+function Notice({ title, text }: { title: string; text?: string }) {
     return <section className="mt-12 text-center">
         <h2 className="text-base font-semibold">{title}</h2>
-        <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-[#a9b8af]">{text}</p>
+        {text && <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-[#a9b8af]">{text}</p>}
     </section>;
 }

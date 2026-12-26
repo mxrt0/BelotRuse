@@ -24,12 +24,11 @@ export default function NameDialog({ refused = false, onClose }: { refused?: boo
     if (signIn) return <AccountDialog onClose={() => setSignIn(false)} />;
     return <Sheet title="Как да те виждат на масата?" onClose={onClose}>
         <form onSubmit={submit}>
-            <p id="player-name-hint" className="text-sm leading-6 text-soft">Важи за всички игри, докато не затвориш раздела.</p>
             <label htmlFor="player-name" className="sr-only">Име</label>
             <input id="player-name" autoFocus maxLength={nameLimit} value={name} autoComplete="nickname" placeholder="Твоето име"
-                aria-invalid={!!error} aria-describedby={`player-name-hint${error ? " player-name-error" : ""}`}
+                aria-invalid={!!error} aria-describedby={error ? "player-name-error" : undefined}
                 onChange={event => { setName(event.target.value); setError(""); }}
-                className={`${textField} mt-4 aria-invalid:border-red-400`} />
+                className={`${textField} aria-invalid:border-red-400`} />
             {error && <p id="player-name-error" role="alert" className="mt-1.5 text-sm text-red-300">{error}</p>}
             <button type="submit" className={`${pillPrimary} mt-4 w-full`}>Продължи</button>
         </form>

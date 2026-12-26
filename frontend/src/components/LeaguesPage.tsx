@@ -91,7 +91,7 @@ function LeagueList({ onOpen }: { onOpen: (code: string) => void }) {
     return <>
         {view.leagues.length === 0
             ? <p className="mt-6 rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm leading-6 text-[#a9b8af]">
-                Още не си в лига. Помоли приятел, който има, за линк{view.canCreate ? " или създай своя." : "."}
+                Още не си в лига. Влиза се с линк от приятел.
             </p>
             : <ul className="mt-6 space-y-2">{view.leagues.map(league => <li key={league.code}>
                 <a href={`#/leagues?code=${league.code}`} onClick={() => onOpen(league.code)}
@@ -114,10 +114,7 @@ function LeagueList({ onOpen }: { onOpen: (code: string) => void }) {
                 : view.premium ? <p className="text-center text-xs text-[#8fa197]">Имаш {view.maxOwned} лиги, колкото е най-много.</p>
                     : <a href="#/premium" className="flex items-center gap-3.5 rounded-3xl border border-[#e5be78]/30 bg-[#e5be78]/[0.05] px-5 py-4 transition hover:bg-[#e5be78]/[0.09]">
                         <span aria-hidden="true" className="text-2xl">👑</span>
-                        <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-semibold">Създай своя лига с премиум</span>
-                            <span className="block text-xs text-[#a9b8af]">Приятелите ти влизат и играят безплатно.</span>
-                        </span>
+                        <span className="min-w-0 flex-1 text-sm font-semibold">Създай своя лига с премиум</span>
                     </a>}
         </div>
     </>;
@@ -171,7 +168,7 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
         </p>
 
         {!view.isMember ? <section className="mt-6 rounded-3xl border border-[#e5be78]/35 bg-[#e5be78]/[0.06] px-5 py-6 text-center">
-            <p className="text-sm leading-6 text-[#c9d4cd]">Поканен си в частна лига. Играеш с останалите и се класираш в месечна таблица.</p>
+            <p className="text-sm leading-6 text-[#c9d4cd]">Поканен си в тази частна лига.</p>
             <button type="button" disabled={busy} onClick={() => void act(async () => { await joinLeague(view.code); track("league_joined", { game: view.game }); })}
                 className={`${gold} mt-4`}>Влез в лигата</button>
         </section> : <section className="mt-6 rounded-3xl border border-[#e5be78]/35 bg-[#e5be78]/[0.06] px-5 py-6 text-center">
@@ -224,10 +221,9 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
         <section className="mt-10 rounded-3xl border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-[#c9d4cd]">
             <h2 className="text-base font-semibold text-[#f6f4eb]">Как работи</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-[#e5be78]">
-                <li>„Играй в лигата“ те слага на маса само с хора от лигата{view.game === "belote" ? ", поне двама, като празните места заемат ботове. Двама от лигата винаги са в различни отбори." : "."}</li>
-                <li>Победа носи {cupPoints.win} точки, а победа веднага след победа — {cupPoints.streakWin}.</li>
+                <li>Сядаш само с хора от лигата{view.game === "belote" && ", а празните места заемат ботове"}.</li>
+                <li>Победа носи {cupPoints.win} точки, а победа веднага след победа {cupPoints.streakWin}.</li>
                 <li>Всеки месец таблицата започва отначало.</li>
-                <li>Лигата е безплатна за членовете; собственикът ѝ има премиум.</li>
             </ul>
         </section>
     </>;
@@ -252,18 +248,15 @@ export default function LeaguesPage() {
                 </button>}
 
                 {account.status === "loading" ? <LoadingBlock className="py-12" />
-                    : account.status === "off" ? <p className="py-12 text-center text-sm text-[#8fa197]">Лигите са за играчи с профил, а профилите още не са включени.</p>
+                    : account.status === "off" ? <p className="py-12 text-center text-sm text-[#8fa197]">Лигите не са включени на този сайт.</p>
                         : account.status === "guest" ? <section className="py-10 text-center">
                             <h1 className="text-2xl font-semibold tracking-tight">Частни лиги</h1>
-                            <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-[#a9b8af]">Месечна таблица само за твоята компания. Влез в профила си, за да видиш лигите си{code ? " и да влезеш в тази" : ""}.</p>
+                            <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-[#a9b8af]">{code ? "Поканен си в лига. Влез, за да се присъединиш." : "Месечна таблица само за твоята компания."}</p>
                             <button type="button" onClick={() => setSignIn(true)} className={`${gold} mt-5`}>Вход</button>
                         </section>
                             : code ? <LeagueDetail key={code} code={code} onClose={close} />
                                 : <>
                                     <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Частни лиги</h1>
-                                    <p className="mx-auto mt-1.5 max-w-xs text-center text-xs leading-5 text-[#8fa197]">
-                                        Месечна таблица само за твоята компания, с точките от купите.
-                                    </p>
                                     <LeagueList onOpen={open} />
                                 </>}
                 <SiteFooter />

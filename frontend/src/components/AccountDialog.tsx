@@ -13,12 +13,6 @@ const input = "mt-1.5 min-h-11 w-full rounded-lg border border-[#466052] bg-[#0b
 const link = "cursor-pointer font-semibold text-[#e5be78] underline-offset-4 hover:underline";
 
 const titles: Record<Mode, string> = { signIn: "Вход в профила", signUp: "Нов профил", forgot: "Забравена парола", confirm: "Потвърди имейла си" };
-const subtitles: Record<Mode, string> = {
-    signIn: "Името и настройките ти ще те следват на всяко устройство.",
-    signUp: "Името и настройките ти ще те следват на всяко устройство.",
-    forgot: "Ще ти изпратим линк, с който да зададеш нова парола.",
-    confirm: "Остава една стъпка, за да влезеш в профила си."
-};
 
 function GoogleMark() {
     return (
@@ -54,7 +48,7 @@ function TestSignIn({ onClose }: { onClose: () => void }) {
             <section role="dialog" aria-modal="true" aria-labelledby="test-account-title"
                 className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-amber-400/40 bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
                 <h2 id="test-account-title" className="text-lg font-semibold">Тестов вход</h2>
-                <p className="mt-0.5 text-xs leading-5 text-amber-200/90">Сървърът е с тестови профили: името е целият профил, без парола, и всичко изчезва при рестарт.</p>
+                <p className="mt-0.5 text-xs leading-5 text-amber-200/90">Тестови профили: без парола, изчезват при рестарт.</p>
                 <form onSubmit={event => void submit(event)} className="mt-4 space-y-3">
                     <label className="block text-sm text-[#b5c2b9]">Име
                         <input autoFocus value={name} maxLength={devNameMax} onChange={event => setName(event.target.value)}
@@ -135,10 +129,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
             <section role="dialog" aria-modal="true" aria-labelledby="account-title"
                 className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-[#29463b] bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
                 <div className="mb-4 flex items-start justify-between gap-3">
-                    <div>
-                        <h2 id="account-title" className="text-lg font-semibold">{titles[mode]}</h2>
-                        <p className="mt-0.5 text-xs text-[#b5c2b9]">{subtitles[mode]}</p>
-                    </div>
+                    <h2 id="account-title" className="text-lg font-semibold">{titles[mode]}</h2>
                     <button type="button" aria-label="Затвори" onClick={onClose}
                         className="-mr-2 -mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-[#b5c2b9] hover:bg-white/10">×</button>
                 </div>

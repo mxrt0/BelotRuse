@@ -38,8 +38,7 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
 
     return (
         <fieldset className={`min-w-0 ${inForm ? "" : "mt-4"}`} disabled={!isHost || busy}>
-            <legend className={`w-full text-sm font-medium text-slate-200 ${inForm ? "" : "text-center"}`}>Правила на масата</legend>
-            <p className={`mb-2.5 mt-0.5 text-xs text-muted ${inForm ? "" : "text-center"}`}>Избери готов вариант или настрой отделните правила.</p>
+            <legend className={`mb-2 w-full text-sm font-medium text-slate-200 ${inForm ? "" : "text-center"}`}>Правила на масата</legend>
             <div role="radiogroup" aria-label="Правила на масата"
                 className="grid grid-cols-[1fr_1fr_1.4fr] gap-1 rounded-xl border border-felt-700 bg-felt-900 p-1">
                 {tableRuleChoices.map(option => {
@@ -65,10 +64,7 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
                 </summary>
                 <div className="px-3 pb-1">
                 <div className="flex min-h-11 items-center justify-between gap-3">
-                    <span className="min-w-0">
-                        <span className="block text-sm text-ink">Точкуване</span>
-                        <span className="block text-xs text-muted">Базов вариант</span>
-                    </span>
+                    <span className="min-w-0 text-sm text-ink">Точкуване</span>
                     <span role="radiogroup" aria-label="Точкуване" className="flex shrink-0 gap-1 rounded-lg bg-felt-900 p-0.5">
                         {ruleSets.map(option => {
                             const selected = option === ruleSet;
@@ -111,10 +107,8 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
                 </div>
             </details>
 
-            {(!inForm || custom) && <p className={`mt-2 text-xs text-muted ${inForm ? "" : "text-center"}`}>
-                {isCustom ? "Персонализирани правила: мачът не влиза в рейтинга."
-                    : custom ? "Промени отделно правило, за да персонализираш масата." : `${ruleSetNames[ruleSet]} правила, както в описанието.`}
-                {!isHost && " Домакинът избира правилата."}
+            {isCustom && <p className={`mt-2 text-xs text-muted ${inForm ? "" : "text-center"}`}>
+                Мачът няма да влиза в рейтинга.
             </p>}
         </fieldset>
     );
