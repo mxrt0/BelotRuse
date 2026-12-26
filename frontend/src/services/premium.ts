@@ -32,11 +32,11 @@ export const refundDays = 14;
 
 /** What premium adds. Nothing here changes how a game is played or scored. */
 export const premiumPerks = [
-    { icon: "🎨", title: "Още маси и гърбове", text: "Махагон и Полунощ за масата, Кралско синьо и Черно-златно за картите." },
-    { icon: "👑", title: "Анимирани емотикони", text: "Корона, огън, ракета и сърце, които виждат всички на масата." },
-    { icon: "✨", title: "Златна рамка", text: "Около снимката ти на всяка маса, за да те познават." },
-    { icon: "👥", title: "Частни лиги", text: "Месечна таблица за твоята компания. Приятелите влизат с линк и играят безплатно." },
-    { icon: "📜", title: "Цялата история", text: `Последните ${historyLength.premium} игри в профила вместо ${historyLength.free}.` }
+    { icon: "🎨", title: "Още маси и гърбове", text: "Махагон, Полунощ, Кралско синьо и Черно-златно." },
+    { icon: "👑", title: "Анимирани емотикони", text: "Корона, огън, ракета и сърце." },
+    { icon: "✨", title: "Златна рамка", text: "Около снимката ти на всяка маса." },
+    { icon: "👥", title: "Частни лиги", text: "Месечна таблица за компанията ти. Приятелите играят безплатно." },
+    { icon: "📜", title: "Цялата история", text: `Последните ${historyLength.premium} игри вместо ${historyLength.free}.` }
 ] as const;
 
 export async function loadBilling(accessToken: string | null): Promise<BillingView | null> {

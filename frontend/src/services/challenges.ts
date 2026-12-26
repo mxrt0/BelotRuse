@@ -21,12 +21,12 @@ export const challengeTexts: Record<string, string> = {
 
 export const dayCount = (days: number) => `${days} ${days === 1 ? "ден" : "дни"}`;
 
-/** The line under the goal. A streak in danger comes first, because that is what the player can still act on. */
+/** The line under the goal: the streak, or nothing when there is none to show. */
 export function challengeNote(challenge: DailyChallenge): string {
     const you = challenge.you;
-    if (!you) return "Влез, за да пазиш серията си. Важат и игри с ботове.";
-    if (you.completed) return you.streak > 1 ? `${dayCount(you.streak)} поред. Утре има ново.` : "Готово за днес. Утре има ново.";
-    return you.streak > 0 ? `${dayCount(you.streak)} поред. Изпълни го днес, за да не прекъснеш.` : "Важат и игри с ботове.";
+    if (!you) return "Влез, за да пазиш серията си.";
+    if (you.completed) return you.streak > 1 ? `Серия: ${dayCount(you.streak)}` : "Готово за днес";
+    return you.streak > 0 ? `Серия: ${dayCount(you.streak)}` : "";
 }
 
 /** Never throws; null when it can't be loaded or this server has no challenges. */

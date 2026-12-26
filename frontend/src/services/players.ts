@@ -4,10 +4,10 @@ import type { MatchStats } from "./stats.ts";
 
 /** Who may open a player's page; the same values as ProfileRules.Visibilities (tests/players.test.mjs compares them). */
 export type ProfileVisibility = "players" | "friends" | "nobody";
-export const visibilityChoices: { id: ProfileVisibility; label: string; hint: string }[] = [
-    { id: "players", label: "Играчи с профил", hint: "Всеки, който е влязъл в сайта." },
-    { id: "friends", label: "Само приятели", hint: "За останалите страницата не съществува." },
-    { id: "nobody", label: "Никой", hint: "Виждаш я само ти." }
+export const visibilityChoices: { id: ProfileVisibility; label: string }[] = [
+    { id: "players", label: "Играчи с профил" },
+    { id: "friends", label: "Само приятели" },
+    { id: "nobody", label: "Никой" }
 ];
 
 export type PlayerRelation = "you" | "friends" | "requested" | "incoming" | "canAdd" | "none";

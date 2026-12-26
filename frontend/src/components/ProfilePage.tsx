@@ -60,15 +60,12 @@ function Icon({ name, className = "size-[18px]" }: { name: keyof typeof icons; c
     return <svg viewBox="0 0 20 20" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{icons[name]}</svg>;
 }
 
-function Card({ icon, title, hint, children }: { icon: keyof typeof icons; title: string; hint?: string; children: ReactNode }) {
+function Card({ icon, title, children }: { icon: keyof typeof icons; title: string; children: ReactNode }) {
     return (
         <section className="rounded-3xl lg:rounded-2xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 shadow-[0_1px_0_#ffffff0d_inset] sm:p-6">
             <div className="flex items-start gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e5be78]/10 text-[#e5be78]"><Icon name={icon} /></span>
-                <div className="min-w-0">
-                    <h2 className="text-[15px] font-semibold leading-9 text-[#f6f4eb]">{title}</h2>
-                    {hint && <p className="-mt-1 text-xs leading-5 text-[#8fa197]">{hint}</p>}
-                </div>
+                <h2 className="min-w-0 text-[15px] font-semibold leading-9 text-[#f6f4eb]">{title}</h2>
             </div>
             <div className="mt-5">{children}</div>
         </section>
@@ -119,7 +116,6 @@ function PhotoField({ notify }: { notify: Notify }) {
         </div>
         <div className="min-w-0">
             <p className="text-sm font-semibold">Снимка</p>
-            <p className="text-xs text-muted">Вижда се на мястото ти на масата.</p>
             <div className="-ml-4 mt-1 flex flex-wrap gap-x-1">
                 {pending ? <>
                     <button type="button" disabled={busy} onClick={() => void save()} className={`${quiet} text-gold-400`}>{busy ? "Запазване…" : "Запази снимката"}</button>
@@ -162,7 +158,7 @@ function Hero({ stats, onEdit }: { stats: PlayerStats | null | undefined; onEdit
                         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(next.progress * 100)}>
                         <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-gold-500" style={{ width: `${Math.max(4, next.progress * 100)}%` }} />
                     </div>
-                </div> : stats && <p className="mt-2 text-sm text-soft">{best >= 0 ? "Стигна най-високия ранг." : "Играй белот или сантасе без ботове, за да получиш ранг."}</p>}
+                </div> : best >= 0 && <p className="mt-2 text-sm text-soft">Стигна най-високия ранг.</p>}
             </div>
         </div>
         {stats && <dl className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 lg:mt-0">
@@ -245,14 +241,14 @@ function VisibilityField({ notify }: { notify: Notify }) {
     }
     return <fieldset disabled={busy}>
         <legend className="text-sm font-semibold">Кой може да отваря страницата ти</legend>
-        <p className="text-xs leading-5 text-muted">На нея са рангът, победите, постиженията и местата ти в купи. <a href={playerHash(publicId)} className="text-gold-400 underline underline-offset-4">Виж я</a></p>
+        <a href={playerHash(publicId)} className="text-xs leading-5 text-gold-400 underline underline-offset-4">Виж страницата</a>
         <div className="mt-2 grid gap-2">
-            {visibilityChoices.map(choice => <label key={choice.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 transition hover:border-white/20 has-checked:border-gold-500/60 has-checked:bg-gold-500/[0.08] has-focus-visible:outline-2 has-focus-visible:outline-gold-400">
+            {visibilityChoices.map(choice => <label key={choice.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-white/20 has-checked:border-gold-500/60 has-checked:bg-gold-500/[0.08] has-focus-visible:outline-2 has-focus-visible:outline-gold-400">
                 <input type="radio" name="visibility" value={choice.id} checked={(visibility ?? "players") === choice.id} onChange={() => void choose(choice.id)} className="size-4 shrink-0 accent-[#e5be78]" />
-                <span><span className="block text-sm font-medium">{choice.label}</span><span className="block text-xs text-muted">{choice.hint}</span></span>
+                <span className="text-sm font-medium">{choice.label}</span>
             </label>)}
         </div>
-        <p className="mt-2 text-xs leading-5 text-muted">В класирането, купите и на масата името ти се вижда при всеки избор.</p>
+        <p className="mt-2 text-xs leading-5 text-muted">Името ти остава видимо в класирането, купите и на масата.</p>
     </fieldset>;
 }
 
@@ -288,15 +284,14 @@ function GameCard({ game, stats, rating }: { game: GameKind; stats: MatchStats; 
     const rows: [string, ReactNode][] = game === "poker"
         ? [["Първи места", stats.wins], ["Класиране", "По победи"]]
         : rating ? [["Рейтинг", rating.rating], ["Най-висок", rating.peak], ["Ранг", rankFor(rating.rating).name]]
-            : [["Рейтинг", "След първия мач без ботове"]];
+            : [["Рейтинг", "—"]];
     return <section aria-labelledby={`stats-${game}`} className="flex min-w-0 flex-col rounded-2xl border border-white/[0.09] bg-[#14211c] p-4 shadow-[0_12px_32px_#0005]">
         <div className="flex items-center gap-4">
             <GameArt game={game} />
             <div className="min-w-0">
                 <h3 id={`stats-${game}`} className="font-bold uppercase tracking-[0.03em]">{gameLabels[game]}</h3>
                 <p className="mt-0.5 text-2xl font-bold tabular-nums text-gold-400">{rate === null ? "Няма игри" : `${rate}% победи`}</p>
-                <p className="mt-0.5 text-xs tabular-nums text-muted">{rate === null ? "Изиграй една без ботове."
-                    : game === "poker" ? games(stats.played) : `${games(stats.played)}, ${stats.wins} ${stats.wins === 1 ? "победа" : "победи"}, ${stats.played - stats.wins} ${stats.played - stats.wins === 1 ? "загуба" : "загуби"}`}</p>
+                {rate !== null && <p className="mt-0.5 text-xs tabular-nums text-muted">{game === "poker" ? games(stats.played) : `${games(stats.played)}, ${stats.wins} ${stats.wins === 1 ? "победа" : "победи"}, ${stats.played - stats.wins} ${stats.played - stats.wins === 1 ? "загуба" : "загуби"}`}</p>}
             </div>
         </div>
         <div className="mt-4 flex flex-1 items-center gap-5 border-t border-white/[0.07] pt-4">
@@ -363,7 +358,6 @@ function Achievements() {
                 </section>)}
             </div>
         </Sheet>}
-        {items && <p className="mt-3 text-xs leading-5 text-muted">Игрите с ботове се броят само за „Първи стъпки“, купите и предизвикателствата.</p>}
         {!!awards?.length && <><h3 className="mt-5 text-sm font-semibold">Места в купи</h3>
             <ul className="mt-2 flex flex-wrap gap-2">
                 {awards.map(award => <li key={award.cupId} title={cupTitles[award.game]} className="rounded-full border border-gold-500/30 bg-gold-500/[0.07] px-3 py-1 text-xs">
@@ -387,10 +381,7 @@ function PremiumLink() {
     return <a href="#/premium" className={`flex items-center gap-3.5 rounded-3xl lg:rounded-2xl border px-5 py-4 transition ${account.premium
         ? "border-[#e5be78]/40 bg-[#e5be78]/[0.07] hover:bg-[#e5be78]/[0.11]" : "border-white/[0.07] bg-white/[0.03] hover:border-[#e5be78]/35"}`}>
         <span aria-hidden="true" className="text-2xl">👑</span>
-        <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-[#f6f4eb]">{account.premium ? "Премиум е включен" : "Премиум"}</span>
-            <span className="block text-xs text-[#a9b8af]">{account.premium ? "Виж до кога и управлявай абонамента." : "Още маси, анимирани емотикони и цялата история."}</span>
-        </span>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-[#f6f4eb]">{account.premium ? "Премиум е включен" : "Премиум"}</span>
         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-[#e5be78]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
     </a>;
 }
@@ -411,7 +402,7 @@ function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
         <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
             <Panel title="Последни игри" action={<a href="#/leaderboard" className="inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">Класиране</a>}>
                 {stats.recent.length === 0
-                    ? <p className="text-sm leading-6 text-muted">Още няма завършени игри. Изиграй една докрай, докато си влязъл.</p>
+                    ? <p className="text-sm leading-6 text-muted">Още няма завършени игри.</p>
                     : <ul className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
                         {stats.recent.map((match, index) => <RecentRow key={index} match={match} />)}
                     </ul>}
@@ -444,7 +435,7 @@ function NotificationsCard({ notify, settled }: { notify: Notify; settled: boole
         if (pushKey && window.location.hash.endsWith("?notifications")) card.current?.scrollIntoView({ block: "center" });
     }, [pushKey, settled]);
     if (!pushKey) return null;
-    return <div ref={card}><Card icon="bell" title="Известия на това устройство" hint="Идват, когато сайтът не е отворен.">
+    return <div ref={card}><Card icon="bell" title="Известия на това устройство">
         <NotificationSettings pushKey={pushKey} notify={notify} />
     </Card></div>;
 }
@@ -469,7 +460,7 @@ function BlockedCard({ notify }: { notify: Notify }) {
     }
 
     return (
-        <Card icon="block" title="Блокирани" hint="Бързата игра не те събира с тях, а те не могат да те добавят или канят. Реакциите им са скрити.">
+        <Card icon="block" title="Блокирани">
             <ul className="divide-y divide-white/[0.06]">
                 {people.map(person => <li key={person.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                     <span className="size-9 shrink-0"><PlayerAvatar avatar={person.avatar ?? undefined} color={person.color ?? undefined} photo={person.photo} className="rounded-full" /></span>
@@ -555,7 +546,7 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
     }
 
     return (
-        <Card icon="shield" title="Данни и профил" hint="Какво пазим и как, пише в Политиката за поверителност.">
+        <Card icon="shield" title="Данни и профил">
             <div className="space-y-3">
                 <button type="button" disabled={busy} onClick={() => void download()}
                     className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-white/10 text-sm font-medium text-[#f6f4eb] transition hover:bg-white/5 disabled:opacity-40">
@@ -620,11 +611,8 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     {dialog && <AccountDialog onClose={() => setDialog(false)} />}
                 </div>}
                 {signedIn && <div className="space-y-4 pt-6 lg:pt-7">
-                    <div className="flex flex-wrap items-end justify-between gap-4">
-                        <div>
-                            <h1 className="text-2xl font-bold uppercase tracking-tight">Профил и статистика</h1>
-                            <p className="mt-0.5 text-sm text-muted">Твоите игри, рейтинг и постижения.</p>
-                        </div>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <h1 className="text-2xl font-bold uppercase tracking-tight">Профил и статистика</h1>
                         <div className="flex w-full gap-2 sm:w-auto">
                             <button type="button" onClick={() => setEditing(true)} className={headerButton}><Icon name="pencil" className="size-4" />Редактирай профила</button>
                             <button type="button" onClick={() => { void signOut(); onBack(); }} className={headerButton}><Icon name="logout" className="size-4" />Изход</button>
@@ -640,8 +628,8 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <NotificationsCard notify={notify} settled={stats !== undefined} />
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
                         <p className="text-sm leading-6 text-[#a9b8af]">{account.dev
-                            ? "Тестов профил: влиза се само с име, без парола, и изчезва при рестарт на сървъра."
-                            : "Влизаш с Google, затова профилът няма отделна парола. Паролата на Google се сменя от профила ти в Google."}</p>
+                            ? "Тестов профил без парола."
+                            : "Влизаш с Google."}</p>
                     </Card>}
                     <BlockedCard notify={notify} />
                     <DataCard notify={notify} onDeleted={onBack} />

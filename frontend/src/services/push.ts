@@ -10,10 +10,10 @@ import { isAppleTouch, isInstalled } from "./install.ts";
 export interface PushChoices { invites: boolean; messages: boolean; cups: boolean }
 export const noPush: PushChoices = { invites: false, messages: false, cups: false };
 
-export const pushTexts: { id: keyof PushChoices; label: string; hint: string }[] = [
-    { id: "invites", label: "Покани за маса", hint: "Когато приятел те покани да играете." },
-    { id: "messages", label: "Съобщения", hint: "Кой ти е писал, без текста на съобщението." },
-    { id: "cups", label: "Седмични купи", hint: "Напомняне преди началото." }
+export const pushTexts: { id: keyof PushChoices; label: string }[] = [
+    { id: "invites", label: "Покани за маса" },
+    { id: "messages", label: "Съобщения" },
+    { id: "cups", label: "Седмични купи" }
 ];
 
 /** What this browser can do: "install" means an iPhone, where the site must be on the home screen first. */

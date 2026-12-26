@@ -49,7 +49,6 @@ export default function TablesPage() {
             <div className="flex flex-wrap items-end justify-between gap-4 pb-5 pt-7">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight">Маси</h1>
-                    <p className="mt-1.5 max-w-md text-sm lg:max-w-none leading-6 text-soft">Публичните маси на трите игри. Частните се отварят с код или покана.</p>
                 </div>
             </div>
 
@@ -77,7 +76,6 @@ export default function TablesPage() {
                 : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Списъкът не се зареди. Провери връзката; опитваме отново след малко.</p>
                     : rows.length === 0 ? <div className="mt-8 rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center lg:grid lg:min-h-96 lg:content-center lg:bg-white/[0.015]">
                         <p className="font-semibold lg:text-lg">{listed ? "Нищо не отговаря на избора" : "Няма публични маси в момента"}</p>
-                        <p className="mx-auto mt-1 max-w-sm text-sm text-muted">{listed ? "Промени търсенето или създай своя маса." : "Създай своя и я направи публична от настройките на стаята, за да я виждат и други."}</p>
                         <div className="mt-5 flex flex-wrap justify-center gap-2">
                             {games.map(game => <a key={game} href={createHash(game)} className={`${roomActionSecondary} flex-none`}>{createLabels[game]}</a>)}
                         </div>
@@ -92,7 +90,6 @@ export default function TablesPage() {
                             </li>)}
                             {rows.length < 8 && <li className={inviteTile}>
                                 <p className="font-medium">Създай своя маса</p>
-                                <p className="max-w-60 text-sm leading-6 text-muted">Избери игра и покани приятели с кода.</p>
                                 <div className="flex flex-wrap justify-center gap-2">
                                     {games.map(game => <a key={game} href={createHash(game)} aria-label={createLabels[game]} className="inline-flex min-h-10 items-center rounded-lg border border-gold-500/50 px-3.5 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-gold-400">{gameNames[game]}</a>)}
                                 </div>

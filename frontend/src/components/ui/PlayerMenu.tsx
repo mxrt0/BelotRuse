@@ -63,7 +63,7 @@ export default function PlayerMenu({ game, code, seat, name, playerId, signedIn,
         : reporting === "sent"
             ? <div className="grid gap-3">
                 <p role="status" className="text-sm leading-6 text-[#c8d3cb]">
-                    Благодарим! Ще прегледаме сигнала. Ако не искаш да играеш с {name}, можеш и да блокираш.
+                    Благодарим! Ще прегледаме сигнала.
                 </p>
                 <button type="button" className={ghostButton} onClick={onClose}>Затвори</button>
             </div>
@@ -78,7 +78,7 @@ export default function PlayerMenu({ game, code, seat, name, playerId, signedIn,
             </div>
         : blocked
             ? <p className="text-sm leading-6 text-[#c8d3cb]">
-                Блокира този играч: реакциите са скрити и бързата игра няма да ви събира. Отблокираш от профила си.
+                Блокира този играч. Можеш да го отблокираш от профила си.
             </p>
             : confirming
                 ? <div className="grid gap-3">
@@ -94,22 +94,16 @@ export default function PlayerMenu({ game, code, seat, name, playerId, signedIn,
                 : <div className="grid gap-2">
                     {signedIn && playerId && <button type="button" className={`${ghostButton} text-left`} onClick={() => setViewing(true)}>
                         Виж профила
-                        <span className="block text-xs font-normal text-[#9fb0a6]">Ранг, победи и постижения.</span>
                     </button>}
                     <button type="button" className={`${ghostButton} text-left`}
                         onClick={() => { setMuted(game, code, seat, name, !muted); onClose(); }}>
                         {muted ? `Покажи реакциите на ${name}` : `Скрий реакциите на ${name}`}
-                        <span className="block text-xs font-normal text-[#9fb0a6]">
-                            {muted ? "Емоджитата и репликите отново ще се виждат." : "Само за теб, докато си на тази маса."}
-                        </span>
                     </button>
                     {signedIn && <button type="button" className={`${ghostButton} text-left text-red-200 hover:text-red-100`} onClick={() => setConfirming(true)}>
                         Блокирай
-                        <span className="block text-xs font-normal text-[#9fb0a6]">Само играчи с профил. Отблокираш от профила си.</span>
                     </button>}
                     {signedIn && onReport && <button type="button" className={`${ghostButton} text-left`} onClick={() => setReporting("choose")}>
                         Докладвай
-                        <span className="block text-xs font-normal text-[#9fb0a6]">Обиди, неприлично име, спам или нечестна игра.</span>
                     </button>}
                 </div>}
     </Sheet>;

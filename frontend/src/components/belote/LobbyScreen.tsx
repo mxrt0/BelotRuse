@@ -40,7 +40,7 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
         </div>
 
         {spectating && <p className="mb-3 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-sm text-gold-400">
-            Гледаш като зрител. Масата се показва, щом играта започне.
+            Гледаш като зрител.
         </p>}
 
         <LobbyTeams room={room} yourSeat={spectating ? "" : yourSeat}

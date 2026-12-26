@@ -47,12 +47,9 @@ export default function NotificationSettings({ pushKey, notify }: { pushKey: str
 
     return <><ul className="-my-1 divide-y divide-white/[0.06]" aria-busy={busy || choices === undefined}>
         {pushTexts.map(item => <li key={item.id}>
-            <button type="button" role="switch" aria-checked={choices?.[item.id] ?? false} aria-describedby={`push-${item.id}`} aria-label={item.label} disabled={busy || !choices} onClick={() => void toggle(item.id)}
+            <button type="button" role="switch" aria-checked={choices?.[item.id] ?? false} aria-label={item.label} disabled={busy || !choices} onClick={() => void toggle(item.id)}
                 className="group flex min-h-14 w-full cursor-pointer items-center gap-4 rounded-lg py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400 disabled:cursor-default">
-                <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{item.label}</span>
-                    <span id={`push-${item.id}`} className="block text-xs leading-5 text-muted">{item.hint}</span>
-                </span>
+                <span className="min-w-0 flex-1 text-sm font-medium">{item.label}</span>
                 <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-white/15 transition-colors group-aria-checked:bg-emerald-500 motion-reduce:transition-none">
                     <span className="absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-transform group-aria-checked:translate-x-5 motion-reduce:transition-none" />
                 </span>

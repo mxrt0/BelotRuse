@@ -66,9 +66,7 @@ export default function LeaderboardPage() {
 
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Класиране</h1>
                 <p className="mt-1.5 text-center text-xs text-[#8fa197]">
-                    Влизат играчи с профил и поне {leaderboardMinimumGames} игри без ботове.
-                    {game === "belote" && " Белотът се подрежда по рейтинг."}
-                    {game === "santase" && " Сантасето се подрежда по рейтинг."}
+                    За играчи с поне {leaderboardMinimumGames} игри без ботове.
                 </p>
 
                 <div role="tablist" aria-label="Игра" className="mx-auto mt-6 grid max-w-80 grid-cols-3 rounded-xl bg-black/25 p-1">
@@ -87,7 +85,6 @@ export default function LeaderboardPage() {
                     {entries?.length === 0 && <div className="rounded-3xl border border-white/[0.07] bg-white/[0.03] px-6 py-10 text-center">
                         <p className="text-3xl" aria-hidden="true">🏆</p>
                         <p className="mt-3 text-sm text-[#c9d4cd]">Още няма класирани играчи.</p>
-                        <p className="mt-1 text-xs text-[#8fa197]">Изиграй {leaderboardMinimumGames} игри с приятели, докато си в профила си.</p>
                     </div>}
                     {entries && entries.length > 0 && <ol className="space-y-1">
                         {entries.map(entry => <Row key={`${entry.rank}-${entry.name}-${entry.played}`} entry={entry} />)}

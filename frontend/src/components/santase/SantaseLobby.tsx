@@ -71,7 +71,6 @@ export default function SantaseLobby({ state, host, disabled, send }: {
                         </button>;
                     })}
                 </div>
-                {!host && <p className="mt-2 text-center text-xs text-muted">Домакинът избира времето за ход.</p>}
             </fieldset>
             <RoomListing isPublic={state.isPublic} roomName={state.roomName} isHost={host} busy={disabled}
                 hostName={state.players.find(player => player.isHost)?.name ?? ""}
@@ -82,7 +81,7 @@ export default function SantaseLobby({ state, host, disabled, send }: {
             <button type="button" disabled={disabled || startBlocker !== null}
                 onClick={() => void send("StartGame")} className={`${primaryButton} mt-4 w-full`}>{labels.startGame}</button>
             {startBlocker && <StartHint>{startBlocker}</StartHint>}
-        </> : <p className="mt-4 text-center text-sm text-soft">{state.isSpectator ? "Гледаш като зрител. Масата се показва, щом играта започне." : "Домакинът започва играта."}</p>}
+        </> : <p className="mt-4 text-center text-sm text-soft">{state.isSpectator ? "Гледаш като зрител." : "Домакинът започва играта."}</p>}
     </section>;
 }
 

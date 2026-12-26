@@ -103,10 +103,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
                 {onQuickMatch && <section aria-labelledby="quick-title" className="flex flex-col rounded-2xl border border-emerald-400/35 bg-[linear-gradient(150deg,#175238,#10291f_75%)] p-4 shadow-[inset_0_1px_0_#ffffff14]">
                     <div className="flex items-center gap-3">
                         <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-400/20 text-gold-400"><svg viewBox="0 0 20 20" className="size-5" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg></span>
-                        <div>
-                            <h2 id="quick-title" className="font-semibold">{labels.quickGame}</h2>
-                            <p className="text-xs text-emerald-100/75">{game === "santase" ? "Срещу играч или бот" : "С играчи или ботове"}</p>
-                        </div>
+                        <h2 id="quick-title" className="font-semibold">{labels.quickGame}</h2>
                     </div>
                     <button type="button" disabled={disabled} onClick={onQuickMatch} className={`${roomActionPrimary} mt-4 w-full flex-none sm:mt-auto lg:mt-4`}>
                         {busy ? <Spinner label="Изчакай" /> : "Намери маса веднага"}
@@ -123,10 +120,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
                 <button type="button" disabled={disabled} onClick={onRequestCreate}
                     className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-[#1a2823] p-3 text-left transition hover:border-gold-500/55 focus-visible:outline-2 focus-visible:outline-gold-400 disabled:cursor-not-allowed disabled:opacity-50">
                     <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-soft transition group-hover:bg-gold-500 group-hover:text-felt-950"><PlusIcon /></span>
-                    <span className="min-w-0">
-                        <span className="block font-semibold">{labels.createRoom}</span>
-                        <span className="block text-xs text-muted">{game === "belote" ? "Избери правила и покани приятели" : "Покани приятели с код"}</span>
-                    </span>
+                    <span className="min-w-0 font-semibold">{labels.createRoom}</span>
                 </button>
             </div>
         </aside>

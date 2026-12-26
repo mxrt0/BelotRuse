@@ -43,10 +43,9 @@ function FriendAction({ id, relation, onChange }: { id: string; relation: Player
         else if (result === "requested" || result === "alreadyRequested") onChange("requested");
         else setError(result && result !== "notFound" ? requestResultText[result] : "Не успяхме да изпратим поканата. Опитай отново.");
     }
-    if (relation === "you") return null;
+    if (relation === "you" || relation === "none") return null;
     if (relation === "friends") return <p className="text-sm font-medium text-emerald-300">Приятели сте</p>;
     if (relation === "requested") return <p role="status" className="text-sm text-soft">Поканата за приятелство е изпратена.</p>;
-    if (relation === "none") return <p className="text-pretty text-xs leading-5 text-muted">За да станете приятели, изиграйте игра заедно или си кажете кодовете за приятели.</p>;
     return <div>
         <button type="button" disabled={busy} onClick={() => void ask()} className={`${button} bg-gold-500 text-felt-950 hover:bg-gold-400`}>
             {relation === "incoming" ? "Приеми поканата за приятелство" : "Добави приятел"}
@@ -72,7 +71,6 @@ export default function PlayerProfile({ id, inPanel = false }: { id: string; inP
     </div>;
     if (player === "hidden") return <div className="py-10 text-center">
         <p className="font-semibold">Този профил не е достъпен</p>
-        <p className="mx-auto mt-1.5 max-w-xs text-pretty text-sm leading-6 text-muted">Може да е скрит или вече да не съществува.</p>
     </div>;
 
     const Heading = inPanel ? "h3" : "h2";
@@ -89,7 +87,7 @@ export default function PlayerProfile({ id, inPanel = false }: { id: string; inP
                     {!inPanel && <h1 className="max-w-full truncate text-2xl font-bold sm:text-3xl">{player.name}</h1>}
                     {best >= 0 && <RankBadge rating={best} />}
                 </div>
-                <div className="mt-2.5"><FriendAction id={id} relation={player.relation} onChange={relation => setPlayer({ ...player, relation })} /></div>
+                <div className="mt-2.5 empty:hidden"><FriendAction id={id} relation={player.relation} onChange={relation => setPlayer({ ...player, relation })} /></div>
             </div>
         </header>
 

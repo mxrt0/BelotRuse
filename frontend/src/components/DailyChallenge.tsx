@@ -72,7 +72,7 @@ export default function DailyChallenge({ here, className = "" }: {
                     {!done && left && <span className="tabular-nums">още {left}</span>}
                 </p>
                 <p className="mt-0.5 text-pretty font-semibold leading-5">{challengeTexts[challenge.id]}</p>
-                <p className="mt-1 text-pretty text-xs leading-4 text-soft">{challengeNote({ ...challenge, you })}</p>
+                <p className="mt-1 text-pretty text-xs leading-4 text-soft empty:hidden">{challengeNote({ ...challenge, you })}</p>
                 {you && !done && challenge.target > 1 && <div className="mt-2 flex max-w-60 items-center gap-2">
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Напредък" aria-valuemin={0} aria-valuemax={challenge.target} aria-valuenow={you.progress}>
                         <span className="block h-full rounded-full bg-emerald-400" style={{ width: `${you.progress / challenge.target * 100}%` }} />

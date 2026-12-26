@@ -33,7 +33,6 @@ export default function CreateTableDialog({ game, draft, onDraft, disabled, onCr
                 onClick={() => onCreate({ isPublic: draft.isPublic, name: draft.name, rules: game === "belote" ? rules : undefined })}>
                 {labels.createRoom}
             </button>
-            <p className="-mt-2 text-center text-xs text-muted">След това каниш приятели с кода на масата.</p>
         </div>
     </Sheet>;
 }

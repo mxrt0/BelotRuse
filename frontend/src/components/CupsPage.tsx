@@ -113,9 +113,6 @@ export default function CupsPage() {
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-5xl">
 
                 <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Седмични купи</h1>
-                <p className="mx-auto mt-1.5 max-w-xs text-center text-xs leading-5 text-[#8fa197]">
-                    Безплатни, за всички с профил. Играй колкото искаш игри, докато купата е отворена.
-                </p>
 
                 {games.length > 1 && <div role="tablist" aria-label="Игра" className="mx-auto mt-6 grid max-w-56 grid-cols-2 rounded-xl bg-black/25 p-1">
                     {games.map(item => (
@@ -152,12 +149,8 @@ export default function CupsPage() {
                 <section className="mt-10 rounded-3xl lg:mt-[4.25rem] lg:rounded-2xl border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-[#c9d4cd]">
                     <h2 className="text-base font-semibold text-[#f6f4eb]">Как се играе</h2>
                     <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-[#e5be78]">
-                        <li>Натисни „Играй в купата“, докато купата е отворена. Сядаш с други участници, а празните места заемат ботове.</li>
-                        <li>Победа носи {cupPoints.win} точки, а победа веднага след победа — {cupPoints.streakWin}. Загубата не отнема точки.</li>
-                        <li>При равни точки по-напред е този с повече победи, после с по-малко игри.</li>
-                        <li>Игра, започнала преди края, се брои, дори да завърши след него.</li>
+                        <li>Победа носи {cupPoints.win} точки, а победа веднага след победа {cupPoints.streakWin}.</li>
                         <li>Първите трима получават трофей в профила си.</li>
-                        <li>Купата е по русенски правила, без персонализирани правила. Участието е безплатно.</li>
                     </ul>
                 </section>
                 </div>

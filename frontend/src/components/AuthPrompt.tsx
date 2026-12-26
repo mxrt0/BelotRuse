@@ -66,11 +66,11 @@ function NewPassword() {
     }
 
     if (done) return <Sheet title="Паролата е сменена" onClose={closeAuthPrompt}>
-        <p className="text-sm leading-6 text-[#d6e0d9]">Вече си в профила. Следващия път влез с новата парола.</p>
+        <p className="text-sm leading-6 text-[#d6e0d9]">Вече си в профила.</p>
         <button type="button" className={`${primary} mt-5`} onClick={closeAuthPrompt}>Продължи</button>
     </Sheet>;
 
-    return <Sheet title="Нова парола" subtitle="Задай парола, с която да влизаш занапред." onClose={closeAuthPrompt}>
+    return <Sheet title="Нова парола" onClose={closeAuthPrompt}>
         <form noValidate onSubmit={event => void submit(event)} className="space-y-3">
             <label className="block text-sm text-[#b5c2b9]">Нова парола
                 <input ref={first} type="password" autoComplete="new-password" value={next} onChange={event => setNext(event.target.value)} className={input} />

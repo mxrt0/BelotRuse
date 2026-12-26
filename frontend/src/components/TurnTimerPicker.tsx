@@ -25,7 +25,6 @@ export default function TurnTimerPicker({ seconds, isHost, busy, onChange }: {
                     );
                 })}
             </div>
-            {!isHost && <p className="mt-2 text-center text-xs text-muted">Домакинът избира времето за ход.</p>}
         </fieldset>
     );
 }
