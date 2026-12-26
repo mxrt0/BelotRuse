@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.SignalR;
+using Sentry.AspNetCore;
+
 namespace BelotRuse.Api.Monitoring;
 
 /// <summary>
@@ -24,6 +27,18 @@ public sealed class MonitoringOptions
     private static string? Value(string? setting) => string.IsNullOrWhiteSpace(setting) ? null : setting.Trim();
 
     public bool ServerErrors => Origin(SentryDsn) is not null;
+
+    public void ConfigureSentry(SentryAspNetCoreOptions options, string environment)
+    {
+        options.Dsn = SentryDsn;
+        // Player names, IP addresses and request bodies stay out of the reports.
+        options.SendDefaultPii = false;
+        options.MaxRequestBodySize = Sentry.Extensibility.RequestSize.None;
+        options.TracesSampleRate = 0;
+        options.Environment = environment;
+        // A hub's way of telling a player no (a bad name, a full table). SignalR logs it as an error, but nothing broke.
+        options.AddExceptionFilterForType<HubException>();
+    }
 
     /// <summary>The DSN the browser reports to, or null when browser error reports are off.</summary>
     public string? BrowserDsn => Origin(BrowserSentryDsn ?? SentryDsn) is not null ? BrowserSentryDsn ?? SentryDsn : null;

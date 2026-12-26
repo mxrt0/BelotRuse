@@ -29,15 +29,7 @@ var monitoring = MonitoringOptions.From(builder.Configuration);
 builder.Services.AddSingleton(monitoring);
 if (monitoring.ServerErrors)
 {
-    builder.WebHost.UseSentry(options =>
-    {
-        options.Dsn = monitoring.SentryDsn;
-        // Player names, IP addresses and request bodies stay out of the reports.
-        options.SendDefaultPii = false;
-        options.MaxRequestBodySize = Sentry.Extensibility.RequestSize.None;
-        options.TracesSampleRate = 0;
-        options.Environment = builder.Environment.EnvironmentName;
-    });
+    builder.WebHost.UseSentry(options => monitoring.ConfigureSentry(options, builder.Environment.EnvironmentName));
 }
 
 // ASP.NET Core
