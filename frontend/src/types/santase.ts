@@ -1,4 +1,5 @@
 // Mirrors backend/BelotRuse.Api/Santase/SantaseSnapshot.cs (camelCase JSON). Change both sides together.
+import type { RematchView } from "../services/rematch";
 import type { BotLevel, CardDto } from "./game";
 
 export type SantasePhase = "Lobby" | "Playing" | "DealOver" | "Complete";
@@ -87,6 +88,8 @@ export interface SantaseSnapshot {
     leftName?: string | null;
     /** Seats of players you blocked; their reactions stay hidden. */
     mutedSeats?: number[];
+    /** After a finished match, who wants to play again; null when a rematch isn't offered. */
+    rematch?: RematchView | null;
 }
 
 export interface SantaseSession { token: string; snapshot: SantaseSnapshot }

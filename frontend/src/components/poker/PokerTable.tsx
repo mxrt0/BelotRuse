@@ -6,6 +6,7 @@ import PokerCard from "./PokerCard";
 import SuitIcon from "../SuitIcon";
 import CardBack from "../CardBack";
 import PlayerAvatar from "../PlayerAvatar";
+import MatchEndActions from "../ui/MatchEndActions";
 import { cardRankLabels } from "../../services/localization";
 import { betChips, clampBet, potBet, stepBet } from "../../services/betting";
 
@@ -82,11 +83,12 @@ function PokerActions({ state, disabled, onAct }: {
         </div>
     );
 }
-export default function PokerTable({ state, disabled, onAct, onReturn }: {
+export default function PokerTable({ state, disabled, onAct, onReturn, onRematch }: {
     state: PokerSnapshot;
     disabled: boolean;
     onAct: (action: string, amount?: number) => Promise<void>;
     onReturn: () => Promise<void>;
+    onRematch: () => Promise<void>;
 }) {
     const [remaining, setRemaining] = useState(1);
     const [blindSeconds, setBlindSeconds] = useState(0);
@@ -203,8 +205,9 @@ export default function PokerTable({ state, disabled, onAct, onReturn }: {
                 </div>}
                 {state.phase === "Results" ? <p className="mt-1 text-xs text-[#b5c2b9]">Следваща ръка…</p>
                     : <><p className="mt-2 font-semibold text-[#e5be78]">{state.players.find(player => player.chips > 0)?.name ?? ""} печели играта</p>
-                        {you?.isHost && <button type="button" disabled={disabled} onClick={() => void onReturn()}
-                            className="mt-3 min-h-11 cursor-pointer rounded-lg bg-[#e5be78] px-5 py-2 text-sm font-semibold text-[#17241d] disabled:opacity-40">Нова игра</button>}</>}
+                        {you && <MatchEndActions rematch={state.rematch} mySeat={String(state.yourSeat)} disabled={disabled} onRematch={onRematch}
+                            onLobby={you.isHost ? onReturn : undefined}
+                            others={state.players.filter(player => player.seat !== state.yourSeat).map(player => ({ ...player, seat: String(player.seat) }))} />}</>}
             </section> : yourTurn && <PokerActions key={`${state.handNumber}:${state.phase}:${state.actorSeat}:${state.minimumRaiseTo}:${state.maximumRaiseTo}:${state.toCall}`}
                 state={state} disabled={disabled} onAct={onAct} />}
         </>

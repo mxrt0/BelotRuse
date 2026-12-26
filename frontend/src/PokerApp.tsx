@@ -131,7 +131,8 @@ export default function PokerApp() {
                         </>
                         : <PokerTable state={state} disabled={disabled}
                             onAct={(action, amount = 0) => send("Act", action, amount)}
-                            onReturn={() => send("ReturnToLobby")} />}
+                            onReturn={() => send("ReturnToLobby")}
+                            onRematch={() => send("Rematch")} />}
                 </>}
             </div>
             {nameDialog}

@@ -3,6 +3,7 @@ import { cardRankLabels, gameNames } from "../services/localization";
 import type { DealAnnouncement, RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { teamLabels } from "../services/teams";
+import MatchEndActions from "./ui/MatchEndActions";
 
 const suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
 const outcomes = ["Изкарана", "Вътре", "Виси"];
@@ -46,10 +47,12 @@ function Row({ label, values }: { label: string; values: readonly ReactNode[] })
     );
 }
 
-export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDealSeconds }: {
+export default function DealResultsPanel({ state, busy, onReturnToLobby, onRematch, onQuickAgain, nextDealSeconds }: {
     state: RoomSyncSnapshot;
     busy: boolean;
     onReturnToLobby: () => Promise<void>;
+    onRematch: () => Promise<void>;
+    onQuickAgain: () => Promise<void>;
     nextDealSeconds: number | null;
 }) {
     const deal = state.lastDealScore;
@@ -152,12 +155,10 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, nextDea
             {winner ? (
                 <footer className="space-y-2 px-3 py-3 text-center">
                     <p role="status" className="font-semibold text-[#e5be78]">{state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Ние печелим" : "Вие печелите"}</p>
-                    {(state.room.isQuick ? !state.isSpectator : host) && (
-                        <button type="button" disabled={busy} onClick={() => void onReturnToLobby()}
-                            className="rounded-lg bg-[#e5be78] px-5 py-2 font-bold text-[#17241d] transition hover:bg-[#f5d99c] disabled:opacity-40">
-                            {state.room.isQuick ? "Нова бърза игра" : "Играй отново"}
-                        </button>
-                    )}
+                    {!state.isSpectator && <MatchEndActions rematch={state.rematch} mySeat={state.yourSeat} disabled={busy} onRematch={onRematch}
+                        onQuickAgain={state.room.isQuick ? onQuickAgain : undefined} onLobby={host && !state.room.isQuick ? onReturnToLobby : undefined}
+                        others={state.room.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat))
+                            .map(player => ({ seat: player.seat, name: player.displayName, playerId: player.playerId }))} />}
                 </footer>
             ) : nextDealSeconds !== null && (
                 <p className="px-2 py-2.5 text-center text-sm text-[#f6f4eb]">

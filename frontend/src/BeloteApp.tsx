@@ -132,7 +132,9 @@ function BeloteApp() {
                                     busy={disabled}
                                     onBid={belote.submitBid}
                                     onPlayCard={belote.playCard}
-                                    onReturnToLobby={room.isQuick ? () => belote.playQuickAgain(name || me?.displayName || "", room.cupId ?? null) : belote.returnToLobby}
+                                    onReturnToLobby={belote.returnToLobby}
+                                    onRematch={belote.rematch}
+                                    onQuickAgain={() => belote.playQuickAgain(name || me?.displayName || "", room.cupId ?? null)}
                                     onDropRemaining={belote.dropRemaining}
                                     onCutDeck={belote.cutDeck}
                                     onReaction={belote.sendReaction}

@@ -11,6 +11,7 @@ import PlayerAvatar from "../PlayerAvatar";
 import PlayerSpeechBubble from "../PlayerSpeechBubble";
 import TableReactionMenu from "../TableReactionMenu";
 import { resultText, sameCard, secondsLeft, sortSantaseHand, suitNames } from "../../services/santase";
+import MatchEndActions from "../ui/MatchEndActions";
 import { primaryButton } from "../ui/styles";
 import PlayerMenu, { MutedIcon } from "../ui/PlayerMenu";
 import type { ReportReason } from "../../services/reports";
@@ -21,7 +22,7 @@ const smallCard = "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]";
 const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
 
 /** The Santase table: the opponent on top, you at the bottom, talon and trump on the left, the trick in the middle. */
-export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onQuickAgain, onReaction, onBlock, onReport, signedIn = false }: {
+export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onRematch, onQuickAgain, onReaction, onBlock, onReport, signedIn = false }: {
     state: SantaseSnapshot;
     receivedAt: number;
     disabled: boolean;
@@ -29,6 +30,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     onAct: (kind: string, suit?: string, rank?: string) => Promise<void>;
     onNext: () => Promise<void>;
     onReturn: () => Promise<void>;
+    onRematch: () => Promise<void>;
     onQuickAgain: () => Promise<void>;
     onReaction: (reaction: TableReaction) => Promise<void>;
     /** Blocks your signed-in opponent; offered in their name's menu only when you are signed in. */
@@ -118,7 +120,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                 </div>
                 <MatchScore state={state} names={names} bottomSeat={bottomSeat} />
                 {state.phase === "DealOver" && deal?.result && <DealResult state={state} names={names} bottomSeat={bottomSeat} receivedAt={receivedAt} disabled={disabled} onNext={onNext} />}
-                {state.phase === "Complete" && <MatchResult state={state} names={names} bottomSeat={bottomSeat} disabled={disabled} onReturn={onReturn} onQuickAgain={onQuickAgain} />}
+                {state.phase === "Complete" && <MatchResult state={state} names={names} bottomSeat={bottomSeat} disabled={disabled} onReturn={onReturn} onRematch={onRematch} onQuickAgain={onQuickAgain} />}
             </div>
 
             {/* You */}
@@ -330,9 +332,9 @@ function DealResult({ state, names, bottomSeat, receivedAt, disabled, onNext }: 
     </div>;
 }
 
-function MatchResult({ state, names, bottomSeat, disabled, onReturn, onQuickAgain }: {
+function MatchResult({ state, names, bottomSeat, disabled, onReturn, onRematch, onQuickAgain }: {
     state: SantaseSnapshot; names: [string, string]; bottomSeat: number; disabled: boolean;
-    onReturn: () => Promise<void>; onQuickAgain: () => Promise<void>;
+    onReturn: () => Promise<void>; onRematch: () => Promise<void>; onQuickAgain: () => Promise<void>;
 }) {
     const winner = state.winner ?? 0;
     const youWon = winner === state.yourSeat;
@@ -344,9 +346,8 @@ function MatchResult({ state, names, bottomSeat, disabled, onReturn, onQuickAgai
         {state.leftName && <p className="mt-1 text-sm text-white/80">{state.leftName} напусна масата.{state.history.length === 0 && " Мачът не се брои, защото нямаше завършено раздаване."}</p>}
         <p className="mt-2 text-3xl font-bold tabular-nums">{state.score[seats[0]]} : {state.score[seats[1]]}</p>
         <p className="text-xs text-white/70">{state.yourSeat === seats[0] ? "Ти" : names[seats[0]]} срещу {names[seats[1]]} · {state.history.length} раздавания</p>
-        {state.isQuick && state.yourSeat >= 0
-            ? <button type="button" disabled={disabled} onClick={() => void onQuickAgain()} className={`${primaryButton} mt-4 w-full py-2.5`}>Нова бърза игра</button>
-            : host ? <button type="button" disabled={disabled} onClick={() => void onReturn()} className={`${primaryButton} mt-4 w-full py-2.5`}>Нова игра</button>
-                : state.yourSeat >= 0 && <p className="mt-4 text-sm text-white/70">Домакинът може да започне нова игра.</p>}
+        {state.yourSeat >= 0 && <MatchEndActions rematch={state.rematch} mySeat={String(state.yourSeat)} disabled={disabled} onRematch={onRematch}
+            onQuickAgain={state.isQuick ? onQuickAgain : undefined} onLobby={host && !state.isQuick ? onReturn : undefined}
+            others={state.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat)).map(player => ({ ...player, seat: String(player.seat) }))} />}
     </div>;
 }

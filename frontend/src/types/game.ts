@@ -1,3 +1,4 @@
+import type { RematchView } from "../services/rematch";
 import type { HouseRules, RuleSet } from "../services/ruleSets";
 
 export interface CardDto {
@@ -215,6 +216,8 @@ export interface RoomSyncSnapshot {
     leavingIsALoss?: boolean;
     /** Seats of players you blocked; their reactions stay hidden. */
     mutedSeats?: string[];
+    /** After a finished match, who wants to play again; null when a rematch isn't offered. */
+    rematch?: RematchView | null;
 }
 
 export interface RoomChanged {

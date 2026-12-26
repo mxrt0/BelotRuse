@@ -49,6 +49,8 @@ interface GameTableProps {
     onBid: (action: BidAction, contract?: string) => Promise<void>;
     onPlayCard: (card: CardDto, belote: boolean, announcements?: AvailableAnnouncement[]) => Promise<boolean>;
     onReturnToLobby: () => Promise<void>;
+    onRematch: () => Promise<void>;
+    onQuickAgain: () => Promise<void>;
     onDropRemaining: () => Promise<void>;
     onCutDeck: (position: number) => Promise<boolean>;
     onReaction: (reaction: TableReaction) => Promise<void>;
@@ -212,6 +214,8 @@ export default function GameTable({
     onBid,
     onPlayCard,
     onReturnToLobby,
+    onRematch,
+    onQuickAgain,
     onDropRemaining,
     onCutDeck,
     onReaction,
@@ -436,7 +440,7 @@ export default function GameTable({
             </div>
 
             {showResults ? (
-                <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onReturnToLobby={onReturnToLobby}
+                <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onReturnToLobby={onReturnToLobby} onRematch={onRematch} onQuickAgain={onQuickAgain}
                     nextDealSeconds={nextDealAt ? nextDealSeconds : null} positions={positions}
                     revealDuration={showReveal ? revealRemaining : 0} />
             ) : (

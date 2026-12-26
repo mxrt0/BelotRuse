@@ -54,6 +54,8 @@ internal sealed class SantaseRoom(string code)
     public long CallCount { get; set; }
     // Seats that asked to start the next deal before the pause ran out.
     public HashSet<int> ReadyForNext { get; } = [];
+    // Votes for playing the finished match again.
+    public RematchVotes Rematch { get; } = new();
     public Dictionary<string, SantaseMember> Spectators { get; } = [];
     public string Phase => Match switch
     {
@@ -369,6 +371,29 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         }
     }
 
+    /// <summary>Agrees to play again. The new match starts once both people (or the one with a bot) have agreed.</summary>
+    public string Rematch(string connection)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            if (room.Phase != "Complete") throw new InvalidOperationException(RematchVotes.NotFinished);
+            if (!CanRematch(room)) throw new InvalidOperationException(RematchVotes.NotHere);
+            room.Rematch.Agree(Member(room, connection).Seat.ToString());
+            if (room.Rematch.Ready(RematchPeople(room))) StartMatch(room);
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    private string[] RematchPeople(SantaseRoom room) => room.Members
+        .Where(member => RematchVotes.Counts(member.IsBot, member.Connected, member.DisconnectedAt, time.GetUtcNow()))
+        .Select(member => member.Seat.ToString()).ToArray();
+
+    // Not in cups and leagues, whose points come only from the queue, and not once the opponent is gone.
+    private bool CanRematch(SantaseRoom room) => room.Phase == "Complete" && room.Cup is null && room.Members.Count == 2 &&
+        RematchPeople(room).Length == room.Members.Count(member => !member.IsBot);
+
     /// <summary>After a finished match, the host takes the table back to the lobby for another one.</summary>
     public string ReturnToLobby(string connection)
     {
@@ -382,6 +407,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             room.HadBot = false;
             room.Leaver = null;
             room.ReadyForNext.Clear();
+            room.Rematch.Clear();
             Changed(room);
             return room.Code;
         }
@@ -483,6 +509,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                     Schedule(room);
                 }
                 room.Members.Remove(member);
+                room.Rematch.Remove(member.Seat.ToString());
                 if (room.Match is { Winner: null })
                 {
                     room.Members.Add(CreateBot(member.Seat, BotLevel.Normal));
@@ -548,6 +575,12 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
                 room.Version++;
                 changed.Add(room.Code);
             }
+        }
+        // An opponent who went offline takes the offer of a rematch with them, and brings it back if they return.
+        if (room.Phase == "Complete" && room.Cup is null && room.Rematch.CountChanged(RematchPeople(room)))
+        {
+            room.Version++;
+            if (!changed.Contains(room.Code)) changed.Add(room.Code);
         }
         if (room.Deadline is not { } deadline || now < deadline || room.Match is not { } match) return;
         if (room.Phase == "DealOver") StartNextDeal(room);
@@ -666,6 +699,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         Array.Clear(room.ClosedDeals);
         room.LastCall = null;
         room.ReadyForNext.Clear();
+        room.Rematch.Clear();
         Schedule(room);
         Changed(room);
     }
@@ -884,6 +918,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             LastCall = room.LastCall,
             ReadyForNext = room.ReadyForNext.Contains(viewer.Seat),
             LeavingIsALoss = seated && LeavingLoses(room, viewer),
+            Rematch = CanRematch(room) ? room.Rematch.View(RematchPeople(room)) : null,
             LeftName = room.Leaver?.Name
         };
     }

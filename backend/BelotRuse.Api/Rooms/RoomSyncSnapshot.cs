@@ -24,6 +24,8 @@ public sealed record RoomSyncSnapshot(
     public bool LeavingIsALoss { get; init; }
     // Seats whose players this viewer blocked; their reactions are hidden. Only ever about the viewer's own blocks.
     public IReadOnlyList<string> MutedSeats { get; init; } = [];
+    /// <summary>After a finished match, who wants to play again; null when a rematch isn't offered.</summary>
+    public RematchView? Rematch { get; init; }
 }
 
 public sealed record DealAnnouncement(int Team, bool IsBelote, int Points, IReadOnlyList<CardDto> Cards, bool IsCanceled);

@@ -1,3 +1,4 @@
+import type { RematchView } from "../services/rematch";
 import type { CardDto } from "./game";
 
 export interface PokerPlayer {
@@ -19,6 +20,8 @@ export interface PokerPlayer {
     isBot: boolean;
     /** A signed-in player's profile photo address (set by the server), or null. */
     photo?: string | null;
+    /** The address of a signed-in player's page. */
+    playerId?: string | null;
 }
 
 export interface PokerSnapshot {
@@ -51,6 +54,8 @@ export interface PokerSnapshot {
     serverTimeUtc: string;
     deadlineUtc: string | null;
     potResults: { amount: number; winnerSeats: number[] }[];
+    /** After a finished game, who wants to play again; null when a rematch isn't offered. */
+    rematch?: RematchView | null;
 }
 
 export interface PokerSession {
