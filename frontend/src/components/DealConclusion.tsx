@@ -10,7 +10,7 @@ const handPositions = {
     bottom: "col-start-2 row-start-3"
 } as const;
 
-export default function DealConclusion({ state, busy, onReturnToLobby, onRematch, onQuickAgain, nextDealSeconds, positions, revealDuration }: {
+export default function DealConclusion({ state, busy, onReturnToLobby, onRematch, onQuickAgain, nextDealSeconds, positions, revealDuration, fresh }: {
     state: RoomSyncSnapshot;
     busy: boolean;
     onReturnToLobby: () => Promise<void>;
@@ -19,6 +19,8 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
     nextDealSeconds: number | null;
     positions: Record<keyof typeof handPositions, string>;
     revealDuration: number;
+    /** The deal ended while this page was open. */
+    fresh: boolean;
 }) {
     const reveal = state.dropReveal;
 
@@ -66,6 +68,6 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
     }
 
     return <div className={`mx-auto my-auto w-full max-w-2xl px-3 pb-5 pt-28 sm:px-6 sm:pt-24 ${reveal ? "drop-results-enter" : ""}`}>
-        <DealResultsPanel state={state} busy={busy} onReturnToLobby={onReturnToLobby} onRematch={onRematch} onQuickAgain={onQuickAgain} nextDealSeconds={nextDealSeconds} />
+        <DealResultsPanel state={state} busy={busy} onReturnToLobby={onReturnToLobby} onRematch={onRematch} onQuickAgain={onQuickAgain} nextDealSeconds={nextDealSeconds} fresh={fresh} />
     </div>;
 }

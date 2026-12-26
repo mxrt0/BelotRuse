@@ -78,6 +78,30 @@ textarea:focus-visible {
 .trick-card-enter { animation: play-card 290ms cubic-bezier(.22,.75,.24,1) both; }
 
 .poker-card-enter { animation: poker-card-in 220ms ease-out both; }
+/* The rest of the hand closes up after a card is played. */
+.hand-card { transition: rotate 200ms ease-out, margin-left 200ms ease-out, top 200ms ease-out; }
+
+/* Santase: cards come from the talon, and a finished trick slides to its winner. */
+.card-dealt { animation: card-dealt 280ms cubic-bezier(.22,.75,.24,1) backwards; }
+@keyframes card-dealt { from { opacity: 0; transform: translate(-90px, -170px) rotate(-14deg) scale(.7); } }
+.trick-collect { animation: trick-collect 350ms cubic-bezier(.4,0,.2,1) 1150ms forwards; }
+@keyframes trick-collect { to { opacity: 0; transform: translateY(var(--collect-y)) scale(.35); } }
+
+.chip-flight {
+    position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none;
+    border-radius: 999px; border: 1px solid var(--color-gold-500); background: var(--color-felt-950);
+    padding: 2px 8px; font-size: 11px; font-weight: 700; color: var(--color-gold-400); white-space: nowrap;
+}
+
+.match-end-enter { animation: match-end-in 300ms cubic-bezier(.2,.8,.2,1); }
+@keyframes match-end-in { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+.win-burst { position: absolute; left: 50%; top: 3rem; font-size: 1.25rem; opacity: 0; animation: win-burst 1200ms cubic-bezier(.15,.7,.3,1) 150ms; }
+@keyframes win-burst {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+    20% { opacity: .9; }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--burst-x)), calc(-50% + var(--burst-y))) rotate(50deg) scale(1.1); }
+}
+
 @keyframes poker-card-in {
     from { opacity: 0; transform: translateY(-8px) scale(.94); }
     to { opacity: 1; transform: translateY(0) scale(1); }
@@ -201,6 +225,9 @@ textarea:focus-visible {
     .dealt-card-reveal { animation: none; }
     .trick-card-enter { animation: none; }
     .poker-card-enter { animation: none; }
+    .hand-card { transition: none; }
+    .card-dealt, .trick-collect, .match-end-enter { animation: none; }
+    .win-burst { display: none; }
     .declaration-enter, .reaction-emoji[data-emoji], .reaction-snore, .reaction-gold-tooth, .reaction-tear, .score-sheet-enter { animation: none; }
     .drop-reveal, .drop-results-enter { animation: none; }
 }

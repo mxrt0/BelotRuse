@@ -18,6 +18,7 @@ import type { AvailableAnnouncement } from "../types/game";
 import type { VisibleCallout } from "../types/game";
 import AnnouncementPanel from "./AnnouncementPanel";
 import DealConclusion from "./DealConclusion";
+import PlayedCard from "./table/PlayedCard";
 import MatchScorePanel from "./MatchScorePanel";
 import PlayerSpeechBubble from "./PlayerSpeechBubble";
 import TableReactionMenu from "./TableReactionMenu";
@@ -170,14 +171,6 @@ function Player({
     );
 }
 
-function TrickCard({ card, animate, x, y }: { card: CardDto; animate: boolean; x: number; y: number }) {
-    const [enter] = useState(animate);
-    return <div className={enter ? "trick-card-enter" : undefined}
-        style={{ "--play-x": `${x}px`, "--play-y": `${y}px` } as CSSProperties}>
-        <PlayingCard card={card} small />
-    </div>;
-}
-
 function CenterTrick({
     trick,
     positions,
@@ -195,7 +188,7 @@ function CenterTrick({
                 return (
                     <div key={keyOf(card)} className="absolute -translate-x-1/2 -translate-y-1/2"
                         style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)`, zIndex: index }}>
-                        <TrickCard card={card} animate={animate} x={x * 4} y={y * 4} />
+                        <PlayedCard card={card} animate={animate} x={x * 4} y={y * 4} small />
                     </div>
                 );
             })}
@@ -442,7 +435,7 @@ export default function GameTable({
             {showResults ? (
                 <DealConclusion key={state.dropReveal?.endsAtUtc ?? "results"} state={state} busy={busy} onReturnToLobby={onReturnToLobby} onRematch={onRematch} onQuickAgain={onQuickAgain}
                     nextDealSeconds={nextDealAt ? nextDealSeconds : null} positions={positions}
-                    revealDuration={showReveal ? revealRemaining : 0} />
+                    revealDuration={showReveal ? revealRemaining : 0} fresh={state.version > initialVersion} />
             ) : (
                 <div className="relative flex flex-1 flex-col sm:contents">
                     <div className="flex justify-center pb-5 pt-6 sm:pb-2">
@@ -501,7 +494,7 @@ export default function GameTable({
                                 const top = `calc(var(--card-height) * ${1.55 * (Math.cos(radians) - 1)} + var(--card-width) * ${Math.abs(Math.sin(radians)) / 2} + ${outer ? 4 : 0}px)`;
                                 return <div key={keyOf(card)} data-deal-slot={handIndex} data-deal-angle={angle}
                                     style={{ rotate: `${angle}deg`, marginLeft: offset, top }}
-                                    className={`absolute left-1/2 top-0 w-[68px] -translate-x-1/2 origin-[50%_155%] sm:w-[92px] ${playable ? "[@media(hover:hover)]:hover:z-10" : ""}`}>
+                                    className={`absolute left-1/2 top-0 w-[68px] -translate-x-1/2 origin-[50%_155%] sm:w-[92px] ${playing && !dealBatch ? "hand-card" : ""} ${playable ? "[@media(hover:hover)]:hover:z-10" : ""}`}>
                                     <div key={flight ? dealBatch?.id : "rest"}
                                         className={flight ? "dealt-card-reveal" : undefined}
                                         style={flight ? { animationDelay: `${flight.delay + FLIGHT_DURATION - DEAL_REVEAL_LEAD}ms` } : undefined}>

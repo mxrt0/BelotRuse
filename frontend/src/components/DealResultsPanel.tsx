@@ -3,7 +3,7 @@ import { cardRankLabels, gameNames } from "../services/localization";
 import type { DealAnnouncement, RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { teamLabels } from "../services/teams";
-import MatchEndActions from "./ui/MatchEndActions";
+import MatchEnd from "./ui/MatchEnd";
 
 const suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
 const outcomes = ["Изкарана", "Вътре", "Виси"];
@@ -47,13 +47,14 @@ function Row({ label, values }: { label: string; values: readonly ReactNode[] })
     );
 }
 
-export default function DealResultsPanel({ state, busy, onReturnToLobby, onRematch, onQuickAgain, nextDealSeconds }: {
+export default function DealResultsPanel({ state, busy, onReturnToLobby, onRematch, onQuickAgain, nextDealSeconds, fresh }: {
     state: RoomSyncSnapshot;
     busy: boolean;
     onReturnToLobby: () => Promise<void>;
     onRematch: () => Promise<void>;
     onQuickAgain: () => Promise<void>;
     nextDealSeconds: number | null;
+    fresh: boolean;
 }) {
     const deal = state.lastDealScore;
     if (!deal) return null;
@@ -100,7 +101,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
         );
     }
 
-    return (
+    const results = (
         <section aria-labelledby="deal-results-title" className="overflow-hidden rounded-xl border border-gold-500/80 bg-[#0c211b]/95 shadow-2xl">
             <h2 id="deal-results-title" className="flex items-center justify-center gap-2 px-2 pb-1 pt-3 text-center text-base font-semibold uppercase sm:pt-4 sm:text-xl">
                 {contract && suits.includes(contract) && (
@@ -152,19 +153,31 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
                 </tbody>
             </table>
 
-            {winner ? (
-                <footer className="space-y-2 px-3 py-3 text-center">
-                    <p role="status" className="font-semibold text-gold-500">{state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Ние печелим" : "Вие печелите"}</p>
-                    {!state.isSpectator && <MatchEndActions rematch={state.rematch} mySeat={state.yourSeat} disabled={busy} onRematch={onRematch}
-                        onQuickAgain={state.room.isQuick ? onQuickAgain : undefined} onLobby={host && !state.room.isQuick ? onReturnToLobby : undefined}
-                        others={state.room.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat))
-                            .map(player => ({ seat: player.seat, name: player.displayName, playerId: player.playerId }))} />}
-                </footer>
-            ) : nextDealSeconds !== null && (
+            {!winner && nextDealSeconds !== null && (
                 <p className="px-2 py-2.5 text-center text-sm text-ink">
                     {nextDealSeconds > 0 ? `Следващо раздаване след ${nextDealSeconds} сек.` : "Следващо раздаване…"}
                 </p>
             )}
         </section>
     );
+    if (!winner) return results;
+
+    const totals = [state.matchScore!.northSouthScore, state.matchScore!.westEastScore];
+    return <div className="mx-auto max-w-md">
+        <MatchEnd fresh={fresh} won={!state.isSpectator && wonMatch}
+            title={state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Победа!" : "Загуба"}
+            score={teams.map((team, index) => ({ label: labels[index], value: totals[team] }))}
+            rated={state.room.players.some(player => player.isBot) ? undefined : { game: "belote", scores: totals, endedAt: state.game!.serverTimeUtc }}
+            actions={state.isSpectator ? undefined : {
+                rematch: state.rematch, mySeat: state.yourSeat, disabled: busy, onRematch,
+                onQuickAgain: state.room.isQuick ? onQuickAgain : undefined, onLobby: host && !state.room.isQuick ? onReturnToLobby : undefined,
+                others: state.room.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat))
+                    .map(player => ({ seat: player.seat, name: player.displayName, playerId: player.playerId }))
+            }}>
+            <details className="mt-3 border-t border-white/10 pt-1 text-left">
+                <summary className="flex min-h-11 cursor-pointer items-center justify-center text-sm font-semibold text-gold-400">Последно раздаване</summary>
+                {results}
+            </details>
+        </MatchEnd>
+    </div>;
 }

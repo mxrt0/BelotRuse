@@ -93,10 +93,10 @@ export default function SantaseApp() {
         if (!state || !before || before.code !== state.code) return;
         const was = before.deal, now = state.deal;
         if (now && was && now.dealer === was.dealer && before.history.length === state.history.length) {
-            if (now.trickCount > was.trickCount) { playCardSound(); window.setTimeout(playCollectSound, 450); }
+            if (now.trickCount > was.trickCount) { playCardSound(); window.setTimeout(playCollectSound, 1150); }
             else if (now.ledCard && !was.ledCard) playCardSound();
         }
-        if (state.phase === "Complete" && before.phase !== "Complete" && state.winner === state.yourSeat) playWinSound();
+        if (state.phase === "Complete" && before.phase !== "Complete" && state.winner === state.yourSeat) window.setTimeout(playWinSound, state.leftName ? 0 : 1600);
     }, [state]);
 
     const finished = state?.phase === "Complete" && !state.isSpectator ? `${state.code}:${state.history.length}` : "";

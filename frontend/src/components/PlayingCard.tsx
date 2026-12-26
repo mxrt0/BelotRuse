@@ -1,6 +1,7 @@
 import type { MouseEventHandler } from "react";
 
 import type { CardDto } from "../types/game";
+import { rememberPress } from "../services/motion";
 import SuitIcon from "./SuitIcon";
 import { cardRankLabels, gameNames } from "../services/localization";
 
@@ -69,7 +70,7 @@ export default function PlayingCard({
         <button
             type="button"
             disabled={!canClick}
-            onClick={onClick}
+            onClick={event => { rememberPress(card, event.currentTarget); onClick(event); }}
             aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`}
             className={classes}
         >
