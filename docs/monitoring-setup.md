@@ -108,6 +108,8 @@ block Sentry, which also means a few players' errors will never reach you.
 - Sentry emails you when a **new** kind of error appears. Open it, read the
   message and stack trace, and send it to me (or whoever maintains the code)
   if it isn't obvious.
+- Refusals a player sees at a table (a name that isn't allowed, a full table) are
+  not reported: they are answers, not errors.
 - The free plan includes 5,000 errors a month. If one bug floods it, click
   **Resolve** or **Archive** on that issue after it's fixed.
 - No player names, emails or IP addresses are sent. The code turns that off.
