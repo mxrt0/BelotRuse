@@ -213,6 +213,16 @@ To act on a report, use Supabase → Authentication → Users to ban or delete t
 account. Each player can send at most 10 reports a day, and only one a day
 about the same person.
 
+Names are checked when they are chosen (`Accounts/NameRules.cs`), but no filter
+catches everything. To replace a bad one, run this with the player's id. It uses
+up their monthly change, so they can choose again after 30 days:
+
+```sql
+update public.profiles
+set display_name = 'Играч ' || (1000 + floor(random() * 90000))::int, name_changed_at = now()
+where user_id = '<reported_id>';
+```
+
 ### Weekly cups
 
 Cups need accounts; a guest-only site shows none. By default the Belote cup

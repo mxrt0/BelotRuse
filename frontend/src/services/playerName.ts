@@ -2,14 +2,29 @@ import { useSyncExternalStore } from "react";
 
 // A guest's name, asked for once and used at every table until the tab closes. Signed-in players use their profile's.
 const key = "belotruse.guest-name";
-export const nameLimit = 24;
+// The same limits as the server (NameRules in the API), which decides; these only answer sooner.
+export const nameMin = 3;
+export const nameLimit = 16;
+/** Days between two changes of an account's name. */
+export const nameChangeDays = 30;
+export const nameLength = `Името трябва да е от ${nameMin} до ${nameLimit} знака.`;
+export const nameNotAllowed = "Това име не е позволено. Избери друго.";
 
 export function cleanName(name: string): string {
     return name.trim().replace(/\s+/g, " ").slice(0, nameLimit).trim();
 }
 
 function read(): string {
-    try { return cleanName(sessionStorage.getItem(key) ?? ""); } catch { return ""; }
+    try {
+        // One from before the limits is asked for again.
+        const saved = cleanName(sessionStorage.getItem(key) ?? "");
+        return saved.length < nameMin ? "" : saved;
+    } catch { return ""; }
+}
+
+/** When a name changed now can be changed again, or the date the server gave: "25 януари". */
+export function nameChangeDate(next: Date | string): string {
+    return new Intl.DateTimeFormat("bg-BG", { day: "numeric", month: "long", timeZone: "Europe/Sofia" }).format(new Date(next));
 }
 
 let guestName = read();

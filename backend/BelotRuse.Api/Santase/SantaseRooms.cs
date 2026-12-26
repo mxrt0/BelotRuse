@@ -206,10 +206,13 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
         {
             var room = Room(connection);
             var member = Member(room, connection);
+            // The account's own name, not the one the browser sent. A seat already linked to it keeps its name until the next table.
+            var name = account?.Name is { } own && member.UserId != account.UserId ? own : member.Name;
             // A cup seat stays tied to the account that queued for the cup, so a failed token check can't lose its result.
             member.UserId = account?.UserId ?? (room.Cup is not null ? member.UserId : null);
-            if (member.Photo != account?.Photo || member.Rating != account?.SantaseRating || member.PremiumUntil != account?.PremiumUntil || member.PublicId != account?.PublicId)
+            if (member.Photo != account?.Photo || member.Rating != account?.SantaseRating || member.PremiumUntil != account?.PremiumUntil || member.PublicId != account?.PublicId || member.Name != name)
             {
+                member.Name = name;
                 member.Photo = account?.Photo;
                 member.Rating = account?.SantaseRating;
                 member.PremiumUntil = account?.PremiumUntil;
@@ -816,10 +819,8 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
 
     private static string ValidateName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24)
-            throw new ArgumentException("Въведи име до 24 знака.");
-        if (NameFilter.IsOffensive(name)) throw new ArgumentException("Избери друго име.");
-        return name.Trim();
+        try { return NameRules.Check(name); }
+        catch (ArgumentException error) when (error.Message == NameFilter.Rejected) { throw new ArgumentException("Избери друго име."); }
     }
 
     private static CardDto Dto(Card card) => new(card.Suit.ToString(), card.Rank.ToString());

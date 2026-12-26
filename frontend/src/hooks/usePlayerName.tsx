@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import NameDialog from "../components/NameDialog";
 import { useAccount } from "../services/account";
-import { firstAsk, setGuestName, useGuestName } from "../services/playerName";
+import { firstAsk, nameLength, setGuestName, useGuestName } from "../services/playerName";
 import { tableLink } from "../services/tableLink";
 import { useLatest } from "./useLatest";
 
-/** The server's refusal of an offensive name, as every game shows it. */
-const refusedName = "Избери друго име.";
+/** The server's refusals of a name, as every game shows them. */
+const refusals = ["Избери друго име.", nameLength];
 
 type Question = { then?: (name: string) => void; refused?: boolean };
 
@@ -24,7 +24,8 @@ export function usePlayerName({ lobby, error, clearError }: {
     const guest = useGuestName();
     const signedIn = account.status === "signedIn";
     const ready = account.status !== "loading";
-    const name = signedIn ? account.displayName.trim() : ready ? guest : "";
+    // The server puts the account's own name on the seat whatever is sent, so the guest's is enough while the profile hasn't loaded.
+    const name = signedIn ? account.displayName.trim() || guest : ready ? guest : "";
     const [question, setQuestion] = useState<Question | null>(null);
     // Watching needs no name, so a "Гледай" link isn't interrupted.
     const [watching] = useState(() => tableLink(window.location.hash)?.mode === "watch");
@@ -37,7 +38,7 @@ export function usePlayerName({ lobby, error, clearError }: {
 
     // A guest's refused name would block every table, so it is asked for again.
     useEffect(() => {
-        if (error !== refusedName || signedIn || !guest) return;
+        if (!error || !refusals.includes(error) || signedIn || !guest) return;
         setGuestName("");
         latest.current.clearError();
         // eslint-disable-next-line react-hooks/set-state-in-effect -- the refusal arrives from the server

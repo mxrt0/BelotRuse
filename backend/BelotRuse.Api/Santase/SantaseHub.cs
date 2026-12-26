@@ -115,7 +115,7 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
         var account = await accounts.Identify(accessToken);
         if (account is not null) await blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = rooms.FindMatch(Context.ConnectionId, name, account?.UserId); }
+        try { status = rooms.FindMatch(Context.ConnectionId, account?.Name ?? name, account?.UserId); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { throw new HubException(error.Message); }
         await SantaseMessages.SendQueue(Clients, rooms);
         return status;
@@ -130,7 +130,7 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
             ?? throw new HubException("Купата не е отворена в момента.");
         await blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = rooms.FindCupMatch(Context.ConnectionId, name, account.UserId, cup); }
+        try { status = rooms.FindCupMatch(Context.ConnectionId, account.Name ?? name, account.UserId, cup); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { throw new HubException(error.Message); }
         await SantaseMessages.SendQueue(Clients, rooms);
         return status;
@@ -145,7 +145,7 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
         if (season is null) throw new HubException(error);
         await blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = rooms.FindCupMatch(Context.ConnectionId, name, account.UserId, season); }
+        try { status = rooms.FindCupMatch(Context.ConnectionId, account.Name ?? name, account.UserId, season); }
         catch (Exception failure) when (failure is ArgumentException or InvalidOperationException) { throw new HubException(failure.Message); }
         await SantaseMessages.SendQueue(Clients, rooms);
         return status;

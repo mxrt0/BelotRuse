@@ -35,6 +35,8 @@ public sealed record PlayerAccount(Guid UserId, string? Photo, int? BeloteRating
     public DateTimeOffset? PremiumUntil { get; init; }
     /// <summary>The address of the player's page, which others at the table may open.</summary>
     public Guid? PublicId { get; init; }
+    /// <summary>The account's name, which the seat takes whatever name the browser sent; null when it could not be read.</summary>
+    public string? Name { get; init; }
 }
 
 /// <summary>Identifies the player behind an access token that a game hub receives.</summary>
@@ -59,12 +61,19 @@ public sealed class SupabasePlayerAccounts(IAccountTokens tokens, IProfileStore 
         try
         {
             if (await tokens.UserId(accessToken) is not { } id) return null;
+            var name = (await store.GetOrCreate(id, CancellationToken.None)).DisplayName;
+            if (name.Length == 0)
+            {
+                // Every account has a name; one that never got it gets it here, so a table can't be joined under any other.
+                await store.Save(id, await store.GetOrCreate(id, CancellationToken.None), CancellationToken.None);
+                name = (await store.GetOrCreate(id, CancellationToken.None)).DisplayName;
+            }
             var version = await store.PhotoVersion(id, CancellationToken.None);
             var belote = await matches.Rating(id, MatchRecord.Belote, CancellationToken.None);
             var santase = await matches.Rating(id, MatchRecord.Santase, CancellationToken.None);
             var status = premium is null ? null : await premium.Status(id, CancellationToken.None);
             return new PlayerAccount(id, version is { } v ? PhotoRules.Url(id, v) : null, belote?.Rating, santase?.Rating)
-                { PremiumUntil = status?.Until, PublicId = (await store.Address(id, CancellationToken.None)).PublicId };
+                { Name = name, PremiumUntil = status?.Until, PublicId = (await store.Address(id, CancellationToken.None)).PublicId };
         }
         catch (Exception error)
         {

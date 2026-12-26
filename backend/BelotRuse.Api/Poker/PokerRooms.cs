@@ -36,7 +36,7 @@ public sealed record PokerSession(string Token, PokerSnapshot Snapshot);
 internal sealed class PokerMember(int seat, string name, string connectionId)
 {
     public int Seat { get; } = seat;
-    public string Name { get; } = name;
+    public string Name { get; set; } = name;
     public string ConnectionId { get; set; } = connectionId;
     public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public bool Connected { get; set; } = true;
@@ -303,9 +303,12 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         {
             var room = Room(connection);
             var member = room.Members.Single(member => member.ConnectionId == connection && !member.Left);
+            // The account's own name, not the one the browser sent. A seat already linked to it keeps its name until the next table.
+            var name = account?.Name is { } own && member.UserId != account.UserId ? own : member.Name;
             member.UserId = account?.UserId;
-            if (member.Photo != account?.Photo)
+            if (member.Photo != account?.Photo || member.Name != name)
             {
+                member.Name = name;
                 member.Photo = account?.Photo;
                 Changed(room);
             }
@@ -638,12 +641,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
         // Taking a seat ends any watching.
         if (_watching.Remove(connection, out var watched)) watched.Spectators.Remove(connection);
     }
-    private static string ValidateName(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24)
-            throw new ArgumentException("Enter a name up to 24 characters.");
-        return NameFilter.Check(name.Trim());
-    }
+    private static string ValidateName(string name) => NameRules.Check(name);
     private static PokerCardView Card(PokerCard card) => new(Ranks[card.Rank - 2], Suits[card.Suit]);
     private PokerSnapshot Snapshot(PokerRoom room, PokerMember viewer)
     {

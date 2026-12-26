@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { devSignIn, resendConfirmation, sendPasswordReset, signIn, signInWithGoogle, signUp, useAccount } from "../services/account";
 import { devNameMax, minPasswordLength, validEmail } from "../services/accountText";
+import { cleanName, nameLength, nameLimit, nameMin } from "../services/playerName";
 import DialogOverlay from "./ui/DialogOverlay";
 
 export type AccountDialogMode = "signIn" | "signUp" | "forgot";
@@ -100,7 +101,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
             return;
         }
         if (mode === "signUp" && password.length < minPasswordLength) { setError(`Паролата трябва да е поне ${minPasswordLength} знака.`); return; }
-        if (mode === "signUp" && !name.trim()) { setError("Въведи име."); return; }
+        if (mode === "signUp" && cleanName(name).length < nameMin) { setError(nameLength); return; }
         if (!password) { setError("Въведи парола."); return; }
         setBusy(true);
         setError(null);
@@ -182,7 +183,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                         {mode === "signUp" && <span className="mt-1 block text-xs">Поне {minPasswordLength} знака.</span>}
                     </label>}
                     {mode === "signUp" && <label className="block text-sm text-[#b5c2b9]">Име в играта
-                        <input maxLength={24} autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} className={input} />
+                        <input maxLength={nameLimit} autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} className={input} />
                     </label>}
                     {mode === "signUp" && <p className="text-xs leading-5 text-[#b5c2b9]">
                         Създавайки профил, приемаш <a href="#/terms" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Условията за ползване</a> и <a href="#/privacy" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Политиката за поверителност</a>.

@@ -42,10 +42,12 @@ export interface AccountState {
     publicId: string | null;
     /** Who may open that page; null when never chosen (then every signed-in player may, and ProfileNote says so once). */
     visibility: ProfileVisibility | null;
+    /** When the name can next be changed; null when it can be now. */
+    nameChangeAt: string | null;
 }
 
 const listeners = new Set<() => void>();
-let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none", premium: false, dev: false, publicId: null, visibility: null };
+let state: AccountState = { status: "loading", email: null, displayName: "", photo: null, passwordLogin: true, google: false, prompt: "none", premium: false, dev: false, publicId: null, visibility: null, nameChangeAt: null };
 let client: SupabaseClient | null = null;
 let accessToken: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -159,20 +161,20 @@ async function loadSignedIn(email: string | null, fallbackName: string, attempt 
     if (attempt === 0) forgetProfile();
     void refreshPremium();
     try {
-        const profile = await request<{ displayName: string; settings: unknown; photo: string | null; publicId?: string; visibility?: ProfileVisibility | null }>("GET");
+        const profile = await request<{ displayName: string; settings: unknown; photo: string | null; publicId?: string; visibility?: ProfileVisibility | null; nameChangeAt?: string | null }>("GET");
         if (accessToken === null) return; // Signed out while it loaded.
-        // A new account starts with the name typed at sign-up or the one on the Google profile.
-        let displayName = profile.displayName || pendingName || fallbackName;
+        // A new account starts with the name typed at sign-up or the one on the Google profile; the server makes it fit its rules.
+        let displayName = profile.displayName;
+        const wanted = pendingName || fallbackName;
         pendingName = "";
         const blank = isBlankRemote(profile.settings);
         if (!blank) updateSettings(mergeSettings(getSettings(), profile.settings));
         profileLoaded = true;
-        if (blank || displayName !== profile.displayName) {
-            // A name the filter refuses is dropped; anything else is saved with the next change.
-            try { await saveNow(displayName); }
-            catch (error) { if (error instanceof Error && error.message === nameRejected) displayName = profile.displayName; }
+        if (blank || !displayName) {
+            // A failed save is made up for by the next change of a setting.
+            try { displayName = await saveNow(displayName || wanted) || displayName; } catch { /* Tried again later. */ }
         }
-        setState({ status: "signedIn", email, displayName, photo: profile.photo ?? null, publicId: profile.publicId ?? null, visibility: profile.visibility ?? null });
+        setState({ status: "signedIn", email, displayName, photo: profile.photo ?? null, publicId: profile.publicId ?? null, visibility: profile.visibility ?? null, nameChangeAt: profile.nameChangeAt ?? null });
     } catch {
         if (accessToken === null) return;
         // The profile could not load (for example the database is waking up): stay signed in with local settings and try again.
@@ -193,17 +195,14 @@ async function request<T>(method: "GET" | "PUT", body?: unknown): Promise<T> {
         headers: { Authorization: `Bearer ${accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined
     });
-    if (!response.ok) {
-        // A rejected profile comes back as 400 with the reason, such as the name filter's message.
-        const reason = response.status === 400 ? await response.text().catch(() => "") : "";
-        throw new Error(reason.includes(nameRejected) ? nameRejected : `Profile request failed: ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`Profile request failed: ${response.status}`);
     return await response.json() as T;
 }
 
-async function saveNow(displayName = state.displayName) {
+/** Saves the settings and returns the account's name. The one sent counts only for an account that has none yet. */
+async function saveNow(displayName = state.displayName): Promise<string | undefined> {
     if (!accessToken) return;
-    await request("PUT", { displayName, settings: toSavedSettings(getSettings()) });
+    return (await request<{ displayName: string }>("PUT", { displayName, settings: toSavedSettings(getSettings()) })).displayName;
 }
 
 // While signed in, settings changes are saved about a second after the last one.
@@ -304,23 +303,23 @@ function devSignOut() {
     setState({ status: "guest", email: null, displayName: "", photo: null, premium: false });
 }
 
-/** The server's answer to a name its filter refuses (NameFilter.Rejected in the API). */
-export const nameRejected = "Please choose a different name.";
+export type NameProblem = "length" | "notAllowed" | "taken" | "tooSoon" | "failed";
 
-/**
- * Saves a new display name to the account. Does nothing for guests or when the name is unchanged.
- * "rejected" means the name filter refused it; "failed" is anything else.
- */
-export async function saveDisplayName(name: string): Promise<"saved" | "rejected" | "failed"> {
-    const displayName = name.trim().slice(0, 24);
+/** Changes the account's name, once in 30 days. The server checks everything; returns what was wrong, or null once it is saved. */
+export async function changeDisplayName(name: string): Promise<NameProblem | null> {
     if (!accessToken || !profileLoaded) return "failed";
-    if (displayName === state.displayName) return "saved";
     try {
-        await saveNow(displayName);
-        setState({ displayName });
-        return "saved";
-    } catch (error) {
-        return error instanceof Error && error.message === nameRejected ? "rejected" : "failed";
+        const response = await fetch(`${apiBase}/api/profile/name`, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ name })
+        });
+        if (![200, 400, 409].includes(response.status)) return "failed";
+        const answer = await response.json() as { displayName: string; nameChangeAt: string | null; problem: NameProblem | null };
+        setState({ displayName: answer.displayName, nameChangeAt: answer.nameChangeAt });
+        return answer.problem ?? null;
+    } catch {
+        return "failed";
     }
 }
 

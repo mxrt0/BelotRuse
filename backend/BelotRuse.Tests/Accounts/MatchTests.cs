@@ -84,8 +84,8 @@ public sealed class MatchTests
     private static (RoomManager Rooms, string Code, Dictionary<string, Guid> Ids) FourPeople(Clock clock, Recorder recorder)
     {
         var rooms = Belote(clock, recorder);
-        var code = rooms.CreateRoom("a", "A").Code;
-        foreach (var name in People[1..]) rooms.JoinRoom(name, code, name.ToUpperInvariant());
+        var code = rooms.CreateRoom("a", "Player A").Code;
+        foreach (var name in People[1..]) rooms.JoinRoom(name, code, $"Player {name}");
         var ids = People.ToDictionary(name => name, _ => Guid.NewGuid());
         foreach (var name in People) rooms.SetAccount(name, new PlayerAccount(ids[name], null));
         rooms.StartGame("a");
@@ -167,8 +167,8 @@ public sealed class MatchTests
         var rooms = new RoomManager(deals, new BiddingService(deals), new TrickService(new PlayRules(), announcements),
             new ScoringService(new RuseScoringRules(), announcements), announcements, new DropCardsService(),
             new RuseScoringOptions(), clock, new ActionTimingOptions(), new RoomLifecycleOptions { AbandonedMinutes = 5 }, recorder);
-        var code = rooms.CreateRoom("a", "A").Code;
-        foreach (var name in People[1..]) rooms.JoinRoom(name, code, name.ToUpperInvariant());
+        var code = rooms.CreateRoom("a", "Player A").Code;
+        foreach (var name in People[1..]) rooms.JoinRoom(name, code, $"Player {name}");
         var leaver = Guid.NewGuid();
         foreach (var name in People) rooms.SetAccount(name, new PlayerAccount(name == "d" ? leaver : Guid.NewGuid(), null));
         rooms.StartGame("a");
@@ -188,7 +188,7 @@ public sealed class MatchTests
         var (clock, recorder) = (new Clock(), new Recorder());
         var (rooms, code, ids) = FourPeople(clock, recorder);
         rooms.LeaveRoom("d");
-        rooms.JoinRoom("e", code, "E");
+        rooms.JoinRoom("e", code, "Player E");
         var newcomer = Guid.NewGuid();
         rooms.SetAccount("e", new PlayerAccount(newcomer, null));
         Assert.That(rooms.SyncRoom("e").LeavingIsALoss, Is.False);

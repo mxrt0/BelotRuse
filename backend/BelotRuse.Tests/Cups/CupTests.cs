@@ -134,11 +134,11 @@ public sealed class CupTests
     {
         var rooms = Belote();
         rooms.FindCupMatch("c1", "Cup1", Guid.NewGuid(), BeloteCup);
-        rooms.FindMatch("q1", "Q1");
+        rooms.FindMatch("q1", "Player Q1");
         rooms.FindCupMatch("c2", "Cup2", Guid.NewGuid(), BeloteCup);
-        rooms.FindMatch("q2", "Q2");
-        rooms.FindMatch("q3", "Q3");
-        rooms.FindMatch("q4", "Q4");
+        rooms.FindMatch("q2", "Player Q2");
+        rooms.FindMatch("q3", "Player Q3");
+        rooms.FindMatch("q4", "Player Q4");
 
         var ordinary = rooms.ProcessQuickMatches().Single();
         Assert.Multiple(() =>

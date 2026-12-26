@@ -1,7 +1,7 @@
 import SiteTopbar from "./ui/SiteTopbar";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
-import { changePassword, deleteAccount, downloadMyData, getAccessToken, loadAchievements, loadStats, removePhoto, saveDisplayName, saveVisibility, signOut, uploadPhoto, useAccount } from "../services/account";
+import { changeDisplayName, changePassword, deleteAccount, downloadMyData, getAccessToken, loadAchievements, loadStats, removePhoto, saveVisibility, signOut, uploadPhoto, useAccount } from "../services/account";
 import { cupDateLabel, cupGameNames, cupTitles, loadTrophies, placeNames } from "../services/cups";
 import type { CupAward } from "../services/cups";
 import SiteFooter from "./ui/SiteFooter";
@@ -24,6 +24,7 @@ import DailyChallenge from "./DailyChallenge";
 import ProfileNote from "./ProfileNote";
 import NotificationSettings from "./NotificationSettings";
 import { usePushKey } from "../services/push";
+import { cleanName, nameChangeDate, nameChangeDays, nameLength, nameLimit, nameMin, nameNotAllowed } from "../services/playerName";
 import { playerHash, visibilityChoices } from "../services/players";
 import type { ProfileVisibility } from "../services/players";
 import PlayerAvatar from "./PlayerAvatar";
@@ -180,28 +181,53 @@ function Hero({ stats, onEdit }: { stats: PlayerStats | null | undefined; onEdit
 function NameField({ notify }: { notify: Notify }) {
     const account = useAccount();
     const [name, setName] = useState(account.displayName);
+    const [error, setError] = useState("");
+    // While asking: the date of the change after this one.
+    const [asking, setAsking] = useState("");
     const [busy, setBusy] = useState(false);
-    const trimmed = name.trim();
+    const input = useRef<HTMLInputElement>(null);
+    const chosen = cleanName(name);
+    const locked = !!account.nameChangeAt;
 
-    async function submit(event: FormEvent) {
+    function submit(event: FormEvent) {
         event.preventDefault();
-        if (!trimmed) { notify("error", "Въведи име."); return; }
+        if (chosen.length < nameMin) { setError(nameLength); return; }
+        setAsking(nameChangeDate(new Date(Date.now() + nameChangeDays * 86_400_000)));
+    }
+
+    async function save() {
         setBusy(true);
-        const result = await saveDisplayName(trimmed);
+        const problem = await changeDisplayName(chosen);
         setBusy(false);
-        if (result === "saved") notify("ok", "Името е запазено.");
-        else notify("error", result === "rejected" ? "Избери друго име." : "Името не можа да се запази. Опитай отново.");
+        setAsking("");
+        if (!problem) { setName(chosen); notify("ok", "Името е сменено."); return; }
+        setError({
+            length: nameLength, notAllowed: nameNotAllowed, taken: "Това име е заето. Избери друго.",
+            tooSoon: "Вече си сменил(а) името си през последния месец.", failed: "Името не можа да се запази. Опитай отново."
+        }[problem]);
+        input.current?.focus();
     }
 
     return (
-        <form onSubmit={event => void submit(event)}>
+        <form onSubmit={submit}>
             <label htmlFor="profile-name" className="text-sm font-semibold">Име</label>
-            <p className="text-xs text-muted">С него сядаш на всяка маса.</p>
             <div className="mt-2 flex gap-2">
-                <input id="profile-name" maxLength={24} autoComplete="nickname" value={name}
-                    onChange={event => setName(event.target.value)} className={`${field} min-w-0 flex-1`} />
-                <button type="submit" disabled={busy || !trimmed || trimmed === account.displayName} className={`${primary} min-h-12`}>Запази</button>
+                <input ref={input} id="profile-name" maxLength={nameLimit} autoComplete="nickname" value={name} readOnly={locked || !!asking}
+                    aria-invalid={!!error} aria-describedby={`profile-name-rule${error ? " profile-name-error" : ""}`}
+                    onChange={event => { setName(event.target.value); setError(""); }} className={`${field} min-w-0 flex-1 read-only:text-muted aria-invalid:border-red-400`} />
+                {!locked && !asking && <button type="submit" disabled={chosen === account.displayName} className={`${primary} min-h-12`}>Запази</button>}
             </div>
+            {error && <p id="profile-name-error" role="alert" className="mt-1.5 text-sm text-red-300">{error}</p>}
+            <p id="profile-name-rule" className="mt-1.5 text-xs leading-5 text-muted">{locked
+                ? `Можеш да го смениш отново на ${nameChangeDate(account.nameChangeAt!)}.`
+                : `Можеш да го сменяш веднъж на ${nameChangeDays} дни.`}</p>
+            {asking && <div role="group" aria-labelledby="profile-name-confirm" className="mt-3 rounded-xl border border-gold-500/40 bg-gold-500/[0.07] p-4">
+                <p id="profile-name-confirm" className="text-sm leading-6 text-ink">Ще се казваш <strong className="break-words">{chosen}</strong>. Следващата смяна е възможна на {asking}.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" autoFocus disabled={busy} onClick={() => void save()} className={primary}>{busy ? "Запазване…" : "Смени името"}</button>
+                    <button type="button" disabled={busy} onClick={() => setAsking("")} className={quiet}>Отказ</button>
+                </div>
+            </div>}
         </form>
     );
 }
@@ -589,7 +615,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                 {account.status === "guest" && <div className="mt-10 flex flex-col items-center rounded-3xl border border-white/[0.07] bg-white/[0.03] px-6 py-10 text-center">
                     <span className="grid size-14 place-items-center rounded-2xl bg-[#e5be78]/10 text-[#e5be78]"><Icon name="user" className="size-7" /></span>
                     <h1 className="mt-4 text-xl font-semibold">Профил</h1>
-                    <p className="mt-1.5 text-sm text-[#a9b8af]">Влез, за да смениш снимката, името или паролата си.</p>
+                    <p className="mt-1.5 text-sm text-[#a9b8af]">Влез, за да видиш статистиката си.</p>
                     <button type="button" onClick={() => setDialog(true)} className={`${primary} mt-6 w-full`}>Вход</button>
                     {dialog && <AccountDialog onClose={() => setDialog(false)} />}
                 </div>}

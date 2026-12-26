@@ -106,6 +106,23 @@ try {
         assert.equal((await api("/api/profile", name)).body.displayName, name);
     }
 
+    // Names: a set one changes only through its own address, unique and once a month; the table shows the account's, not the browser's.
+    const rename = (who, name) => api("/api/profile/name", who, { method: "PUT", body: JSON.stringify({ name }) });
+    assert.deepEqual([(await rename(ana, "Admin")).body.problem, (await rename(ana, "Ан")).body.problem], ["notAllowed", "length"]);
+    assert.deepEqual([(await rename(ana, boyan.toUpperCase())).status, (await api("/api/profile", ana)).body.displayName], [409, ana]);
+    const renamer = `Вики ${run}`;
+    await api("/api/profile", renamer, { method: "PUT", body: JSON.stringify({ displayName: renamer, settings: {} }) });
+    const newName = `Вяра ${run}`;
+    const renamed = await rename(renamer, newName);
+    assert.equal(renamed.body.displayName, newName);
+    assert.ok(new Date(renamed.body.nameChangeAt) - Date.now() > 29 * 86_400_000);
+    assert.equal((await rename(renamer, renamer)).body.problem, "tooSoon");
+    const table = await santase();
+    await table.invoke("CreateRoom", "Somebody else");
+    await table.invoke("ShowPhoto", token(renamer));
+    assert.equal((await table.invoke("SyncRoom")).players[0].name, newName);
+    await table.invoke("LeaveRoom");
+
     // Friends by code.
     const anaFriends = (await api("/api/friends", ana)).body;
     assert.match(anaFriends.code, /^[A-Z2-9]{8}$/);

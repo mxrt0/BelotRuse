@@ -57,9 +57,8 @@ public sealed class NameFilterTests
             Assert.That(NameFilter.Check("Ана"), Is.EqualTo("Ана"));
             Assert.That(() => NameFilter.Check("putka"), Throws.ArgumentException.With.Message.EqualTo(NameFilter.Rejected));
 
-            var (profile, error) = ProfileRules.Parse("""{"displayName":"pi4ka","settings":{"sound":true,"vibration":true,"ascending":false,"felt":"green","cardBack":"blue"}}""");
-            Assert.That(profile, Is.Null);
-            Assert.That(error, Is.EqualTo(NameFilter.Rejected));
+            Assert.That(NameRules.Problem("pi4ka"), Is.EqualTo(NameProblem.NotAllowed));
+            Assert.That(() => NameRules.Check("putka"), Throws.ArgumentException.With.Message.EqualTo(NameFilter.Rejected));
         });
     }
 }

@@ -23,7 +23,14 @@ public sealed record ProfileView(string DisplayName, ProfileSettings Settings, s
     /// <summary>The address of the player's own page, and who may open it (null: never chosen, so the site explains it once).</summary>
     public Guid? PublicId { get; init; }
     public string? Visibility { get; init; }
+    /// <summary>When the name can next be changed; null when it can be now.</summary>
+    public DateTimeOffset? NameChangeAt { get; init; }
 }
+
+public sealed record NameBody(string? Name);
+
+/// <summary>What PUT /api/profile/name answers. Problem is null when the name was saved: "length", "notAllowed", "taken" or "tooSoon".</summary>
+public sealed record NameView(string DisplayName, DateTimeOffset? NameChangeAt, string? Problem = null);
 
 public sealed record VisibilityBody(string? Visibility);
 
@@ -35,6 +42,7 @@ public sealed record AccountExport(DateTimeOffset ExportedAt, Guid UserId, strin
 {
     /** Who may open the player's page; "players" until they choose. */
     public string ProfileVisibility { get; init; } = ProfileRules.Players;
+    public DateTimeOffset? NameChangedAt { get; init; }
     public PlayerRating? BeloteRating { get; init; }
     public MatchStats? Santase { get; init; }
     public PlayerRating? SantaseRating { get; init; }
@@ -75,6 +83,8 @@ public static class AccountEndpoints
                     ? (IResult)TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge)
                     : await Put(user, store, Encoding.UTF8.GetString(body), cancel);
             });
+            profile.MapPut("/name", async (NameBody body, ClaimsPrincipal user, IProfileStore store, TimeProvider time, CancellationToken cancel) =>
+                await PutName(user, store, body.Name, time.GetUtcNow(), cancel));
             profile.MapPut("/photo", async (HttpRequest request, ClaimsPrincipal user, IProfileStore store, CancellationToken cancel) =>
             {
                 var body = await ReadLimited(request, PhotoRules.MaxBytes, cancel);
@@ -138,8 +148,33 @@ public static class AccountEndpoints
         var (profile, error) = ProfileRules.Parse(body);
         if (profile is null) return TypedResults.BadRequest(error!);
         await store.Save(id, profile, cancel);
-        return TypedResults.Ok(await View(id, profile, store, cancel));
+        // The saved name, which may not be the one sent.
+        return TypedResults.Ok(await View(id, await store.GetOrCreate(id, cancel), store, cancel));
     }
+
+    /// <summary>The only way to change a name: checked by the rules, unique, and once in <see cref="NameRules.ChangeDays"/> days.</summary>
+    public static async Task<Results<Ok<NameView>, BadRequest<NameView>, Conflict<NameView>, UnauthorizedHttpResult>> PutName(
+        ClaimsPrincipal user, IProfileStore store, string? wanted, DateTimeOffset now, CancellationToken cancel)
+    {
+        if (UserId(user) is not { } id) return TypedResults.Unauthorized();
+        var current = (await store.GetOrCreate(id, cancel)).DisplayName;
+        var name = NameRules.Clean(wanted);
+        var open = NextNameChange(await store.Address(id, cancel), now);
+        // Saving the same name must not use up the change.
+        if (name == current) return TypedResults.Ok(new NameView(current, open));
+        if (NameRules.Problem(name) is var problem and not NameProblem.None)
+            return TypedResults.BadRequest(new NameView(current, open, problem == NameProblem.Length ? "length" : "notAllowed"));
+        var change = await store.Rename(id, name, now, cancel);
+        return change.Result switch
+        {
+            NameResult.Changed => TypedResults.Ok(new NameView(name, change.NextChange)),
+            NameResult.Taken => TypedResults.Conflict(new NameView(current, open, "taken")),
+            _ => TypedResults.Conflict(new NameView(current, change.NextChange, "tooSoon"))
+        };
+    }
+
+    private static DateTimeOffset? NextNameChange(ProfileAddress address, DateTimeOffset now) =>
+        address.NameChangedAt?.AddDays(NameRules.ChangeDays) is { } next && next > now ? next : null;
 
     public static async Task<Results<Ok<PhotoView>, BadRequest<string>, UnauthorizedHttpResult>> PutPhoto(
         ClaimsPrincipal user, IProfileStore store, byte[] body, CancellationToken cancel)
@@ -169,13 +204,15 @@ public static class AccountEndpoints
     {
         if (UserId(user) is not { } id) return TypedResults.Unauthorized();
         var profile = await store.GetOrCreate(id, cancel);
+        var address = await store.Address(id, cancel);
         var stats = await matches.Stats(id, ExportedMatches, cancel);
         var social = friends is null ? null : await friends.List(id, cancel);
         var blocked = blocks is null ? [] : await blocks.List(id, cancel);
         var export = new AccountExport(time.GetUtcNow(), id, profile.DisplayName, profile.Settings,
             await store.PhotoVersion(id, cancel) is not null, stats.Belote, stats.Poker, stats.Recent)
         {
-            ProfileVisibility = (await store.Address(id, cancel)).Visibility ?? ProfileRules.Players,
+            ProfileVisibility = address.Visibility ?? ProfileRules.Players,
+            NameChangedAt = address.NameChangedAt,
             BeloteRating = stats.BeloteRating,
             Santase = stats.Santase,
             SantaseRating = stats.SantaseRating,
@@ -243,7 +280,7 @@ public static class AccountEndpoints
     {
         var address = await store.Address(id, cancel);
         return new(profile.DisplayName, profile.Settings, await store.PhotoVersion(id, cancel) is { } version ? PhotoRules.Url(id, version) : null)
-            { PublicId = address.PublicId, Visibility = address.Visibility };
+            { PublicId = address.PublicId, Visibility = address.Visibility, NameChangeAt = NextNameChange(address, DateTimeOffset.UtcNow) };
     }
 
     /// <summary>Supabase puts the user's id in the token's "sub" claim.</summary>

@@ -90,9 +90,9 @@ public sealed class BlockTests
         var rooms = Rooms(blocks);
         rooms.FindMatch("ana", "Ana", _ana);
         rooms.FindMatch("boris", "Boris", _boris);
-        rooms.FindMatch("c", "C");
-        rooms.FindMatch("d", "D");
-        rooms.FindMatch("e", "E");
+        rooms.FindMatch("c", "Player C");
+        rooms.FindMatch("d", "Player D");
+        rooms.FindMatch("e", "Player E");
 
         var first = rooms.ProcessQuickMatches().Single();
         Assert.That(first.Sessions.Keys, Is.EquivalentTo(new[] { "ana", "c", "d", "e" }));

@@ -82,8 +82,8 @@ public sealed class AbsentPlayerTests
 
     private void Start(string code, string host, string guest)
     {
-        _rooms.JoinRoom(guest + "-a", code, "A");
-        _rooms.JoinRoom(guest + "-b", code, "B");
+        _rooms.JoinRoom(guest + "-a", code, "Player A");
+        _rooms.JoinRoom(guest + "-b", code, "Player B");
         _rooms.StartGame(host);
     }
 }

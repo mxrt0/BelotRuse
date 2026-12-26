@@ -31,7 +31,7 @@ public sealed class QuickMatchTests
     public void FourPeopleAreSeatedTogetherAtOnceWithTheirOwnSeats()
     {
         var rooms = Rooms();
-        foreach (var name in new[] { "a", "b", "c", "d" }) rooms.FindMatch(name, name.ToUpperInvariant());
+        foreach (var name in new[] { "a", "b", "c", "d" }) rooms.FindMatch(name, $"Player {name}");
 
         var match = rooms.ProcessQuickMatches().Single();
         Assert.Multiple(() =>
@@ -56,9 +56,9 @@ public sealed class QuickMatchTests
     public void FewerPeopleWaitAndThenGetBots()
     {
         var rooms = Rooms();
-        rooms.FindMatch("a", "A");
+        rooms.FindMatch("a", "Player A");
         _clock.Now = _clock.Now.AddSeconds(5);
-        var status = rooms.FindMatch("b", "B");
+        var status = rooms.FindMatch("b", "Player B");
         Assert.Multiple(() =>
         {
             Assert.That(status.Waiting, Is.EqualTo(2));
@@ -84,15 +84,15 @@ public sealed class QuickMatchTests
     public void LeavingTheQueueOrTakingASeatStopsTheSearch()
     {
         var rooms = Rooms();
-        rooms.FindMatch("a", "A");
-        rooms.FindMatch("b", "B");
-        Assert.Throws<InvalidOperationException>(() => rooms.FindMatch("a", "A"));
+        rooms.FindMatch("a", "Player A");
+        rooms.FindMatch("b", "Player B");
+        Assert.Throws<InvalidOperationException>(() => rooms.FindMatch("a", "Player A"));
 
         Assert.That(rooms.CancelMatch("a"), Is.True);
         Assert.That(rooms.CancelMatch("a"), Is.False);
-        rooms.CreateRoom("b", "B");
+        rooms.CreateRoom("b", "Player B");
         Assert.That(rooms.QueueStatus().Waiting, Is.Zero);
-        Assert.Throws<InvalidOperationException>(() => rooms.FindMatch("b", "B"));
+        Assert.Throws<InvalidOperationException>(() => rooms.FindMatch("b", "Player B"));
 
         _clock.Now = _clock.Now.AddMinutes(5);
         Assert.That(rooms.ProcessQuickMatches(), Is.Empty);
@@ -103,7 +103,7 @@ public sealed class QuickMatchTests
     {
         var rooms = Rooms(maxRooms: 1);
         rooms.CreateRoom("host", "Host");
-        rooms.FindMatch("a", "A");
+        rooms.FindMatch("a", "Player A");
         _clock.Now = _clock.Now.AddMinutes(1);
         Assert.Multiple(() =>
         {
@@ -116,7 +116,7 @@ public sealed class QuickMatchTests
     public void EightPeopleMakeTwoTablesInArrivalOrder()
     {
         var rooms = Rooms();
-        for (var i = 0; i < 9; i++) rooms.FindMatch($"p{i}", $"P{i}");
+        for (var i = 0; i < 9; i++) rooms.FindMatch($"p{i}", $"Player {i}");
         var matches = rooms.ProcessQuickMatches();
         Assert.Multiple(() =>
         {

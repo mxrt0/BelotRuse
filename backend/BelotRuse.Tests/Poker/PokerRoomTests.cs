@@ -158,7 +158,7 @@ public sealed class PokerRoomTests
         Assert.Throws<ArgumentException>(() => rooms.Configure("host", 1, 25));
         Assert.That(rooms.Sync("host").StartingChips, Is.EqualTo(2000));
         for (var index = 1; index < 6; index++)
-            rooms.Join(index.ToString(), session.Snapshot.Code, index.ToString());
+            rooms.Join(index.ToString(), session.Snapshot.Code, $"Player {index}");
         Assert.Throws<InvalidOperationException>(() => rooms.Join("seventh", session.Snapshot.Code, "Seventh"));
         Assert.That(rooms.Sync("host").Players, Has.Count.EqualTo(6));
     }

@@ -81,7 +81,7 @@ public sealed class PublicRoomTests
     public void FullRoomsAreListedButNotJoinable()
     {
         var code = _rooms.CreateRoom("host", "Host").Code;
-        foreach (var guest in new[] { "a", "b", "c" }) _rooms.JoinRoom(guest, code, guest);
+        foreach (var guest in new[] { "a", "b", "c" }) _rooms.JoinRoom(guest, code, $"Player {guest}");
         _rooms.SetListing("host", true, null);
         var room = _rooms.ListPublicRooms().Single();
         Assert.That(room.Humans, Is.EqualTo(4));
@@ -100,7 +100,7 @@ public sealed class PublicRoomTests
         Assert.That(room.InGame, Is.True);
         Assert.That(room.Joinable, Is.True);
 
-        foreach (var guest in new[] { "a", "b", "c" }) _rooms.JoinRoom(guest, code, guest);
+        foreach (var guest in new[] { "a", "b", "c" }) _rooms.JoinRoom(guest, code, $"Player {guest}");
         room = _rooms.ListPublicRooms().Single();
         Assert.That(room.Bots, Is.Zero);
         Assert.That(room.Joinable, Is.False);
@@ -132,7 +132,7 @@ public sealed class PublicRoomTests
         _rooms.JoinRoom("three", busy, "Three");
         _rooms.SetListing("two", true, null);
         var full = _rooms.CreateRoom("four", "Four").Code;
-        foreach (var guest in new[] { "a", "b", "c" }) _rooms.JoinRoom(guest, full, guest);
+        foreach (var guest in new[] { "a", "b", "c" }) _rooms.JoinRoom(guest, full, $"Player {guest}");
         _rooms.SetListing("four", true, null);
 
         Assert.That(_rooms.ListPublicRooms().Select(room => room.Code), Is.EqualTo(new[] { busy, quiet, full }));
