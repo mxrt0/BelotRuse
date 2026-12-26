@@ -16,6 +16,8 @@ export default function TrickCollection({ winner, trickNumber, table, final, onF
         const surface = table.current;
         const cards = pile.current;
         const avatar = surface?.querySelector(`[data-player-seat="${winner}"]`);
+        // The last trick stays in view longer, because the result covers the table next.
+        const rest = final ? 1650 : 850;
         let animation: Animation | undefined;
         if (surface && cards && avatar && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             const start = cards.getBoundingClientRect();
@@ -26,11 +28,11 @@ export default function TrickCollection({ winner, trickNumber, table, final, onF
             animation = cards.animate([
                 { transform: "translate(0, 0) scale(1)", opacity: 1 },
                 { transform: `translate(${x}px, ${y}px) scale(.22)`, opacity: 0 }
-            ], { delay: 850, duration: 650, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+            ], { delay: rest, duration: 650, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
         }
         const timer = window.setTimeout(onFinished, final ? 2300 : 1500);
         // The sweep sound starts with the slide toward the winner.
-        const sweep = window.setTimeout(playCollectSound, 850);
+        const sweep = window.setTimeout(playCollectSound, rest);
         return () => {
             animation?.cancel();
             window.clearTimeout(timer);

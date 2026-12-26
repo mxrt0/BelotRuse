@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { CardDto, VisibleCallout } from "../../types/game";
 import type { SantasePlayer, SantaseSnapshot } from "../../types/santase";
 import type { TableReaction } from "../../services/callouts";
@@ -11,13 +11,17 @@ import PlayerAvatar from "../PlayerAvatar";
 import PlayerSpeechBubble from "../PlayerSpeechBubble";
 import TableReactionMenu from "../TableReactionMenu";
 import { resultText, sameCard, secondsLeft, sortSantaseHand, suitNames } from "../../services/santase";
-import MatchEndActions from "../ui/MatchEndActions";
+import MatchEnd from "../ui/MatchEnd";
+import PlayedCard from "../table/PlayedCard";
+import { useSettled } from "../../hooks/useSettled";
 import { primaryButton } from "../ui/styles";
 import PlayerMenu, { MutedIcon } from "../ui/PlayerMenu";
 import type { ReportReason } from "../../services/reports";
 import { isMuted, useMutes } from "../../services/mutes";
 import TableFelt from "../table/TableFelt";
 
+/** How long the last trick stays in view before the result covers it. */
+const resultPause = 1600;
 const smallCard = "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]";
 const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
 
@@ -67,6 +71,13 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             ? [{ seat: deal.lastTrick.leader, card: deal.lastTrick.lead }, { seat: 1 - deal.lastTrick.leader, card: deal.lastTrick.follow }]
             : [];
 
+    const trickDone = trick.length === 2;
+    const result = useSettled(state.phase === "DealOver" || state.phase === "Complete", state.leftName ? 0 : resultPause);
+    // The match result has the score, so the side panels make room for it.
+    const matchOver = result.settled && state.phase === "Complete";
+    const [initialVersion] = useState(state.version);
+    const collected = trickDone && deal?.lastTrick ? (deal.lastTrick.winner === topSeat ? "-150px" : "170px") : undefined;
+
     // A 66 call short of 66 asks once more; the question resets after each trick or change in points.
     const myPoints = me?.points ?? null;
     const [confirmDeclare, setConfirmDeclare] = useState(false);
@@ -102,25 +113,25 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
 
             {/* Talon and trick */}
             <div className="relative my-3 grid min-h-[170px] grid-cols-[auto_1fr] items-center gap-2 sm:min-h-[210px] lg:my-0 lg:min-h-[180px] lg:flex-1 lg:grid-cols-[1fr_15rem_1fr] lg:gap-6">
-                {deal && <Talon state={state} />}
+                {deal && !matchOver ? <Talon state={state} /> : <span />}
                 <div className="relative flex h-full min-h-[150px] items-center justify-center" role="group" aria-live="polite" aria-label="Ръката на масата">
+                    <div className={`absolute inset-0 flex items-center justify-center ${collected ? "trick-collect" : ""}`} style={{ "--collect-y": collected } as CSSProperties}>
                     {trick.map(({ seat, card }) => {
                         const fromTop = seat === topSeat;
-                        return <div key={`${card.suit}-${card.rank}`} className="trick-card-enter absolute"
-                            style={{ "--play-x": "0px", "--play-y": fromTop ? "-90px" : "110px" } as CSSProperties}>
-                            <div style={{ transform: `translate(${fromTop ? -18 : 18}px, ${fromTop ? -22 : 22}px) rotate(${fromTop ? -4 : 5}deg)` }}>
-                                <PlayingCard card={card} />
-                            </div>
+                        return <div key={`${card.suit}-${card.rank}`} className="absolute"
+                            style={{ transform: `translate(${fromTop ? -18 : 18}px, ${fromTop ? -22 : 22}px) rotate(${fromTop ? -4 : 5}deg)` }}>
+                            <PlayedCard card={card} animate={state.version > initialVersion} x={0} y={fromTop ? -90 : 110} />
                         </div>;
                     })}
+                    </div>
                     {/* Whose turn shows on the plates; only the marriage rule stays visible, since it limits the play. */}
                     {status && (!trick.length && yourTurn && deal?.announcedMarriage
                         ? <p className="rounded-full bg-[var(--felt-label)] px-3 py-1 text-sm font-semibold text-white/90">{status}</p>
                         : <p className="sr-only">{status}</p>)}
                 </div>
-                <MatchScore state={state} names={names} bottomSeat={bottomSeat} />
-                {state.phase === "DealOver" && deal?.result && <DealResult state={state} names={names} bottomSeat={bottomSeat} receivedAt={receivedAt} disabled={disabled} onNext={onNext} />}
-                {state.phase === "Complete" && <MatchResult state={state} names={names} bottomSeat={bottomSeat} disabled={disabled} onReturn={onReturn} onRematch={onRematch} onQuickAgain={onQuickAgain} />}
+                {!matchOver && <MatchScore state={state} names={names} bottomSeat={bottomSeat} />}
+                {result.settled && state.phase === "DealOver" && deal?.result && <DealResult state={state} names={names} bottomSeat={bottomSeat} receivedAt={receivedAt} disabled={disabled} onNext={onNext} />}
+                {result.settled && state.phase === "Complete" && <MatchResult state={state} fresh={result.fresh} names={names} bottomSeat={bottomSeat} disabled={disabled} onReturn={onReturn} onRematch={onRematch} onQuickAgain={onQuickAgain} />}
             </div>
 
             {/* You */}
@@ -152,13 +163,13 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                         </button>}
                     </div>}
                 </div>
-                <div role="group" tabIndex={-1} data-turn className="flex justify-center outline-none lg:col-start-2 lg:row-start-2" aria-label={state.yourSeat < 0 ? undefined : "Твоите карти"}>
+                <div role="group" tabIndex={-1} data-turn className="flex min-h-[102px] justify-center outline-none sm:min-h-[135px] lg:col-start-2 lg:row-start-2" aria-label={state.yourSeat < 0 ? undefined : "Твоите карти"}>
                     {state.yourSeat < 0
                         ? <OpponentCards count={me?.cardCount ?? 0} known={[]} />
-                        : hand.map((card, index) => <div key={`${card.suit}-${card.rank}`} className={index ? "-ml-5 sm:-ml-2 lg:-ml-4" : ""}>
+                        : hand.map((card, index) => <DealtCard key={`${card.suit}-${card.rank}`} delay={deal!.trickCount || deal!.ledCard ? 350 : index * 70} className={index ? "-ml-5 sm:-ml-2 lg:-ml-4" : ""}>
                             <PlayingCard card={card} playable={yourTurn && playable(card)} disabled={disabled}
                                 onClick={yourTurn ? () => void onAct("Play", card.suit, card.rank) : undefined} />
-                        </div>)}
+                        </DealtCard>)}
                 </div>
             </div>
 
@@ -170,6 +181,12 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             </div>
         </section>
     </>;
+}
+
+/** A card arriving in your hand from the talon. The delay is fixed on arrival, or a later change would replay it. */
+function DealtCard({ delay, className, children }: { delay: number; className: string; children: ReactNode }) {
+    const [animationDelay] = useState(`${delay}ms`);
+    return <div className={`card-dealt ${className}`} style={{ animationDelay }}>{children}</div>;
 }
 
 /** Match score to 11 above the felt; game points per deal won sit under the names. */
@@ -332,8 +349,8 @@ function DealResult({ state, names, bottomSeat, receivedAt, disabled, onNext }: 
     </div>;
 }
 
-function MatchResult({ state, names, bottomSeat, disabled, onReturn, onRematch, onQuickAgain }: {
-    state: SantaseSnapshot; names: [string, string]; bottomSeat: number; disabled: boolean;
+function MatchResult({ state, fresh, names, bottomSeat, disabled, onReturn, onRematch, onQuickAgain }: {
+    state: SantaseSnapshot; fresh: boolean; names: [string, string]; bottomSeat: number; disabled: boolean;
     onReturn: () => Promise<void>; onRematch: () => Promise<void>; onQuickAgain: () => Promise<void>;
 }) {
     const winner = state.winner ?? 0;
@@ -341,13 +358,15 @@ function MatchResult({ state, names, bottomSeat, disabled, onReturn, onRematch, 
     const host = state.players.find(player => player.seat === state.yourSeat)?.isHost;
     const title = state.yourSeat < 0 ? `${names[winner]} печели` : youWon ? "Победа!" : `${names[winner]} печели`;
     const seats = [bottomSeat, 1 - bottomSeat];
-    return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-gold-500/60 bg-[var(--felt-menu)] p-5 text-center text-white shadow-2xl">
-        <h2 className={`text-2xl font-bold ${youWon ? "text-gold-400" : "text-white"}`}>{title}</h2>
-        {state.leftName && <p className="mt-1 text-sm text-white/80">{state.leftName} напусна масата.{state.history.length === 0 && " Мачът не се брои, защото нямаше завършено раздаване."}</p>}
-        <p className="mt-2 text-3xl font-bold tabular-nums">{state.score[seats[0]]} : {state.score[seats[1]]}</p>
-        <p className="text-xs text-white/70">{state.yourSeat === seats[0] ? "Ти" : names[seats[0]]} срещу {names[seats[1]]} · {state.history.length} раздавания</p>
-        {state.yourSeat >= 0 && <MatchEndActions rematch={state.rematch} mySeat={String(state.yourSeat)} disabled={disabled} onRematch={onRematch}
-            onQuickAgain={state.isQuick ? onQuickAgain : undefined} onLobby={host && !state.isQuick ? onReturn : undefined}
-            others={state.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat)).map(player => ({ ...player, seat: String(player.seat) }))} />}
+    return <div className="absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(24rem,100%)] -translate-y-1/2">
+        <MatchEnd fresh={fresh} won={youWon} title={title}
+            note={state.leftName && <>{state.leftName} напусна масата.{state.history.length === 0 && " Мачът не се брои, защото нямаше завършено раздаване."}</>}
+            score={seats.map(seat => ({ label: state.yourSeat === seat ? "Ти" : names[seat], value: state.score[seat] }))}
+            rated={state.players.some(player => player.isBot) ? undefined : { game: "santase", scores: state.score, endedAt: state.serverTimeUtc }}
+            actions={state.yourSeat < 0 ? undefined : {
+                rematch: state.rematch, mySeat: String(state.yourSeat), disabled, onRematch,
+                onQuickAgain: state.isQuick ? onQuickAgain : undefined, onLobby: host && !state.isQuick ? onReturn : undefined,
+                others: state.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat)).map(player => ({ ...player, seat: String(player.seat) }))
+            }} />
     </div>;
 }
