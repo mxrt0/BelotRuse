@@ -423,6 +423,7 @@ export function useBeloteRoom() {
             }), { syncOnError: true }),
         cutDeck: (position: number) => perform(() => invoke("CutDeck", position), { syncOnError: true }),
         returnToLobby: () => perform(() => invoke("ReturnToLobby")).then(() => undefined),
+        rematch: () => perform(() => invoke("Rematch"), { syncOnError: true }).then(() => undefined),
         dropRemaining: () => perform(() => invoke("DropRemaining")).then(() => undefined),
         sendReaction: async (reaction: TableReaction) => { await invoke("SendReaction", reaction); },
         loadLastDeal,

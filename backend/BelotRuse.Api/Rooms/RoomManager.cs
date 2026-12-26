@@ -752,6 +752,7 @@ public sealed partial class RoomManager
         _deadlines.Remove(code);
         _botMatches.Remove(code);
         _leavers.Remove(code);
+        _rematches.Remove(code);
     }
 
     /// <summary>A host away for 30 seconds hands the room to someone who is here, so the others can go on. Returns the rooms that changed.</summary>
@@ -784,6 +785,7 @@ public sealed partial class RoomManager
                 RemoveRoomLocked(code);
             }
             updates.AddRange(ReplaceAbsentHostsLocked().Select(code => new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), null)));
+            updates.AddRange(ProcessRematchesLocked().Select(code => new TimedRoomUpdate(new RoomChanged(code, _roomVersions[code]), null)));
             foreach (var (code, deadline) in _deadlines.ToArray())
             {
                 try { if (ExpireTurnLocked(code, deadline) is { } update) updates.Add(update); }
@@ -1617,6 +1619,7 @@ public sealed partial class RoomManager
                 }
 
                 players[leaverIndex] = CreateBot(leaver.Seat);
+                _rematches.GetValueOrDefault(code)?.Remove(leaver.Seat.ToString());
                 RescheduleCurrentTurn(code, game, leaver.Seat, nowBot: true);
                 if (players.Where(player => !player.IsBot).All(player => !player.IsConnected))
                     _abandonedSince.TryAdd(code, _time.GetUtcNow());
@@ -1856,6 +1859,7 @@ public sealed partial class RoomManager
             IsSpectator = spectator,
             LeavingIsALoss = !spectator && player?.UserId is not null && LeavingCounts(code, seat),
             MutedSeats = MutedSeatsLocked(code, player),
+            Rematch = RematchViewLocked(code),
             DealAnnouncements = lastDeal.Announcements ?? [],
             DealHistory = _dealHistory.TryGetValue(code, out var history) ? history.ToArray() : [],
             DropReveal = state.Phase == GamePhase.Scoring &&

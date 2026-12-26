@@ -53,6 +53,7 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
     public Task Act(string kind, string? suit = null, string? rank = null) =>
         Execute(() => rooms.Act(Context.ConnectionId, kind, suit, rank));
     public Task NextDeal() => Execute(() => rooms.NextDeal(Context.ConnectionId));
+    public Task Rematch() => Execute(() => rooms.Rematch(Context.ConnectionId));
     public Task ReturnToLobby() => Execute(() => rooms.ReturnToLobby(Context.ConnectionId));
 
     /// <summary>Blocks your opponent (both signed in). The match goes on; their reactions are hidden from you from now on.</summary>

@@ -85,6 +85,8 @@ public sealed record SantaseSnapshot(
     public bool ReadyForNext { get; init; }
     /// <summary>Leaving now loses the match, so the table asks first.</summary>
     public bool LeavingIsALoss { get; init; }
+    /// <summary>After a finished match, who wants to play again; null when a rematch isn't offered.</summary>
+    public RematchView? Rematch { get; init; }
     /// <summary>Who left, when that ended the match.</summary>
     public string? LeftName { get; init; }
 }

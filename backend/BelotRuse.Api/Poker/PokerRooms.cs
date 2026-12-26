@@ -14,6 +14,8 @@ public sealed record PokerPlayerView(int Seat, string Name, bool IsHost, bool Co
     public IReadOnlyList<PokerCardView> CombinationCards { get; init; } = [];
     public bool IsBot { get; init; }
     public string? Photo { get; init; }
+    /// <summary>The address of a signed-in player's page; null for guests and bots.</summary>
+    public Guid? PlayerId { get; init; }
 }
 public sealed record PokerSnapshot(long Version, string Code, int YourSeat, string Phase,
     int StartingChips, int SmallBlind, int BigBlind, IReadOnlyList<PokerPlayerView> Players,
@@ -30,6 +32,8 @@ public sealed record PokerSnapshot(long Version, string Code, int YourSeat, stri
     // Spectators get YourSeat -1, so only showdown cards are ever shown to them.
     public bool IsSpectator { get; init; }
     public int SpectatorCount { get; init; }
+    /// <summary>After a finished game, who wants to play again; null when a rematch isn't offered.</summary>
+    public RematchView? Rematch { get; init; }
 }
 public sealed record PokerSession(string Token, PokerSnapshot Snapshot);
 
@@ -47,6 +51,7 @@ internal sealed class PokerMember(int seat, string name, string connectionId)
     public string? Photo { get; set; }
     // The signed-in player's account, set alongside Photo. Used only to save results; never sent to clients.
     public Guid? UserId { get; set; }
+    public Guid? PublicId { get; set; }
 }
 
 internal sealed class PokerRoom(string code)
@@ -74,6 +79,8 @@ internal sealed class PokerRoom(string code)
     public Dictionary<int, int> Places { get; } = [];
     // Seats that won a showdown with four of a kind or better, for achievements.
     public HashSet<int> BigHands { get; } = [];
+    // Votes for playing the finished game again.
+    public RematchVotes Rematch { get; } = new();
     // Viewers without a seat, by connection. Their seat is -1, which matches no player.
     public Dictionary<string, PokerMember> Spectators { get; } = [];
 }
@@ -306,9 +313,10 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             // The account's own name, not the one the browser sent. A seat already linked to it keeps its name until the next table.
             var name = account?.Name is { } own && member.UserId != account.UserId ? own : member.Name;
             member.UserId = account?.UserId;
-            if (member.Photo != account?.Photo || member.Name != name)
+            if (member.Photo != account?.Photo || member.PublicId != account?.PublicId || member.Name != name)
             {
                 member.Name = name;
+                member.PublicId = account?.PublicId;
                 member.Photo = account?.Photo;
                 Changed(room);
             }
@@ -369,16 +377,58 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             if (room.Game is not null) throw new InvalidOperationException("The game has already started.");
             if (room.Members.Count < 2 || room.Members.Any(member => !member.Connected))
                 throw new InvalidOperationException("At least two connected players are required.");
-            room.Game = new PokerGame(room.Members.Select(member => member.Seat), room.StartingChips, room.SmallBlind, room.Variant);
-            room.StartedAt = time.GetUtcNow();
-            room.StartingPlayers = room.Members.Count;
-            room.Places.Clear();
-            room.BigHands.Clear();
-            StartHand(room);
-            Schedule(room);
+            StartGame(room);
             Changed(room);
             return room.Code;
         }
+    }
+
+    private void StartGame(PokerRoom room)
+    {
+        room.Game = new PokerGame(room.Members.Select(member => member.Seat), room.StartingChips, room.SmallBlind, room.Variant);
+        room.StartedAt = time.GetUtcNow();
+        room.StartingPlayers = room.Members.Count;
+        room.HeadsUpSince = null;
+        room.HeadsUpLevels = 0;
+        room.Places.Clear();
+        room.BigHands.Clear();
+        room.Rematch.Clear();
+        StartHand(room);
+        Schedule(room);
+    }
+
+    /// <summary>Agrees to play again with the same people, chips and stakes. The game starts once everyone here has agreed.</summary>
+    public string Rematch(string connection)
+    {
+        lock (_lock)
+        {
+            var room = Room(connection);
+            if (room.Game?.Phase != "Complete") throw new InvalidOperationException("The game is not over yet.");
+            if (!CanRematch(room)) throw new InvalidOperationException("At least two connected players are required.");
+            room.Rematch.Agree(Member(room, connection).Seat.ToString());
+            TryRematch(room);
+            Changed(room);
+            return room.Code;
+        }
+    }
+
+    private string[] RematchPeople(PokerRoom room) => room.Members
+        .Where(member => !member.Left && RematchVotes.Counts(member.IsBot, member.Connected, member.DisconnectedAt, time.GetUtcNow()))
+        .Select(member => member.Seat.ToString()).ToArray();
+
+    private bool CanRematch(PokerRoom room) => room.Game?.Phase == "Complete" &&
+        RematchPeople(room).Length + room.Members.Count(member => member.IsBot) >= 2;
+
+    private bool TryRematch(PokerRoom room)
+    {
+        var people = RematchPeople(room);
+        if (!CanRematch(room) || !room.Rematch.Ready(people)) return false;
+        // Whoever left or has been gone too long gives up the seat.
+        room.Members.RemoveAll(member => !member.IsBot && !people.Contains(member.Seat.ToString()));
+        if (room.Members.All(member => member.Seat != room.HostSeat || member.IsBot))
+            room.HostSeat = room.Members.First(member => !member.IsBot).Seat;
+        StartGame(room);
+        return true;
     }
 
     public string RemoveDisconnectedPlayer(string connection, int seat)
@@ -453,6 +503,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             room.StartingPlayers = 0;
             room.HeadsUpSince = null;
             room.HeadsUpLevels = 0;
+            room.Rematch.Clear();
             room.Deadline = null;
             Changed(room);
             return room.Code;
@@ -468,6 +519,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             member.Connected = false;
             member.DisconnectedAt = time.GetUtcNow();
             member.Left = leave;
+            if (leave) room.Rematch.Remove(member.Seat.ToString());
             if (leave && room.Game is { } game)
             {
                 var actor = game.ActorSeat;
@@ -524,6 +576,12 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 room.Version++;
                 changed.Add(room.Code);
             }
+        }
+        // Someone who left or went offline no longer holds the rematch up.
+        if (room.Game?.Phase == "Complete" && (TryRematch(room) || room.Rematch.CountChanged(RematchPeople(room))))
+        {
+            room.Version++;
+            if (!changed.Contains(room.Code)) changed.Add(room.Code);
         }
         if (room.Deadline is not { } deadline || now < deadline || room.Game is not { } game) return;
         if (game.IsBetting && game.ActorSeat is { } seat)
@@ -661,7 +719,8 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
                 BestHand = cardsVisible ? player?.BestHand.Select(Card).ToArray() ?? [] : [],
                 CombinationCards = cardsVisible ? player?.CombinationCards.Select(Card).ToArray() ?? [] : [],
                 IsBot = member.IsBot,
-                Photo = member.IsBot ? null : member.Photo
+                Photo = member.IsBot ? null : member.Photo,
+                PlayerId = member.IsBot ? null : member.PublicId
             };
         }).ToArray();
         return new PokerSnapshot(room.Version, room.Code, viewer.Seat, game?.Phase ?? "Lobby",
@@ -678,6 +737,7 @@ public sealed class PokerRooms(TimeProvider time, RoomLifecycleOptions lifecycle
             RoomName = room.Name,
             IsSpectator = viewer.Seat == SpectatorSeat,
             SpectatorCount = room.Spectators.Count,
+            Rematch = CanRematch(room) ? room.Rematch.View(RematchPeople(room)) : null,
             NextSmallBlind = Math.Min((game?.SmallBlind ?? room.SmallBlind) * 2, BlindCap(room)),
             NextBlindUtc = game is not null && game.Phase != "Complete" && game.SmallBlind < BlindCap(room) &&
                 room.HeadsUpSince is { } headsUp

@@ -182,6 +182,7 @@ export default function SantaseApp() {
                                 onAct={santase.act}
                                 onNext={() => send("NextDeal")}
                                 onReturn={() => send("ReturnToLobby")}
+                                onRematch={() => send("Rematch")}
                                 onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name, state.cupId ?? null)}
                                 onReaction={santase.sendReaction}
                                 onBlock={santase.block} onReport={santase.report} signedIn={account.status === "signedIn"} />}

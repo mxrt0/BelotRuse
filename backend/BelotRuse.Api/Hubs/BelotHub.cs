@@ -504,6 +504,15 @@ public sealed class BelotHub : Hub
         return result.PublicState;
     }
 
+    /// <summary>Agrees to play the finished match again; it starts once everyone at the table has agreed.</summary>
+    public async Task Rematch()
+    {
+        RoomSnapshot room;
+        try { room = _rooms.Rematch(Context.ConnectionId); }
+        catch (InvalidOperationException ex) { throw new HubException(ex.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
     public async Task ReturnToLobby()
     {
         RoomSnapshot room;
