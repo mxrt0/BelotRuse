@@ -56,7 +56,7 @@ export default function DailyChallenge({ here, className = "" }: {
     const you = status === "signedIn" ? challenge.you : null;
     const done = !!you?.completed;
     const left = countdown(Date.parse(challenge.endsAt), now + offset);
-    const action = "inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-emerald-300/40 px-3.5 text-sm font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-300 hover:text-felt-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
+    const action = "inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-emerald-300/40 px-3.5 text-sm font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-300 hover:text-felt-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
 
     return <section aria-label="Предизвикателство на деня"
         className={`flex min-w-0 items-start gap-3.5 rounded-2xl border px-4 py-3.5 ${done ? "border-emerald-400/45 bg-emerald-400/[0.09]" : "border-emerald-400/25 bg-emerald-400/[0.045]"} ${className}`}>

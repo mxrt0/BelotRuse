@@ -29,7 +29,7 @@ export default function CreateMenu() {
             <PlusIcon />Създай маса
             <svg viewBox="0 0 20 20" aria-hidden="true" className={`-mr-1 size-4 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5.5 8 4.5 4.5L14.5 8" /></svg>
         </button>
-        {open && <div id="create-menu" className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-white/10 bg-[#13211b] p-2 shadow-[0_24px_60px_#000c]">
+        {open && <div id="create-menu" className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-white/10 bg-felt-900 p-2 shadow-[0_24px_60px_#000c]">
             <p className="px-3 pb-1.5 pt-1 text-xs text-muted">За коя игра е масата?</p>
             <ul>
                 {games.map(game => <li key={game.id}>

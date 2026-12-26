@@ -35,9 +35,9 @@ export default function PlayingCard({
             : "h-[102px] w-[68px] sm:h-[135px] sm:w-[92px]",
         unavailable ? "bg-[#c1c1be] text-[#53565a]" : red ? "text-[#be2940]" : "text-[#192333]",
         playable
-            ? "bg-[#fffdf5] shadow-[0_3px_10px_#0006,0_0_13px_#fff8]"
+            ? "bg-paper shadow-[0_3px_10px_#0006,0_0_13px_#fff8]"
             : "shadow-lg shadow-black/30",
-        !unavailable && !playable ? "bg-[#fff9eb]" : "",
+        !unavailable && !playable ? "bg-paper" : "",
         canClick
             ? "cursor-pointer touch-manipulation focus-visible:outline-white [@media(hover:hover)]:hover:-translate-y-3 [@media(hover:hover)]:hover:shadow-[0_5px_14px_#0006,0_0_18px_#fffa]"
             : "",

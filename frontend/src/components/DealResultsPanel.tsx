@@ -10,7 +10,7 @@ const outcomes = ["Изкарана", "Вътре", "Виси"];
 
 function ResultSuit({ suit }: { suit: string }) {
     return (
-        <span role="img" aria-label={gameNames[suit]} className="inline-flex shrink-0 rounded-full bg-[#fff9eb] p-0.5">
+        <span role="img" aria-label={gameNames[suit]} className="inline-flex shrink-0 rounded-full bg-paper p-0.5">
             <SuitIcon suit={suit} colored className="size-3 sm:size-4" />
         </span>
     );
@@ -29,14 +29,14 @@ export function Announcement({ cards, points, isCanceled = false }: Pick<DealAnn
             <span className={`whitespace-nowrap font-semibold ${isCanceled ? "line-through decoration-red-500 decoration-2" : ""}`}>
                 {ranks}
             </span>
-            {isCanceled ? <span className="sr-only">Отменено</span> : <span className="text-[#f4bf62]">+{points}</span>}
+            {isCanceled ? <span className="sr-only">Отменено</span> : <span className="text-gold-500">+{points}</span>}
         </span>
     );
 }
 
 function Row({ label, values }: { label: string; values: readonly ReactNode[] }) {
     return (
-        <tr className="border-t border-[#e5be78]/30">
+        <tr className="border-t border-gold-500/30">
             <th scope="row" className="px-2.5 py-2 text-left font-medium uppercase sm:px-4">
                 {label}
             </th>
@@ -79,7 +79,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
                 {claims.map(({ cards, points }, index) => (
                     <span key={index} className="inline-flex items-center gap-1">
                         <ResultSuit suit={cards[0].suit} />
-                        <span className="text-[#f4bf62]">+{points}</span>
+                        <span className="text-gold-500">+{points}</span>
                     </span>
                 ))}
             </span>
@@ -101,20 +101,20 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
     }
 
     return (
-        <section aria-labelledby="deal-results-title" className="overflow-hidden rounded-xl border border-[#e5be78]/80 bg-[#0c211b]/95 shadow-2xl">
+        <section aria-labelledby="deal-results-title" className="overflow-hidden rounded-xl border border-gold-500/80 bg-[#0c211b]/95 shadow-2xl">
             <h2 id="deal-results-title" className="flex items-center justify-center gap-2 px-2 pb-1 pt-3 text-center text-base font-semibold uppercase sm:pt-4 sm:text-xl">
                 {contract && suits.includes(contract) && (
-                    <span className="rounded-full bg-[#fff9eb] p-1">
+                    <span className="rounded-full bg-paper p-1">
                         <SuitIcon suit={contract} colored className="size-5 sm:size-6" />
                     </span>
                 )}
-                {deal.contractMultiplier > 1 && <span className="text-[#f4bf62]">{deal.contractMultiplier}×</span>}
+                {deal.contractMultiplier > 1 && <span className="text-gold-500">{deal.contractMultiplier}×</span>}
                 {contract ? gameNames[contract] : "Раздаване"} ({labels[deal.contractTeam === us ? 0 : 1]})
             </h2>
 
-            <table className="w-full table-fixed text-[clamp(0.72rem,3.2vw,0.875rem)] text-[#f6f4eb] sm:text-base">
+            <table className="w-full table-fixed text-[clamp(0.72rem,3.2vw,0.875rem)] text-ink sm:text-base">
                 <thead>
-                    <tr className="text-[#f4bf62]">
+                    <tr className="text-gold-500">
                         <th className="w-[34%]"><span className="sr-only">Точки</span></th>
                         <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">{labels[0]}</th>
                         <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">{labels[1]}</th>
@@ -141,7 +141,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
                             return "";
                         })} />
                     )}
-                    <tr className="bg-[#e5be78] font-bold text-[#17241d]">
+                    <tr className="bg-gold-500 font-bold text-felt-950">
                         <th scope="row" className="px-2.5 py-2.5 text-left uppercase sm:px-4">Резултат</th>
                         {teams.map(team => (
                             <td key={team} className="py-2 text-center text-lg tabular-nums sm:text-xl">
@@ -154,14 +154,14 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
 
             {winner ? (
                 <footer className="space-y-2 px-3 py-3 text-center">
-                    <p role="status" className="font-semibold text-[#e5be78]">{state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Ние печелим" : "Вие печелите"}</p>
+                    <p role="status" className="font-semibold text-gold-500">{state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Ние печелим" : "Вие печелите"}</p>
                     {!state.isSpectator && <MatchEndActions rematch={state.rematch} mySeat={state.yourSeat} disabled={busy} onRematch={onRematch}
                         onQuickAgain={state.room.isQuick ? onQuickAgain : undefined} onLobby={host && !state.room.isQuick ? onReturnToLobby : undefined}
                         others={state.room.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat))
                             .map(player => ({ seat: player.seat, name: player.displayName, playerId: player.playerId }))} />}
                 </footer>
             ) : nextDealSeconds !== null && (
-                <p className="px-2 py-2.5 text-center text-sm text-[#f6f4eb]">
+                <p className="px-2 py-2.5 text-center text-sm text-ink">
                     {nextDealSeconds > 0 ? `Следващо раздаване след ${nextDealSeconds} сек.` : "Следващо раздаване…"}
                 </p>
             )}

@@ -26,7 +26,7 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
     const href = (hash: string) => staticLinks ? `/${hash}` : hash;
     const items = siteNav.filter(item => accounts || !item.accounts);
 
-    return <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.07] bg-[#0b1413]/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    return <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.07] bg-felt-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto grid h-16 max-w-page lg:max-w-[120rem] grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:px-6 lg:flex lg:h-[68px] lg:gap-6 lg:px-6">
             <div className="justify-self-start lg:hidden">{!locked && menu}</div>
             {locked

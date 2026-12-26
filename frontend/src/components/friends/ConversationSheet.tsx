@@ -84,22 +84,22 @@ export default function ConversationSheet({ friend, onClose }: { friend: FriendP
             const box = event.currentTarget;
             stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
         }} className="-mx-5 h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain px-5">
-            {failed ? <p className="pt-10 text-center text-sm text-[#a9b8af]">Съобщенията не се заредиха. Можеш да пишеш само на приятели.</p>
-                : messages === null ? <p className="pt-10 text-center text-sm text-[#8fa197]">Зареждане…</p>
-                    : messages.length === 0 ? <p className="mx-auto max-w-xs pt-10 text-center text-sm leading-6 text-[#a9b8af]">
+            {failed ? <p className="pt-10 text-center text-sm text-soft">Съобщенията не се заредиха. Можеш да пишеш само на приятели.</p>
+                : messages === null ? <p className="pt-10 text-center text-sm text-muted">Зареждане…</p>
+                    : messages.length === 0 ? <p className="mx-auto max-w-xs pt-10 text-center text-sm leading-6 text-soft">
                         Още нямаш съобщения. Пазим ги {messageRetentionDays} дни и ги виждате само вие двамата.
                     </p>
                         : <ol className="flex flex-col gap-1.5 pb-2">
                             {more && <li className="self-center"><button type="button" onClick={() => void older()}
-                                className="min-h-9 cursor-pointer rounded-full px-3 text-xs text-[#a9b8af] transition hover:bg-white/5 hover:text-white">По-стари съобщения</button></li>}
+                                className="min-h-9 cursor-pointer rounded-full px-3 text-xs text-soft transition hover:bg-white/5 hover:text-white">По-стари съобщения</button></li>}
                             {messages.map((message, index) => {
                                 const mine = message.fromId !== friend.id;
                                 const previous = messages[index - 1];
                                 const gap = !previous || Date.parse(message.sentUtc) - Date.parse(previous.sentUtc) > 5 * 60_000;
                                 return <li key={message.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
-                                    {gap && <span className="my-1 self-center text-[11px] text-[#8fa197]">{messageTime(message.sentUtc)}</span>}
+                                    {gap && <span className="my-1 self-center text-[11px] text-muted">{messageTime(message.sentUtc)}</span>}
                                     <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-sm ${mine
-                                        ? "rounded-br-md bg-[#e5be78]/20 text-[#f6f4eb]" : "rounded-bl-md bg-white/[0.07] text-[#f6f4eb]"}`}>{message.text}</p>
+                                        ? "rounded-br-md bg-gold-500/20 text-ink" : "rounded-bl-md bg-white/[0.07] text-ink"}`}>{message.text}</p>
                                 </li>;
                             })}
                         </ol>}
@@ -111,13 +111,13 @@ export default function ConversationSheet({ friend, onClose }: { friend: FriendP
                 <textarea id="dm-text" rows={1} value={draft} maxLength={messageMaxLength} placeholder="Напиши съобщение…"
                     onChange={event => { setDraft(event.target.value); if (error) setError(null); }}
                     onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }}
-                    className="max-h-28 min-h-11 flex-1 resize-none rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-base text-[#f6f4eb] placeholder:text-[#8a9e93] focus:border-[#e5be78]/60 focus:outline-none sm:text-sm" />
+                    className="max-h-28 min-h-11 flex-1 resize-none rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-base text-ink placeholder:text-muted focus:border-gold-500/60 focus:outline-none sm:text-sm" />
                 <button type="submit" disabled={!draft.trim() || sending}
-                    className="min-h-11 shrink-0 cursor-pointer rounded-xl bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-not-allowed disabled:opacity-40">
+                    className="min-h-11 shrink-0 cursor-pointer rounded-xl bg-gold-500 px-4 text-sm font-semibold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40">
                     Изпрати
                 </button>
             </div>
-            {left <= 60 && <p className={`mt-1 text-right text-[11px] ${left <= 15 ? "text-red-300" : "text-[#8fa197]"}`}>Остават {left} знака</p>}
+            {left <= 60 && <p className={`mt-1 text-right text-[11px] ${left <= 15 ? "text-red-300" : "text-muted"}`}>Остават {left} знака</p>}
         </form>}
     </Sheet>;
 }

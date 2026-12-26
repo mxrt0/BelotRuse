@@ -10,7 +10,7 @@ const red = (suit: string) => suit === "Hearts" || suit === "Diamonds";
 
 function MiniCard({ card, winning }: { card: CardDto; winning: boolean }) {
     return (
-        <span className={`inline-flex items-center gap-0.5 rounded-md bg-[#fff9eb] px-1.5 py-0.5 text-sm font-bold ${red(card.suit) ? "text-[#be2940]" : "text-[#17241d]"} ${winning ? "ring-2 ring-gold-500 ring-offset-1 ring-offset-felt-800" : ""}`}
+        <span className={`inline-flex items-center gap-0.5 rounded-md bg-paper px-1.5 py-0.5 text-sm font-bold ${red(card.suit) ? "text-[#be2940]" : "text-felt-950"} ${winning ? "ring-2 ring-gold-500 ring-offset-1 ring-offset-felt-800" : ""}`}
             aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}${winning ? ", взема" : ""}`}>
             <span aria-hidden="true">{cardRankLabels[card.rank]}</span>
             <SuitIcon suit={card.suit} colored className="size-3.5" />
@@ -58,7 +58,7 @@ export default function LastDealReview({ state, line, load }: {
             <div>
                 <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
                     <span className="text-muted">Ръка {review.number}</span>
-                    {isSuitContract(review.contract) && <span className="grid size-6 place-items-center rounded bg-[#fff9eb]"><SuitIcon suit={review.contract} colored className="size-4" /></span>}
+                    {isSuitContract(review.contract) && <span className="grid size-6 place-items-center rounded bg-paper"><SuitIcon suit={review.contract} colored className="size-4" /></span>}
                     {review.multiplier > 1 && <span className="text-gold-400">{review.multiplier}×</span>}
                     <span>{contract}</span>
                 </h3>

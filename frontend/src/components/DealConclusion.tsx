@@ -29,13 +29,13 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
         return (
             <div className="grid min-h-[calc(100dvh-56px)] place-items-center px-2 pb-3 pt-24 sm:px-6 sm:pt-8">
                 <section aria-labelledby="drop-reveal-title"
-                    className="drop-reveal grid w-full max-w-[500px] grid-cols-[3rem_minmax(0,1fr)_3rem] grid-rows-[auto_minmax(10rem,auto)_auto] items-center gap-1.5 rounded-2xl border border-[#e5be78]/80 bg-[#081713]/85 p-2 text-center shadow-2xl sm:grid-cols-[4rem_minmax(0,1fr)_4rem] sm:gap-3 sm:p-4"
+                    className="drop-reveal grid w-full max-w-[500px] grid-cols-[3rem_minmax(0,1fr)_3rem] grid-rows-[auto_minmax(10rem,auto)_auto] items-center gap-1.5 rounded-2xl border border-gold-500/80 bg-[#081713]/85 p-2 text-center shadow-2xl sm:grid-cols-[4rem_minmax(0,1fr)_4rem] sm:gap-3 sm:p-4"
                     style={{ animationDuration: `${revealDuration}ms` }}>
                     <div className="col-start-2 row-start-2 min-w-0 py-2">
-                        <h2 id="drop-reveal-title" className="text-2xl font-black leading-tight text-[#fff9eb] sm:text-5xl">
+                        <h2 id="drop-reveal-title" className="text-2xl font-black leading-tight text-paper sm:text-5xl">
                             Долу картите!
                         </h2>
-                        <p className="mt-1 truncate text-sm font-semibold text-[#f5d99c]" title={name(reveal.seat)}>
+                        <p className="mt-1 truncate text-sm font-semibold text-gold-400" title={name(reveal.seat)}>
                             {reveal.seat === state.yourSeat && !state.isSpectator ? "Свали картите" : name(reveal.seat)}
                         </p>
                     </div>
@@ -51,7 +51,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
                                     {hand.cards.map(card => (
                                         <div key={`${card.suit}:${card.rank}`} role="img"
                                             aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`}
-                                            className={`flex min-w-0 items-center justify-center rounded-md border-2 bg-[#fff9eb] font-black leading-none text-[#17241d] shadow-sm ${seat === reveal.seat ? "border-[#f4b34e]" : "border-[#182a22]"} ${side ? "h-7 w-full gap-0.5 text-sm sm:h-8 sm:text-lg [@media(max-height:520px)]:h-6" : "aspect-[5/7] w-10 flex-col text-[clamp(0.65rem,3.3vw,1rem)] sm:w-12 sm:text-xl [@media(max-height:520px)]:w-8 [@media(max-height:520px)]:text-base"}`}>
+                                            className={`flex min-w-0 items-center justify-center rounded-md border-2 bg-paper font-black leading-none text-felt-950 shadow-sm ${seat === reveal.seat ? "border-gold-500" : "border-[#182a22]"} ${side ? "h-7 w-full gap-0.5 text-sm sm:h-8 sm:text-lg [@media(max-height:520px)]:h-6" : "aspect-[5/7] w-10 flex-col text-[clamp(0.65rem,3.3vw,1rem)] sm:w-12 sm:text-xl [@media(max-height:520px)]:w-8 [@media(max-height:520px)]:text-base"}`}>
                                             <span aria-hidden="true">{cardRankLabels[card.rank]}</span>
                                             <SuitIcon suit={card.suit} colored className={side ? "size-4 sm:size-5" : "size-3/5"} />
                                         </div>

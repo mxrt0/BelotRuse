@@ -5,6 +5,8 @@ import { changeDisplayName, changePassword, deleteAccount, downloadMyData, getAc
 import { cupDateLabel, cupGameNames, cupTitles, loadTrophies, placeNames } from "../services/cups";
 import type { CupAward } from "../services/cups";
 import SiteFooter from "./ui/SiteFooter";
+import { SignInCard } from "./ui/EmptyState";
+import { pageTitle, sectionTitle } from "./ui/styles";
 import RankBadge from "./ui/RankBadge";
 import { nextRank, rankFor, ratingChangeLabel } from "../services/ranks";
 import type { PlayerRating } from "../services/stats";
@@ -19,7 +21,6 @@ import { achievementTexts, orderAchievements } from "../services/achievements";
 import type { AchievementProgress } from "../services/achievements";
 import AchievementBadge from "./ui/AchievementBadge";
 import Sheet from "./ui/Sheet";
-import AccountDialog from "./AccountDialog";
 import DailyChallenge from "./DailyChallenge";
 import ProfileNote from "./ProfileNote";
 import NotificationSettings from "./NotificationSettings";
@@ -36,9 +37,9 @@ import type { FriendPerson } from "../services/friends";
 
 type Notify = (tone: ToastTone, text: string) => void;
 
-const field = "min-h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-[15px] text-[#f6f4eb] outline-none transition placeholder:text-[#8a9e93] hover:border-white/20 focus:border-[#e5be78]/70 focus:bg-white/[0.06] focus:ring-4 focus:ring-[#e5be78]/10";
-const primary = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#e5be78] px-5 text-sm font-semibold text-[#17241d] shadow-[0_6px_20px_#e5be7826] transition hover:bg-[#f0cd8b] active:scale-[0.98] disabled:cursor-default disabled:opacity-40 disabled:shadow-none";
-const quiet = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-medium text-[#c9d4cd] transition hover:bg-white/5 disabled:cursor-default disabled:opacity-40";
+const field = "min-h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 text-[15px] text-ink outline-none transition placeholder:text-muted hover:border-white/20 focus:border-gold-500/70 focus:bg-white/[0.06] focus:ring-4 focus:ring-gold-500/10";
+const primary = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gold-500 px-5 text-sm font-semibold text-felt-950 shadow-[0_6px_20px_#e5be7826] transition hover:bg-gold-400 active:scale-[0.98] disabled:cursor-default disabled:opacity-40 disabled:shadow-none";
+const quiet = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-medium transition hover:bg-white/5 disabled:cursor-default disabled:opacity-40";
 
 const icons = {
     user: <path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 7a6 6 0 0 1 12 0" />,
@@ -62,10 +63,10 @@ function Icon({ name, className = "size-[18px]" }: { name: keyof typeof icons; c
 
 function Card({ icon, title, children }: { icon: keyof typeof icons; title: string; children: ReactNode }) {
     return (
-        <section className="rounded-3xl lg:rounded-2xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 shadow-[0_1px_0_#ffffff0d_inset] sm:p-6">
+        <section className="rounded-2xl lg:rounded-2xl border border-white/[0.07] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-5 shadow-[0_1px_0_#ffffff0d_inset] sm:p-6">
             <div className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e5be78]/10 text-[#e5be78]"><Icon name={icon} /></span>
-                <h2 className="min-w-0 text-[15px] font-semibold leading-9 text-[#f6f4eb]">{title}</h2>
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gold-500/10 text-gold-500"><Icon name={icon} /></span>
+                <h2 className="min-w-0 text-[15px] font-semibold leading-9 text-ink">{title}</h2>
             </div>
             <div className="mt-5">{children}</div>
         </section>
@@ -119,10 +120,10 @@ function PhotoField({ notify }: { notify: Notify }) {
             <div className="-ml-4 mt-1 flex flex-wrap gap-x-1">
                 {pending ? <>
                     <button type="button" disabled={busy} onClick={() => void save()} className={`${quiet} text-gold-400`}>{busy ? "Запазване…" : "Запази снимката"}</button>
-                    <button type="button" disabled={busy} onClick={() => setPending(null)} className={quiet}>Отказ</button>
+                    <button type="button" disabled={busy} onClick={() => setPending(null)} className={`${quiet} text-soft`}>Отказ</button>
                 </> : <>
                     <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className={`${quiet} text-gold-400`}>{account.photo ? "Смени" : "Качи снимка"}</button>
-                    {account.photo && <button type="button" disabled={busy} onClick={() => void remove()} className={quiet}>Премахни</button>}
+                    {account.photo && <button type="button" disabled={busy} onClick={() => void remove()} className={`${quiet} text-soft`}>Премахни</button>}
                 </>}
             </div>
         </div>
@@ -221,7 +222,7 @@ function NameField({ notify }: { notify: Notify }) {
                 <p id="profile-name-confirm" className="text-sm leading-6 text-ink">Ще се казваш <strong className="break-words">{chosen}</strong>. Следващата смяна е възможна на {asking}.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                     <button type="button" autoFocus disabled={busy} onClick={() => void save()} className={primary}>{busy ? "Запазване…" : "Смени името"}</button>
-                    <button type="button" disabled={busy} onClick={() => setAsking("")} className={quiet}>Отказ</button>
+                    <button type="button" disabled={busy} onClick={() => setAsking("")} className={`${quiet} text-soft`}>Отказ</button>
                 </div>
             </div>}
         </form>
@@ -244,7 +245,7 @@ function VisibilityField({ notify }: { notify: Notify }) {
         <a href={playerHash(publicId)} className="text-xs leading-5 text-gold-400 underline underline-offset-4">Виж страницата</a>
         <div className="mt-2 grid gap-2">
             {visibilityChoices.map(choice => <label key={choice.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-white/20 has-checked:border-gold-500/60 has-checked:bg-gold-500/[0.08] has-focus-visible:outline-2 has-focus-visible:outline-gold-400">
-                <input type="radio" name="visibility" value={choice.id} checked={(visibility ?? "players") === choice.id} onChange={() => void choose(choice.id)} className="size-4 shrink-0 accent-[#e5be78]" />
+                <input type="radio" name="visibility" value={choice.id} checked={(visibility ?? "players") === choice.id} onChange={() => void choose(choice.id)} className="size-4 shrink-0 accent-gold-500" />
                 <span className="text-sm font-medium">{choice.label}</span>
             </label>)}
         </div>
@@ -262,7 +263,7 @@ function GameArt({ game }: { game: GameKind }) {
     const { cards, tile } = gameArt[game];
     return <span aria-hidden="true" className={`relative size-20 shrink-0 overflow-hidden rounded-xl border bg-gradient-to-br ${tile}`}>
         {cards.map((card, index) => <span key={card} style={{ transform: `translate(-50%, -50%) translateX(${(index - 1) * 15}px) rotate(${(index - 1) * 14}deg)` }}
-            className={`absolute left-1/2 top-1/2 grid h-12 w-[34px] place-items-center rounded-[5px] border border-black/10 bg-[#fdf9ee] text-sm font-bold leading-none shadow-[0_3px_8px_#0007] ${/[♥♦]/.test(card) ? "text-[#be2940]" : "text-[#1a2433]"}`}>
+            className={`absolute left-1/2 top-1/2 grid h-12 w-[34px] place-items-center rounded-[5px] border border-black/10 bg-paper text-sm font-bold leading-none shadow-[0_3px_8px_#0007] ${/[♥♦]/.test(card) ? "text-[#be2940]" : "text-[#1a2433]"}`}>
             <span className="grid justify-items-center">{card[0]}<span className="text-base">{card[1]}{"\uFE0E"}</span></span>
         </span>)}
     </span>;
@@ -285,11 +286,11 @@ function GameCard({ game, stats, rating }: { game: GameKind; stats: MatchStats; 
         ? [["Първи места", stats.wins], ["Класиране", "По победи"]]
         : rating ? [["Рейтинг", rating.rating], ["Най-висок", rating.peak], ["Ранг", rankFor(rating.rating).name]]
             : [["Рейтинг", "—"]];
-    return <section aria-labelledby={`stats-${game}`} className="flex min-w-0 flex-col rounded-2xl border border-white/[0.09] bg-[#14211c] p-4 shadow-[0_12px_32px_#0005]">
+    return <section aria-labelledby={`stats-${game}`} className="flex min-w-0 flex-col rounded-2xl border border-white/[0.09] bg-felt-900 p-4 shadow-[0_12px_32px_#0005]">
         <div className="flex items-center gap-4">
             <GameArt game={game} />
             <div className="min-w-0">
-                <h3 id={`stats-${game}`} className="font-bold uppercase tracking-[0.03em]">{gameLabels[game]}</h3>
+                <h3 id={`stats-${game}`} className="font-semibold">{gameLabels[game]}</h3>
                 <p className="mt-0.5 text-2xl font-bold tabular-nums text-gold-400">{rate === null ? "Няма игри" : `${rate}% победи`}</p>
                 {rate !== null && <p className="mt-0.5 text-xs tabular-nums text-muted">{game === "poker" ? games(stats.played) : `${games(stats.played)}, ${stats.wins} ${stats.wins === 1 ? "победа" : "победи"}, ${stats.played - stats.wins} ${stats.played - stats.wins === 1 ? "загуба" : "загуби"}`}</p>}
             </div>
@@ -369,8 +370,8 @@ function Achievements() {
 }
 
 function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-    return <section className="min-w-0 rounded-2xl border border-white/[0.09] bg-[#14211c] p-4 shadow-[0_12px_32px_#0005] sm:p-5">
-        <div className="mb-3 flex min-h-10 items-center justify-between gap-3"><h2 className="font-bold uppercase tracking-[0.03em]">{title}</h2>{action}</div>
+    return <section className="min-w-0 rounded-2xl border border-white/[0.09] bg-felt-900 p-4 shadow-[0_12px_32px_#0005] sm:p-5">
+        <div className="mb-3 flex min-h-10 items-center justify-between gap-3"><h2 className={sectionTitle}>{title}</h2>{action}</div>
         {children}
     </section>;
 }
@@ -378,11 +379,11 @@ function Panel({ title, action, children }: { title: string; action?: ReactNode;
 /** A row to the premium page: what it adds, or that it is on. */
 function PremiumLink() {
     const account = useAccount();
-    return <a href="#/premium" className={`flex items-center gap-3.5 rounded-3xl lg:rounded-2xl border px-5 py-4 transition ${account.premium
-        ? "border-[#e5be78]/40 bg-[#e5be78]/[0.07] hover:bg-[#e5be78]/[0.11]" : "border-white/[0.07] bg-white/[0.03] hover:border-[#e5be78]/35"}`}>
+    return <a href="#/premium" className={`flex items-center gap-3.5 rounded-2xl lg:rounded-2xl border px-5 py-4 transition ${account.premium
+        ? "border-gold-500/40 bg-gold-500/[0.07] hover:bg-gold-500/[0.11]" : "border-white/[0.07] bg-white/[0.03] hover:border-gold-500/35"}`}>
         <span aria-hidden="true" className="text-2xl">👑</span>
-        <span className="min-w-0 flex-1 text-sm font-semibold text-[#f6f4eb]">{account.premium ? "Премиум е включен" : "Премиум"}</span>
-        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-[#e5be78]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{account.premium ? "Премиум е включен" : "Премиум"}</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-gold-500" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
     </a>;
 }
 
@@ -465,7 +466,7 @@ function BlockedCard({ notify }: { notify: Notify }) {
                 {people.map(person => <li key={person.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                     <span className="size-9 shrink-0"><PlayerAvatar avatar={person.avatar ?? undefined} color={person.color ?? undefined} photo={person.photo} className="rounded-full" /></span>
                     <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
-                    <button type="button" disabled={busy === person.id} onClick={() => void unblock(person)} className={quiet}>Отблокирай</button>
+                    <button type="button" disabled={busy === person.id} onClick={() => void unblock(person)} className={`${quiet} text-soft`}>Отблокирай</button>
                 </li>)}
             </ul>
         </Card>
@@ -478,16 +479,16 @@ function PasswordField({ label, value, onChange, autoComplete, hint }: {
     const [visible, setVisible] = useState(false);
     return (
         <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-[#a9b8af]">{label}</span>
+            <span className="mb-1.5 block text-xs font-medium text-soft">{label}</span>
             <span className="relative block">
                 <input type={visible ? "text" : "password"} autoComplete={autoComplete} value={value}
                     onChange={event => onChange(event.target.value)} className={`${field} pr-12`} />
                 <button type="button" onClick={() => setVisible(shown => !shown)} aria-label={visible ? "Скрий паролата" : "Покажи паролата"}
-                    className="absolute inset-y-0 right-1 my-auto grid size-10 cursor-pointer place-items-center rounded-lg text-[#8fa197] transition hover:text-[#f6f4eb]">
+                    className="absolute inset-y-0 right-1 my-auto grid size-10 cursor-pointer place-items-center rounded-lg text-muted transition hover:text-ink">
                     <Icon name={visible ? "eyeOff" : "eye"} />
                 </button>
             </span>
-            {hint && <span className="mt-1.5 block text-xs text-[#93a99d]">{hint}</span>}
+            {hint && <span className="mt-1.5 block text-xs text-muted">{hint}</span>}
         </label>
     );
 }
@@ -549,7 +550,7 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
         <Card icon="shield" title="Данни и профил">
             <div className="space-y-3">
                 <button type="button" disabled={busy} onClick={() => void download()}
-                    className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-white/10 text-sm font-medium text-[#f6f4eb] transition hover:bg-white/5 disabled:opacity-40">
+                    className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-white/10 text-sm font-medium text-ink transition hover:bg-white/5 disabled:opacity-40">
                     Изтегли моите данни
                 </button>
                 {!confirming ? <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={`${quiet} w-full text-red-300 hover:text-red-200`}>
@@ -558,11 +559,11 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
                     <p className="text-sm leading-6 text-red-100">
                         Профилът, снимката, настройките и статистиката ти ще бъдат изтрити завинаги. В историята на другите играчи игрите остават само с името, с което си играл(а).
                     </p>
-                    <label className="mt-3 block text-xs text-[#c9d4cd]">Напиши <strong className="text-red-200">{confirmWord}</strong>, за да потвърдиш
+                    <label className="mt-3 block text-xs text-soft">Напиши <strong className="text-red-200">{confirmWord}</strong>, за да потвърдиш
                         <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" className={`${field} mt-2`} />
                     </label>
                     <div className="mt-3 flex gap-2">
-                        <button type="button" disabled={busy} onClick={() => { setConfirming(false); setTyped(""); }} className={`${quiet} flex-1`}>Откажи</button>
+                        <button type="button" disabled={busy} onClick={() => { setConfirming(false); setTyped(""); }} className={`${quiet} flex-1 text-soft`}>Откажи</button>
                         <button type="button" disabled={busy || typed.trim().toUpperCase() !== confirmWord} onClick={() => void remove()}
                             className="min-h-11 flex-1 cursor-pointer rounded-xl bg-red-500/80 px-4 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-default disabled:opacity-40">
                             {busy ? "Момент…" : "Изтрий завинаги"}
@@ -574,11 +575,10 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
     );
 }
 
-const headerButton = "inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#1a2823] px-4 text-sm font-semibold text-ink transition hover:border-gold-500/50 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-gold-400 sm:flex-none";
+const headerButton = "inline-flex min-h-11 flex-auto whitespace-nowrap cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/12 bg-felt-800 px-3 text-sm font-semibold text-ink transition hover:border-gold-500/50 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-gold-400 sm:flex-none";
 
 export default function ProfilePage({ onBack }: { onBack: () => void }) {
     const account = useAccount();
-    const [dialog, setDialog] = useState(false);
     const [toast, notify] = useToast();
     const [stats, setStats] = useState<PlayerStats | null | undefined>(undefined);
     const signedIn = account.status === "signedIn";
@@ -597,22 +597,16 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
     useEffect(() => { window.scrollTo(0, 0); }, []);
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-28 text-[#f6f4eb]">
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-28 text-ink">
             <SiteTopbar />
             <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-3xl lg:max-w-page lg:px-8" : "max-w-md"}`}>
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}
-                {account.status === "off" && <p className="mt-16 text-center text-sm text-[#8fa197]">Профилите не са включени на този сайт. Можеш да играеш като гост.</p>}
-                {account.status === "guest" && <div className="mt-10 flex flex-col items-center rounded-3xl border border-white/[0.07] bg-white/[0.03] px-6 py-10 text-center">
-                    <span className="grid size-14 place-items-center rounded-2xl bg-[#e5be78]/10 text-[#e5be78]"><Icon name="user" className="size-7" /></span>
-                    <h1 className="mt-4 text-xl font-semibold">Профил</h1>
-                    <p className="mt-1.5 text-sm text-[#a9b8af]">Влез, за да видиш статистиката си.</p>
-                    <button type="button" onClick={() => setDialog(true)} className={`${primary} mt-6 w-full`}>Вход</button>
-                    {dialog && <AccountDialog onClose={() => setDialog(false)} />}
-                </div>}
+                {account.status === "off" && <p className="mt-16 text-center text-sm text-muted">Профилите не са включени на този сайт. Можеш да играеш като гост.</p>}
+                {account.status === "guest" && <SignInCard heading="h1" className="mt-6" title="Профил" text="Влез, за да видиш статистиката си." />}
                 {signedIn && <div className="space-y-4 pt-6 lg:pt-7">
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h1 className="text-2xl font-bold uppercase tracking-tight">Профил и статистика</h1>
+                        <h1 className={pageTitle}>Профил и статистика</h1>
                         <div className="flex w-full gap-2 sm:w-auto">
                             <button type="button" onClick={() => setEditing(true)} className={headerButton}><Icon name="pencil" className="size-4" />Редактирай профила</button>
                             <button type="button" onClick={() => { void signOut(); onBack(); }} className={headerButton}><Icon name="logout" className="size-4" />Изход</button>
@@ -622,12 +616,12 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
                     <Hero stats={stats} onEdit={() => setEditing(true)} />
                     <DailyChallenge />
                     <StatsArea stats={stats} />
-                    <h2 className="px-1 pt-4 font-bold uppercase tracking-[0.03em]">Акаунт</h2>
+                    <h2 className={`${sectionTitle} pt-4`}>Акаунт</h2>
                     <div className="space-y-4 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-4 lg:[&>*]:break-inside-avoid">
                     <PremiumLink />
                     <NotificationsCard notify={notify} settled={stats !== undefined} />
                     {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
-                        <p className="text-sm leading-6 text-[#a9b8af]">{account.dev
+                        <p className="text-sm leading-6 text-soft">{account.dev
                             ? "Тестов профил без парола."
                             : "Влизаш с Google."}</p>
                     </Card>}

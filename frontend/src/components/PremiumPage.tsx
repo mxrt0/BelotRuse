@@ -7,14 +7,15 @@ import { track } from "../services/monitoring";
 import AccountDialog from "./AccountDialog";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
+import { compactOutline, compactPrimary, pageTitle } from "./ui/styles";
 
 const plans: { id: Plan; title: string; period: string; note?: string }[] = [
     { id: "monthly", title: "Месечно", period: "на месец" },
     { id: "yearly", title: "Годишно", period: "на година", note: "Най-изгодно" }
 ];
 
-const gold = "min-h-12 w-full cursor-pointer rounded-full bg-[#e5be78] px-5 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-default disabled:opacity-60";
-const outline = "min-h-11 cursor-pointer rounded-full border border-[#e5be78]/45 px-5 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:opacity-60";
+const gold = `${compactPrimary} w-full`;
+const outline = compactOutline;
 
 function Status({ billing }: { billing: BillingView }) {
     const [opening, setOpening] = useState(false);
@@ -29,10 +30,10 @@ function Status({ billing }: { billing: BillingView }) {
         if (url) window.location.assign(url);
         else setFailed(true);
     };
-    return <section className="mt-6 rounded-3xl border border-[#e5be78]/35 bg-[#e5be78]/[0.07] px-5 py-5 text-center">
+    return <section className="mt-6 rounded-2xl border border-gold-500/35 bg-gold-500/[0.07] px-5 py-5 text-center">
         <p aria-hidden="true" className="text-3xl">👑</p>
         <p className="mt-2 text-lg font-semibold">Премиум до {premiumDate(premium.until)}</p>
-        <p className="mt-1 text-sm text-[#a9b8af]">
+        <p className="mt-1 text-sm text-soft">
             {premium.subscribed
                 ? premium.cancelsAtPeriodEnd ? "Абонаментът няма да се поднови." : "Абонаментът се подновява сам."
                 : "Награда от седмичната купа."}
@@ -106,12 +107,12 @@ export default function PremiumPage() {
     const premiumActive = !!billing?.premium?.active;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#2a2a1b_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#2a2a1b_0%,#0b1413_55%)] pb-16 text-ink">
             <SiteTopbar />
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-2xl">
 
-                <h1 className="mt-6 text-center text-3xl font-semibold tracking-tight">Премиум</h1>
-                <p className="mx-auto mt-2 max-w-xs text-center text-sm leading-6 text-[#a9b8af]">
+                <h1 className={`${pageTitle} mt-6 text-center`}>Премиум</h1>
+                <p className="mx-auto mt-2 max-w-xs text-center text-sm leading-6 text-soft">
                     Играта е една и съща за всички.
                 </p>
 
@@ -123,31 +124,31 @@ export default function PremiumPage() {
                         <span aria-hidden="true" className="text-2xl leading-7">{perk.icon}</span>
                         <span>
                             <span className="block text-sm font-semibold">{perk.title}</span>
-                            <span className="block text-xs leading-5 text-[#a9b8af]">{perk.text}</span>
+                            <span className="block text-xs leading-5 text-soft">{perk.text}</span>
                         </span>
                     </li>)}
                 </ul>
 
-                {waiting && <p role="status" className="mt-6 rounded-2xl bg-[#e5be78]/10 px-4 py-3 text-center text-sm text-[#f5e2b5]">
+                {waiting && <p role="status" className="mt-6 rounded-2xl bg-gold-500/10 px-4 py-3 text-center text-sm text-gold-400">
                     Благодарим! Включваме премиум, това отнема няколко секунди…
                 </p>}
 
                 {/* The prices show even while selling is off or the API sleeps: Paddle's website review needs them in public. */}
                 {!(selling && premiumActive) && <section aria-label="Планове" className="mt-7 grid grid-cols-2 gap-2.5">
                     {plans.map(plan => <div key={plan.id}
-                        className={`relative flex flex-col rounded-3xl border px-4 pb-4 pt-5 text-center ${plan.note ? "border-[#e5be78]/50 bg-[#e5be78]/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
-                        {plan.note && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#e5be78] px-2.5 py-0.5 text-[11px] font-semibold text-[#17241d]">{plan.note}</span>}
-                        <span className="text-sm font-medium text-[#c9d4cd]">{plan.title}</span>
+                        className={`relative flex flex-col rounded-2xl border px-4 pb-4 pt-5 text-center ${plan.note ? "border-gold-500/50 bg-gold-500/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
+                        {plan.note && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gold-500 px-2.5 py-0.5 text-[11px] font-semibold text-felt-950">{plan.note}</span>}
+                        <span className="text-sm font-medium text-soft">{plan.title}</span>
                         <span className="mt-1.5 min-h-8 text-2xl font-semibold tabular-nums">{prices[plan.id] ?? listPrices[plan.id]}</span>
-                        <span className="text-xs text-[#8fa197]">{plan.period}</span>
+                        <span className="text-xs text-muted">{plan.period}</span>
                         {selling && <button type="button" onClick={() => void buy(plan.id)} disabled={paddleFailed || waiting} className={`${gold} mt-4 min-h-11`}>
                             {signedIn ? "Абонирай се" : "Влез и се абонирай"}
                         </button>}
                     </div>)}
                 </section>}
-                {(accountsOff || billing && !selling) && <section className="mt-7 rounded-3xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 text-center">
+                {(accountsOff || billing && !selling) && <section className="mt-7 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 text-center">
                     <h2 className="text-base font-semibold">Скоро</h2>
-                    <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-[#a9b8af]">
+                    <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-soft">
                         Дотогава го печелиш в седмичните купи: 30 дни за първото място, 7 за второто и третото.
                     </p>
                     {!accountsOff && <a href="#/cups" className={`${outline} mt-4 inline-flex items-center`}>Към купите</a>}
@@ -157,11 +158,11 @@ export default function PremiumPage() {
                     Плащането не се зареди. Спри блокирането на реклами за сайта или опитай от друг браузър.
                 </p>}
 
-                <p className="mt-6 text-center text-[11px] leading-5 text-[#8fa197]">
+                <p className="mt-6 text-center text-[11px] leading-5 text-muted">
                     Абонаментът се подновява сам, докато не го откажеш; отказваш с два клика от „Управлявай абонамента“ и премиум остава до края на платения период.
                     До {refundDays} дни след първото плащане връщаме цялата сума.
                     Поръчката се обработва от Paddle.com, който е продавачът и издава фактурата. Цените са с ДДС.
-                    Виж <a href="#/refunds" className="underline underline-offset-2 hover:text-[#e5be78]">връщането на суми</a> и <a href="#/terms" className="underline underline-offset-2 hover:text-[#e5be78]">условията</a>.
+                    Виж <a href="#/refunds" className="underline underline-offset-2 hover:text-gold-500">връщането на суми</a> и <a href="#/terms" className="underline underline-offset-2 hover:text-gold-500">условията</a>.
                 </p>
 
                 <SiteFooter />

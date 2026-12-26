@@ -61,15 +61,14 @@ export default function RulesLayout<Id extends string>({ sections, render, title
     }
 
     return (
-        <main className="min-h-dvh bg-felt-950 text-[#f6f4eb] selection:bg-amber-400/30">
+        <main className="min-h-dvh bg-felt-950 text-ink selection:bg-amber-400/30">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
             {topbar ?? <TopbarFrame active={section} accounts staticLinks={staticPage}
                 right={<a href={playHref} className="inline-flex min-h-10 items-center rounded-full bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400">Играй</a>} />}
             <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
 
                 <div className="py-8 sm:py-12">
-                    <p className="text-sm font-semibold uppercase tracking-[0.2em] text-gold-500">Научи правилата</p>
-                    <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
+                    <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">{title}</h1>
                     <p className="mt-3 max-w-2xl text-muted">{intro}</p>
                     {extra}
                     {staticPage

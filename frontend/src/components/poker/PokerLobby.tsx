@@ -33,7 +33,7 @@ export default function PokerLobby({ state, host, disabled, send }: {
         <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-soft">Места <span className="tabular-nums text-ink">{state.players.length}/6</span></h2>
             {host && state.players.length < 6 && <button type="button" disabled={disabled} onClick={() => void send("FillWithBots")}
-                className="min-h-9 cursor-pointer rounded-lg px-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:text-gold-300 disabled:opacity-40">
+                className="min-h-9 cursor-pointer rounded-xl px-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:text-gold-300 disabled:opacity-40">
                 {labels.fillWithBots}
             </button>}
         </div>
@@ -41,7 +41,7 @@ export default function PokerLobby({ state, host, disabled, send }: {
             {Array.from({ length: 6 }, (_, seat) => {
                 const player = state.players.find(candidate => candidate.seat === seat);
                 if (!player && !host) return null;
-                return <li key={seat} className={`flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 py-1.5 ${player ? "bg-[#0b1812]" : "border border-dashed border-felt-700"}`}>
+                return <li key={seat} className={`flex min-h-12 items-center justify-between gap-2 rounded-xl px-3 py-1.5 ${player ? "bg-felt-950" : "border border-dashed border-felt-700"}`}>
                     <span className={`truncate ${player ? "" : "text-sm text-soft"}`}>{player?.name ?? "Свободно място"}</span>
                     <span className="flex shrink-0 items-center gap-2 text-xs text-soft">
                         {player && (!player.connected ? "Офлайн" : player.isHost ? "Домакин" : player.seat === state.yourSeat ? "Ти" : player.isBot ? "Бот" : "")}
@@ -51,7 +51,7 @@ export default function PokerLobby({ state, host, disabled, send }: {
                         {host && (!player || player.isBot) && <button type="button" disabled={disabled}
                             aria-label={player ? `Махни бота ${player.name}` : `Добави бот на място ${seat + 1}`}
                             onClick={() => void send("SetBot", seat, !player)}
-                            className="min-h-9 cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-500 transition hover:bg-gold-500/10 disabled:opacity-40">
+                            className="min-h-9 cursor-pointer rounded-xl px-2 text-xs font-semibold text-gold-500 transition hover:bg-gold-500/10 disabled:opacity-40">
                             {player ? "Махни бота" : "Добави бот"}
                         </button>}
                     </span>
@@ -60,11 +60,11 @@ export default function PokerLobby({ state, host, disabled, send }: {
         </ul>
         {state.yourSeat >= 0 && state.players.length < 6 && <div className="mb-1 flex justify-center"><InviteFriendsButton /></div>}
         <RoomSettings summary={[state.variant === "Ante" ? "Ante" : "Texas Hold’em", `${state.startingChips} чипа`, state.isPublic ? "Публична" : "Частна"].join(" · ")}>
-            <div role="radiogroup" aria-label="Вариант" className="mt-1 mb-4 grid grid-cols-2 gap-1 rounded-xl border border-line bg-[#0b1812] p-1">
+            <div role="radiogroup" aria-label="Вариант" className="mt-1 mb-4 grid grid-cols-2 gap-1 rounded-xl border border-line bg-felt-950 p-1">
                 {(["Holdem", "Ante"] as const).map(variant => (
                     <button key={variant} type="button" role="radio" aria-checked={state.variant === variant} disabled={!host || disabled}
                         onClick={() => { if (state.variant !== variant) void send("SetVariant", variant); }}
-                        className={`min-h-10 rounded-lg text-sm font-semibold transition ${state.variant === variant ? "bg-gold-500 text-[#17241d]" : "text-[#d6e0d9] enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
+                        className={`min-h-10 rounded-xl text-sm font-semibold transition ${state.variant === variant ? "bg-gold-500 text-felt-950" : "text-soft enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
                         {variant === "Holdem" ? "Texas Hold’em" : "Ante"}
                     </button>
                 ))}
@@ -85,7 +85,7 @@ export default function PokerLobby({ state, host, disabled, send }: {
             </div>
             {host && <button type="button" disabled={disabled || !dirty || !Number.isSafeInteger(chips) || !Number.isSafeInteger(blind)}
                 onClick={() => void send("Configure", chips, blind)}
-                className="mt-3 min-h-11 w-full cursor-pointer rounded-lg border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-500 disabled:cursor-default disabled:opacity-40">Запази</button>}
+                className="mt-3 min-h-11 w-full cursor-pointer rounded-xl border border-gold-500/50 px-4 py-2 text-sm font-semibold text-gold-500 disabled:cursor-default disabled:opacity-40">Запази</button>}
             <RoomListing isPublic={state.isPublic} roomName={state.roomName} isHost={host} busy={disabled}
                 hostName={state.players.find(player => player.isHost)?.name ?? ""}
                 onChange={(isPublic, roomName) => void send("SetListing", isPublic, roomName)} />

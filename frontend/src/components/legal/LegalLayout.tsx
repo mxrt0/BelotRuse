@@ -9,7 +9,7 @@ import type { LegalPage } from "../../services/legal";
 export function Clause({ title, children }: { title: string; children: ReactNode }) {
     return <section className="mt-9">
         <h2 className="text-lg font-semibold text-ink sm:text-xl">{title}</h2>
-        <div className="mt-3 space-y-3 leading-relaxed text-[#d6e0d9] [&_a]:text-gold-400 [&_a]:underline [&_a]:underline-offset-4 [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-ink [&_ul]:space-y-1.5">
+        <div className="mt-3 space-y-3 leading-relaxed text-soft [&_a]:text-gold-400 [&_a]:underline [&_a]:underline-offset-4 [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-ink [&_ul]:space-y-1.5">
             {children}
         </div>
     </section>;
@@ -36,12 +36,12 @@ export default function LegalLayout({ page, title, intro, children }: {
             </nav>
 
             <article className="py-8 sm:py-10">
-                <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
                 <p className="mt-2 text-sm text-muted">В сила от {legal.updated}</p>
                 {legalDetailsMissing && <p role="note" className="mt-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
                     Данните на оператора все още не са попълнени.
                 </p>}
-                <p className="mt-6 leading-relaxed text-[#d6e0d9]">{intro}</p>
+                <p className="mt-6 leading-relaxed text-soft">{intro}</p>
                 {children}
             </article>
             <SiteFooter />

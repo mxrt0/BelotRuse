@@ -20,7 +20,7 @@ export default function FriendsPanel({ className = "" }: { className?: string })
     if (account.status === "off" || account.status === "loading") return null;
 
     const frame = (body: React.ReactNode, count?: number) => <section aria-labelledby={titleId}
-        className={`rounded-2xl border border-white/[0.08] bg-[#111d19]/90 p-4 shadow-[0_12px_32px_#0005] ${className}`}>
+        className={`rounded-2xl border border-white/[0.08] bg-felt-900/90 p-4 shadow-[0_12px_32px_#0005] ${className}`}>
         <div className="flex items-baseline justify-between gap-3">
             <h2 id={titleId} className="text-sm font-semibold text-ink">
                 Твоите приятели{count ? <span className="ml-1.5 text-xs font-normal tabular-nums text-muted">{count}</span> : null}
@@ -53,7 +53,7 @@ export default function FriendsPanel({ className = "" }: { className?: string })
                 <span className="relative size-9 shrink-0">
                     <PlayerAvatar avatar={friend.avatar ?? undefined} color={friend.color ?? undefined} photo={friend.photo}
                         className={`rounded-full ${state === "offline" ? "opacity-60 saturate-50" : ""}`} />
-                    <span aria-hidden="true" className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-[#111d19] ${state === "playing" ? "bg-gold-400" : state === "online" ? "bg-emerald-400" : "bg-white/25"}`} />
+                    <span aria-hidden="true" className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-felt-900 ${state === "playing" ? "bg-gold-400" : state === "online" ? "bg-emerald-400" : "bg-white/25"}`} />
                 </span>
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{friend.name}</span>
@@ -61,7 +61,7 @@ export default function FriendsPanel({ className = "" }: { className?: string })
                 </span>
                 {table && <a href={tableHash(table.game, table.code, table.started ? "watch" : "join")}
                     aria-label={`${table.started ? "Наблюдавай масата" : "Влез в масата"} на ${friend.name}`}
-                    className="inline-flex min-h-10 shrink-0 items-center rounded-lg border border-gold-500/45 px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10">
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-gold-500/45 px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10">
                     {table.started ? "Гледай" : "Влез"}
                 </a>}
             </li>;

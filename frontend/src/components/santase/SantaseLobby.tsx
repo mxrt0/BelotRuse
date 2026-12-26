@@ -41,17 +41,17 @@ export default function SantaseLobby({ state, host, disabled, send }: {
                     return <button key={level.id} type="button" role="radio" aria-checked={!!selected} disabled={disabled}
                         title={level.note}
                         onClick={() => { if (!selected) void send("SetBot", true, level.id); }}
-                        className={`min-h-11 rounded-lg px-1 text-sm font-semibold transition ${selected ? "bg-gold-500 text-felt-950" : "text-slate-300 enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default disabled:opacity-60`}>
+                        className={`min-h-11 rounded-xl px-1 text-sm font-semibold transition ${selected ? "bg-gold-500 text-felt-950" : "text-slate-300 enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default disabled:opacity-60`}>
                         {level.name}
                     </button>;
                 })}
             </div>}
             {opponent?.isBot && <button type="button" disabled={disabled} onClick={() => void send("SetBot", false)}
-                className="mx-auto mt-2 block min-h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+                className="mx-auto mt-2 block min-h-9 cursor-pointer rounded-xl px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
                 Махни бота и чакай човек
             </button>}
             {opponent && !opponent.isBot && !opponent.connected && <button type="button" disabled={disabled} onClick={() => void send("RemovePlayer")}
-                className="mx-auto mt-2 block min-h-9 cursor-pointer rounded-lg px-3 text-xs font-semibold text-red-300 transition hover:bg-red-950/50 disabled:opacity-40">
+                className="mx-auto mt-2 block min-h-9 cursor-pointer rounded-xl px-3 text-xs font-semibold text-red-300 transition hover:bg-red-950/50 disabled:opacity-40">
                 Освободи мястото на {opponent.name}
             </button>}
         </div>}
@@ -66,7 +66,7 @@ export default function SantaseLobby({ state, host, disabled, send }: {
                         const selected = choice === state.turnSeconds;
                         return <button key={choice} type="button" role="radio" aria-checked={selected} aria-label={`${choice} секунди`}
                             onClick={() => { if (!selected) void send("SetTurnTimer", choice); }}
-                            className={`min-h-10 rounded-lg text-sm font-semibold tabular-nums transition ${selected ? "bg-gold-500 text-felt-950" : "text-slate-300 enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
+                            className={`min-h-10 rounded-xl text-sm font-semibold tabular-nums transition ${selected ? "bg-gold-500 text-felt-950" : "text-slate-300 enabled:cursor-pointer enabled:hover:bg-white/10"} disabled:cursor-default`}>
                             {choice}с
                         </button>;
                     })}

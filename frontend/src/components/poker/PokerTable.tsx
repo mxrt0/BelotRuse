@@ -38,8 +38,8 @@ function PokerActions({ state, disabled, onAct }: {
     const opening = state.players.every(player => player.bet === 0);
     const raiseLabel = allIn ? "All-in" : opening ? "Bet" : "Raise";
     const choose = (value: number) => setAmount(clampBet(value, limits));
-    const actionButton = "min-h-11 cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold disabled:cursor-default disabled:opacity-40";
-    const quick = "min-h-9 flex-1 cursor-pointer rounded-lg border border-[#e5be78]/30 px-1 text-xs font-semibold text-[#f5d99c] transition hover:bg-[#e5be78]/10 disabled:opacity-40 aria-pressed:border-[#e5be78] aria-pressed:bg-[#e5be78]/15";
+    const actionButton = "min-h-11 cursor-pointer rounded-xl px-2 py-2 text-sm font-semibold disabled:cursor-default disabled:opacity-40";
+    const quick = "min-h-9 flex-1 cursor-pointer rounded-xl border border-gold-500/30 px-1 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40 aria-pressed:border-gold-500 aria-pressed:bg-gold-500/15";
     const quickBets = [
         { label: "Мин", value: limits.minimum },
         { label: "½ пот", value: potBet(0.5, state.pot, state.toCall, you?.bet ?? 0, limits) },
@@ -49,14 +49,14 @@ function PokerActions({ state, disabled, onAct }: {
     const panel = useRef<HTMLDivElement>(null);
     useTurnFocus(panel, !disabled);
     return (
-        <div ref={panel} role="group" tabIndex={-1} aria-label="Твоят ход" className="outline-none [@media(min-height:760px)]:sticky bottom-0 z-30 mx-auto mt-3 max-w-xl rounded-xl border border-[#e5be78]/60 bg-[#1c2020] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_#0008]">
+        <div ref={panel} role="group" tabIndex={-1} aria-label="Твоят ход" className="outline-none [@media(min-height:760px)]:sticky bottom-0 z-30 mx-auto mt-3 max-w-xl rounded-xl border border-gold-500/60 bg-[#1c2020] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_#0008]">
             <div className="grid grid-cols-3 gap-2">
                 <button type="button" disabled={disabled} onClick={() => void onAct("Fold")}
                     className={`${actionButton} border border-red-300/25 bg-[#38272a] text-red-200`}>Fold</button>
                 <button type="button" disabled={disabled} onClick={() => void onAct(state.toCall > 0 ? "Call" : "Check")}
-                    className={`${actionButton} bg-[#e5be78] text-[#17241d]`}>{callLabel}</button>
+                    className={`${actionButton} bg-gold-500 text-felt-950`}>{callLabel}</button>
                 <button type="button" disabled={disabled || !state.canRaise || !validRaise} onClick={() => void onAct("Raise", amount)}
-                    className={`${actionButton} border border-[#e5be78]/60 bg-[#47382d] text-[#f5d99c]`}>
+                    className={`${actionButton} border border-gold-500/60 bg-[#47382d] text-gold-400`}>
                     {raiseLabel}{state.canRaise && <span className="ml-1 tabular-nums">{number(amount)}</span>}
                 </button>
             </div>
@@ -64,7 +64,7 @@ function PokerActions({ state, disabled, onAct }: {
                 <p className="sr-only" aria-live="polite">{opening ? "Залог" : "Raise до"} {number(amount)}</p>
                 <div role="group" aria-label="Избери сума" className="flex items-center justify-between gap-1.5">
                     <button type="button" aria-label="По-малко" disabled={disabled || amount <= limits.minimum}
-                        onClick={() => choose(stepBet(amount, -1, limits))} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-[#e5be78]/40 text-2xl leading-none text-[#f5d99c] disabled:opacity-30">−</button>
+                        onClick={() => choose(stepBet(amount, -1, limits))} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-gold-500/40 text-2xl leading-none text-gold-400 disabled:opacity-30">−</button>
                     {betChips(state.smallBlind).map((chip, index) => (
                         <button key={chip} type="button" disabled={disabled || allIn} aria-label={`Добави ${number(chip)}`}
                             onClick={() => choose(amount + chip)}
@@ -73,7 +73,7 @@ function PokerActions({ state, disabled, onAct }: {
                         </button>
                     ))}
                     <button type="button" aria-label="Повече" disabled={disabled || allIn}
-                        onClick={() => choose(stepBet(amount, 1, limits))} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-[#e5be78]/40 text-2xl leading-none text-[#f5d99c] disabled:opacity-30">+</button>
+                        onClick={() => choose(stepBet(amount, 1, limits))} className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-gold-500/40 text-2xl leading-none text-gold-400 disabled:opacity-30">+</button>
                 </div>
                 <div className="flex gap-1.5">
                     {quickBets.map(bet => <button key={bet.label} type="button" disabled={disabled} aria-pressed={amount === bet.value}
@@ -129,16 +129,16 @@ export default function PokerTable({ state, disabled, onAct, onReturn, onRematch
     return (
         <>
             {/* The entry-bet game keeps the table bare; its rules are summed up in the lobby. */}
-            {!ante && <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-[#b5c2b9] lg:mx-auto lg:max-w-5xl 2xl:max-w-6xl">
+            {!ante && <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-soft lg:mx-auto lg:max-w-5xl 2xl:max-w-6xl">
                 <span>{phaseNames[state.phase]} · #{state.handNumber}</span>
                 <span>Blinds {number(state.smallBlind)} / {number(state.bigBlind)}</span>
-                {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-[#e5be78]">Ниво {state.blindLevel} · Следващи {number(state.nextSmallBlind)}/{number(state.nextSmallBlind * 2)} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
+                {state.phase !== "Complete" && state.nextSmallBlind > state.smallBlind && <span className="w-full text-right text-[10px] text-gold-500">Ниво {state.blindLevel} · Следващи {number(state.nextSmallBlind)}/{number(state.nextSmallBlind * 2)} {!state.nextBlindUtc ? "при отпадане на играч" : blindSeconds > 0 ? `след ${Math.floor(blindSeconds / 60)}:${String(blindSeconds % 60).padStart(2, "0")}` : "от следващата ръка"}</span>}
             </div>}
-            <section aria-label="Покер маса" className="relative h-[clamp(460px,calc(100dvh-340px),560px)] overflow-hidden rounded-3xl border border-white/10 bg-[#171a19] sm:min-h-[520px] lg:mx-auto lg:h-[clamp(415px,calc(100dvh-302px),760px)] lg:min-h-0 lg:max-w-5xl 2xl:max-w-6xl lg:overflow-visible lg:border-0 lg:bg-transparent">
-                <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[var(--felt-dark)] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_45px_#000a,0_8px_20px_#0005] ring-1 ring-[#e5be78]/40 sm:inset-x-12 sm:rounded-[42%] lg:inset-x-2 lg:bottom-9 lg:top-7 lg:rounded-full lg:border-[11px] lg:border-[#1b1815]" />
+            <section aria-label="Покер маса" className="relative h-[clamp(460px,calc(100dvh-340px),560px)] overflow-hidden rounded-2xl border border-white/10 bg-[#171a19] sm:min-h-[520px] lg:mx-auto lg:h-[clamp(415px,calc(100dvh-302px),760px)] lg:min-h-0 lg:max-w-5xl 2xl:max-w-6xl lg:overflow-visible lg:border-0 lg:bg-transparent">
+                <div className="pointer-events-none absolute inset-x-7 inset-y-7 rounded-[48%] border-[7px] border-[var(--felt-dark)] bg-[radial-gradient(ellipse_at_center,var(--felt-light)_0%,var(--felt-mid)_55%,var(--felt-dark)_100%)] shadow-[inset_0_0_45px_#000a,0_8px_20px_#0005] ring-1 ring-gold-500/40 sm:inset-x-12 sm:rounded-[42%] lg:inset-x-2 lg:bottom-9 lg:top-7 lg:rounded-full lg:border-[11px] lg:border-[#1b1815]" />
                 <div className="absolute inset-x-0 top-[35%] flex flex-col items-center">
                     <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-black/45 px-4 py-1.5 text-sm">
-                        <span className="text-[#d6d0c4]">Пот</span><strong className="tabular-nums text-[#f1d39a]">{number(state.pot)}</strong>
+                        <span className="text-[#d6d0c4]">Пот</span><strong className="tabular-nums text-gold-400">{number(state.pot)}</strong>
                     </div>
                     <div key={state.handNumber} role="group" aria-label="Общи карти" className="flex gap-1 sm:gap-1.5">
                         {Array.from({ length: 5 }, (_, index) => (
@@ -167,44 +167,44 @@ export default function PokerTable({ state, disabled, onAct, onReturn, onRematch
                                     </div>
                                 )) : Array.from({ length: player.cardCount }, (_, index) => <div key={index} className={`h-8 w-6 sm:h-10 sm:w-7 ${index === 0 ? "-rotate-8" : "rotate-8"}`}><CardBack /></div>)}
                             </div>}
-                            {player.lastAction && <span className={`absolute bottom-full mb-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase shadow-md sm:text-xs ${active ? "border-[#e5be78] bg-[#e5be78] text-[#17241d]" : "border-[#e5be78]/40 bg-[#262420] text-[#f1d39a]"}`}>{actionLabels[player.lastAction] ?? player.lastAction}</span>}
+                            {player.lastAction && <span className={`absolute bottom-full mb-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase shadow-md sm:text-xs ${active ? "border-gold-500 bg-gold-500 text-felt-950" : "border-gold-500/40 bg-[#262420] text-gold-400"}`}>{actionLabels[player.lastAction] ?? player.lastAction}</span>}
                             <div
-                                className={`relative grid size-8 place-items-center rounded-full border text-sm font-semibold sm:size-10 lg:size-14 ${active || results && player.won > 0 ? "border-[#e5be78] bg-[#3b5246] text-[#f1d39a] ring-2 ring-[#e5be78]/40 shadow-[0_0_18px_#e5be7840]" : "border-white/30 bg-[#3a3a38] text-[#e2d8d2]"} ${player.folded || !player.connected ? "opacity-50" : ""}`}>
+                                className={`relative grid size-8 place-items-center rounded-full border text-sm font-semibold sm:size-10 lg:size-14 ${active || results && player.won > 0 ? "border-gold-500 bg-[#3b5246] text-gold-400 ring-2 ring-gold-500/40 shadow-[0_0_18px_#e5be7840]" : "border-white/30 bg-[#3a3a38] text-[#e2d8d2]"} ${player.folded || !player.connected ? "opacity-50" : ""}`}>
                                 <PlayerAvatar avatar={player.isBot ? "robot" : undefined} photo={player.photo} className="rounded-full border-0" />
-                                {player.seat === state.dealerSeat && <span role="img" aria-label="Дилър" className="absolute -bottom-1 -right-2 grid size-4 place-items-center rounded-full bg-[#f5ead7] text-[9px] font-bold text-[#352730]">D</span>}
+                                {player.seat === state.dealerSeat && <span role="img" aria-label="Дилър" className="absolute -bottom-1 -right-2 grid size-4 place-items-center rounded-full bg-ink text-[9px] font-bold text-[#352730]">D</span>}
                             </div>
                             <span className="mt-0.5 w-full truncate text-center text-[11px] font-medium sm:text-xs lg:text-sm">{own ? "Ти" : player.name}</span>
-                            <span className={`rounded bg-[#161b18]/90 px-2 py-0.5 text-[11px] tabular-nums ${player.won ? "text-emerald-300" : "text-[#e5be78]"}`}>{player.inHand && !player.folded && !results && player.chips === 0 ? "All-in" : !player.inHand && player.chips === 0 ? "Отпаднал" : number(player.chips)}</span>
+                            <span className={`rounded bg-[#161b18]/90 px-2 py-0.5 text-[11px] tabular-nums ${player.won ? "text-emerald-300" : "text-gold-500"}`}>{player.inHand && !player.folded && !results && player.chips === 0 ? "All-in" : !player.inHand && player.chips === 0 ? "Отпаднал" : number(player.chips)}</span>
                             {active && <div role="progressbar" aria-label="Оставащо време" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(remaining * 100)} className="mt-1 h-1 w-12 overflow-hidden rounded-full bg-[#171a19]">
-                                <div className="h-full origin-left bg-[#e5be78] transition-transform duration-100" style={{ transform: `scaleX(${Math.min(1, remaining)})` }} />
+                                <div className="h-full origin-left bg-gold-500 transition-transform duration-100" style={{ transform: `scaleX(${Math.min(1, remaining)})` }} />
                             </div>}
-                            {player.bet > 0 && !results && <span className={`absolute top-1/2 -translate-x-1/2 rounded-full border border-[#d3ab7c]/40 bg-[#1a1918] px-2 py-0.5 text-[10px] tabular-nums text-[#f1d39a] ${slot === 0 ? "left-[130%] lg:left-[-30%]" : slot <= 3 ? "left-[130%] lg:left-[200%]" : "left-[-30%] lg:left-[-100%]"}`}>{number(player.bet)}</span>}
+                            {player.bet > 0 && !results && <span className={`absolute top-1/2 -translate-x-1/2 rounded-full border border-[#d3ab7c]/40 bg-[#1a1918] px-2 py-0.5 text-[10px] tabular-nums text-gold-400 ${slot === 0 ? "left-[130%] lg:left-[-30%]" : slot <= 3 ? "left-[130%] lg:left-[200%]" : "left-[-30%] lg:left-[-100%]"}`}>{number(player.bet)}</span>}
                         </div>
                     );
                 })}
             </section>
             <p role="status" className="sr-only">{results || !actor ? "" : yourTurn ? `Твой ред е.${state.toCall > 0 ? ` За плащане: ${number(state.toCall)}.` : ""}` : `На ход е ${actor.name}.`}</p>
-            {results ? <section aria-label="Резултат от ръката" className="mx-auto mt-3 max-w-xl rounded-xl border border-[#e5be78]/50 bg-[#15251f] p-3 text-center">
-                {state.potResults.length > 1 && <div className="mb-2 space-y-1 border-b border-[#e5be78]/20 pb-2">
-                    {state.potResults.map((pot, index) => <p key={index} className="text-xs text-[#b5c2b9]">
+            {results ? <section aria-label="Резултат от ръката" className="mx-auto mt-3 max-w-xl rounded-xl border border-gold-500/50 bg-felt-800 p-3 text-center">
+                {state.potResults.length > 1 && <div className="mb-2 space-y-1 border-b border-gold-500/20 pb-2">
+                    {state.potResults.map((pot, index) => <p key={index} className="text-xs text-soft">
                         {index === 0 ? "Основен пот" : `Страничен пот ${index}`} · {number(pot.amount)} · {pot.winnerSeats.map(seat => state.players.find(player => player.seat === seat)?.name).join(", ")}
                     </p>)}
                 </div>}
                 {winners.map(player => <button key={player.seat} type="button" onClick={() => setSelectedWinner(player.seat)}
                     aria-pressed={focusedWinner?.seat === player.seat}
-                    className={`block w-full cursor-pointer rounded-lg px-2 py-2 text-sm ${focusedWinner?.seat === player.seat ? "bg-[#e5be78]/10" : "hover:bg-white/5"}`}>
+                    className={`block w-full cursor-pointer rounded-lg px-2 py-2 text-sm ${focusedWinner?.seat === player.seat ? "bg-gold-500/10" : "hover:bg-white/5"}`}>
                     <span className="font-semibold">{player.name}</span>
-                    <span className="ml-2 font-bold tabular-nums text-[#e5be78]">+{number(player.won)}</span>
-                    {player.handName && <span className="ml-2 text-xs text-[#f1d39a]">{player.handName}</span>}
+                    <span className="ml-2 font-bold tabular-nums text-gold-500">+{number(player.won)}</span>
+                    {player.handName && <span className="ml-2 text-xs text-gold-400">{player.handName}</span>}
                 </button>)}
                 {winningCards.length > 0 && <div role="group" aria-label={`${focusedWinner.name}: ${focusedWinner.handName}, най-добрите пет карти`} className="mt-3 flex flex-wrap justify-center gap-1.5">
-                    {[...winningCards].sort((left, right) => Number(makesCombination(right)) - Number(makesCombination(left))).map(card => <span key={card.rank + card.suit} className={`flex items-center gap-1 rounded border px-2 py-1 text-sm font-bold ${card.suit === "Hearts" || card.suit === "Diamonds" ? "text-[#ff9aa7]" : "text-white"} ${makesCombination(card) ? "border-[#e5be78] bg-[#e5be78]/20" : "border-white/20 opacity-60"}`}>
+                    {[...winningCards].sort((left, right) => Number(makesCombination(right)) - Number(makesCombination(left))).map(card => <span key={card.rank + card.suit} className={`flex items-center gap-1 rounded border px-2 py-1 text-sm font-bold ${card.suit === "Hearts" || card.suit === "Diamonds" ? "text-[#ff9aa7]" : "text-white"} ${makesCombination(card) ? "border-gold-500 bg-gold-500/20" : "border-white/20 opacity-60"}`}>
                         {cardRankLabels[card.rank] ?? card.rank}
                         <SuitIcon suit={card.suit} className="size-4" />
                     </span>)}
                 </div>}
-                {state.phase === "Results" ? <p className="mt-1 text-xs text-[#b5c2b9]">Следваща ръка…</p>
-                    : <><p className="mt-2 font-semibold text-[#e5be78]">{state.players.find(player => player.chips > 0)?.name ?? ""} печели играта</p>
+                {state.phase === "Results" ? <p className="mt-1 text-xs text-soft">Следваща ръка…</p>
+                    : <><p className="mt-2 font-semibold text-gold-500">{state.players.find(player => player.chips > 0)?.name ?? ""} печели играта</p>
                         {you && <MatchEndActions rematch={state.rematch} mySeat={String(state.yourSeat)} disabled={disabled} onRematch={onRematch}
                             onLobby={you.isHost ? onReturn : undefined}
                             others={state.players.filter(player => player.seat !== state.yourSeat).map(player => ({ ...player, seat: String(player.seat) }))} />}</>}

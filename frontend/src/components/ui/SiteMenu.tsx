@@ -27,7 +27,7 @@ const tiles: Record<GameSection, { tile: string; cards: [string, string] }> = {
 
 function MiniCard({ card, className }: { card: string; className: string }) {
     const red = card[1] === "♥";
-    return <span className={`absolute grid h-11 w-8 place-items-center rounded-[5px] border border-black/10 bg-[#fdf9ee] leading-none shadow-[0_4px_10px_#0007] ${red ? "text-[#be2940]" : "text-[#1a2433]"} ${className}`}>
+    return <span className={`absolute grid h-11 w-8 place-items-center rounded-[5px] border border-black/10 bg-paper leading-none shadow-[0_4px_10px_#0007] ${red ? "text-[#be2940]" : "text-[#1a2433]"} ${className}`}>
         <span className="grid justify-items-center text-sm font-bold">{card[0]}<span className="mt-0.5 text-base">{card[1]}{"\uFE0E"}</span></span>
     </span>;
 }
@@ -55,11 +55,11 @@ function RulesRow({ onNavigate }: { onNavigate: () => void }) {
             <ul className={`min-h-0 overflow-hidden transition-[visibility] duration-200 motion-reduce:transition-none ${open ? "visible" : "invisible"}`}>
                 <li className="pl-[52px]">
                     <a href="#/belote/learn" onClick={onNavigate}
-                        className="flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-gold-400 transition hover:text-gold-500 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">Научи белот, урок</a>
+                        className="flex min-h-11 items-center rounded-xl px-1 text-sm font-medium text-gold-400 transition hover:text-gold-500 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">Научи белот, урок</a>
                 </li>
                 {rulesNav.map(item => <li key={item.hash} className="pl-[52px]">
                     <a href={item.hash} onClick={onNavigate} aria-label={`Правила на ${item.of}`}
-                        className="flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-soft transition hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">{item.label}</a>
+                        className="flex min-h-11 items-center rounded-xl px-1 text-sm font-medium text-soft transition hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">{item.label}</a>
                 </li>)}
             </ul>
         </div>

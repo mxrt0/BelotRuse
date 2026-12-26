@@ -9,8 +9,8 @@ export type AccountDialogMode = "signIn" | "signUp" | "forgot";
 /** "confirm" follows a sign-up, or a sign-in before the emailed link was opened. */
 type Mode = AccountDialogMode | "confirm";
 
-const input = "mt-1.5 min-h-11 w-full rounded-lg border border-[#466052] bg-[#0b1812] px-3 text-[#f6f4eb] outline-none transition focus:border-[#e5be78]";
-const link = "cursor-pointer font-semibold text-[#e5be78] underline-offset-4 hover:underline";
+const input = "mt-1.5 min-h-11 w-full rounded-xl border border-line bg-felt-950 px-3 text-ink outline-none transition focus:border-gold-500";
+const link = "cursor-pointer font-semibold text-gold-500 underline-offset-4 hover:underline";
 
 const titles: Record<Mode, string> = { signIn: "Вход в профила", signUp: "Нов профил", forgot: "Забравена парола", confirm: "Потвърди имейла си" };
 
@@ -46,17 +46,17 @@ function TestSignIn({ onClose }: { onClose: () => void }) {
     return (
         <DialogOverlay onClose={onClose}>
             <section role="dialog" aria-modal="true" aria-labelledby="test-account-title"
-                className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-amber-400/40 bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
+                className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-amber-400/40 bg-felt-900 p-5 text-ink shadow-2xl sm:rounded-2xl sm:p-6">
                 <h2 id="test-account-title" className="text-lg font-semibold">Тестов вход</h2>
                 <p className="mt-0.5 text-xs leading-5 text-amber-200/90">Тестови профили: без парола, изчезват при рестарт.</p>
                 <form onSubmit={event => void submit(event)} className="mt-4 space-y-3">
-                    <label className="block text-sm text-[#b5c2b9]">Име
+                    <label className="block text-sm text-soft">Име
                         <input autoFocus value={name} maxLength={devNameMax} onChange={event => setName(event.target.value)}
-                            className="mt-1 w-full rounded-lg border border-[#3d5d50] bg-[#0b1713] px-3 py-2.5 text-[#f6f4eb] outline-none focus:border-[#e5be78]" />
+                            className="mt-1 w-full rounded-lg border border-[#3d5d50] bg-[#0b1713] px-3 py-2.5 text-ink outline-none focus:border-gold-500" />
                     </label>
                     {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
                     <button type="submit" disabled={busy || !name.trim()}
-                        className="min-h-11 w-full cursor-pointer rounded-lg bg-[#e5be78] font-semibold text-[#17241d] disabled:opacity-60">Влез</button>
+                        className="min-h-11 w-full cursor-pointer rounded-xl bg-gold-500 font-semibold text-felt-950 disabled:opacity-60">Влез</button>
                 </form>
             </section>
         </DialogOverlay>
@@ -127,45 +127,45 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
     return (
         <DialogOverlay onClose={onClose}>
             <section role="dialog" aria-modal="true" aria-labelledby="account-title"
-                className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-[#29463b] bg-[#11201b] p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
+                className="score-sheet-enter relative max-h-dvh w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border border-felt-700 bg-felt-900 p-5 text-ink shadow-2xl sm:rounded-2xl sm:p-6">
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <h2 id="account-title" className="text-lg font-semibold">{titles[mode]}</h2>
                     <button type="button" aria-label="Затвори" onClick={onClose}
-                        className="-mr-2 -mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-[#b5c2b9] hover:bg-white/10">×</button>
+                        className="-mr-2 -mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-xl text-soft hover:bg-white/10">×</button>
                 </div>
 
                 {(mode === "signIn" || mode === "signUp") && account.google && <>
                     <button type="button" disabled={busy} onClick={() => void google()}
-                        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-[#466052] bg-[#f6f4eb] px-4 text-sm font-semibold text-[#1f2a24] transition hover:bg-white disabled:cursor-wait disabled:opacity-60">
+                        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-line bg-ink px-4 text-sm font-semibold text-[#1f2a24] transition hover:bg-white disabled:cursor-wait disabled:opacity-60">
                         <GoogleMark />Продължи с Google
                     </button>
-                    <div className="my-4 flex items-center gap-3 text-xs text-[#8fa197]" aria-hidden="true">
-                        <span className="h-px flex-1 bg-[#29463b]" />или с имейл<span className="h-px flex-1 bg-[#29463b]" />
+                    <div className="my-4 flex items-center gap-3 text-xs text-muted" aria-hidden="true">
+                        <span className="h-px flex-1 bg-felt-700" />или с имейл<span className="h-px flex-1 bg-felt-700" />
                     </div>
                 </>}
 
                 {mode === "confirm" ? <div className="space-y-3">
-                    <p role="status" className="rounded-lg border border-[#e5be78]/30 bg-[#e5be78]/[0.08] px-3 py-3 text-sm leading-6 text-[#f6f4eb]">
+                    <p role="status" className="rounded-lg border border-gold-500/30 bg-gold-500/[0.08] px-3 py-3 text-sm leading-6 text-ink">
                         Изпратихме линк на <strong className="break-words font-semibold">{email.trim()}</strong>. Отвори го, за да потвърдиш профила си.
                     </p>
-                    <p className="text-xs leading-5 text-[#b5c2b9]">Не виждаш имейла? Провери папката за спам. Ако вече имаш потвърден профил с този имейл, нов линк няма да дойде: просто влез.</p>
+                    <p className="text-xs leading-5 text-soft">Не виждаш имейла? Провери папката за спам. Ако вече имаш потвърден профил с този имейл, нов линк няма да дойде: просто влез.</p>
                     {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}
-                    {sent && <p role="status" className="text-sm text-[#e5be78]">Изпратихме линка отново.</p>}
+                    {sent && <p role="status" className="text-sm text-gold-500">Изпратихме линка отново.</p>}
                     <button type="button" disabled={busy} onClick={() => void resend()}
-                        className="min-h-11 w-full cursor-pointer rounded-xl border border-[#e5be78]/45 px-4 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 disabled:cursor-wait disabled:opacity-60">
+                        className="min-h-11 w-full cursor-pointer rounded-xl border border-gold-500/45 px-4 text-sm font-semibold text-gold-500 transition hover:bg-gold-500/10 disabled:cursor-wait disabled:opacity-60">
                         {busy ? "Момент…" : "Изпрати линка отново"}
                     </button>
                 </div> : mode === "forgot" && sent ? <div role="status" className="space-y-3">
-                    <p className="rounded-lg border border-[#e5be78]/30 bg-[#e5be78]/[0.08] px-3 py-3 text-sm leading-6 text-[#f6f4eb]">
+                    <p className="rounded-lg border border-gold-500/30 bg-gold-500/[0.08] px-3 py-3 text-sm leading-6 text-ink">
                         Ако <strong className="font-semibold">{email.trim()}</strong> има профил, ще получиш имейл с линк. Отвори го в този браузър, за да зададеш нова парола.
                     </p>
-                    <p className="text-xs text-[#b5c2b9]">Не виждаш имейла? Провери папката за спам.</p>
+                    <p className="text-xs text-soft">Не виждаш имейла? Провери папката за спам.</p>
                 </div> : <form noValidate onSubmit={event => void submit(event)} className="space-y-3">
-                    <label className="block text-sm text-[#b5c2b9]">Имейл
+                    <label className="block text-sm text-soft">Имейл
                         <input ref={emailInput} type="email" inputMode="email" autoComplete="email" value={email}
                             onChange={event => setEmail(event.target.value)} className={input} />
                     </label>
-                    {mode !== "forgot" && <label className="block text-sm text-[#b5c2b9]">
+                    {mode !== "forgot" && <label className="block text-sm text-soft">
                         <span className="flex items-baseline justify-between gap-3">Парола
                             {mode === "signIn" && <button type="button" onClick={() => switchMode("forgot")} className={`${link} text-xs font-medium`}>Забравена парола?</button>}
                         </span>
@@ -173,20 +173,20 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                             onChange={event => setPassword(event.target.value)} className={input} />
                         {mode === "signUp" && <span className="mt-1 block text-xs">Поне {minPasswordLength} знака.</span>}
                     </label>}
-                    {mode === "signUp" && <label className="block text-sm text-[#b5c2b9]">Име в играта
+                    {mode === "signUp" && <label className="block text-sm text-soft">Име в играта
                         <input maxLength={nameLimit} autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} className={input} />
                     </label>}
-                    {mode === "signUp" && <p className="text-xs leading-5 text-[#b5c2b9]">
-                        Създавайки профил, приемаш <a href="#/terms" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Условията за ползване</a> и <a href="#/privacy" onClick={onClose} className="text-[#e5be78] underline underline-offset-2">Политиката за поверителност</a>.
+                    {mode === "signUp" && <p className="text-xs leading-5 text-soft">
+                        Създавайки профил, приемаш <a href="#/terms" onClick={onClose} className="text-gold-500 underline underline-offset-2">Условията за ползване</a> и <a href="#/privacy" onClick={onClose} className="text-gold-500 underline underline-offset-2">Политиката за поверителност</a>.
                     </p>}
                     {error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-sm text-red-200">{error}</p>}
                     <button type="submit" disabled={busy}
-                        className="min-h-11 w-full cursor-pointer rounded-xl bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-wait disabled:opacity-60">
+                        className="min-h-11 w-full cursor-pointer rounded-xl bg-gold-500 px-4 text-sm font-semibold text-felt-950 transition hover:bg-gold-400 disabled:cursor-wait disabled:opacity-60">
                         {busy ? "Момент…" : mode === "signIn" ? "Влез" : mode === "signUp" ? "Създай профил" : "Изпрати линк"}
                     </button>
                 </form>}
 
-                <p className="mt-4 text-center text-sm text-[#b5c2b9]">
+                <p className="mt-4 text-center text-sm text-soft">
                     {mode === "forgot" || mode === "confirm" ? <button type="button" onClick={() => switchMode("signIn")} className={link}>Назад към вход</button> : <>
                         {mode === "signIn" ? "Нямаш профил? " : "Вече имаш профил? "}
                         <button type="button" onClick={() => switchMode(mode === "signIn" ? "signUp" : "signIn")} className={link}>
@@ -194,7 +194,7 @@ function RealAccountDialog({ initialMode = "signIn", onClose }: { initialMode?: 
                         </button>
                     </>}
                 </p>
-                {(mode === "signIn" || mode === "signUp") && <button type="button" onClick={onClose} className="mx-auto mt-2 block cursor-pointer text-sm text-[#b5c2b9] underline-offset-4 hover:text-[#f6f4eb] hover:underline">
+                {(mode === "signIn" || mode === "signUp") && <button type="button" onClick={onClose} className="mx-auto mt-2 block cursor-pointer text-sm text-soft underline-offset-4 hover:text-ink hover:underline">
                     Продължи като гост
                 </button>}
             </section>

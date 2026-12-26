@@ -38,11 +38,12 @@ export default function RoomCodeCard({ code, game, width = "max-w-2xl", children
     }
 
     return <div className={`mx-auto mb-4 ${width}`}>
-        <div className="flex items-stretch gap-2">
+        {/* With more buttons in the row, a phone gives the code a line of its own. */}
+        <div className="flex flex-wrap items-stretch gap-2 min-[430px]:flex-nowrap">
             <button type="button" onClick={() => void write(code, code)}
-                className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl border border-felt-700 bg-felt-800 px-4 text-left transition hover:border-gold-500/50">
+                className={`flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl border border-felt-700 bg-felt-800 px-4 text-left transition hover:border-gold-500/50 ${children ? "max-[429px]:basis-full" : ""}`}>
                 <span className="min-w-0">
-                    <span className="block text-xs text-muted">Код на стаята</span>
+                    <span className="block whitespace-nowrap text-xs text-muted">Код на стаята</span>
                     <span className="block font-mono text-2xl font-extrabold tracking-[0.15em] sm:text-3xl">{code}</span>
                     <span className="sr-only">Копирай кода</span>
                 </span>
@@ -51,7 +52,7 @@ export default function RoomCodeCard({ code, game, width = "max-w-2xl", children
                 </span>
             </button>
             <button type="button" onClick={() => void share()}
-                className="flex min-h-14 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400">
+                className={`flex min-h-14 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400 ${children ? "max-[429px]:grow" : ""}`}>
                 <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13V3m-4 4 4-4 4 4M4 11v4a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-4" /></svg>
                 {copy.copied === `link:${code}` ? note("Копиран ✓") : "Покани"}
             </button>

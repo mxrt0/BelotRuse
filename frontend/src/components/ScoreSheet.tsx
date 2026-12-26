@@ -81,7 +81,7 @@ export default function ScoreSheet({ state, hideLatest, onClose, loadLastDeal }:
             <button type="button" aria-label="Затвори тефтера" tabIndex={-1} onClick={onClose}
                 className="absolute inset-0 cursor-default bg-black/50 backdrop-blur-[2px]" />
             <section role="dialog" aria-modal="true" aria-labelledby="score-sheet-title"
-                className="score-sheet-enter relative flex max-h-[85dvh] w-full flex-col rounded-t-2xl border border-felt-700 bg-felt-800 text-[#f6f4eb] shadow-2xl sm:max-h-none sm:w-[400px] sm:rounded-none sm:rounded-l-2xl">
+                className="score-sheet-enter relative flex max-h-[85dvh] w-full flex-col rounded-t-2xl border border-felt-700 bg-felt-800 text-ink shadow-2xl sm:max-h-none sm:w-[400px] sm:rounded-none sm:rounded-l-2xl">
                 <header className="flex items-center justify-between gap-3 border-b border-felt-700 px-5 py-4">
                     <div>
                         <h2 id="score-sheet-title" className="flex items-center gap-2 text-lg font-semibold">Тефтер<RuleSetChip rules={tableRulesOf(state.room)} /></h2>
@@ -96,7 +96,7 @@ export default function ScoreSheet({ state, hideLatest, onClose, loadLastDeal }:
                     {([["score", "Резултати"], ["review", "Последна ръка"]] as const).map(([id, label]) => (
                         <button key={id} type="button" role="tab" aria-selected={view === id} aria-controls={`score-sheet-${id}`} id={`score-sheet-tab-${id}`}
                             onClick={() => setView(id)}
-                            className={`min-h-9 cursor-pointer rounded-lg px-3 text-sm font-semibold transition ${view === id ? "bg-gold-500/20 text-gold-400" : "text-soft hover:bg-white/5 hover:text-ink"}`}>
+                            className={`min-h-9 cursor-pointer rounded-xl px-3 text-sm font-semibold transition ${view === id ? "bg-gold-500/20 text-gold-400" : "text-soft hover:bg-white/5 hover:text-ink"}`}>
                             {label}
                         </button>
                     ))}
@@ -127,8 +127,8 @@ export default function ScoreSheet({ state, hideLatest, onClose, loadLastDeal }:
                                             <div className="flex items-center gap-1.5 font-semibold" aria-label={`${line.multiplier > 1 ? `${line.multiplier} пъти ` : ""}${contract}`}>
                                                 {line.multiplier > 1 && <span className="text-xs text-gold-400">{line.multiplier}×</span>}
                                                 {isSuitContract(line.contract)
-                                                    ? <span className="grid size-5 place-items-center rounded bg-[#fff9eb]"><SuitIcon suit={line.contract} colored className="size-3.5" /></span>
-                                                    : <span className="rounded bg-[#fff9eb] px-1 text-xs font-black text-[#17241d]">{shortContract[line.contract]}</span>}
+                                                    ? <span className="grid size-5 place-items-center rounded bg-paper"><SuitIcon suit={line.contract} colored className="size-3.5" /></span>
+                                                    : <span className="rounded bg-paper px-1 text-xs font-black text-felt-950">{shortContract[line.contract]}</span>}
                                                 <span className="truncate text-xs font-normal text-slate-300">{called}</span>
                                             </div>
                                             <div className="mt-1 flex flex-wrap gap-1">

@@ -77,7 +77,7 @@ export default function TableChat({ open, onClose, messages, notices, mySeat, ca
         <button type="button" aria-label="Затвори чата" tabIndex={-1} onClick={onClose}
             className="fixed inset-0 z-[65] cursor-default bg-black/40 xl:hidden" />
         <aside role="complementary" aria-labelledby={titleId}
-            className="chat-panel fixed inset-x-0 bottom-0 z-[66] flex h-[70dvh] flex-col rounded-t-[24px] border-t border-white/10 bg-[#13211b] text-ink shadow-[0_-20px_60px_#00000080] xl:inset-x-auto xl:bottom-3 xl:right-3 xl:top-3 xl:h-auto xl:w-[18.75rem] xl:rounded-2xl xl:border xl:border-white/[0.09] xl:bg-[#111a16] xl:shadow-[0_16px_40px_#0007]">
+            className="chat-panel fixed inset-x-0 bottom-0 z-[66] flex h-[70dvh] flex-col rounded-t-2xl border-t border-white/10 bg-felt-900 text-ink shadow-[0_-20px_60px_#00000080] xl:inset-x-auto xl:bottom-3 xl:right-3 xl:top-3 xl:h-auto xl:w-[18.75rem] xl:rounded-2xl xl:border xl:border-white/[0.09] xl:bg-[#111a16] xl:shadow-[0_16px_40px_#0007]">
             <div aria-hidden="true" className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-white/15 xl:hidden" />
             <header className="flex shrink-0 items-center justify-between gap-3 px-4 py-2 xl:border-b xl:border-white/[0.07]">
                 <h2 id={titleId} className="font-semibold">Чат на масата</h2>

@@ -33,7 +33,7 @@ export default function CutDeckPanel({ yourTurn, playerName, busy, onCut, onLayo
     return (
         <section tabIndex={-1} data-turn aria-label="Цепене на картите" className="outline-none w-[calc(100%-132px)] max-w-lg min-w-0 sm:w-full px-2 text-center sm:px-4">
             {yourTurn && <h2 className="mb-2 text-2xl font-black uppercase tracking-wide text-[#f5b62d] drop-shadow-md sm:text-4xl">ТИ ЦЕПИШ</h2>}
-            <p role="status" title={`${playerName} цепи картите`} className="flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-black/20 px-2 py-2 text-base font-bold uppercase tracking-wide text-[#f5d99c] sm:text-xl">
+            <p role="status" title={`${playerName} цепи картите`} className="flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-black/20 px-2 py-2 text-base font-bold uppercase tracking-wide text-gold-400 sm:text-xl">
                 <span className="min-w-0 truncate">{playerName}</span>
                 <span className="shrink-0">цепи картите</span>
             </p>

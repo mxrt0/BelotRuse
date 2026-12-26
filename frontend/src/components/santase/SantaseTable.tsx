@@ -19,7 +19,7 @@ import { isMuted, useMutes } from "../../services/mutes";
 import TableFelt from "../table/TableFelt";
 
 const smallCard = "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]";
-const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
+const actionButton = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-bold transition disabled:cursor-default disabled:opacity-40";
 
 /** The Santase table: the opponent on top, you at the bottom, talon and trump on the left, the trick in the middle. */
 export default function SantaseTable({ state, receivedAt, disabled, bubbles, onAct, onNext, onReturn, onRematch, onQuickAgain, onReaction, onBlock, onReport, signedIn = false }: {
@@ -85,7 +85,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
 
     return <>
         <div className="lg:hidden"><Scoreboard state={state} names={names} bottomSeat={bottomSeat} /></div>
-        <section ref={table} aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-3xl sm:px-5 sm:pb-20 lg:h-[clamp(540px,calc(100dvh-5.5rem),820px)] lg:max-w-5xl 2xl:max-w-6xl lg:border-0 lg:bg-transparent lg:px-2 lg:pt-1 lg:pb-3 lg:shadow-none">
+        <section ref={table} aria-label="Маса за сантасе" className="relative isolate mx-auto flex min-h-[460px] max-w-3xl flex-col justify-between overflow-visible rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] px-2 pt-3 pb-16 shadow-2xl sm:min-h-[560px] sm:rounded-2xl sm:px-5 sm:pb-20 lg:h-[clamp(540px,calc(100dvh-5.5rem),820px)] lg:max-w-5xl 2xl:max-w-6xl lg:border-0 lg:bg-transparent lg:px-2 lg:pt-1 lg:pb-3 lg:shadow-none">
             <TableFelt accent="teal" bare className="inset-x-1.5 inset-y-2 sm:inset-x-6 sm:inset-y-4 lg:inset-x-0 lg:bottom-[72px] lg:top-8 lg:!rounded-full" />
 
             {/* Opponent */}
@@ -132,17 +132,17 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
                             const points = suit === deal!.trump ? 40 : 20;
                             return <button key={suit} type="button" disabled={disabled} onClick={() => void onAct("Marriage", suit)}
                                 aria-label={`Обяви ${points} на ${suitNames[suit]}`}
-                                className={`${actionButton} border-[#e5be78]/60 bg-[#fff9eb] text-[#17241d] hover:bg-white`}>
+                                className={`${actionButton} border-gold-500/60 bg-paper text-felt-950 hover:bg-white`}>
                                 {points}<SuitIcon suit={suit} colored className="size-4" />
                             </button>;
                         })}
                         {legal.canSwapNine && <button type="button" disabled={disabled} onClick={() => void onAct("SwapNine")}
-                            className={`${actionButton} border-[#e5be78]/50 bg-[var(--felt-panel)] text-[#f5d99c] hover:bg-[var(--felt-panel-hover)]`}>
+                            className={`${actionButton} border-gold-500/50 bg-[var(--felt-panel)] text-gold-400 hover:bg-[var(--felt-panel-hover)]`}>
                             Смени 9-ката
                         </button>}
                         {legal.canClose && <button type="button" disabled={disabled} onClick={() => void onAct("Close")}
                             title="Затвори тестето: оттук нататък се отговаря на боя и се взема, ако може"
-                            className={`${actionButton} border-[#e5be78]/50 bg-[var(--felt-panel)] text-[#f5d99c] hover:bg-[var(--felt-panel-hover)]`}>
+                            className={`${actionButton} border-gold-500/50 bg-[var(--felt-panel)] text-gold-400 hover:bg-[var(--felt-panel-hover)]`}>
                             Затвори
                         </button>}
                         {legal.canDeclare && <button type="button" disabled={disabled} onClick={declare}
@@ -240,8 +240,8 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-white/75">
                 {deal && <span>{player.tricksWon === 1 ? "1 ръка" : `${player.tricksWon} ръце`}</span>}
-                {showPoints && points !== null && state.phase === "Playing" && <span className="rounded bg-black/25 px-1 font-semibold tabular-nums text-[#f5d99c]" title="Твоите точки в раздаването">{points} т.</span>}
-                {marriages.map(marriage => <span key={marriage.suit} className="inline-flex items-center gap-0.5 rounded bg-[#fff9eb] px-1 font-bold text-[#17241d]">
+                {showPoints && points !== null && state.phase === "Playing" && <span className="rounded bg-black/25 px-1 font-semibold tabular-nums text-gold-400" title="Твоите точки в раздаването">{points} т.</span>}
+                {marriages.map(marriage => <span key={marriage.suit} className="inline-flex items-center gap-0.5 rounded bg-paper px-1 font-bold text-felt-950">
                     {marriage.points}<SuitIcon suit={marriage.suit} colored className="size-3" />
                 </span>)}
             </span>
@@ -262,7 +262,7 @@ function TurnBar({ state, receivedAt }: { state: SantaseSnapshot; receivedAt: nu
     if (left === null || left > state.turnSeconds) return null;
     const warning = left <= Math.min(5, state.turnSeconds / 3);
     return <span role="timer" aria-label={`${Math.ceil(left)} секунди остават`} className="mt-1 block h-1.5 w-24 overflow-hidden rounded-sm bg-black/35">
-        <span className={`block h-full transition-[width] duration-100 ease-linear motion-reduce:transition-none ${warning ? "bg-rose-400" : "bg-[#e5be78]"}`}
+        <span className={`block h-full transition-[width] duration-100 ease-linear motion-reduce:transition-none ${warning ? "bg-rose-400" : "bg-gold-500"}`}
             style={{ width: `${Math.min(100, left / state.turnSeconds * 100)}%` }} />
     </span>;
 }
@@ -296,7 +296,7 @@ function Talon({ state }: { state: SantaseSnapshot }) {
             {closed ? "Затворено" : deal.talonCount ? deal.talonCount : "Коз"}
         </span>
         <span className="hidden rounded-xl bg-black/25 px-3 py-2 text-white lg:block">
-            <span className="flex items-center gap-1.5 text-sm font-semibold">Коз <SuitIcon suit={deal.trump} colored className="size-4 rounded-sm bg-[#fff9eb] p-0.5" /></span>
+            <span className="flex items-center gap-1.5 text-sm font-semibold">Коз <SuitIcon suit={deal.trump} colored className="size-4 rounded-sm bg-paper p-0.5" /></span>
             <span className="mt-0.5 block whitespace-nowrap text-xs text-white/75">{closed ? "Затворено" : deal.talonCount ? `${deal.talonCount} в тестето` : "Тестето свърши"}</span>
         </span>
     </div>;
@@ -316,7 +316,7 @@ function DealResult({ state, names, bottomSeat, receivedAt, disabled, onNext }: 
     const youWon = result.winner === state.yourSeat;
     const title = state.yourSeat < 0 ? `Раздаването е за ${names[result.winner]}` : youWon ? "Раздаването е твое" : `Раздаването е за ${names[result.winner]}`;
     const seats = [bottomSeat, 1 - bottomSeat];
-    return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-[#e5be78]/50 bg-[var(--felt-menu)] p-4 text-center text-white shadow-2xl">
+    return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-gold-500/50 bg-[var(--felt-menu)] p-4 text-center text-white shadow-2xl">
         <h2 className={`text-lg font-bold ${youWon ? "text-gold-400" : "text-white"}`}>{title}</h2>
         <p className="mt-1 text-sm text-white/80">{resultText(result, names, state.deal!.closedBy)}</p>
         <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -341,7 +341,7 @@ function MatchResult({ state, names, bottomSeat, disabled, onReturn, onRematch, 
     const host = state.players.find(player => player.seat === state.yourSeat)?.isHost;
     const title = state.yourSeat < 0 ? `${names[winner]} печели` : youWon ? "Победа!" : `${names[winner]} печели`;
     const seats = [bottomSeat, 1 - bottomSeat];
-    return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-[#e5be78]/60 bg-[var(--felt-menu)] p-5 text-center text-white shadow-2xl">
+    return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-gold-500/60 bg-[var(--felt-menu)] p-5 text-center text-white shadow-2xl">
         <h2 className={`text-2xl font-bold ${youWon ? "text-gold-400" : "text-white"}`}>{title}</h2>
         {state.leftName && <p className="mt-1 text-sm text-white/80">{state.leftName} напусна масата.{state.history.length === 0 && " Мачът не се брои, защото нямаше завършено раздаване."}</p>}
         <p className="mt-2 text-3xl font-bold tabular-nums">{state.score[seats[0]]} : {state.score[seats[1]]}</p>

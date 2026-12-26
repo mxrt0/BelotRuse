@@ -18,7 +18,7 @@ export default function InviteFriendsButton({ className = "" }: { className?: st
 
     return <>
         <button type="button" onClick={() => setOpen(true)}
-            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#e5be78]/45 px-4 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10 ${className}`}>
+            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-gold-500/45 px-4 text-sm font-semibold text-gold-500 transition hover:bg-gold-500/10 ${className}`}>
             <svg viewBox="0 0 20 20" aria-hidden="true" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="8" cy="7" r="3" /><path d="M2.5 16.5a5.5 5.5 0 0 1 11 0M15.5 6.5v5M13 9h5" />
             </svg>
@@ -46,8 +46,8 @@ function InviteList() {
     if (!social.loaded) return <LoadingBlock className="py-8" />;
     if (friends.length === 0) return (
         <div className="py-6 text-center">
-            <p className="text-sm text-[#c9d4cd]">Още нямаш приятели в сайта.</p>
-            <a href="#/friends" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#e5be78] px-5 text-sm font-semibold text-[#17241d]">Добави приятели</a>
+            <p className="text-sm text-soft">Още нямаш приятели в сайта.</p>
+            <a href="#/friends" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-gold-500 px-5 text-sm font-semibold text-felt-950">Добави приятели</a>
         </div>
     );
 
@@ -68,11 +68,11 @@ function InviteList() {
                 <span className="relative size-11 shrink-0">
                     <PlayerAvatar avatar={friend.avatar ?? undefined} color={friend.color ?? undefined} photo={friend.photo} className="rounded-full" />
                     {presence && presence.state !== "offline" && <span aria-hidden="true"
-                        className={`absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-[#13211b] ${online ? "bg-emerald-400" : "bg-[#e5be78]"}`} />}
+                        className={`absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-felt-900 ${online ? "bg-emerald-400" : "bg-gold-500"}`} />}
                 </span>
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{friend.name}</span>
-                    <span className={`block truncate text-xs ${result && result !== "busy" && result !== "sent" ? "text-red-300" : "text-[#8fa197]"}`}>
+                    <span className={`block truncate text-xs ${result && result !== "busy" && result !== "sent" ? "text-red-300" : "text-muted"}`}>
                         {result && result !== "busy" ? inviteResultText[result] : away ? "Офлайн, ще получи известие" : presenceLabel(presence)}
                     </span>
                 </span>
@@ -82,7 +82,7 @@ function InviteList() {
                         Поканен
                     </span>
                     : <button type="button" disabled={!(online || away) || result === "busy"} onClick={() => void invite(friend)}
-                        className="min-h-10 cursor-pointer rounded-full bg-[#e5be78] px-4 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b] disabled:cursor-not-allowed disabled:bg-white/[0.06] disabled:text-[#6f8178]">
+                        className="min-h-10 cursor-pointer rounded-xl bg-gold-500 px-4 text-sm font-semibold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:bg-white/[0.06] disabled:text-[#6f8178]">
                         Покани
                     </button>}
             </li>;

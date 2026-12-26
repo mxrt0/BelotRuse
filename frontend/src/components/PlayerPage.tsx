@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useAccount } from "../services/account";
 import { playerIdFromHash } from "../services/players";
-import AccountDialog from "./AccountDialog";
 import PlayerProfile from "./PlayerProfile";
 import { LoadingBlock } from "./ui/Loading";
+import EmptyState, { SignInCard } from "./ui/EmptyState";
 import SiteFooter from "./ui/SiteFooter";
 import SiteTopbar from "./ui/SiteTopbar";
 
@@ -11,7 +11,6 @@ import SiteTopbar from "./ui/SiteTopbar";
 export default function PlayerPage() {
     const account = useAccount();
     const [id, setId] = useState(() => playerIdFromHash(window.location.hash));
-    const [signIn, setSignIn] = useState(false);
     // A link to another player while this page is open.
     useEffect(() => {
         const follow = () => setId(playerIdFromHash(window.location.hash));
@@ -31,15 +30,10 @@ export default function PlayerPage() {
                     </p>}
                     <PlayerProfile key={id} id={id} />
                 </>
-                : <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-6 py-10 text-center">
-                    <h1 className="text-xl font-semibold">Профил на играч</h1>
-                    <p className="mx-auto mt-2 max-w-xs text-pretty text-sm leading-6 text-soft">{account.status === "guest" && id
-                        ? "Профилите се виждат само от влезли играчи." : "Този профил не е достъпен."}</p>
-                    {account.status === "guest" && id && <button type="button" onClick={() => setSignIn(true)}
-                        className="mt-5 inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-gold-500 px-8 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">Вход</button>}
-                </div>}
+                : account.status === "guest" && id
+                    ? <SignInCard heading="h1" title="Профил на играч" text="Профилите се виждат само от влезли играчи." />
+                    : <EmptyState heading="h1" title="Този профил не е достъпен" />}
             <SiteFooter />
         </div>
-        {signIn && account.status === "guest" && <AccountDialog onClose={() => setSignIn(false)} />}
     </main>;
 }

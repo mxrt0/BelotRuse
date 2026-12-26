@@ -29,12 +29,12 @@ export default function Sheet({ title, wide = false, onClose, children }: { titl
             <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
                 className="sheet-backdrop absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
             <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-                className={`sheet-panel relative max-h-[88dvh] w-full overflow-y-auto rounded-t-[28px] border-t border-white/10 bg-[#13211b] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-[#f6f4eb] shadow-[0_-20px_60px_#00000080] outline-none ${wide === "extra" ? "sm:max-w-2xl" : wide ? "sm:max-w-lg" : "sm:max-w-md"} sm:rounded-[28px] sm:border sm:pt-5`}>
+                className={`sheet-panel relative max-h-[88dvh] w-full overflow-y-auto rounded-t-2xl border-t border-white/10 bg-felt-900 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-ink shadow-[0_-20px_60px_#00000080] outline-none ${wide === "extra" ? "sm:max-w-2xl" : wide ? "sm:max-w-lg" : "sm:max-w-md"} sm:rounded-2xl sm:border sm:pt-5`}>
                 <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/15 sm:hidden" />
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
                     <button type="button" aria-label="Затвори" onClick={onClose}
-                        className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.06] text-[#a9b8af] transition hover:bg-white/10 hover:text-white">
+                        className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.06] text-soft transition hover:bg-white/10 hover:text-white">
                         <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 5 10 10M15 5 5 15" /></svg>
                     </button>
                 </div>

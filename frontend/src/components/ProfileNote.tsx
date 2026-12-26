@@ -11,8 +11,8 @@ export default function ProfileNote({ onChoose, className = "" }: {
     const account = useAccount();
     const [busy, setBusy] = useState(false);
     if (account.status !== "signedIn" || !account.publicId || account.visibility) return null;
-    const action = "inline-flex min-h-10 cursor-pointer items-center rounded-lg px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-gold-400 disabled:opacity-50";
-    return <section aria-label="Новост в профила" className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-white/12 bg-[#16241e] px-4 py-3.5 ${className}`}>
+    const action = "inline-flex min-h-10 cursor-pointer items-center rounded-xl px-3.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-gold-400 disabled:opacity-50";
+    return <section aria-label="Новост в профила" className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-white/12 bg-felt-900 px-4 py-3.5 ${className}`}>
         <p className="min-w-0 flex-[1_1_20rem] text-pretty text-sm leading-6 text-soft">
             Влезлите играчи могат да отварят <a href={playerHash(account.publicId)} className="text-gold-400 underline underline-offset-4">страницата ти</a> с ранга, победите и постиженията.
         </p>
