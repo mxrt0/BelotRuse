@@ -61,6 +61,11 @@ export default function FriendsPage() {
     const data = social.data;
     const groups = groupFriends(data?.friends ?? [], social.presence);
     const around = [...groups.playing, ...groups.online];
+    // Someone who wrote comes first, whether online or not, and leaves that place once their message is read.
+    const conversations = new Map(social.conversations.map(conversation => [conversation.friendId, conversation]));
+    const waiting = (friend: FriendPerson) => (conversations.get(friend.id)?.unread ?? 0) > 0;
+    const unread = social.conversations.flatMap(({ friendId }) => data?.friends.filter(friend => friend.id === friendId && waiting(friend)) ?? []);
+    const read = (friends: FriendPerson[]) => friends.filter(friend => !waiting(friend));
     const nothingYet = !!data && data.friends.length === 0 && data.incoming.length === 0 && data.outgoing.length === 0;
     const chatFriend = chatting ? data?.friends.find(friend => friend.id === chatting) ?? null : null;
 
@@ -93,11 +98,10 @@ export default function FriendsPage() {
                     {!social.loaded && <LoadingBlock className="py-12" />}
                     {social.loaded && !data && <Notice title="Приятелите не се заредиха" text="Провери връзката и опресни страницата." />}
 
-                    {data && <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:gap-x-5">
-                        {data.incoming.length > 0 && <div className="lg:col-span-2 lg:mb-5"><Requests people={data.incoming} onToast={showToast} /></div>}
-                        <Messages conversations={social.conversations} friends={data.friends} onOpen={setChatting} />
+                    {data && <div className="lg:grid lg:gap-4">
+                        {data.incoming.length > 0 && <Requests people={data.incoming} onToast={showToast} />}
 
-                        <div className="lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5 lg:col-start-1 lg:row-span-4 lg:row-start-2 lg:flex lg:flex-col lg:gap-5 lg:self-start">
+                        <div className="lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5 lg:flex lg:flex-col lg:gap-5">
                         {around.length > 0 && <section aria-label="Сега онлайн" className="mt-7 lg:hidden">
                             <ul className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                                 {around.map(friend => <li key={friend.id} className="shrink-0">
@@ -115,17 +119,20 @@ export default function FriendsPage() {
                         {/* Requests are waiting, so the full empty screen stays away, but the list still says why it is empty. */}
                         {!nothingYet && data.friends.length === 0 && <p className="mt-8 text-center font-medium lg:mt-0 lg:py-8">Още нямаш приятели</p>}
 
-                        <FriendGroup title="На маса" friends={groups.playing} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
-                        <FriendGroup title="Онлайн" friends={groups.online} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
-                        <FriendGroup title="Офлайн" friends={groups.offline} presence={social.presence} onOpen={setSelected} onMessage={setChatting} />
+                        {[
+                            { title: "Нови съобщения", friends: unread, counted: false },
+                            { title: "На маса", friends: read(groups.playing) },
+                            { title: "Онлайн", friends: read(groups.online) },
+                            { title: "Офлайн", friends: read(groups.offline) }
+                        ].map(group => <FriendGroup key={group.title} {...group} presence={social.presence} conversations={conversations} onChat={setChatting} onOpen={setSelected} />)}
                         </div>
 
-                        {data.suggestions.length > 0 && <section className="mt-9 lg:col-start-2 lg:row-start-3 lg:mb-5 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5">
+                        {data.suggestions.length > 0 && <section className="mt-9 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5">
                             <h2 className="text-sm font-semibold text-soft">Играхте заедно</h2>
                             <Suggestions people={data.suggestions} onToast={showToast} />
                         </section>}
 
-                        {data.outgoing.length > 0 && <section className="mt-9 lg:col-start-2 lg:row-start-4 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5">
+                        {data.outgoing.length > 0 && <section className="mt-9 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5">
                             <h2 className="text-sm font-semibold text-soft">Изпратени покани</h2>
                             <ul className="mt-2">
                                 {data.outgoing.map(person => <li key={person.id} className="flex items-center gap-3 py-2">
@@ -167,41 +174,6 @@ export default function FriendsPage() {
 function chatFromHash(hash: string): string | null {
     const query = hash.split("?")[1];
     return query ? new URLSearchParams(query).get("chat") : null;
-}
-
-/** Conversations with current friends, newest first, with unread counts. Hidden until there is one. */
-function Messages({ conversations, friends, onOpen }: { conversations: Conversation[]; friends: FriendPerson[]; onOpen: (id: string) => void }) {
-    const rows = conversations.flatMap(conversation => {
-        const friend = friends.find(person => person.id === conversation.friendId);
-        return friend ? [{ conversation, friend }] : [];
-    });
-    if (rows.length === 0) return <section className="hidden lg:col-start-2 lg:row-start-2 lg:mb-5 lg:block lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5">
-        <h2 className="text-sm font-semibold text-soft">Съобщения</h2>
-        <p className="mt-2 text-sm leading-6 text-muted">Още няма разговори.</p>
-    </section>;
-    return <section className="mt-7 lg:col-start-2 lg:row-start-2 lg:mb-5 lg:mt-0 lg:rounded-2xl lg:border lg:border-white/[0.08] lg:bg-felt-900/90 lg:p-5">
-        <h2 className="text-sm font-semibold text-soft">Съобщения</h2>
-        <ul className="mt-2">
-            {rows.map(({ conversation, friend }) => {
-                const mine = conversation.last.fromId !== friend.id;
-                return <li key={friend.id}>
-                    <button type="button" onClick={() => onOpen(friend.id)}
-                        className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-2xl px-2 py-2 text-left transition hover:bg-white/[0.04]">
-                        <span className="size-11 shrink-0"><PlayerAvatar avatar={friend.avatar ?? undefined} color={friend.color ?? undefined} photo={friend.photo} className="rounded-full" /></span>
-                        <span className="min-w-0 flex-1">
-                            <span className="flex items-baseline justify-between gap-2">
-                                <span className={`truncate text-sm ${conversation.unread ? "font-semibold text-ink" : "text-ink"}`}>{friend.name}</span>
-                                <span className="shrink-0 text-[11px] text-muted">{messageTime(conversation.last.sentUtc)}</span>
-                            </span>
-                            <span className={`block truncate text-xs ${conversation.unread ? "text-ink" : "text-muted"}`}>{mine ? "Ти: " : ""}{conversation.last.text}</span>
-                        </span>
-                        {conversation.unread > 0 && <span aria-label={`${conversation.unread} непрочетени`}
-                            className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-gold-500 px-1.5 text-[11px] font-bold text-felt-950">{conversation.unread}</span>}
-                    </button>
-                </li>;
-            })}
-        </ul>
-    </section>;
 }
 
 async function shareCode(code: string | null | undefined, showToast: ShowToast) {
@@ -283,24 +255,27 @@ function PresenceRing({ presence, size = "size-[60px]", children }: { presence: 
     );
 }
 
-function FriendGroup({ title, friends, presence, onOpen, onMessage }: {
-    title: string; friends: FriendPerson[]; presence: Record<string, FriendPresence>; onOpen: (friend: FriendPerson) => void;
-    onMessage: (id: string) => void;
+/** Friends under one heading. A row opens the conversation and shows its last message; ⋯ holds the rest. */
+function FriendGroup({ title, friends, counted = true, presence, conversations, onChat, onOpen }: {
+    title: string; friends: FriendPerson[]; counted?: boolean; presence: Record<string, FriendPresence>; conversations: ReadonlyMap<string, Conversation>;
+    onChat: (id: string) => void; onOpen: (friend: FriendPerson) => void;
 }) {
     if (friends.length === 0) return null;
     return (
         <section className="mt-8 lg:mt-0">
             <h2 className="flex items-baseline gap-2 text-sm font-semibold text-soft">
-                {title}<span className="text-xs font-normal tabular-nums text-muted">{friends.length}</span>
+                {title}{counted && <span className="text-xs font-normal tabular-nums text-muted">{friends.length}</span>}
             </h2>
             <ul className="mt-1.5">
                 {friends.map(friend => {
                     const status = presence[friend.id];
+                    const conversation = conversations.get(friend.id);
+                    const unread = conversation?.unread ?? 0;
                     const playing = status?.state === "playing" && status.game && status.roomCode;
                     return <li key={friend.id} className="flex items-center gap-1 lg:gap-2 lg:border-t lg:border-white/[0.06] lg:py-1">
-                        <button type="button" onClick={() => onOpen(friend)}
-                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl py-2 pl-1 pr-2 text-left transition hover:bg-white/[0.04]">
-                            <span className="relative size-12 shrink-0 lg:size-10">
+                        <button type="button" onClick={() => onChat(friend.id)} title={`Напиши на ${friend.name}`}
+                            className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl px-1 py-2 text-left transition hover:bg-white/[0.04] lg:px-2">
+                            <span className="relative size-12 shrink-0 lg:size-11">
                                 <PlayerAvatar avatar={friend.avatar ?? undefined} color={friend.color ?? undefined} photo={friend.photo}
                                     className={`rounded-full ${status?.state === "offline" || !status ? "opacity-60 saturate-50" : ""}`} />
                                 {status && status.state !== "offline" && <span aria-hidden="true"
@@ -311,23 +286,29 @@ function FriendGroup({ title, friends, presence, onOpen, onMessage }: {
                                     <span className="truncate text-[15px] font-medium">{friend.name}</span>
                                     {friend.rating != null && <RankBadge rating={friend.rating} className="shrink-0 scale-90" />}
                                 </span>
-                                <span className={`block truncate text-xs ${status?.state === "playing" ? "text-gold-500" : status?.state === "online" ? "text-emerald-300" : "text-muted"}`}>
+                                {/* The heading and the dot already say online or offline, so a message takes that line. */}
+                                <span className={`text-xs ${conversation && !playing ? "sr-only" : "block truncate"} ${status?.state === "playing" ? "text-gold-500" : status?.state === "online" ? "text-emerald-300" : "text-muted"}`}>
                                     {presenceLabel(status)}
                                 </span>
+                                {conversation && <span className={`block truncate text-[13px] leading-5 ${unread ? "font-medium text-ink" : "text-muted"}`}>
+                                    {conversation.last.fromId === friend.id ? "" : "Ти: "}{conversation.last.text}
+                                </span>}
+                            </span>
+                            <span className="flex shrink-0 flex-col items-end gap-1">
+                                {conversation && <span className="text-[11px] tabular-nums text-muted">{messageTime(conversation.last.sentUtc)}</span>}
+                                {unread > 0
+                                    ? <span aria-label={`${unread} непрочетени`} role="img" className="grid h-5 min-w-5 place-items-center rounded-full bg-gold-500 px-1.5 text-[11px] font-bold text-felt-950">{unread}</span>
+                                    : !conversation && <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5 text-muted transition group-hover:text-gold-400" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4.500h12a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500H9l-3.500 3v-3H4A1.500 1.500 0 0 1 2.500 13V6A1.500 1.500 0 0 1 4 4.500Z" /></svg>}
                             </span>
                         </button>
                         {playing && <a href={tableHash(status.game!, status.roomCode!, status.started ? "watch" : "join")} aria-label={`${status.started ? "Гледай масата" : "Влез в масата"} на ${friend.name}`}
                             className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white/[0.07] px-3.5 text-sm font-medium lg:border lg:border-gold-500/45 lg:bg-transparent text-ink transition hover:bg-white/[0.12]">
-                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-gold-500" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" /><circle cx="10" cy="10" r="2.5" /></svg>
+                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-gold-500" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 10s3-5.500 8-5.500S18 10 18 10s-3 5.500-8 5.500S2 10 2 10Z" /><circle cx="10" cy="10" r="2.500" /></svg>
                             {status.started ? "Гледай" : "Влез"}
                         </a>}
-                        <button type="button" onClick={() => onMessage(friend.id)} aria-label={`Напиши съобщение на ${friend.name}`}
-                            className="hidden min-h-10 cursor-pointer items-center rounded-xl border border-white/12 px-3.5 text-sm font-medium text-ink transition hover:border-white/25 hover:bg-white/5 lg:flex">
-                            Съобщение
-                        </button>
-                        <button type="button" onClick={() => onOpen(friend)} aria-label={`Още за ${friend.name}: премахни или блокирай`} title="Премахни или блокирай"
-                            className="hidden size-10 cursor-pointer place-items-center rounded-lg text-soft transition hover:bg-white/5 hover:text-white lg:grid">
-                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><circle cx="4.5" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="15.5" cy="10" r="1.6" /></svg>
+                        <button type="button" onClick={() => onOpen(friend)} aria-label={`Още за ${friend.name}`} title="Профил, премахване и блокиране"
+                            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-soft transition hover:bg-white/5 hover:text-white">
+                            <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="currentColor"><circle cx="4.500" cy="10" r="1.600" /><circle cx="10" cy="10" r="1.600" /><circle cx="15.500" cy="10" r="1.600" /></svg>
                         </button>
                     </li>;
                 })}

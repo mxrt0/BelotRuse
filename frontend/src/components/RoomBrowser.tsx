@@ -84,8 +84,8 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
         </div>}
 
         <div className="mt-4" aria-live="polite">
-            {shown === null ? <SkeletonRows count={1} className="h-52 lg:h-[26rem]" />
-                : rooms!.length === 0 ? <EmptyState className="lg:min-h-[26rem]" heading="p" art={<LogoMark className="hidden size-16 lg:block" />} title={`Няма публични маси за ${gameNames[game]}`}>
+            {shown === null ? <SkeletonRows count={1} className="h-52" />
+                : rooms!.length === 0 ? <EmptyState heading="p" art={<LogoMark className="hidden size-12 lg:block" />} title={`Няма публични маси за ${gameNames[game]}`}>
                     {/* Phones have the create button fixed at the bottom. */}
                     <button type="button" disabled={busy} onClick={onCreate} className={`${compactOutline} max-lg:hidden`}>{createLabels[game]}</button>
                 </EmptyState>

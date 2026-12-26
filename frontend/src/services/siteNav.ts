@@ -45,7 +45,7 @@ export const rulesNav: readonly { label: string; of: string; hash: string }[] = 
 /** Each game's own create action; there is no create that ignores the game. */
 export const createLabels: Record<GameSection, string> = {
     belote: "Създай маса за Белот",
-    poker: "Създай покер маса",
+    poker: "Създай маса за Покер",
     santase: "Създай маса за Сантасе"
 };
 

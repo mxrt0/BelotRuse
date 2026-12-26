@@ -3,11 +3,12 @@ import SiteTopbar from "./ui/SiteTopbar";
 import RoomCard, { filterChip, inviteTile, roomActionPrimary, roomActionSecondary, roomGrid, WatchIcon } from "./RoomCard";
 import { SkeletonRows } from "./ui/Loading";
 import EmptyState from "./ui/EmptyState";
+import CreateTablePicker from "./ui/CreateTablePicker";
 import { compactOutline, pageTitle } from "./ui/styles";
 import { loadPublicTables, type PublicTables } from "../services/roomLookup";
 import { filterRooms, joinLabel, listRefreshMs } from "../services/publicRooms";
 import { tableHash } from "../services/invite";
-import { createHash, createLabels, gameNames, type GameSection } from "../services/siteNav";
+import type { GameSection } from "../services/siteNav";
 
 type Filter = "all" | GameSection;
 const filters: { id: Filter; label: string }[] = [
@@ -72,8 +73,9 @@ export default function TablesPage() {
 
             {tables === null ? <div className="mt-6"><SkeletonRows count={3} /></div>
                 : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Списъкът не се зареди. Провери връзката; опитваме отново след малко.</p>
-                    : rows.length === 0 ? <EmptyState className="mt-8 lg:min-h-96" title={listed ? "Нищо не отговаря на избора" : "Няма публични маси в момента"}>
-                        {games.map(game => <a key={game} href={createHash(game)} className={compactOutline}>{createLabels[game]}</a>)}
+                    : rows.length === 0 ? <EmptyState className="mt-6" title={listed ? "Нищо не отговаря на избора" : "Няма публични маси в момента"}>
+                        {listed ? <button type="button" onClick={() => { setQuery(""); setOpenOnly(false); }} className={compactOutline}>Покажи всички</button>
+                            : <CreateTablePicker key={filter} games={games} />}
                     </EmptyState>
                         : <ul className={`mt-6 ${roomGrid}`}>
                             {rows.map(({ game, room }) => <li key={`${game}-${room.code}`} className="min-w-0">
@@ -84,10 +86,8 @@ export default function TablesPage() {
                                 </>} />
                             </li>)}
                             {rows.length < 8 && <li className={inviteTile}>
-                                <p className="font-medium">Създай своя маса</p>
-                                <div className="flex flex-wrap justify-center gap-2">
-                                    {games.map(game => <a key={game} href={createHash(game)} aria-label={createLabels[game]} className="inline-flex min-h-10 items-center rounded-xl border border-gold-500/50 px-3.5 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-gold-400">{gameNames[game]}</a>)}
-                                </div>
+                                <p className="font-medium">Не намираш маса?</p>
+                                <CreateTablePicker key={filter} games={games} />
                             </li>}
                         </ul>}
         </div>

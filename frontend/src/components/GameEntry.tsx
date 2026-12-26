@@ -17,9 +17,9 @@ import { pillPrimary, textField, pageTitle } from "./ui/styles";
 const card = "rounded-2xl border border-white/[0.08] bg-felt-900/90 p-4";
 
 /**
- * The lobby every game shares. On desktop a rail on the left holds quick game, joining or watching by code, friends
- * and the create button; the public tables fill the rest. Phones stack the same parts and keep the create button at
- * the bottom of the screen. Creating opens a pop-up. The player's name is asked for elsewhere (usePlayerName).
+ * The lobby every game shares. On desktop a rail on the left holds quick game, joining or watching by code and friends,
+ * and scrolls with the page; the public tables fill the rest and the topbar has the create button. Phones stack the
+ * same parts and keep the create button at the bottom of the screen. Creating opens a pop-up. The player's name is asked for elsewhere (usePlayerName).
  */
 export default function GameEntry({ game, name, signedIn, onAskName, invitedCode, publicRooms, disabled, busy, onQuickMatch, onCreate, onJoin, onWatch, createRequest, onRequestCreate }: {
     game: GameSection;
@@ -85,9 +85,9 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
         </div>
     </section>;
 
-    return <div className="mx-auto max-w-md pb-28 pt-6 [@media(max-height:480px)]:pb-6 sm:max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:pb-0 lg:pt-0">
+    return <div className="mx-auto max-w-md pb-28 pt-6 [@media(max-height:480px)]:pb-6 sm:max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[20.5rem_minmax(0,1fr)] lg:pb-0 lg:pt-0">
         <aside aria-label={`Лоби за ${gameNames[game]}`}
-            className="flex flex-col gap-4 lg:sticky lg:top-[68px] lg:h-[calc(100dvh-68px)] lg:overflow-y-auto lg:border-r lg:border-white/[0.07] lg:bg-[#0d1714]/80 lg:px-5 lg:pt-6 lg:[scrollbar-width:thin]">
+            className="flex flex-col gap-4 lg:min-h-[calc(100dvh-68px)] lg:border-r lg:border-white/[0.07] lg:bg-[#0d1714]/80 lg:px-6 lg:py-6">
             <header>
                 <div className="flex items-center justify-between gap-3">
                     <h1 className={pageTitle}>{gameNames[game]}</h1>
@@ -114,15 +114,6 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
 
             {!invitedCode && <DailyChallenge here={game} className="shrink-0" />}
             <FriendsPanel className="hidden lg:block" />
-
-            {/* Always in reach, however long the friends list is. */}
-            <div className="sticky bottom-0 -mx-5 mt-auto hidden bg-[linear-gradient(transparent,#0d1714_22%)] px-5 pb-5 pt-5 lg:block">
-                <button type="button" disabled={disabled} onClick={onRequestCreate}
-                    className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-felt-800 p-3 text-left transition hover:border-gold-500/55 focus-visible:outline-2 focus-visible:outline-gold-400 disabled:cursor-not-allowed disabled:opacity-50">
-                    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-soft transition group-hover:bg-gold-500 group-hover:text-felt-950"><PlusIcon /></span>
-                    <span className="min-w-0 font-semibold">{labels.createRoom}</span>
-                </button>
-            </div>
         </aside>
 
         <div className="mt-8 grid min-w-0 grid-cols-1 content-start gap-6 lg:mt-0 lg:px-7 lg:py-6">

@@ -134,21 +134,19 @@ function GameCard({ game, title, badge, subtitle, tags, art, onPrepare }: {
     </a>;
 }
 
+// What isn't said elsewhere on the page.
 const benefits = [
-    { icon: "♣", title: "Играй по твоя начин", text: "Избери игра, маса и настройки." },
     { icon: "♦", title: "Маса с приятели", text: "Прати код или линк. Може и само да гледат." },
-    { icon: "♥", title: "Ботове на три нива", text: "Лесен, нормален и труден за празните места." }
+    { icon: "♥", title: "Ботове на три нива", text: "Лесен, нормален и труден за празните места." },
+    { icon: "♣", title: "Чат и реакции", text: "Пиши на масата или прати емоджи." }
 ];
-
 
 // Questions about the site itself; each game's own are at the end of its rules page.
 const questions: { q: string; a: string; link?: { href: string; label: string } }[] = [
     { q: "Безплатно ли е?", a: "Да. Няма такси за игра и залози с истински пари." },
     { q: "Трябва ли да инсталирам нещо?", a: "Не. Играеш направо в браузъра, на телефона или на компютъра." },
     { q: "За какво ми е профил?", a: "Профилът пази снимка, настройки, статистика и място в класирането. Без него играеш като гост." },
-    { q: "Как да поканя приятели?", a: "Създай маса и им прати кода или линка ѝ. Могат да влязат и без профил." },
     { q: "Не знам белот. Откъде да започна?", a: "Има кратък урок: едно раздаване стъпка по стъпка, без профил.", link: { href: "#/belote/learn", label: "Към урока" } },
-    { q: "Мога ли да играя сам?", a: "Да. Сложи ботове на празните места. Има ги във всяка игра." },
     { q: "Какво става, ако връзката прекъсне?", a: "Сайтът се свързва отново и те връща на мястото ти." }
 ];
 
@@ -192,7 +190,7 @@ function JoinByCode() {
     </form>;
 }
 
-/** The home page: hero with the table, the three games, why play here, how to start, questions and the footer. */
+/** The home page: hero with the table, the three games, cups and the daily challenge, questions beside what a table offers, and the footer. */
 export default function GameDashboard({ onPrepare }: {
     /** Starts loading a game before the tap finishes. */
     onPrepare?: (game: GameSection) => void;
@@ -262,19 +260,8 @@ export default function GameDashboard({ onPrepare }: {
                 </section>
                 </div>
 
-                <section aria-label="Защо тук" className="mt-8 sm:mt-10">
-                    <ul className="grid gap-3 sm:grid-cols-3 sm:gap-5">
-                        {benefits.map(benefit => <li key={benefit.title} className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-4 sm:flex-col sm:gap-2">
-                            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-gold-500/10 text-lg text-gold-500">{benefit.icon}</span>
-                            <span>
-                                <span className="block font-semibold">{benefit.title}</span>
-                                <span className="mt-0.5 block text-sm leading-6 text-soft">{benefit.text}</span>
-                            </span>
-                        </li>)}
-                    </ul>
-                </section>
-
-                <section aria-labelledby="faq-title" className="mx-auto mt-10 max-w-4xl sm:mt-14">
+                <div className="mt-10 grid gap-8 sm:mt-14 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+                <section aria-labelledby="faq-title" className="min-w-0">
                     <h2 id="faq-title" className="text-lg font-semibold sm:text-xl">Въпроси</h2>
                     <div className="mt-4 divide-y divide-line/50 rounded-xl border border-white/[0.06]">
                         {questions.map(item => <details key={item.q} className="group px-4">
@@ -286,7 +273,19 @@ export default function GameDashboard({ onPrepare }: {
                         </details>)}
                     </div>
                 </section>
-                <div className="mx-auto max-w-4xl lg:max-w-none"><SiteFooter /></div>
+                <section aria-label="На масата" className="lg:mt-11">
+                    <ul className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 lg:gap-6">
+                        {benefits.map(benefit => <li key={benefit.title} className="flex items-start gap-3">
+                            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-gold-500/10 text-lg text-gold-500">{benefit.icon}</span>
+                            <span>
+                                <span className="block font-semibold">{benefit.title}</span>
+                                <span className="mt-0.5 block text-sm leading-6 text-soft">{benefit.text}</span>
+                            </span>
+                        </li>)}
+                    </ul>
+                </section>
+                </div>
+                <SiteFooter />
             </div>
         </main>
     );
