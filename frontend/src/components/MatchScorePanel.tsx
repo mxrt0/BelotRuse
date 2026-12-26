@@ -30,13 +30,13 @@ export default function MatchScorePanel({ state, beforeDealResult }: {
     const name = (seat: string | null | undefined) => state.room.players.find(p => p.seat === seat)?.displayName ?? "—";
 
     return (
-        <section aria-label="Резултат и договор" className="overflow-hidden rounded-md border border-[#a2b8b0]/70 bg-[#17313d]/95 text-[#f0f4ee] shadow-lg backdrop-blur-sm">
+        <section aria-label="Резултат и договор" className="overflow-hidden rounded-md border border-[#a2b8b0]/70 bg-[#17313d]/95 text-ink shadow-lg backdrop-blur-sm">
             <dl className="grid grid-cols-2 py-1.5 text-center text-xs font-semibold sm:py-2 sm:text-sm">
                 <div><dt className="uppercase text-[#c4d3d8]">{ours}</dt><dd className="text-xl tabular-nums sm:text-2xl">{us ? northSouth : westEast}</dd></div>
                 <div><dt className="uppercase text-[#c4d3d8]">{theirs}</dt><dd className="text-xl tabular-nums sm:text-2xl">{us ? westEast : northSouth}</dd></div>
             </dl>
             {contract ? <>
-                <div className="flex items-center justify-between gap-2 bg-[#e5be78] px-2 py-1 text-[#17241d]" title={`${multiplier > 1 ? `${multiplier}× ` : ""}${gameNames[contract]} · ${name(owner)}`}>
+                <div className="flex items-center justify-between gap-2 bg-gold-500 px-2 py-1 text-felt-950" title={`${multiplier > 1 ? `${multiplier}× ` : ""}${gameNames[contract]} · ${name(owner)}`}>
                     <span aria-label={`${multiplier > 1 ? `${multiplier} пъти ` : ""}${gameNames[contract]}`} className="flex shrink-0 items-center gap-1 text-lg font-black leading-none">{multiplier > 1 && <span className="text-sm">{multiplier}×</span>}{isSuitContract(contract) ? <SuitIcon suit={contract} colored className="size-4" /> : symbols[contract]}</span>
                     <span className="truncate text-xs font-semibold">{name(owner)}</span>
                 </div>

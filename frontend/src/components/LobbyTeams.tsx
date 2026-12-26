@@ -51,27 +51,27 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                     {isHost && !player && <button type="button" disabled={busy}
                         aria-label={`Добави бот в ${team.label.toLocaleLowerCase("bg-BG")}`}
                         onClick={() => void onSetBot(seat, true)}
-                        className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+                        className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-xl px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
                         Добави бот
                     </button>}
                     {isHost && player && !player.isBot && !player.isConnected && <button type="button" disabled={busy}
                         aria-label={`Освободи мястото на ${player.displayName}`}
                         onClick={() => void onRemovePlayer(seat)}
-                        className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-lg px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
+                        className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-xl px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
                         Освободи мястото
                     </button>}
-                    {isHost && player?.isBot && <div className="absolute inset-x-0 bottom-0 flex min-h-9 gap-1">
+                    {isHost && player?.isBot && <div className="absolute inset-x-0 bottom-0 flex min-h-9 sm:gap-1">
                         <button type="button" disabled={busy}
                             aria-label={`Трудност на ${player.displayName}: ${levelNames[player.botLevel ?? "Normal"]}. Смени`}
                             onClick={() => void onSetBotLevel(seat, nextLevel[player.botLevel ?? "Normal"])}
-                            className={`flex-1 cursor-pointer rounded-lg px-1 text-xs font-semibold transition disabled:opacity-40 ${levelStyles[player.botLevel ?? "Normal"]}`}>
+                            className={`flex-auto cursor-pointer rounded-lg px-0.5 sm:flex-1 text-xs font-semibold transition disabled:opacity-40 ${levelStyles[player.botLevel ?? "Normal"]}`}>
                             {levelNames[player.botLevel ?? "Normal"]}
                         </button>
                         <button type="button" disabled={busy}
-                            aria-label={`Премахни ${player.displayName}`}
+                            aria-label={`Махни ${player.displayName}`}
                             onClick={() => void onSetBot(seat, false)}
-                            className="flex-1 cursor-pointer rounded-lg px-1 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
-                            Премахни
+                            className="flex-auto cursor-pointer rounded-lg px-0.5 text-xs font-semibold text-gold-400 sm:flex-1 transition hover:bg-gold-500/10 disabled:opacity-40">
+                            Махни
                         </button>
                     </div>}
                     </div>;

@@ -62,14 +62,14 @@ export default function PlayerMenu({ game, code, seat, name, playerId, signedIn,
             </div>
         : reporting === "sent"
             ? <div className="grid gap-3">
-                <p role="status" className="text-sm leading-6 text-[#c8d3cb]">
+                <p role="status" className="text-sm leading-6 text-soft">
                     Благодарим! Ще прегледаме сигнала.
                 </p>
                 <button type="button" className={ghostButton} onClick={onClose}>Затвори</button>
             </div>
         : reporting
             ? <div className="grid gap-2">
-                <p className="mb-1 text-sm leading-6 text-[#c8d3cb]">Какъв е проблемът?</p>
+                <p className="mb-1 text-sm leading-6 text-soft">Какъв е проблемът?</p>
                 {reportReasons.map(reason => (
                     <button key={reason.id} type="button" className={`${ghostButton} text-left`} disabled={reporting === "sending"}
                         onClick={() => void report(reason.id)}>{reason.label}</button>
@@ -77,12 +77,12 @@ export default function PlayerMenu({ game, code, seat, name, playerId, signedIn,
                 <button type="button" className={ghostButton} onClick={() => setReporting(null)}>Отказ</button>
             </div>
         : blocked
-            ? <p className="text-sm leading-6 text-[#c8d3cb]">
+            ? <p className="text-sm leading-6 text-soft">
                 Блокира този играч. Можеш да го отблокираш от профила си.
             </p>
             : confirming
                 ? <div className="grid gap-3">
-                    <p className="text-sm leading-6 text-[#c8d3cb]">
+                    <p className="text-sm leading-6 text-soft">
                         Блокирай {name}? Няма да ви среща в бърза игра и няма да може да те добавя или кани. Реакциите на {name} ще са скрити.
                         Тази игра продължава.
                     </p>

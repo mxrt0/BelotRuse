@@ -7,6 +7,8 @@ import { createLabels, type GameSection } from "../services/siteNav";
 import RoomCard, { filterChip, roomActionPrimary, roomActionSecondary, roomGrid, WatchIcon } from "./RoomCard";
 import { LogoMark } from "./ui/Brand";
 import { SkeletonRows } from "./ui/Loading";
+import EmptyState from "./ui/EmptyState";
+import { compactOutline } from "./ui/styles";
 
 const baseFilters: { id: RoomFilter; label: string }[] = [
     { id: "all", label: "Всички маси" },
@@ -59,7 +61,7 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
             <label className="relative shrink-0">
                 <span className="sr-only">Подреди</span>
                 <select value={order} onChange={event => setOrder(event.target.value as RoomOrder)}
-                    className="min-h-11 cursor-pointer appearance-none rounded-xl border border-white/10 bg-[#14211c] pl-3.5 pr-9 text-sm font-medium text-ink outline-none transition hover:border-white/20 focus:border-gold-500/60">
+                    className="min-h-11 cursor-pointer appearance-none rounded-xl border border-white/10 bg-felt-900 pl-3.5 pr-9 text-sm font-medium text-ink outline-none transition hover:border-white/20 focus:border-gold-500/60">
                     <option value="newest">Най-нови</option>
                     <option value="fullest">По запълненост</option>
                 </select>
@@ -83,14 +85,10 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
 
         <div className="mt-4" aria-live="polite">
             {shown === null ? <SkeletonRows count={1} className="h-52 lg:h-[26rem]" />
-                : rooms!.length === 0 ? <div className="rounded-2xl border border-dashed border-white/15 px-5 py-8 text-center lg:grid lg:min-h-[26rem] lg:content-center lg:justify-items-center lg:bg-white/[0.015]">
-                    <LogoMark className="mb-4 hidden size-16 lg:block" />
-                    <p className="font-medium lg:text-lg">Няма публични маси за {gameNames[game]} в момента.</p>
-                    <button type="button" disabled={busy} onClick={onCreate}
-                        className="mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-gold-500/55 px-5 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:cursor-not-allowed disabled:opacity-50">
-                        {createLabels[game]}
-                    </button>
-                </div>
+                : rooms!.length === 0 ? <EmptyState className="lg:min-h-[26rem]" heading="p" art={<LogoMark className="hidden size-16 lg:block" />} title={`Няма публични маси за ${gameNames[game]}`}>
+                    {/* Phones have the create button fixed at the bottom. */}
+                    <button type="button" disabled={busy} onClick={onCreate} className={`${compactOutline} max-lg:hidden`}>{createLabels[game]}</button>
+                </EmptyState>
                     : shown.length === 0 ? <p className="rounded-2xl border border-dashed border-white/15 px-5 py-6 text-center text-sm text-muted">
                         Нищо не отговаря на избора. <button type="button" onClick={() => { setQuery(""); setFilter("all"); setHideFull(false); }}
                             className="min-h-10 cursor-pointer text-soft underline decoration-line underline-offset-4 hover:text-gold-400">Покажи всички</button>

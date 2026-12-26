@@ -66,7 +66,7 @@ export default function SettingsMenu({ game = "belote" }: { game?: "belote" | "p
                 </svg>
             </button>
             {open && <div id={panelId} role="group" aria-label="Настройки"
-                className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/15 bg-[#102b23] p-1.5 text-sm text-[#fff9eb] shadow-xl">
+                className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/15 bg-[#102b23] p-1.5 text-sm text-paper shadow-xl">
                 {options.filter(option => game === "belote" || option.key !== "ascending").map(option => (
                     <button key={option.key} type="button" role="switch" aria-checked={settings[option.key]}
                         aria-label={`${option.label}: ${settings[option.key] ? option.on : option.off}`}

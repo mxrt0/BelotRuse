@@ -15,7 +15,7 @@ export default function PlayerAvatar({ avatar, color, photo, active = false, pre
 }) {
     const tint = colorHex(color);
     const art = avatars.find(item => item.id === avatar);
-    const ring = active ? "border-amber-300 ring-2 ring-amber-300/30" : premium ? "border-[#e5be78] ring-2 ring-[#e5be78]/50" : "border-white/25";
+    const ring = active ? "border-amber-300 ring-2 ring-amber-300/30" : premium ? "border-gold-500 ring-2 ring-gold-500/50" : "border-white/25";
     // A caller's own rounding (e.g. rounded-full in lists) replaces the default corner.
     const shape = /(^|\s)rounded-/.test(className) ? "" : "rounded-md";
     return (
@@ -29,7 +29,7 @@ export default function PlayerAvatar({ avatar, color, photo, active = false, pre
                 : art && "emoji" in art
                     ? <span className="text-[58cqw] leading-none">{art.emoji}</span>
                     : art && "suit" in art
-                        ? <span className="grid size-[64%] place-items-center rounded-full bg-[#fff9eb] shadow-inner">
+                        ? <span className="grid size-[64%] place-items-center rounded-full bg-paper shadow-inner">
                             <SuitIcon suit={art.suit} colored className="size-[62%]" />
                         </span>
                         : <svg viewBox="0 0 48 48" className="h-full w-full text-[#c3d7cd]" fill="currentColor">

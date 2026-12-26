@@ -66,7 +66,7 @@ function HeroTable() {
         {/* Poker and Santase cues. */}
         <PokerChipStack color="#bd914d" className="absolute right-[19%] top-[60%] w-10 drop-shadow-lg sm:w-14" />
         <PokerChipStack color="#a3475d" className="absolute right-[25%] top-[66%] w-9 drop-shadow-lg sm:w-12" />
-        <span className="absolute left-[19%] top-[62%] grid size-9 place-items-center rounded-full border-2 border-[#f7e9d0] bg-[#2f6f86] text-sm font-black text-[#f7e9d0] shadow-lg sm:size-11 sm:text-base">66</span>
+        <span className="absolute left-[19%] top-[62%] grid size-9 place-items-center rounded-full border-2 border-ink bg-[#2f6f86] text-sm font-black text-ink shadow-lg sm:size-11 sm:text-base">66</span>
 
         {/* The hand, over the bottom edge. */}
         <div className="absolute bottom-[-2%] left-1/2 flex -translate-x-1/2">
@@ -95,7 +95,7 @@ const pokerArt = <div className="relative h-[70px] w-[92px]">
 const santaseArt = <div className="relative h-[70px] w-[92px]">
     <div className="absolute left-[14px] top-0 -rotate-[10deg] scale-[.82]"><PlayingCard card={{ suit: "Hearts", rank: "King" }} small /></div>
     <div className="absolute left-[38px] top-1 rotate-[8deg] scale-[.82]"><PlayingCard card={{ suit: "Hearts", rank: "Queen" }} small /></div>
-    <span className="absolute -bottom-1 left-0 grid size-9 place-items-center rounded-full border-2 border-[#f7e9d0] bg-[#2f6f86] text-sm font-black text-[#f7e9d0] shadow-lg">66</span>
+    <span className="absolute -bottom-1 left-0 grid size-9 place-items-center rounded-full border-2 border-ink bg-[#2f6f86] text-sm font-black text-ink shadow-lg">66</span>
 </div>;
 
 const tones: Record<GameSection, string> = {
@@ -115,7 +115,7 @@ function GameCard({ game, title, badge, subtitle, tags, art, onPrepare }: {
     onPrepare?: () => void;
 }) {
     return <a href={`#/${game}`} onPointerDown={onPrepare} onFocus={onPrepare}
-        className={`group relative flex min-h-32 items-center gap-4 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#111d19] p-4 shadow-[0_14px_40px_#0007] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-5 md:max-lg:flex-col md:max-lg:items-stretch lg:gap-7 lg:pr-16 lg:hover:bg-[#14241e] ${tones[game]}`}>
+        className={`group relative flex min-h-32 items-center gap-4 overflow-hidden rounded-2xl border border-white/[0.09] bg-felt-900 p-4 shadow-[0_14px_40px_#0007] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:p-5 md:max-lg:flex-col md:max-lg:items-stretch lg:gap-7 lg:pr-16 lg:hover:bg-[#14241e] ${tones[game]}`}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_15%_20%,var(--glow),transparent_65%)]" />
         <span aria-hidden="true" className="relative shrink-0">{art}</span>
         <span className="relative min-w-0 flex-1">
@@ -181,7 +181,7 @@ function JoinByCode() {
                 aria-invalid={!!state.error} aria-describedby="hero-code-hint"
                 onChange={event => { setCode(event.target.value.toUpperCase()); setState({ busy: false, error: null }); }}
                 placeholder="ABC234"
-                className="min-h-12 min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-4 font-mono text-lg uppercase tracking-[0.25em] text-ink outline-none transition placeholder:text-[#8a9e93] focus:border-gold-500 aria-invalid:border-red-400" />
+                className="min-h-12 min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-4 font-mono text-lg uppercase tracking-[0.25em] text-ink outline-none transition placeholder:text-muted focus:border-gold-500 aria-invalid:border-red-400" />
             <button type="submit" disabled={state.busy} className={`${primaryCta} px-5 disabled:cursor-wait disabled:opacity-70`}>
                 {state.busy ? "Търсим…" : "Влез"}
             </button>

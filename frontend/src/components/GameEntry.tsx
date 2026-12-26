@@ -12,9 +12,9 @@ import { defaultTableRules } from "../services/ruleSets";
 import { labels } from "../services/uiText";
 import { Spinner } from "./ui/Loading";
 import { PlusIcon } from "./ui/topbarStyles";
-import { pillPrimary, textField } from "./ui/styles";
+import { pillPrimary, textField, pageTitle } from "./ui/styles";
 
-const card = "rounded-2xl border border-white/[0.08] bg-[#14211c]/90 p-4";
+const card = "rounded-2xl border border-white/[0.08] bg-felt-900/90 p-4";
 
 /**
  * The lobby every game shares. On desktop a rail on the left holds quick game, joining or watching by code, friends
@@ -90,8 +90,8 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
             className="flex flex-col gap-4 lg:sticky lg:top-[68px] lg:h-[calc(100dvh-68px)] lg:overflow-y-auto lg:border-r lg:border-white/[0.07] lg:bg-[#0d1714]/80 lg:px-5 lg:pt-6 lg:[scrollbar-width:thin]">
             <header>
                 <div className="flex items-center justify-between gap-3">
-                    <h1 className="text-[26px] font-bold uppercase leading-tight tracking-tight">{gameNames[game]}</h1>
-                    <a href={`#/${game}/rules`} className="inline-flex min-h-10 items-center rounded-full border border-white/12 px-4 text-sm font-medium text-soft transition hover:border-gold-500/50 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-gold-400">{labels.rules}</a>
+                    <h1 className={pageTitle}>{gameNames[game]}</h1>
+                    <a href={`#/${game}/rules`} className="inline-flex min-h-10 items-center rounded-xl border border-white/12 px-4 text-sm font-medium text-soft transition hover:border-gold-500/50 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-gold-400">{labels.rules}</a>
                 </div>
                 <div className="mt-1">{player}</div>
                 {game === "belote" && !invitedCode && <a href="#/belote/learn" className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-400">Нов си? Мини краткия урок</a>}
@@ -118,7 +118,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
             {/* Always in reach, however long the friends list is. */}
             <div className="sticky bottom-0 -mx-5 mt-auto hidden bg-[linear-gradient(transparent,#0d1714_22%)] px-5 pb-5 pt-5 lg:block">
                 <button type="button" disabled={disabled} onClick={onRequestCreate}
-                    className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-[#1a2823] p-3 text-left transition hover:border-gold-500/55 focus-visible:outline-2 focus-visible:outline-gold-400 disabled:cursor-not-allowed disabled:opacity-50">
+                    className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-felt-800 p-3 text-left transition hover:border-gold-500/55 focus-visible:outline-2 focus-visible:outline-gold-400 disabled:cursor-not-allowed disabled:opacity-50">
                     <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-soft transition group-hover:bg-gold-500 group-hover:text-felt-950"><PlusIcon /></span>
                     <span className="min-w-0 font-semibold">{labels.createRoom}</span>
                 </button>

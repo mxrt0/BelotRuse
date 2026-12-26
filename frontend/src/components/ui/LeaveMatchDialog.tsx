@@ -9,7 +9,7 @@ export default function LeaveMatchDialog({ children, disabled, onLeave, onClose 
     onClose: () => void;
 }) {
     return <Sheet title="Да напуснеш ли играта?" onClose={onClose}>
-        <p className="text-sm leading-6 text-[#c8d3cb]">{children}</p>
+        <p className="text-sm leading-6 text-soft">{children}</p>
         <div className="mt-5 grid grid-cols-2 gap-2">
             <button type="button" className={`${ghostButton} text-red-200 hover:text-red-100`} disabled={disabled}
                 onClick={() => { onClose(); onLeave(); }}>Напусни</button>

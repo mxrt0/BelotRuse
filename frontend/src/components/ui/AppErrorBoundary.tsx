@@ -23,7 +23,7 @@ export default class AppErrorBoundary extends Component<{ children: ReactNode },
                 <h1 className="mt-4 text-2xl font-semibold">Нещо се обърка</h1>
                 <p className="mt-2 text-sm text-muted">Презареди страницата. Ако беше на маса, ще се върнеш на мястото си.</p>
                 <button type="button" onClick={() => window.location.reload()}
-                    className="mt-6 min-h-11 cursor-pointer rounded-lg bg-gold-500 px-6 font-bold text-felt-950 transition hover:bg-gold-400">
+                    className="mt-6 min-h-11 cursor-pointer rounded-xl bg-gold-500 px-6 font-bold text-felt-950 transition hover:bg-gold-400">
                     Презареди
                 </button>
             </div>

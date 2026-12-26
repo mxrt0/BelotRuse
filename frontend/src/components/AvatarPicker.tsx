@@ -37,7 +37,7 @@ export default function AvatarPicker({ name, current, onClose }: {
             <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
                 className="absolute inset-0 cursor-default bg-black/55 backdrop-blur-[2px]" />
             <section role="dialog" aria-modal="true" aria-labelledby="avatar-picker-title"
-                className="score-sheet-enter relative w-full max-w-md rounded-t-2xl border border-felt-700 bg-felt-800 p-5 text-[#f6f4eb] shadow-2xl sm:rounded-2xl sm:p-6">
+                className="score-sheet-enter relative w-full max-w-md rounded-t-2xl border border-felt-700 bg-felt-800 p-5 text-ink shadow-2xl sm:rounded-2xl sm:p-6">
                 <div className="mb-5 flex items-center gap-4">
                     <div className="size-16 shrink-0"><PlayerAvatar avatar={avatar} color={color} /></div>
                     <div className="min-w-0">

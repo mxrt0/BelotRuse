@@ -177,7 +177,7 @@ export default function BeloteLessonPage() {
                                 </div>
                             </li>)}
                         </ul>
-                        {playing?.announce && mine && <p className="declaration-enter absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-[#fff9eb] px-4 py-1 text-sm font-bold text-felt-950 shadow-lg">{playing.announce}!</p>}
+                        {playing?.announce && mine && <p className="declaration-enter absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-paper px-4 py-1 text-sm font-bold text-felt-950 shadow-lg">{playing.announce}!</p>}
                     </div>
                     <div className="mt-3 min-h-[102px] sm:min-h-[135px]"><Cards codes={hand} label="Твоите карти" onPick={playing && !mine ? play : undefined} /></div>
                 </section>

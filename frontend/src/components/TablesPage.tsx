@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import SiteTopbar from "./ui/SiteTopbar";
 import RoomCard, { filterChip, inviteTile, roomActionPrimary, roomActionSecondary, roomGrid, WatchIcon } from "./RoomCard";
 import { SkeletonRows } from "./ui/Loading";
+import EmptyState from "./ui/EmptyState";
+import { compactOutline, pageTitle } from "./ui/styles";
 import { loadPublicTables, type PublicTables } from "../services/roomLookup";
 import { filterRooms, joinLabel, listRefreshMs } from "../services/publicRooms";
 import { tableHash } from "../services/invite";
@@ -46,11 +48,7 @@ export default function TablesPage() {
     return <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#173a2c_0%,#0b1413_60%)] pb-16 text-ink">
         <SiteTopbar active="tables" />
         <div className="mx-auto max-w-6xl px-4 sm:px-8 lg:max-w-page">
-            <div className="flex flex-wrap items-end justify-between gap-4 pb-5 pt-7">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Маси</h1>
-                </div>
-            </div>
+            <h1 className={`${pageTitle} pb-5 pt-6`}>Маси</h1>
 
             <div className="flex flex-wrap items-center gap-2 border-y border-white/[0.06] py-3">
                 <label className="relative hidden w-80 lg:block">
@@ -74,12 +72,9 @@ export default function TablesPage() {
 
             {tables === null ? <div className="mt-6"><SkeletonRows count={3} /></div>
                 : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Списъкът не се зареди. Провери връзката; опитваме отново след малко.</p>
-                    : rows.length === 0 ? <div className="mt-8 rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center lg:grid lg:min-h-96 lg:content-center lg:bg-white/[0.015]">
-                        <p className="font-semibold lg:text-lg">{listed ? "Нищо не отговаря на избора" : "Няма публични маси в момента"}</p>
-                        <div className="mt-5 flex flex-wrap justify-center gap-2">
-                            {games.map(game => <a key={game} href={createHash(game)} className={`${roomActionSecondary} flex-none`}>{createLabels[game]}</a>)}
-                        </div>
-                    </div>
+                    : rows.length === 0 ? <EmptyState className="mt-8 lg:min-h-96" title={listed ? "Нищо не отговаря на избора" : "Няма публични маси в момента"}>
+                        {games.map(game => <a key={game} href={createHash(game)} className={compactOutline}>{createLabels[game]}</a>)}
+                    </EmptyState>
                         : <ul className={`mt-6 ${roomGrid}`}>
                             {rows.map(({ game, room }) => <li key={`${game}-${room.code}`} className="min-w-0">
                                 <RoomCard room={room} game={game} showGame={filter === "all"} actions={<>
@@ -91,7 +86,7 @@ export default function TablesPage() {
                             {rows.length < 8 && <li className={inviteTile}>
                                 <p className="font-medium">Създай своя маса</p>
                                 <div className="flex flex-wrap justify-center gap-2">
-                                    {games.map(game => <a key={game} href={createHash(game)} aria-label={createLabels[game]} className="inline-flex min-h-10 items-center rounded-lg border border-gold-500/50 px-3.5 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-gold-400">{gameNames[game]}</a>)}
+                                    {games.map(game => <a key={game} href={createHash(game)} aria-label={createLabels[game]} className="inline-flex min-h-10 items-center rounded-xl border border-gold-500/50 px-3.5 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-gold-400">{gameNames[game]}</a>)}
                                 </div>
                             </li>}
                         </ul>}

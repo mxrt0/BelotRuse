@@ -60,7 +60,7 @@ export function Questions({ items }: { items: readonly { q: string; a: string }[
     return <dl className="space-y-5">
         {items.map(item => <div key={item.q}>
             <dt className="font-semibold text-white">{item.q}</dt>
-            <dd className="mt-1 leading-relaxed text-[#d6e0d9]">{item.a}</dd>
+            <dd className="mt-1 leading-relaxed text-soft">{item.a}</dd>
         </div>)}
     </dl>;
 }

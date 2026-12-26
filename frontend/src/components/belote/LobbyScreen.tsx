@@ -33,7 +33,7 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
             <span className="flex items-center gap-2">
                 <WatcherCount count={room.spectatorCount ?? 0} />
                 {isHost && missing > 0 && <button type="button" disabled={disabled} onClick={() => void onAction("FillWithBots")}
-                    className="min-h-9 cursor-pointer rounded-lg px-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:text-gold-300 disabled:opacity-40">
+                    className="min-h-9 cursor-pointer rounded-xl px-2 text-sm font-medium text-gold-400 underline decoration-gold-500/40 underline-offset-4 transition hover:text-gold-300 disabled:opacity-40">
                     {labels.fillWithBots}
                 </button>}
             </span>

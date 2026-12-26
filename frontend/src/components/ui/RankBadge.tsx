@@ -2,11 +2,11 @@ import { rankFor } from "../../services/ranks";
 import type { RankId } from "../../services/ranks";
 
 const tiers: Record<RankId, string> = {
-    novice: "bg-[#56645d] text-[#e9eee9] ring-[#8a9a91]/50",
+    novice: "bg-[#56645d] text-ink ring-[#8a9a91]/50",
     player: "bg-[#2f7a55] text-[#eafff3] ring-[#6fd3a0]/50",
     belotist: "bg-[#2b6c8f] text-[#e8f6ff] ring-[#79c4ec]/50",
-    master: "bg-[#c99a45] text-[#21170a] ring-[#f3d79b]/70",
-    grandmaster: "bg-gradient-to-br from-[#e9c77e] via-[#d2846a] to-[#9f5bb0] text-white ring-[#ffe0a8]/70"
+    master: "bg-[#c99a45] text-[#21170a] ring-gold-400/70",
+    grandmaster: "bg-gradient-to-br from-gold-500 via-[#d2846a] to-[#9f5bb0] text-white ring-gold-400/70"
 };
 
 /** A rank as a small round letter (on a seat) or a pill with the name (in lists). */

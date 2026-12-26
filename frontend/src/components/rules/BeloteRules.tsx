@@ -46,7 +46,7 @@ function RankLadder({ title, order, suit }: { title: string; order: readonly (re
             <ol className="grid grid-cols-8 gap-1" aria-label={`${title}: от най-силна към най-слаба`}>
                 {order.map(([rank, points]) => (
                     <li key={rank} className="flex flex-col items-center gap-1">
-                        <span className={`grid h-11 w-full max-w-10 place-items-center rounded-md border border-stone-300 bg-[#fff9eb] text-base font-bold shadow-sm ${red ? "text-[#be2940]" : "text-[#192333]"}`}>
+                        <span className={`grid h-11 w-full max-w-10 place-items-center rounded-md border border-stone-300 bg-paper text-base font-bold shadow-sm ${red ? "text-[#be2940]" : "text-[#192333]"}`}>
                             {rankLabel[rank]}
                         </span>
                         <span className={`text-xs tabular-nums ${points ? "font-semibold text-slate-100" : "text-muted"}`}>{points}</span>
@@ -78,11 +78,11 @@ function content(id: SectionId): ReactNode {
             <p>Всеки по ред казва <strong>пас</strong> или обява, по-висока от текущата. Редът от най-ниската към най-високата:</p>
             <ol className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Обяви от най-ниската към най-високата">
                 {[["Clubs", "Спатия"], ["Diamonds", "Каро"], ["Hearts", "Купа"], ["Spades", "Пика"]].map(([suit, name]) => (
-                    <li key={suit} className="flex items-center gap-1.5 rounded-full bg-[#fff9eb] px-3 py-1 font-semibold text-[#17241d]">
+                    <li key={suit} className="flex items-center gap-1.5 rounded-full bg-paper px-3 py-1 font-semibold text-felt-950">
                         <SuitIcon suit={suit} colored className="size-3.5" />{name}
                     </li>
                 ))}
-                <li className="rounded-full bg-[#fff9eb] px-3 py-1 font-semibold text-[#17241d]">Без коз</li>
+                <li className="rounded-full bg-paper px-3 py-1 font-semibold text-felt-950">Без коз</li>
                 <li className="rounded-full bg-gold-500 px-3 py-1 font-semibold text-felt-950">Всичко коз</li>
             </ol>
             <ul className="list-disc space-y-2 pl-5">

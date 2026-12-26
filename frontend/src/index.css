@@ -13,6 +13,7 @@
     --color-soft: #b5c2b9;
     --color-line: #466052;
     --color-ink: #f6f4eb;
+    --color-paper: #fff9eb;
 
     /* The one desktop page width (max-w-page): topbar, landing, lobbies, friends and profile line up on it. */
     --container-page: 84rem;

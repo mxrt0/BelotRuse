@@ -3,7 +3,7 @@ export default function SuitIcon({ suit, className = "", colored = false }: {
     className?: string;
     colored?: boolean;
 }) {
-    const color = suit === "Hearts" || suit === "Diamonds" ? "text-[#be2940]" : "text-[#17241d]";
+    const color = suit === "Hearts" || suit === "Diamonds" ? "text-[#be2940]" : "text-felt-950";
     return (
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor" className={`block shrink-0 ${colored ? color : ""} ${className}`}>
             {suit === "Hearts" && <path d="M12 21 3.6 12.7C-1.5 7.5 5.7-.5 12 6c6.3-6.5 13.5 1.5 8.4 6.7Z" />}

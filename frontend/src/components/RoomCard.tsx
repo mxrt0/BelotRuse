@@ -43,7 +43,7 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
     const status = room.inGame ? "В игра" : !room.joinable ? "Пълна" : open === 0 ? "Място на бот" : "Чака играчи";
     const badge = "rounded-full px-2.5 py-0.5";
 
-    return <article className="flex h-full flex-col rounded-2xl border border-white/[0.08] bg-[#111d19] shadow-[0_12px_32px_#0006] transition-colors focus-within:border-emerald-400/35 hover:border-emerald-400/35" aria-label={`${roomTitle(room)}, ${tag.label}`}>
+    return <article className="flex h-full flex-col rounded-2xl border border-white/[0.08] bg-felt-900 shadow-[0_12px_32px_#0006] transition-colors focus-within:border-emerald-400/35 hover:border-emerald-400/35" aria-label={`${roomTitle(room)}, ${tag.label}`}>
         <header className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
             <div className="min-w-0">
                 <h3 className="truncate font-semibold">{roomTitle(room)}</h3>
@@ -77,8 +77,8 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
     </article>;
 }
 
-export const roomActionPrimary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-emerald-300/25 bg-gradient-to-b from-[#1f9a64] to-[#14774b] px-3 lg:min-h-11 text-xs font-bold uppercase tracking-[0.03em] text-white shadow-[0_6px_18px_#05966940] transition hover:brightness-115 aria-disabled:cursor-not-allowed aria-disabled:border-white/10 aria-disabled:bg-none aria-disabled:bg-white/10 aria-disabled:text-muted aria-disabled:shadow-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
-export const roomActionSecondary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500/55 bg-gold-500/[0.07] px-3 lg:min-h-11 text-xs font-bold uppercase tracking-[0.03em] text-gold-400 transition hover:bg-gold-500/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
+export const roomActionPrimary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border border-emerald-300/25 bg-gradient-to-b from-[#1f9a64] to-[#14774b] px-3 lg:min-h-11 text-sm font-semibold text-white shadow-[0_6px_18px_#05966940] transition hover:brightness-115 aria-disabled:cursor-not-allowed aria-disabled:border-white/10 aria-disabled:bg-none aria-disabled:bg-white/10 aria-disabled:text-muted aria-disabled:shadow-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
+export const roomActionSecondary = "inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-gold-500/55 bg-gold-500/[0.07] px-3 lg:min-h-11 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
 
 /** The eye on every "Наблюдавай". */
 export function WatchIcon() {

@@ -11,6 +11,7 @@ import StandingRow from "./ui/StandingRow";
 import { usePushKey } from "../services/push";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
+import { compactOutline, compactPrimary, pageTitle } from "./ui/styles";
 
 const PollMs = 10_000;
 /** Ticks once a second, on the server's clock. */
@@ -24,27 +25,26 @@ function useServerNow(offset: number): number {
 }
 
 function Status({ cup, now, signedIn, onSignIn }: { cup: CupGameView; now: number; signedIn: boolean; onSignIn: () => void }) {
-    const play = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#e5be78] px-6 text-sm font-semibold text-[#17241d] transition hover:bg-[#f0cd8b]";
     if (cup.current) {
         const left = countdown(Date.parse(cup.current.endsAt), now);
-        return <div className="rounded-3xl border border-[#e5be78]/35 bg-[#e5be78]/[0.06] px-5 py-6 text-center">
-            <p className="text-sm font-medium text-[#e5be78]">Купата е отворена · {cupHoursLabel(cup.current)}</p>
+        return <div className="rounded-2xl border border-gold-500/35 bg-gold-500/[0.06] px-5 py-6 text-center">
+            <p className="text-sm font-medium text-gold-500">Купата е отворена · {cupHoursLabel(cup.current)}</p>
             <p className="mt-1 text-3xl font-semibold tabular-nums">{left || "Приключва…"}</p>
-            <p className="text-xs text-[#8fa197]">до края</p>
+            <p className="text-xs text-muted">до края</p>
             <div className="mt-5">
                 {signedIn
-                    ? <a href={cupHref(cup.game)} className={play}>Играй в купата</a>
-                    : <button type="button" onClick={onSignIn} className={play}>Влез, за да играеш</button>}
+                    ? <a href={cupHref(cup.game)} className={compactPrimary}>Играй в купата</a>
+                    : <button type="button" onClick={onSignIn} className={compactPrimary}>Влез, за да играеш</button>}
             </div>
         </div>;
     }
     if (!cup.next) return null;
-    return <div className="rounded-3xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 text-center">
-        <p className="text-sm text-[#a9b8af]">Следващата купа е в {cupStartLabel(cup.next)} ч.</p>
+    return <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 text-center">
+        <p className="text-sm text-soft">Следващата купа е в {cupStartLabel(cup.next)} ч.</p>
         <p className="mt-1 text-3xl font-semibold tabular-nums">{countdown(Date.parse(cup.next.startsAt), now)}</p>
-        <p className="text-xs text-[#8fa197]">до началото</p>
+        <p className="text-xs text-muted">до началото</p>
         {!signedIn && <button type="button" onClick={onSignIn}
-            className="mt-5 min-h-11 cursor-pointer rounded-full border border-[#e5be78]/45 px-5 text-sm font-semibold text-[#e5be78] transition hover:bg-[#e5be78]/10">
+            className={`${compactOutline} mt-5`}>
             Влез, за да участваш
         </button>}
     </div>;
@@ -68,10 +68,10 @@ function YourResult({ game, row, final }: { game: CupGame; row: CupRow; final: b
     return <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3">
         <span className="min-w-0 flex-1 text-sm">
             <span className="block font-medium">{final ? "Завърши" : "В момента си"} {ordinal(row.place)}</span>
-            <span className="block text-xs tabular-nums text-[#8fa197]">{row.points} точки от {row.games} игри</span>
+            <span className="block text-xs tabular-nums text-muted">{row.points} точки от {row.games} игри</span>
         </span>
         <button type="button" disabled={!prepared} onClick={() => void share()}
-            className="min-h-10 shrink-0 cursor-pointer rounded-full border border-[#e5be78]/45 px-4 text-sm font-medium text-[#e5be78] transition hover:bg-[#e5be78]/10">
+            className={`${compactOutline} shrink-0`}>
             {shared === "copied" ? "Копирано" : shared === "failed" ? "Опитай пак" : "Сподели"}
         </button>
     </div>;
@@ -108,17 +108,17 @@ export default function CupsPage() {
     const shownId = cup?.current?.id ?? cup?.previous?.id;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-[#f6f4eb]">
+        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
             <SiteTopbar active="cups" />
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-5xl">
 
-                <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight">Седмични купи</h1>
+                <h1 className={`${pageTitle} mt-6 text-center`}>Седмични купи</h1>
 
                 {games.length > 1 && <div role="tablist" aria-label="Игра" className="mx-auto mt-6 grid max-w-56 grid-cols-2 rounded-xl bg-black/25 p-1">
                     {games.map(item => (
                         <button key={item.game} type="button" role="tab" aria-selected={cup?.game === item.game} onClick={() => setGame(item.game)}
                             className={`min-h-9 cursor-pointer rounded-lg text-sm font-medium transition ${cup?.game === item.game
-                                ? "bg-[#e5be78] text-[#17241d] shadow" : "text-[#a9b8af] hover:text-[#f6f4eb]"}`}>
+                                ? "bg-gold-500 text-felt-950 shadow" : "text-soft hover:text-ink"}`}>
                             {cupGameNames[item.game]}
                         </button>
                     ))}
@@ -127,28 +127,28 @@ export default function CupsPage() {
                 <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
                 <section className="mt-6" aria-live="polite">
                     {view === undefined && <LoadingBlock className="py-12" />}
-                    {view === null && <p className="py-12 text-center text-sm text-[#8fa197]">Купите не можаха да се заредят.</p>}
-                    {view && (!view.enabled || !cup) && <p className="py-12 text-center text-sm text-[#8fa197]">В момента няма насрочени купи.</p>}
+                    {view === null && <p className="py-12 text-center text-sm text-muted">Купите не можаха да се заредят.</p>}
+                    {view && (!view.enabled || !cup) && <p className="py-12 text-center text-sm text-muted">В момента няма насрочени купи.</p>}
                     {cup && <>
                         <h2 className="mb-3 text-center text-lg font-semibold">{cupTitles[cup.game]}</h2>
                         <Status cup={cup} now={now} signedIn={signedIn} onSignIn={() => setSignIn(true)} />
                         {signedIn && pushKey && <p className="mt-2 text-center"><a href="#/profile?notifications" className="inline-flex min-h-11 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">Напомняй ми с известие</a></p>}
                         {cup.you && shownId && <YourResult game={cup.game} row={cup.you} final={!cup.current} />}
 
-                        <h3 className="mb-2 mt-8 text-sm font-semibold text-[#c9d4cd]">
+                        <h3 className="mb-2 mt-8 text-sm font-semibold text-soft">
                             {cup.current ? "Класиране" : cup.previous ? `Последната купа, ${cupStartLabel(cup.previous).split(",")[0]}` : "Класиране"}
                         </h3>
                         {cup.standings.length === 0
-                            ? <p className="rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm text-[#8fa197]">
+                            ? <p className="rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm text-muted">
                                 {cup.current ? "Още никой не е завършил игра. Бъди първият!" : "Още няма изиграна купа."}
                             </p>
                             : <ol className="space-y-1">{cup.standings.map(row => <StandingRow key={`${row.place}-${row.name}`} row={row} />)}</ol>}
                     </>}
                 </section>
 
-                <section className="mt-10 rounded-3xl lg:mt-[4.25rem] lg:rounded-2xl border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-[#c9d4cd]">
-                    <h2 className="text-base font-semibold text-[#f6f4eb]">Как се играе</h2>
-                    <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-[#e5be78]">
+                <section className="mt-10 rounded-2xl lg:mt-[4.25rem] lg:rounded-2xl border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-soft">
+                    <h2 className="text-base font-semibold text-ink">Как се играе</h2>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-gold-500">
                         <li>Победа носи {cupPoints.win} точки, а победа веднага след победа {cupPoints.streakWin}.</li>
                         <li>Първите трима получават трофей в профила си.</li>
                     </ul>
