@@ -9,7 +9,7 @@ import TopbarFrame from "./TopbarFrame";
 import { useAccount } from "../../services/account";
 import { useSocial } from "../../services/social";
 import { unreadTotal } from "../../services/messages";
-import { createHash, gameOf } from "../../services/siteNav";
+import { createHash, gameNames, gameOf } from "../../services/siteNav";
 import type { GameSection, Section } from "../../services/siteNav";
 
 /**
@@ -29,6 +29,8 @@ export default function SiteTopbar({ active, create, locked = false }: {
     const accounts = account.status !== "off";
 
     const game = create?.game ?? gameOf(active);
+    // Inside a game the button names it: this one never asks which game.
+    const createLabel = game && <><PlusIcon />Създай маса<span className="-ml-0.5 hidden xl:inline">за {gameNames[game]}</span></>;
     const createClass = `${createStyle} hidden lg:inline-flex`;
 
     return <>
@@ -39,8 +41,8 @@ export default function SiteTopbar({ active, create, locked = false }: {
                 <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" /></svg>
                 {alerts > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-gold-500 ring-2 ring-felt-950" />}
             </button>}
-            right={<>{create ? <button type="button" onClick={create.onCreate} className={createClass}><PlusIcon />Създай маса</button>
-                : game ? <a href={createHash(game)} className={createClass}><PlusIcon />Създай маса</a> : <CreateMenu />}<AccountButton /></>} />
+            right={<>{create ? <button type="button" onClick={create.onCreate} className={createClass}>{createLabel}</button>
+                : game ? <a href={createHash(game)} className={createClass}>{createLabel}</a> : <CreateMenu />}<AccountButton /></>} />
 
         {menu && <Drawer title="Меню" heading={<Brand />} onClose={() => setMenu(false)}
             footer={<MenuCreate active={create?.game ?? active} onCreate={create && (() => { setMenu(false); create.onCreate(); })} onNavigate={() => setMenu(false)} />}>

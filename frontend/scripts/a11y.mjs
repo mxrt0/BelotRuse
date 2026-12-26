@@ -38,6 +38,7 @@ const guest = [
 const states = [
     { name: "menu", hash: "#/", text: "Въпроси", only: "phone", open: page => page.until(press("Меню"), "the menu button") },
     { name: "sign-in dialog", hash: "#/", text: "Въпроси", open: page => page.until(press("Вход"), "the sign-in button") },
+    { name: "tables, choosing a game", hash: "#/tables", text: "Маси", open: page => page.until(`!!document.querySelector("[aria-label='За коя игра е масата?']") || (document.querySelector("main li button[aria-expanded], main section button[aria-expanded]")?.click(), false)`, "the game choice") },
     { name: "create table", hash: "#/belote?create", text: "Публична стая" },
     { name: "Belote lobby", hash: "#/belote", text: "Публични маси", open: page => sitWithBots(page, "belote", 3) },
     { name: "Belote table", hash: "#/belote?bots", text: "Бот", open: page => page.until(`document.querySelectorAll("[role=group] button, section button").length > 4`, "the table") },
