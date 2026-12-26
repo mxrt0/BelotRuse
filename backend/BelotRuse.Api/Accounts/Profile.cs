@@ -25,7 +25,6 @@ public sealed record Profile(string DisplayName, ProfileSettings Settings)
 
 public static class ProfileRules
 {
-    public const int MaxDisplayName = 24;
     public const int MaxRequestBytes = 2048;
     private const int MaxThemeId = 20;
 
@@ -42,7 +41,10 @@ public static class ProfileRules
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    /// <summary>Parses and checks a PUT /api/profile body. Returns null with an error message when it is rejected.</summary>
+    /// <summary>
+    /// Parses and checks a PUT /api/profile body. Returns null with an error message when it is rejected. The name in it is only
+    /// a wish for an account without one (<see cref="NameRules.Automatic"/> makes it fit); a set name changes through /api/profile/name.
+    /// </summary>
     public static (Profile? Profile, string? Error) Parse(string body)
     {
         Profile? profile;
@@ -56,17 +58,13 @@ public static class ProfileRules
         }
 
         if (profile is null || profile.Settings is null) return (null, "Invalid profile.");
-        var name = (profile.DisplayName ?? "").Trim();
-        if (name.Length > MaxDisplayName) return (null, "Display names can have at most 24 characters.");
-        if (name.Any(char.IsControl)) return (null, "Invalid display name.");
-        if (Rooms.NameFilter.IsOffensive(name)) return (null, Rooms.NameFilter.Rejected);
 
         var settings = profile.Settings;
         if (settings.Avatar is not null && !Appearance.Avatars.Contains(settings.Avatar)) return (null, "Unknown avatar.");
         if (settings.Color is not null && !Appearance.Colors.Contains(settings.Color)) return (null, "Unknown colour.");
         // Felt and card-back ids live in the frontend's theme list; the client ignores ids it does not know.
         if (!IsThemeId(settings.Felt) || !IsThemeId(settings.CardBack)) return (null, "Unknown theme.");
-        return (profile with { DisplayName = name }, null);
+        return (profile with { DisplayName = profile.DisplayName ?? "" }, null);
     }
 
     private static bool IsThemeId(string? value) =>

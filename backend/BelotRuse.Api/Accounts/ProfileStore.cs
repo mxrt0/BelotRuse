@@ -9,7 +9,11 @@ public interface IProfileStore
     /// <summary>Returns the player's profile, creating an empty one on first use.</summary>
     Task<Profile> GetOrCreate(Guid userId, CancellationToken cancellation);
 
+    /// <summary>Saves the settings. The name is used only when the account has none yet, made to fit the rules and to be unique.</summary>
     Task Save(Guid userId, Profile profile, CancellationToken cancellation);
+
+    /// <summary>Changes the name (already checked by <see cref="NameRules"/>) unless someone has it or the last change was too recent.</summary>
+    Task<NameChange> Rename(Guid userId, string name, DateTimeOffset now, CancellationToken cancellation);
 
     /// <summary>The player's page address and who may open it; creates the profile on first use.</summary>
     Task<ProfileAddress> Address(Guid userId, CancellationToken cancellation);
@@ -50,13 +54,45 @@ public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileSt
     public async Task Save(Guid userId, Profile profile, CancellationToken cancellation)
     {
         await using var command = database.CreateCommand("""
-            insert into public.profiles (user_id, display_name, settings) values ($1, $2, $3::jsonb)
-            on conflict (user_id) do update set display_name = excluded.display_name, settings = excluded.settings, updated_at = now()
+            insert into public.profiles (user_id, settings) values ($1, $2::jsonb)
+            on conflict (user_id) do update set settings = excluded.settings, updated_at = now()
+            returning display_name
             """);
         command.Parameters.Add(new() { Value = userId });
-        command.Parameters.Add(new() { Value = profile.DisplayName });
         command.Parameters.Add(new() { Value = JsonSerializer.Serialize(profile.Settings, ProfileRules.Json) });
-        await command.ExecuteNonQueryAsync(cancellation);
+        if (await command.ExecuteScalarAsync(cancellation) is not "") return;
+        for (var attempt = 0; ; attempt++)
+        {
+            await using var first = database.CreateCommand("update public.profiles set display_name = $2 where user_id = $1 and display_name = ''");
+            first.Parameters.Add(new() { Value = userId });
+            first.Parameters.Add(new() { Value = NameRules.Automatic(profile.DisplayName, attempt) });
+            try { await first.ExecuteNonQueryAsync(cancellation); return; }
+            catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UniqueViolation && attempt < 20) { }
+        }
+    }
+
+    public async Task<NameChange> Rename(Guid userId, string name, DateTimeOffset now, CancellationToken cancellation)
+    {
+        var next = now.AddDays(NameRules.ChangeDays);
+        // One statement decides, so two tabs can't both change it and two players can't both get the name.
+        await using var command = database.CreateCommand("""
+            insert into public.profiles as pr (user_id, display_name, name_changed_at) values ($1, $2, $3)
+            on conflict (user_id) do update set display_name = excluded.display_name, name_changed_at = excluded.name_changed_at, updated_at = now()
+            where pr.name_changed_at is null or pr.name_changed_at <= $4
+            """);
+        command.Parameters.Add(new() { Value = userId });
+        command.Parameters.Add(new() { Value = name });
+        command.Parameters.Add(new() { Value = now });
+        command.Parameters.Add(new() { Value = now.AddDays(-NameRules.ChangeDays) });
+        try
+        {
+            if (await command.ExecuteNonQueryAsync(cancellation) > 0) return new NameChange(NameResult.Changed, next);
+        }
+        catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            return new NameChange(NameResult.Taken, null);
+        }
+        return new NameChange(NameResult.TooSoon, (await Address(userId, cancellation)).NameChangedAt?.AddDays(NameRules.ChangeDays));
     }
 
     public async Task<ProfileAddress> Address(Guid userId, CancellationToken cancellation)
@@ -64,11 +100,12 @@ public sealed class PostgresProfileStore(NpgsqlDataSource database) : IProfileSt
         await using var batch = database.CreateBatch();
         batch.BatchCommands.Add(new NpgsqlBatchCommand("insert into public.profiles (user_id) values ($1) on conflict (user_id) do nothing")
             { Parameters = { new() { Value = userId } } });
-        batch.BatchCommands.Add(new NpgsqlBatchCommand("select public_id, visibility from public.profiles where user_id = $1")
+        batch.BatchCommands.Add(new NpgsqlBatchCommand("select public_id, visibility, name_changed_at from public.profiles where user_id = $1")
             { Parameters = { new() { Value = userId } } });
         await using var reader = await batch.ExecuteReaderAsync(cancellation);
         await reader.ReadAsync(cancellation);
-        return new ProfileAddress(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1));
+        return new ProfileAddress(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1))
+            { NameChangedAt = reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2) };
     }
 
     public async Task SetVisibility(Guid userId, string visibility, CancellationToken cancellation)
@@ -170,6 +207,7 @@ public sealed class InMemoryProfileStore : IProfileStore
     private readonly ConcurrentDictionary<Guid, Profile> _profiles = new();
     private readonly ConcurrentDictionary<Guid, StoredPhoto> _photos = new();
     private readonly ConcurrentDictionary<Guid, ProfileAddress> _addresses = new();
+    private readonly Lock _names = new();
     private long _clock;
 
     /// <summary>The saved name, or null; the other in-memory stores use it where Postgres joins profiles.</summary>
@@ -227,7 +265,30 @@ public sealed class InMemoryProfileStore : IProfileStore
 
     public Task Save(Guid userId, Profile profile, CancellationToken cancellation)
     {
-        _profiles[userId] = profile;
+        lock (_names)
+        {
+            var name = DisplayName(userId);
+            for (var attempt = 0; name is null; attempt++)
+                if (NameRules.Automatic(profile.DisplayName, attempt) is var free && !Taken(free, userId)) name = free;
+            _profiles[userId] = profile with { DisplayName = name };
+        }
         return Task.CompletedTask;
     }
+
+    public async Task<NameChange> Rename(Guid userId, string name, DateTimeOffset now, CancellationToken cancellation)
+    {
+        var address = await Address(userId, cancellation);
+        lock (_names)
+        {
+            var next = address.NameChangedAt?.AddDays(NameRules.ChangeDays);
+            if (next > now) return new NameChange(NameResult.TooSoon, next);
+            if (Taken(name, userId)) return new NameChange(NameResult.Taken, null);
+            _profiles[userId] = _profiles.GetValueOrDefault(userId, Profile.Empty) with { DisplayName = name };
+            _addresses[userId] = _addresses[userId] with { NameChangedAt = now };
+            return new NameChange(NameResult.Changed, now.AddDays(NameRules.ChangeDays));
+        }
+    }
+
+    private bool Taken(string name, Guid except) =>
+        _profiles.Any(item => item.Key != except && string.Equals(item.Value.DisplayName, name, StringComparison.OrdinalIgnoreCase));
 }

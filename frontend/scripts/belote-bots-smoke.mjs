@@ -59,7 +59,7 @@ try {
     await Promise.all([host.start(), guest.start(), newcomer.start()]);
 
     // One human and three bots finish a deal.
-    await host.invoke("CreateRoom", "Bot smoke host");
+    await host.invoke("CreateRoom", "Smoke host");
     await host.invoke("FillWithBots");
     let state = await host.invoke("SyncRoom");
     assert.equal(state.room.players.filter(player => player.isBot).length, 3);
@@ -73,8 +73,8 @@ try {
     await host.invoke("LeaveRoom");
 
     // A player who leaves mid-deal is replaced by a bot, and a newcomer can take the seat back.
-    const room = await host.invoke("CreateRoom", "Bot smoke host");
-    await guest.invoke("JoinRoom", room.room.code, "Bot smoke guest");
+    const room = await host.invoke("CreateRoom", "Smoke host");
+    await guest.invoke("JoinRoom", room.room.code, "Smoke guest");
     await host.invoke("FillWithBots");
     await host.invoke("StartGame");
     await playUntil([host, guest], current => current.game.phase === "Playing", "The deal should reach play");
@@ -84,7 +84,7 @@ try {
     assert.equal(state.game.phase, "Playing", "The game should continue after a player leaves");
     assert.ok(state.room.players.find(player => player.seat === guestView.yourSeat).isBot, "A bot should take the empty seat");
 
-    await newcomer.invoke("JoinRoom", room.room.code, "Bot smoke newcomer");
+    await newcomer.invoke("JoinRoom", room.room.code, "Smoke newcomer");
     const newcomerView = await newcomer.invoke("SyncRoom");
     assert.equal(newcomerView.yourSeat, guestView.yourSeat, "The newcomer should sit in the bot's seat");
     assert.ok(newcomerView.game.yourHand.length > 0, "The newcomer should receive the seat's cards");

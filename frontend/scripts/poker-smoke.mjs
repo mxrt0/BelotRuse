@@ -132,7 +132,7 @@ try {
     const lobby = await lobbyHost.invoke("CreateRoom", "Lobby recovery");
     const offline = client();
     await offline.start();
-    const offlineSession = await offline.invoke("JoinRoom", lobby.snapshot.code, "Disconnected player");
+    const offlineSession = await offline.invoke("JoinRoom", lobby.snapshot.code, "Lost player");
     await offline.stop();
     let lobbyState = await lobbyHost.invoke("SyncRoom");
     const disconnectDeadline = performance.now() + 3000;
@@ -150,7 +150,7 @@ try {
     // One human plays a full hand against bots driven by the server timer.
     const botHost = client();
     await botHost.start();
-    const botRoom = await botHost.invoke("CreateRoom", "Bot table host");
+    const botRoom = await botHost.invoke("CreateRoom", "Table host");
     await botHost.invoke("SetBot", 3, true);
     assert.equal((await botHost.invoke("SyncRoom")).players.find(player => player.seat === 3)?.isBot, true);
     await botHost.invoke("SetBot", 3, false);

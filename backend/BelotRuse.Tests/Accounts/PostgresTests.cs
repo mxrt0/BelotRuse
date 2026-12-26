@@ -204,6 +204,53 @@ public sealed class PostgresTests
     }
 
     [Test]
+    public async Task NamesAreUniqueAndChangeOnceAMonth()
+    {
+        var (first, second, third) = (await Account(), await Account(), await Account());
+        var profiles = new PostgresProfileStore(_database);
+        var settings = new ProfileSettings { Avatar = "fox" };
+        await profiles.Save(first, new Profile("Калоян", settings), default);
+        await profiles.Save(second, new Profile("КАЛОЯН", settings), default);
+        Assert.That((await profiles.GetOrCreate(first, default)).DisplayName, Is.EqualTo("Калоян"));
+        Assert.That((await profiles.GetOrCreate(second, default)).DisplayName, Does.Match("^КАЛОЯН \\d+$"), "a taken automatic name gets a number");
+
+        await profiles.Save(first, new Profile("Друго име", settings with { Avatar = "owl" }), default);
+        Assert.That(await profiles.GetOrCreate(first, default), Is.EqualTo(new Profile("Калоян", settings with { Avatar = "owl" })), "saving settings never renames");
+
+        Assert.That(await profiles.Rename(second, "калоян", Now, default), Is.EqualTo(new NameChange(NameResult.Taken, null)));
+        Assert.That(await profiles.Rename(second, "Симеон", Now, default), Is.EqualTo(new NameChange(NameResult.Changed, Now.AddDays(30))));
+        Assert.That(await profiles.Rename(second, "Борил", Now.AddDays(29), default), Is.EqualTo(new NameChange(NameResult.TooSoon, Now.AddDays(30))));
+        Assert.That((await profiles.Rename(second, "Борил", Now.AddDays(30), default)).Result, Is.EqualTo(NameResult.Changed));
+
+        // Two players after the same name at the same moment: one gets it.
+        var both = await Task.WhenAll(profiles.Rename(first, "Асен", Now, default), profiles.Rename(third, "асен", Now, default));
+        Assert.That(both.Select(change => change.Result), Is.EquivalentTo(new[] { NameResult.Changed, NameResult.Taken }));
+        // The same player from two tabs: one change.
+        var owner = both[0].Result == NameResult.Changed ? third : first;
+        var tabs = await Task.WhenAll(profiles.Rename(owner, "Петър", Now, default), profiles.Rename(owner, "Павел", Now, default));
+        Assert.That(tabs.Select(change => change.Result), Is.EquivalentTo(new[] { NameResult.Changed, NameResult.TooSoon }));
+    }
+
+    [Test]
+    public async Task TheNameMigrationAdjustsOldNames()
+    {
+        await Run("drop index public.profiles_display_name");
+        var old = new[] { "Ивайло", "ивайло", "Ивайло 2", "Александър Константинов", "Жо", " Йоана   Г " };
+        var ids = new List<Guid>();
+        foreach (var name in old)
+        {
+            ids.Add(await Account());
+            await Run("insert into public.profiles (user_id, display_name, created_at) values ($1, $2, $3)", ids[^1], name, Now.AddMinutes(ids.Count).UtcDateTime);
+        }
+        await Run(DatabaseMigrator.Embedded().Single(migration => migration.Id == "020_names").Sql);
+        var profiles = new PostgresProfileStore(_database);
+        var names = new List<string>();
+        foreach (var id in ids) names.Add((await profiles.GetOrCreate(id, default)).DisplayName);
+        Assert.That(names, Is.EqualTo(new[] { "Ивайло", "ивайло 3", "Ивайло 2", "Александър Конст", "Жо 2", "Йоана Г" }));
+        Assert.That((await profiles.Address(ids[1], default)).NameChangedAt, Is.Null, "the player can still change it");
+    }
+
+    [Test]
     public async Task APlayersPageHasItsOwnAddressAndVisibility()
     {
         var (me, friend, stranger) = (await Account(), await Account(), await Account());

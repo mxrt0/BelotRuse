@@ -185,7 +185,7 @@ public sealed class BelotHub : Hub
         var account = await _accounts.Identify(accessToken);
         if (account is not null) await _blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = _rooms.FindMatch(Context.ConnectionId, displayName, account?.UserId); }
+        try { status = _rooms.FindMatch(Context.ConnectionId, account?.Name ?? displayName, account?.UserId); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         { throw new HubException(error.Message); }
         await QuickMatchMessages.SendQueue(Clients, _rooms);
@@ -201,7 +201,7 @@ public sealed class BelotHub : Hub
             ?? throw new HubException("Купата не е отворена в момента.");
         await _blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = _rooms.FindCupMatch(Context.ConnectionId, displayName, account.UserId, cup); }
+        try { status = _rooms.FindCupMatch(Context.ConnectionId, account.Name ?? displayName, account.UserId, cup); }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException)
         { throw new HubException(error.Message); }
         await QuickMatchMessages.SendQueue(Clients, _rooms);
@@ -217,7 +217,7 @@ public sealed class BelotHub : Hub
         if (season is null) throw new HubException(error);
         await _blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
-        try { status = _rooms.FindCupMatch(Context.ConnectionId, displayName, account.UserId, season); }
+        try { status = _rooms.FindCupMatch(Context.ConnectionId, account.Name ?? displayName, account.UserId, season); }
         catch (Exception failure) when (failure is ArgumentException or InvalidOperationException)
         { throw new HubException(failure.Message); }
         await QuickMatchMessages.SendQueue(Clients, _rooms);

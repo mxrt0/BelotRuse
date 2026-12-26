@@ -340,7 +340,9 @@ public sealed partial class RoomManager
             var index = players.FindIndex(player => player.ConnectionId == connectionId);
             // A cup seat stays tied to the account that queued for the cup, so a failed token check can't lose its result.
             var userId = account?.UserId ?? (_cupRooms.ContainsKey(code) ? players[index].UserId : null);
-            var updated = players[index] with { Photo = account?.Photo, UserId = userId, Rating = account?.BeloteRating, PremiumUntil = account?.PremiumUntil, PublicId = account?.PublicId };
+            // The account's own name, not the one the browser sent. A seat already linked to it keeps its name until the next table.
+            var name = account?.Name is { } own && players[index].UserId != account.UserId ? own : players[index].DisplayName;
+            var updated = players[index] with { DisplayName = name, Photo = account?.Photo, UserId = userId, Rating = account?.BeloteRating, PremiumUntil = account?.PremiumUntil, PublicId = account?.PublicId };
             if (updated == players[index]) return GetSnapshotInternal(code);
             players[index] = updated;
             IncrementVersion(code);
@@ -2078,19 +2080,7 @@ public sealed partial class RoomManager
             IncrementVersion(watched);
     }
 
-    private static string ValidateName(string? displayName)
-    {
-        displayName = displayName?.Trim();
-
-        if (string.IsNullOrWhiteSpace(displayName) ||
-            displayName.Length > 24)
-        {
-            throw new ArgumentException(
-                "Display name must contain between 1 and 24 characters.");
-        }
-
-        return NameFilter.Check(displayName);
-    }
+    private static string ValidateName(string? displayName) => NameRules.Check(displayName);
 
     private static BidAction ParseBidAction(BidRequest request)
     {

@@ -40,10 +40,10 @@ public class AccountTests
     }
 
     [Test]
-    public void ProfilesAcceptKnownSettingsAndTrimTheName()
+    public void ProfilesAcceptKnownSettings()
     {
         var (profile, error) = ProfileRules.Parse("""
-            {"displayName":"  Мартин  ","settings":{"sound":false,"vibration":true,"ascending":true,"avatar":"fox","color":"ruby","felt":"blue","cardBack":"red"}}
+            {"displayName":"Мартин","settings":{"sound":false,"vibration":true,"ascending":true,"avatar":"fox","color":"ruby","felt":"blue","cardBack":"red"}}
             """);
         Assert.That(error, Is.Null);
         Assert.That(profile!.DisplayName, Is.EqualTo("Мартин"));
@@ -54,8 +54,6 @@ public class AccountTests
         Assert.That(ProfileRules.Parse("""{"displayName":"","settings":{}}""").Error, Is.Null);
     }
 
-    [TestCase("""{"displayName":"1234567890123456789012345","settings":{}}""")]
-    [TestCase("""{"displayName":"a\u0007b","settings":{}}""")]
     [TestCase("""{"displayName":"a","settings":{"admin":true}}""")]
     [TestCase("""{"displayName":"a","settings":{},"userId":"x"}""")]
     [TestCase("""{"displayName":"a","settings":{"avatar":"dragon"}}""")]

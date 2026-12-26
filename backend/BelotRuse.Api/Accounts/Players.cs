@@ -6,7 +6,11 @@ using BelotRuse.Api.Rooms;
 namespace BelotRuse.Api.Accounts;
 
 /// <summary>A player's page address and who may open it (null: never chosen).</summary>
-public sealed record ProfileAddress(Guid PublicId, string? Visibility);
+public sealed record ProfileAddress(Guid PublicId, string? Visibility)
+{
+    /// <summary>When the player last chose a new name; null when they never did.</summary>
+    public DateTimeOffset? NameChangedAt { get; init; }
+}
 
 /// <summary>A profile found by its public address.</summary>
 public sealed record FoundProfile(Guid UserId, string Name, string? Avatar, string? Color, long? PhotoVersion, string? Visibility);
