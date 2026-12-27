@@ -13,7 +13,7 @@ export const noPush: PushChoices = { invites: false, messages: false, cups: fals
 export const pushTexts: { id: keyof PushChoices; label: string }[] = [
     { id: "invites", label: "Покани за маса" },
     { id: "messages", label: "Съобщения" },
-    { id: "cups", label: "Седмични купи" }
+    { id: "cups", label: "Седмични турнири" }
 ];
 
 /** What this browser can do: "install" means an iPhone, where the site must be on the home screen first. */

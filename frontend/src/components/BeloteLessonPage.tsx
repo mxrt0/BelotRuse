@@ -44,7 +44,7 @@ function Tally() {
     const { cards, declarations, belote, total } = lesson.score;
     const rows = [["Карти и последна ръка", cards[0], cards[1]], ["Терца", declarations, "–"], ["Белот", belote, "–"], ["Общо", total[0], total[1]]] as const;
     return <table className="mx-auto w-full max-w-sm text-sm tabular-nums">
-        <thead><tr className="text-muted"><td /><th scope="col" className="pb-1.5 text-right font-medium">Ние</th><th scope="col" className="w-16 pb-1.5 text-right font-medium">Те</th></tr></thead>
+        <thead><tr className="text-muted"><td /><th scope="col" className="pb-1.5 text-right font-medium">Ние</th><th scope="col" className="w-16 pb-1.5 text-right font-medium">Вие</th></tr></thead>
         <tbody>{rows.map(([label, us, them]) => <tr key={label} className="border-t border-white/10 last:font-bold last:text-gold-400">
             <th scope="row" className="py-2 text-left font-[inherit]">{label}</th><td className="text-right">{us}</td><td className="text-right">{them}</td>
         </tr>)}</tbody>
@@ -127,7 +127,7 @@ export default function BeloteLessonPage() {
 
             {finished ? <section className="mx-auto max-w-xl py-10 text-center sm:py-16">
                 <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold outline-none sm:text-4xl">Вече можеш да играеш белот</h1>
-                <p className="mx-auto mt-3 max-w-md text-pretty leading-7 text-soft">Знаеш как се избира коз, кога се отговаря и кога се цака, и какво носи точки. Най-добре се учи с няколко игри срещу лесни ботове.</p>
+                <p className="mx-auto mt-3 max-w-md text-pretty leading-7 text-soft">Знаеш как се избира коз, кога се отговаря и кога се цака, и какво носи точки.</p>
                 <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
                     <a href="#/belote?bots" className={primary}>Играй с ботове</a>
                     <a href="#/belote/rules" className={secondary}>Всички правила</a>
@@ -158,7 +158,7 @@ export default function BeloteLessonPage() {
                             Коз <SuitIcon suit={lesson.contract} className="size-3.5 text-[#ff8d9c]" /><span className="sr-only">{gameNames[lesson.contract]}</span>
                         </p>}
                         {playing && <p className="absolute right-3 top-2.5 z-10 rounded-full bg-black/45 px-2.5 py-1 text-xs tabular-nums sm:right-5 sm:top-4">
-                            <span className="sr-only">Точки от карти: </span>Ние <b className="text-gold-400">{us}</b> : {them} Те
+                            <span className="sr-only">Точки от карти: </span>Ние <b className="text-gold-400">{us}</b> : {them} Вие
                         </p>}
                         {step!.type === "bid" && <div className="absolute inset-0 z-20 grid place-items-center">
                             <BiddingPanel bidding={bidding} legalActions={allBids} yourSeat="South" busy={!!answer?.ok}

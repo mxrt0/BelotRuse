@@ -171,7 +171,7 @@ public sealed class PushNotifications(IPushStore store, PushSender sender, Prese
     public async Task<bool> Cup(CupWindow cup, string starts, string ends, CancellationToken cancellation)
     {
         if (!await store.ClaimReminder(cup.Id, cancellation)) return false;
-        var message = new PushMessage($"Купа по {CupNames[cup.Game]} в {starts}", $"Играе се до {ends}. Участието е безплатно.",
+        var message = new PushMessage($"Турнир по {CupNames[cup.Game]} в {starts}", $"Играе се до {ends}. Участието е безплатно.",
             "/#/cups", Tag("cup", cup.Game)) { KeepFor = cup.EndsAt - time.GetUtcNow() };
         foreach (var (userId, device) in await store.CupDevices(cancellation))
             if (Away(userId)) sender.Enqueue(device, message);

@@ -331,7 +331,7 @@ function DealResult({ state, names, bottomSeat, receivedAt, disabled, onNext }: 
         return () => window.clearInterval(timer);
     }, [state.deadlineUtc, state.serverTimeUtc, receivedAt]);
     const youWon = result.winner === state.yourSeat;
-    const title = state.yourSeat < 0 ? `Раздаването е за ${names[result.winner]}` : youWon ? "Раздаването е твое" : `Раздаването е за ${names[result.winner]}`;
+    const title = state.yourSeat < 0 ? `${names[result.winner]} печели раздаването` : youWon ? "Спечели раздаването" : `${names[result.winner]} печели раздаването`;
     const seats = [bottomSeat, 1 - bottomSeat];
     return <div role="dialog" aria-label={title} className="score-sheet-enter absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(22rem,100%)] -translate-y-1/2 rounded-2xl border border-gold-500/50 bg-[var(--felt-menu)] p-4 text-center text-white shadow-2xl">
         <h2 className={`text-lg font-bold ${youWon ? "text-gold-400" : "text-white"}`}>{title}</h2>

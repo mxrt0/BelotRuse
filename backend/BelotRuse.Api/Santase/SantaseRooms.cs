@@ -617,7 +617,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
     /// <summary>Queues a signed-in player for the open Santase cup; they are paired only with cup players or a bot.</summary>
     public QuickQueueStatus FindCupMatch(string connection, string name, Guid userId, Cups.CupWindow cup)
     {
-        if (cup.Game != "santase" || !cup.IsOpen(time.GetUtcNow())) throw new InvalidOperationException("Купата не е отворена.");
+        if (cup.Game != "santase" || !cup.IsOpen(time.GetUtcNow())) throw new InvalidOperationException("В момента не се играе турнир.");
         return Enqueue(connection, name, userId, cup);
     }
 

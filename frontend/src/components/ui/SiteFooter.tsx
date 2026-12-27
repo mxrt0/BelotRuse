@@ -11,7 +11,7 @@ const groups: readonly { title: string; links: readonly { href: string; title: s
         { href: rulesPages.santase.path, title: "Правила на сантасето" }
     ] },
     { title: "Общност", links: [
-        { href: "#/cups", title: "Седмични купи" },
+        { href: "#/cups", title: "Седмични турнири" },
         { href: "#/leagues", title: "Лиги" },
         { href: "#/leaderboard", title: "Класиране" },
         { href: "#/premium", title: "Премиум" }

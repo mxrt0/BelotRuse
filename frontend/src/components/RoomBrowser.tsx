@@ -90,7 +90,7 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
                     <button type="button" disabled={busy} onClick={onCreate} className={`${compactOutline} max-lg:hidden`}>{createLabels[game]}</button>
                 </EmptyState>
                     : shown.length === 0 ? <p className="rounded-2xl border border-dashed border-white/15 px-5 py-6 text-center text-sm text-muted">
-                        Нищо не отговаря на избора. <button type="button" onClick={() => { setQuery(""); setFilter("all"); setHideFull(false); }}
+                        Няма маси с тези филтри. <button type="button" onClick={() => { setQuery(""); setFilter("all"); setHideFull(false); }}
                             className="min-h-10 cursor-pointer text-soft underline decoration-line underline-offset-4 hover:text-gold-400">Покажи всички</button>
                     </p>
                         : <ul className={roomGrid}>

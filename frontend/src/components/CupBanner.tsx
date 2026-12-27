@@ -39,7 +39,7 @@ export default function CupBanner({ className = "" }: { className?: string }) {
             <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-gold-500/15 text-2xl transition-transform duration-200 group-hover:scale-110 motion-reduce:transform-none lg:size-10 lg:text-xl">🏆</span>
             <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
                 <span className="min-w-0">
-                    <span className="block font-semibold leading-6">{cupTitles[shown.game]}{open && <span className="ml-2 text-xs font-medium text-gold-400">тече сега</span>}</span>
+                    <span className="block font-semibold leading-6">{cupTitles[shown.game]}{open && <span className="ml-2 text-xs font-medium text-gold-400">играе се сега</span>}</span>
                     <span className="block text-sm text-soft">
                         {open ? `Остават ${countdown(Date.parse(open.current!.endsAt), serverNow) || "минути"}` : `${capital(cupStartLabel(next!.next!))} ч.`}
                     </span>
@@ -47,7 +47,7 @@ export default function CupBanner({ className = "" }: { className?: string }) {
                 <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors duration-200 ${open
                     ? "border-gold-500 bg-gold-500 text-felt-950 group-hover:border-gold-400 group-hover:bg-gold-400"
                     : "border-gold-500/45 text-gold-400 group-hover:border-gold-500 group-hover:bg-gold-500 group-hover:text-felt-950 group-focus-visible:border-gold-500 group-focus-visible:bg-gold-500 group-focus-visible:text-felt-950"}`}>
-                    {open ? "Играй" : "Виж купата"}
+                    {open ? "Играй" : "Виж турнира"}
                     <svg viewBox="0 0 20 20" aria-hidden="true" className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transform-none" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
                 </span>
             </span>

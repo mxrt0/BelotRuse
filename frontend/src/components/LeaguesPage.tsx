@@ -52,7 +52,7 @@ function CreateForm({ onCreated }: { onCreated: (code: string) => void }) {
             track("league_created", { game });
             onCreated(code);
         } catch (failure) {
-            setError(failure instanceof Error ? failure.message : "Не стана.");
+            setError(failure instanceof Error ? failure.message : "Нещо се обърка. Опитай отново.");
             setBusy(false);
         }
     };
@@ -60,7 +60,7 @@ function CreateForm({ onCreated }: { onCreated: (code: string) => void }) {
         <h2 className="text-base font-semibold">Нова лига</h2>
         <label className="mt-3 block text-xs text-soft" htmlFor="league-name">Име</label>
         <input id="league-name" value={name} onChange={event => setName(event.target.value)} maxLength={leagueLimits.nameMax} required
-            minLength={leagueLimits.nameMin} placeholder="Петъчната компания" autoComplete="off"
+            minLength={leagueLimits.nameMin} placeholder="Петъчна лига" autoComplete="off"
             className="mt-1 w-full rounded-xl border border-white/15 bg-black/25 px-3.5 py-2.5 text-sm outline-none placeholder:text-muted focus:border-gold-500/60" />
         <div role="radiogroup" aria-label="Игра" className="mt-3 grid grid-cols-2 rounded-xl bg-black/25 p-1">
             {(["belote", "santase"] as const).map(item => <button key={item} type="button" role="radio" aria-checked={game === item}
@@ -90,7 +90,7 @@ function LeagueList({ onOpen }: { onOpen: (code: string) => void }) {
     return <>
         {view.leagues.length === 0
             ? <p className="mt-6 rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm leading-6 text-soft">
-                Още не си в лига. Влиза се с линк от приятел.
+                Още не участваш в лига. Създай своя или влез с линк от приятел.
             </p>
             : <ul className="mt-6 space-y-2">{view.leagues.map(league => <li key={league.code}>
                 <a href={`#/leagues?code=${league.code}`} onClick={() => onOpen(league.code)}
@@ -103,14 +103,14 @@ function LeagueList({ onOpen }: { onOpen: (code: string) => void }) {
                         </span>
                     </span>
                     <span className="shrink-0 text-right text-xs text-soft tabular-nums">
-                        {league.place ? <><span className="text-base font-semibold text-ink">{league.place}.</span> място<br />{league.points} т.</> : "без игри този месец"}
+                        {league.place ? <><span className="text-base font-semibold text-ink">{league.place}.</span> място<br />{league.points} т.</> : "няма игри този месец"}
                     </span>
                 </a>
             </li>)}</ul>}
 
         <div className="mt-8">
             {view.canCreate ? <CreateForm onCreated={onOpen} />
-                : view.premium ? <p className="text-center text-xs text-muted">Имаш {view.maxOwned} лиги, колкото е най-много.</p>
+                : view.premium ? <p className="text-center text-xs text-muted">Достигна максимума от {view.maxOwned} лиги.</p>
                     : <a href="#/premium" className="flex items-center gap-3.5 rounded-2xl border border-gold-500/30 bg-gold-500/[0.05] px-5 py-4 transition hover:bg-gold-500/[0.09]">
                         <span aria-hidden="true" className="text-2xl">👑</span>
                         <span className="min-w-0 flex-1 text-sm font-semibold">Създай своя лига с премиум</span>
@@ -149,7 +149,7 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
         setBusy(true);
         setNote(null);
         try { await action(); if (after) after(); else await reload(); }
-        catch (failure) { setNote(failure instanceof Error ? failure.message : "Не стана."); }
+        catch (failure) { setNote(failure instanceof Error ? failure.message : "Нещо се обърка. Опитай отново."); }
         finally { setBusy(false); }
     };
 
@@ -163,18 +163,18 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
     return <>
         <h1 className={`${pageTitle} mt-6 text-center`}>{view.name}</h1>
         <p className="mt-1 text-center text-xs text-muted">
-            {leagueGameNames[view.game]}, {view.memberCount} {view.memberCount === 1 ? "човек" : "души"}, на {view.ownerName}
+            {leagueGameNames[view.game]}, {view.memberCount} {view.memberCount === 1 ? "член" : "членове"}, създадена от {view.ownerName}
         </p>
 
         {!view.isMember ? <section className="mt-6 rounded-2xl border border-gold-500/35 bg-gold-500/[0.06] px-5 py-6 text-center">
-            <p className="text-sm leading-6 text-soft">Поканен си в тази частна лига.</p>
+            <p className="text-sm leading-6 text-soft">Имаш покана за тази частна лига.</p>
             <button type="button" disabled={busy} onClick={() => void act(async () => { await joinLeague(view.code); track("league_joined", { game: view.game }); })}
                 className={`${compactPrimary} mt-4`}>Влез в лигата</button>
         </section> : <section className="mt-6 rounded-2xl border border-gold-500/35 bg-gold-500/[0.06] px-5 py-6 text-center">
             {view.active
                 ? <a href={`#/${view.game}?league=${view.code}`} className={compactPrimary}>Играй в лигата</a>
                 : <p className="text-sm leading-6 text-gold-400">
-                    Лигата е на пауза, докато {view.isOwner ? "подновиш" : `${view.ownerName} поднови`} премиум. Таблицата се пази.
+                    Лигата е на пауза, докато {view.isOwner ? "подновиш" : `${view.ownerName} поднови`} премиум. Класирането се запазва.
                     {view.isOwner && <><br /><a href="#/premium" className="underline underline-offset-2">Към премиум</a></>}
                 </p>}
             <div className="mt-3">
@@ -186,10 +186,10 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
         {view.season && <section className="mt-8">
             <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold text-soft">
                 <span>{seasonName(view.season.startsAt)}</span>
-                {you && <span className="text-xs font-normal text-muted">ти си {you.place}.</span>}
+                {you && <span className="text-xs font-normal text-muted">{you.place}. място</span>}
             </h2>
             {view.season.standings.length === 0
-                ? <p className="rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm text-muted">Този месец още няма изиграна игра.</p>
+                ? <p className="rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm text-muted">Още няма изиграни игри този месец.</p>
                 : <ol className="space-y-1">{view.season.standings.map(row => <StandingRow key={`${row.place}-${row.name}`} row={row} />)}</ol>}
             {view.champions.length > 0 && <p className="mt-3 text-center text-xs text-muted">
                 Миналия месец: {view.champions.map(row => `${row.place}. ${row.name}`).join(", ")}
@@ -204,13 +204,13 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
                         <PlayerAvatar avatar={member.avatar ?? undefined} color={member.color ?? undefined} photo={member.photo} className="rounded-full" />
                     </span>
                     <span className="min-w-0 flex-1 truncate text-sm">{member.name}{member.isOwner && <span className="ml-1.5 text-xs text-gold-500">собственик</span>}</span>
-                    {member.id && <ConfirmButton label="Махни" confirm="Махни го" disabled={busy}
+                    {member.id && <ConfirmButton label="Махни" confirm="Потвърди" disabled={busy}
                         onConfirm={() => void act(() => removeMember(view.code, member.id!))} />}
                 </li>)}
             </ul>
             <div className="mt-4 text-center">
                 {view.isOwner
-                    ? <ConfirmButton label="Изтрий лигата" confirm="Изтрий завинаги, с таблиците" disabled={busy}
+                    ? <ConfirmButton label="Изтрий лигата" confirm="Изтрий завинаги с класиранията" disabled={busy}
                         onConfirm={() => void act(() => deleteLeague(view.code), onClose)} />
                     : <ConfirmButton label="Напусни лигата" confirm="Напусни" disabled={busy}
                         onConfirm={() => void act(() => leaveLeague(view.code), onClose)} />}
@@ -218,11 +218,11 @@ function LeagueDetail({ code, onClose }: { code: string; onClose: () => void }) 
         </section>}
 
         <section className="mt-10 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-soft">
-            <h2 className="text-base font-semibold text-ink">Как работи</h2>
+            <h2 className="text-base font-semibold text-ink">Правила на лигата</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-gold-500">
-                <li>Сядаш само с хора от лигата{view.game === "belote" && ", а празните места заемат ботове"}.</li>
-                <li>Победа носи {cupPoints.win} точки, а победа веднага след победа {cupPoints.streakWin}.</li>
-                <li>Всеки месец таблицата започва отначало.</li>
+                <li>Играеш само с членове на лигата{view.game === "belote" && ", а празните места заемат ботове"}.</li>
+                <li>Победа носи {cupPoints.win} точки, а всяка следваща поред – {cupPoints.streakWin}.</li>
+                <li>Класирането започва отначало всеки месец.</li>
             </ul>
         </section>
     </>;
@@ -246,9 +246,9 @@ export default function LeaguesPage() {
                 </button>}
 
                 {account.status === "loading" ? <LoadingBlock className="py-12" />
-                    : account.status === "off" ? <p className="py-12 text-center text-sm text-muted">Лигите не са включени на този сайт.</p>
+                    : account.status === "off" ? <p className="py-12 text-center text-sm text-muted">Лигите не са достъпни в момента.</p>
                         : account.status === "guest" ? <SignInCard heading="h1" className="mt-6" title="Частни лиги"
-                            text={code ? "Поканен си в лига. Влез, за да се присъединиш." : "Месечна таблица само за твоята компания."} />
+                            text={code ? "Имаш покана за лига. Влез, за да се присъединиш." : "Месечни турнири с твоите приятели."} />
                             : code ? <LeagueDetail key={code} code={code} onClose={close} />
                                 : <>
                                     <h1 className={`${pageTitle} mt-6 text-center`}>Частни лиги</h1>

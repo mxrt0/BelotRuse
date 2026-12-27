@@ -14,7 +14,7 @@ const sections = [
     { id: "actions", title: "Действия" },
     { id: "hands", title: "Комбинации" },
     { id: "pots", title: "Пот и разделяне" },
-    { id: "room", title: "Стая, време и ботове" },
+    { id: "room", title: "Маса, време и ботове" },
     { id: "faq", title: "Чести въпроси" }
 ] as const;
 
@@ -63,7 +63,7 @@ function Term({ children }: { children: ReactNode }) {
 function content(id: SectionId): ReactNode {
     switch (id) {
         case "goal": return <Prose>
-            <p>Играе се <strong>Texas Hold’em</strong> с blinds или <strong>с вход</strong> — домакинът избира в стаята. На масата сядат от <strong>двама до шестима</strong> играчи, всеки с еднакъв брой начални чипове.</p>
+            <p>Играе се <strong>Texas Hold’em</strong> с blinds или <strong>с вход</strong> — по избор на домакина. На масата сядат от <strong>двама до шестима</strong> играчи, всеки с еднакъв брой начални чипове.</p>
             <div className="grid grid-cols-3 gap-2">
                 <Fact value="2–6" label="играчи" />
                 <Fact value="2" label="лични карти" />
@@ -85,7 +85,7 @@ function content(id: SectionId): ReactNode {
             </Example>
         </Prose>;
         case "ante": return <Prose>
-            <p>В играта с вход (опцията <Term>Ante</Term> в стаята) няма blinds. Когато се раздават картите, <strong>всеки играч плаща един и същ вход</strong> направо в пота. Който няма достатъчно, плаща каквото има и е <Term>All-in</Term>.</p>
+            <p>В играта с вход (опцията <Term>Ante</Term>) няма blinds. Когато се раздават картите, <strong>всеки играч плаща един и същ вход</strong> направо в пота. Който няма достатъчно, плаща каквото има и е <Term>All-in</Term>.</p>
             <ul className="list-disc space-y-2 pl-5">
                 <li>Бутонът на дилъра се мести с едно място след всяка ръка. Първи действа играчът след дилъра — и на <Term>Preflop</Term>, и след това.</li>
                 <li>Входът не е залог за доплащане, затова на <Term>Preflop</Term> можеш да <Term>Check</Term>-неш. Най-малкият залог е <strong>двоен вход</strong>.</li>
@@ -162,9 +162,9 @@ function content(id: SectionId): ReactNode {
             </Example>
         </Prose>;
         case "room": return <Prose>
-            <p><strong>Стая.</strong> Домакинът създава стаята и дава кода ѝ на останалите. Преди играта той избира варианта (<Term>Texas Hold’em</Term> или <Term>Ante</Term> — с вход), началните чипове и <Term>Small blind</Term> или входа, и може да сложи ботове на свободните места.</p>
+            <p><strong>Маса.</strong> Домакинът създава масата и дава кода ѝ на останалите. Преди играта той избира варианта (<Term>Texas Hold’em</Term> или <Term>Ante</Term> — с вход), началните чипове и <Term>Small blind</Term> или входа, и може да сложи ботове на свободните места.</p>
             <p><strong>Време.</strong> За всеки ход има 30 секунди. Ако времето изтече, играта прави <Term>Check</Term>, ако може, иначе <Term>Fold</Term>.</p>
-            <p><strong>Напускане.</strong> Който напусне по време на игра, се отказва от текущата ръка и отпада. Ако домакинът напусне, друг играч поема стаята.</p>
+            <p><strong>Напускане.</strong> Който напусне по време на игра, се отказва от текущата ръка и отпада. Ако домакинът напусне, друг играч става домакин.</p>
             <p><strong>Край.</strong> Когато остане един играч с чипове, играта свършва. Ако всички натиснат „Реванш“, започва нова със същите чипове и залози.</p>
         </Prose>;
         case "faq": return <Questions items={questions} />;

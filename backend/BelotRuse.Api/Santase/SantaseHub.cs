@@ -126,9 +126,9 @@ public sealed class SantaseHub(SantaseRooms rooms, IPlayerAccounts accounts, Blo
     public async Task<QuickQueueStatus> FindCupMatch(string name, string? accessToken)
     {
         var account = await accounts.Identify(accessToken)
-            ?? throw new HubException("Влез в профила си, за да играеш в купата.");
+            ?? throw new HubException("Влез в профила си, за да играеш в турнира.");
         var cup = services.GetRequiredService<Cups.CupSchedule>().Open("santase", services.GetRequiredService<TimeProvider>().GetUtcNow())
-            ?? throw new HubException("Купата не е отворена в момента.");
+            ?? throw new HubException("В момента не се играе турнир.");
         await blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
         try { status = rooms.FindCupMatch(Context.ConnectionId, account.Name ?? name, account.UserId, cup); }

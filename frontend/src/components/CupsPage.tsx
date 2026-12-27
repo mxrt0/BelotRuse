@@ -36,10 +36,10 @@ function Status({ cup, now, signedIn, onSignIn }: { cup: CupGameView; now: numbe
         <span aria-hidden="true" className="pointer-events-none absolute -right-3 top-1/2 hidden -translate-y-1/2 text-[9rem] leading-none opacity-15 sm:block">🏆</span>
         <div className="relative">
             <h2 className="text-xl font-bold sm:text-2xl">{cupTitles[cup.game]}</h2>
-            <p className="mt-1 text-sm font-medium text-gold-400">{open ? `Отворена е, ${cupHoursLabel(open)}` : `${start.charAt(0).toUpperCase()}${start.slice(1)} ч.`}</p>
+            <p className="mt-1 text-sm font-medium text-gold-400">{open ? `Играе се сега, ${cupHoursLabel(open)}` : `${start.charAt(0).toUpperCase()}${start.slice(1)} ч.`}</p>
             <p className="mt-5 text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">{left || (open ? "Приключва…" : "Започва…")}</p>
             <p className="mt-1 text-sm text-soft">{open ? "до края" : "до началото"}</p>
-            {open && signedIn ? <a href={cupHref(cup.game)} className={`${compactPrimary} mt-6`}>Играй в купата</a>
+            {open && signedIn ? <a href={cupHref(cup.game)} className={`${compactPrimary} mt-6`}>Играй в турнира</a>
                 : !signedIn && <button type="button" onClick={onSignIn} className={`${compactPrimary} mt-6`}>{open ? "Влез, за да играеш" : "Влез, за да участваш"}</button>}
         </div>
     </div>;
@@ -107,7 +107,7 @@ export default function CupsPage() {
             <SiteTopbar active="cups" />
             <div className="mx-auto max-w-md px-4 sm:max-w-2xl sm:px-7 lg:max-w-page lg:px-8">
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-                <h1 className={pageTitle}>Седмични купи</h1>
+                <h1 className={pageTitle}>Седмични турнири</h1>
 
                 {games.length > 1 && <div role="tablist" aria-label="Игра" className="grid w-56 grid-cols-2 rounded-xl bg-black/25 p-1">
                     {games.map(item => (
@@ -123,29 +123,29 @@ export default function CupsPage() {
                 <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
                 <section aria-live="polite">
                     {view === undefined && <LoadingBlock className="py-12" />}
-                    {view === null && <p className="py-12 text-center text-sm text-muted">Купите не можаха да се заредят.</p>}
-                    {view && (!view.enabled || !cup) && <p className="py-12 text-center text-sm text-muted">В момента няма насрочени купи.</p>}
+                    {view === null && <p className="py-12 text-center text-sm text-muted">Турнирите не можаха да се заредят.</p>}
+                    {view && (!view.enabled || !cup) && <p className="py-12 text-center text-sm text-muted">В момента няма насрочени турнири.</p>}
                     {cup && <>
                         <Status cup={cup} now={now} signedIn={signedIn} onSignIn={() => setSignIn(true)} />
                         {signedIn && pushKey && <p className="mt-1"><a href="#/profile?notifications" className="inline-flex min-h-11 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">Напомняй ми с известие</a></p>}
                         {cup.you && shownId && <YourResult game={cup.game} row={cup.you} final={!cup.current} />}
 
                         <h3 className="mb-2 mt-8 text-sm font-semibold text-soft">
-                            {cup.current ? "Класиране" : cup.previous ? `Последната купа, ${cupStartLabel(cup.previous).split(",")[0]}` : "Класиране"}
+                            {cup.current ? "Класиране" : cup.previous ? `Последният турнир, ${cupStartLabel(cup.previous).split(",")[0]}` : "Класиране"}
                         </h3>
                         {cup.standings.length === 0
                             ? <p className="rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm text-muted">
-                                {cup.current ? "Още никой не е завършил игра. Бъди първият!" : "Още няма изиграна купа."}
+                                {cup.current ? "Още никой не е завършил игра. Бъди първият!" : "Още няма изигран турнир."}
                             </p>
                             : <ol className="space-y-1">{cup.standings.map(row => <StandingRow key={`${row.place}-${row.name}`} row={row} />)}</ol>}
                     </>}
                 </section>
 
                 <section className="mt-10 rounded-2xl lg:mt-0 border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-soft">
-                    <h2 className="text-base font-semibold text-ink">Как се играе</h2>
+                    <h2 className="text-base font-semibold text-ink">Точки и награди</h2>
                     <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-gold-500">
-                        <li>Победа носи {cupPoints.win} точки, а победа веднага след победа {cupPoints.streakWin}.</li>
-                        <li>Първите трима получават трофей в профила си.</li>
+                        <li>Победа носи {cupPoints.win} точки, а всяка следваща поред – {cupPoints.streakWin}.</li>
+                        <li>Първите трима получават трофей в профила.</li>
                     </ul>
                 </section>
                 </div>

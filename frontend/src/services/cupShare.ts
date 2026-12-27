@@ -33,7 +33,7 @@ async function resultImage(game: CupGame, row: Pick<CupRow, "place" | "points" |
 
     context.fillStyle = "#f6f4eb";
     context.font = "500 46px system-ui, sans-serif";
-    context.fillText(`${row.points} точки · ${row.wins} от ${row.games} победи`, 600, 410);
+    context.fillText(`${row.points} точки · ${row.wins} ${row.wins === 1 ? "победа" : "победи"} от ${row.games} ${row.games === 1 ? "игра" : "игри"}`, 600, 410);
 
     context.fillStyle = "#8fa197";
     context.font = "600 38px system-ui, sans-serif";

@@ -78,13 +78,13 @@ export default function PlayerMenu({ game, code, seat, name, playerId, signedIn,
             </div>
         : blocked
             ? <p className="text-sm leading-6 text-soft">
-                Блокира този играч. Можеш да го отблокираш от профила си.
+                Този играч е блокиран. Можеш да го отблокираш от профила си.
             </p>
             : confirming
                 ? <div className="grid gap-3">
                     <p className="text-sm leading-6 text-soft">
-                        Блокирай {name}? Няма да ви среща в бърза игра и няма да може да те добавя или кани. Реакциите на {name} ще са скрити.
-                        Тази игра продължава.
+                        Да блокираме ли {name}? Няма да се срещате в бърза игра, няма да получаваш покани от този играч и няма да виждаш реакциите му.
+                        Текущата игра продължава.
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                         <button type="button" className={ghostButton} onClick={() => setConfirming(false)}>Отказ</button>

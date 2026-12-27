@@ -81,7 +81,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
         <p id="room-code-hint" role="status" className="mt-1.5 text-xs text-red-300 empty:hidden">{codeMissing ? labels.needCode : ""}</p>
         <div className="mt-2.5 flex gap-2">
             <button type="button" disabled={disabled} onClick={() => withCode(onJoin)} className={roomActionPrimary}>{labels.join}</button>
-            <button type="button" disabled={disabled} onClick={() => withCode(onWatch)} className={roomActionSecondary}><WatchIcon />Гледай</button>
+            <button type="button" disabled={disabled} onClick={() => withCode(onWatch)} className={roomActionSecondary}><WatchIcon />Наблюдавай</button>
         </div>
     </section>;
 
@@ -94,7 +94,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
                     <a href={`#/${game}/rules`} className="inline-flex min-h-10 items-center rounded-xl border border-white/12 px-4 text-sm font-medium text-soft transition hover:border-gold-500/50 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-gold-400">{labels.rules}</a>
                 </div>
                 <div className="mt-1">{player}</div>
-                {game === "belote" && !invitedCode && <a href="#/belote/learn" className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-400">Нов си? Мини краткия урок</a>}
+                {game === "belote" && !invitedCode && <a href="#/belote/learn" className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-400">Нов играч? Виж краткия урок</a>}
             </header>
 
             {/* An invitation comes before everything else. */}

@@ -59,14 +59,14 @@ export const requestResultText: Record<FriendRequestResult, string> = {
     alreadyFriends: "Вече сте приятели.",
     notFound: "Няма играч с този код.",
     self: "Това е твоят собствен код.",
-    tooManyFriends: "Вече имаш 200 приятели, повече не може.",
+    tooManyFriends: "Достигна максимума от 200 приятели.",
     tooManyRequests: "Имаш 20 чакащи покани. Изчакай някой да отговори."
 };
 
 export const inviteResultText: Record<InviteResult, string> = {
     sent: "Поканата е изпратена.",
     notSignedIn: "Влез в профила си, за да каниш приятели.",
-    notFriends: "Може да каниш само приятели.",
+    notFriends: "Можеш да каниш само приятели.",
     friendOffline: "Приятелят вече не е онлайн.",
     notSeated: "Седни на маса, преди да каниш.",
     tableStarted: "Играта вече е започнала.",

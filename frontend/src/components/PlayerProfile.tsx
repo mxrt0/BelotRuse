@@ -103,7 +103,7 @@ export default function PlayerProfile({ id, inPanel = false }: { id: string; inP
 
         <section>
             <Heading className="mb-2.5 text-sm font-semibold">Постижения <span className="font-normal tabular-nums text-muted">{earned.length} от {Object.keys(achievementTexts).length}</span></Heading>
-            {earned.length === 0 ? <p className="text-sm text-muted">Още няма спечелени.</p>
+            {earned.length === 0 ? <p className="text-sm text-muted">Още няма спечелени постижения.</p>
                 : <ul className={`grid gap-2 ${inPanel ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
                     {earned.map(item => <li key={item} className="flex min-w-0 items-center gap-3 rounded-xl border border-gold-500/25 bg-gold-500/[0.06] p-2.5">
                         <AchievementBadge icon={achievementTexts[item].icon} earned className="size-10" />
@@ -116,7 +116,7 @@ export default function PlayerProfile({ id, inPanel = false }: { id: string; inP
         </section>
 
         {player.cups.length > 0 && <section>
-            <Heading className="mb-2.5 text-sm font-semibold">Места в купи</Heading>
+            <Heading className="mb-2.5 text-sm font-semibold">Места в турнири</Heading>
             <ul className="flex flex-wrap gap-2">
                 {player.cups.map(cup => <li key={cup.cupId} className="rounded-full border border-gold-500/30 bg-gold-500/[0.07] px-3 py-1 text-xs">
                     <span aria-hidden="true">{cup.place === 1 ? "🏆" : cup.place === 2 ? "🥈" : "🥉"} </span>

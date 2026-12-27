@@ -40,8 +40,8 @@ test("places are written as Bulgarian ordinals", () => {
 
 test("a shared result names the place, the cup and the site", () => {
     assert.equal(shareText("belote", { place: 1, points: 14 }, "Карти"),
-        "1-во място в Неделна купа по белот на Карти с 14 точки. Ела в следващата!");
-    assert.match(shareText("santase", { place: 9, points: 4 }, "Карти"), /^9\. място в Съботна купа по сантасе/);
+        "1-во място в неделния турнир по белот на Карти с 14 точки. Ела в следващия!");
+    assert.match(shareText("santase", { place: 9, points: 4 }, "Карти"), /^9\. място в съботния турнир по сантасе/);
 });
 
 test("the cups page has a route and each game a cup link", () => {

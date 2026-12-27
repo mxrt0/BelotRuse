@@ -72,8 +72,8 @@ export default function TablesPage() {
             </div>
 
             {tables === null ? <div className="mt-6"><SkeletonRows count={3} /></div>
-                : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Списъкът не се зареди. Провери връзката; опитваме отново след малко.</p>
-                    : rows.length === 0 ? <EmptyState className="mt-6" title={listed ? "Нищо не отговаря на избора" : "Няма публични маси в момента"}>
+                : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Масите не се заредиха. Опитваме отново…</p>
+                    : rows.length === 0 ? <EmptyState className="mt-6" title={listed ? "Няма маси с тези филтри" : "Няма публични маси в момента"}>
                         {listed ? <button type="button" onClick={() => { setQuery(""); setOpenOnly(false); }} className={compactOutline}>Покажи всички</button>
                             : <CreateTablePicker key={filter} games={games} />}
                     </EmptyState>

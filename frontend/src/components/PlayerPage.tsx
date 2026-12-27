@@ -26,12 +26,12 @@ export default function PlayerPage() {
                 : account.status === "signedIn" && id ? <>
                     {account.publicId === id && <p className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-soft">
                         <span>Така те виждат другите играчи.</span>
-                        <a href="#/profile?edit" className="inline-flex min-h-10 items-center font-medium text-gold-400 underline-offset-4 hover:underline">Кой може да я отваря</a>
+                        <a href="#/profile?edit" className="inline-flex min-h-10 items-center font-medium text-gold-400 underline-offset-4 hover:underline">Избери кой да я вижда</a>
                     </p>}
                     <PlayerProfile key={id} id={id} />
                 </>
                 : account.status === "guest" && id
-                    ? <SignInCard heading="h1" title="Профил на играч" text="Профилите се виждат само от влезли играчи." />
+                    ? <SignInCard heading="h1" title="Профил на играч" text="Влез, за да видиш профила." />
                     : <EmptyState heading="h1" title="Този профил не е достъпен" />}
             <SiteFooter />
         </div>

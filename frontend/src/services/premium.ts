@@ -27,16 +27,28 @@ export const historyLength = { free: 10, premium: 100 } as const;
 /** The prices shown before Paddle's own load. They must match the prices in the Paddle catalog. */
 export const listPrices: Record<Plan, string> = { monthly: "2,99 €", yearly: "19,99 €" };
 
+/** How much less a year costs on the yearly plan than on twelve monthly payments, in whole percent. */
+export function yearlySaving(prices: Record<Plan, string> = listPrices): number {
+    const amount = (text: string) => Number(text.replace(/[^\d,]/g, "").replace(",", "."));
+    return Math.floor((1 - amount(prices.yearly) / (12 * amount(prices.monthly))) * 100);
+}
+
+/** Paddle writes euros as "€2.99"; the site writes them as "2,99 €". Other currencies stay as Paddle shows them. */
+export function displayPrice(price: string): string {
+    const euros = price.match(/^€(\d+)\.(\d{2})$/);
+    return euros ? `${euros[1]},${euros[2]} €` : price;
+}
+
 /** Days after the first payment in which a buyer gets a full refund, no reason needed. */
 export const refundDays = 14;
 
 /** What premium adds. Nothing here changes how a game is played or scored. */
 export const premiumPerks = [
-    { icon: "🎨", title: "Още маси и гърбове", text: "Махагон, Полунощ, Кралско синьо и Черно-златно." },
-    { icon: "👑", title: "Анимирани емотикони", text: "Корона, огън, ракета и сърце." },
-    { icon: "✨", title: "Златна рамка", text: "Около снимката ти на всяка маса." },
-    { icon: "👥", title: "Частни лиги", text: "Месечна таблица за компанията ти. Приятелите играят безплатно." },
-    { icon: "📜", title: "Цялата история", text: `Последните ${historyLength.premium} игри вместо ${historyLength.free}.` }
+    { icon: "themes", title: "Допълнителни теми и гърбове", text: "Две теми за масата и два гърба за картите." },
+    { icon: "emotes", title: "Анимирани емотикони", text: "Корона, огън, ракета и сърце." },
+    { icon: "frame", title: "Златна рамка на профила", text: "Вижда се около снимката ти на масата." },
+    { icon: "leagues", title: "Частни лиги", text: "Месечни турнири с приятели. За тях е безплатно." },
+    { icon: "history", title: "Разширена история", text: `Последните ${historyLength.premium} игри вместо ${historyLength.free}.` }
 ] as const;
 
 export async function loadBilling(accessToken: string | null): Promise<BillingView | null> {
@@ -122,14 +134,14 @@ export function priceIdFor(billing: BillingView, plan: Plan): string | null {
     return plan === "monthly" ? billing.monthlyPriceId : billing.yearlyPriceId;
 }
 
-/** Each plan's price with the buyer's VAT, as Paddle shows it ("€2,99"). */
+/** Each plan's price with the buyer's VAT, as Paddle works it out ("2,99 €"). */
 export async function loadPrices(paddle: PaddleJs, billing: BillingView): Promise<Partial<Record<Plan, string>>> {
     const plans = (["monthly", "yearly"] as const).map(plan => [plan, priceIdFor(billing, plan)] as const).filter(([, id]) => id);
     const preview = await paddle.PricePreview({ items: plans.map(([, priceId]) => ({ priceId: priceId!, quantity: 1 })) });
     const prices: Partial<Record<Plan, string>> = {};
     for (const [plan, id] of plans) {
         const line = preview.data.details.lineItems.find(item => item.price.id === id);
-        if (line) prices[plan] = line.formattedTotals.total;
+        if (line) prices[plan] = displayPrice(line.formattedTotals.total);
     }
     return prices;
 }

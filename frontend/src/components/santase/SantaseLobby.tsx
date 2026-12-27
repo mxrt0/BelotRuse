@@ -8,9 +8,9 @@ import { labels } from "../../services/uiText";
 import { primaryButton } from "../ui/styles";
 
 const levels: { id: BotLevel; name: string; note: string }[] = [
-    { id: "Easy", name: "Лесен", note: "Играе наслуки" },
+    { id: "Easy", name: "Лесен", note: "Играе случайни карти" },
     { id: "Normal", name: "Нормален", note: "Пази козовете, брои точките" },
-    { id: "Hard", name: "Труден", note: "Смята до последната ръка" }
+    { id: "Hard", name: "Труден", note: "Планира играта докрай" }
 ];
 
 /** The two seats before the first deal: the host, the opponent or a bot, the turn timer, listing and the start button. */
@@ -48,7 +48,7 @@ export default function SantaseLobby({ state, host, disabled, send }: {
             </div>}
             {opponent?.isBot && <button type="button" disabled={disabled} onClick={() => void send("SetBot", false)}
                 className="mx-auto mt-2 block min-h-9 cursor-pointer rounded-xl px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
-                Махни бота и чакай човек
+                Махни бота
             </button>}
             {opponent && !opponent.isBot && !opponent.connected && <button type="button" disabled={disabled} onClick={() => void send("RemovePlayer")}
                 className="mx-auto mt-2 block min-h-9 cursor-pointer rounded-xl px-3 text-xs font-semibold text-red-300 transition hover:bg-red-950/50 disabled:opacity-40">
@@ -81,7 +81,7 @@ export default function SantaseLobby({ state, host, disabled, send }: {
             <button type="button" disabled={disabled || startBlocker !== null}
                 onClick={() => void send("StartGame")} className={`${primaryButton} mt-4 w-full`}>{labels.startGame}</button>
             {startBlocker && <StartHint>{startBlocker}</StartHint>}
-        </> : <p className="mt-4 text-center text-sm text-soft">{state.isSpectator ? "Гледаш като зрител." : "Домакинът започва играта."}</p>}
+        </> : <p className="mt-4 text-center text-sm text-soft">{state.isSpectator ? "Наблюдаваш като зрител." : "Домакинът започва играта."}</p>}
     </section>;
 }
 

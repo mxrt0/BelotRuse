@@ -19,7 +19,7 @@ export default function StandingRow({ row }: { row: CupRow }) {
                 <span className="block truncate text-sm font-medium text-ink">
                     {row.playerId ? <a href={playerHash(row.playerId)} className="outline-none after:absolute after:inset-0 after:rounded-2xl hover:text-gold-400 focus-visible:after:outline-2 focus-visible:after:outline-gold-400">{row.name}</a> : row.name}{row.isYou && <span className="ml-1.5 text-xs font-normal text-gold-500">(ти)</span>}
                 </span>
-                <span className="block text-xs tabular-nums text-muted">{row.wins} от {row.games} победи</span>
+                <span className="block text-xs tabular-nums text-muted">{row.wins} {row.wins === 1 ? "победа" : "победи"} от {row.games} {row.games === 1 ? "игра" : "игри"}</span>
             </span>
             <span className="shrink-0 text-lg font-semibold tabular-nums text-ink">
                 {row.points}<span className="ml-1 text-xs font-medium text-muted">т.</span>

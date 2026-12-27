@@ -339,7 +339,7 @@ On the free plan the API sleeps, and a sleeping service also delays the page
 it serves. The Blueprint therefore adds a second, free **static site**,
 `belotruse-web`, which serves the frontend from Render's CDN and never sleeps.
 The page opens at once. When a player opens a game while the API is asleep,
-they see "Събуждаме сървъра…" until it answers. The home page starts waking the
+they see "Свързваме се със сървъра…" until it answers. The home page starts waking the
 API in the background as soon as it loads.
 
 1. Sync the Blueprint (Render → Blueprints → BelotRuse → **Manual sync**). Render

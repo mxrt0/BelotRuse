@@ -159,7 +159,7 @@ function Hero({ stats, onEdit }: { stats: PlayerStats | null | undefined; onEdit
                         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(next.progress * 100)}>
                         <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-gold-500" style={{ width: `${Math.max(4, next.progress * 100)}%` }} />
                     </div>
-                </div> : best >= 0 && <p className="mt-2 text-sm text-soft">Стигна най-високия ранг.</p>}
+                </div> : best >= 0 && <p className="mt-2 text-sm text-soft">Достигна най-високия ранг.</p>}
             </div>
         </div>
         {stats && <dl className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 lg:mt-0">
@@ -200,7 +200,7 @@ function NameField({ notify }: { notify: Notify }) {
         if (!problem) { setName(chosen); notify("ok", "Името е сменено."); return; }
         setError({
             length: nameLength, notAllowed: nameNotAllowed, taken: "Това име е заето. Избери друго.",
-            tooSoon: "Вече си сменил(а) името си през последния месец.", failed: "Името не можа да се запази. Опитай отново."
+            tooSoon: `Името може да се сменя веднъж на ${nameChangeDays} дни.`, failed: "Името не можа да се запази. Опитай отново."
         }[problem]);
         input.current?.focus();
     }
@@ -241,15 +241,15 @@ function VisibilityField({ notify }: { notify: Notify }) {
         notify(ok ? "ok" : "error", ok ? "Запазено." : "Не можа да се запази. Опитай отново.");
     }
     return <fieldset disabled={busy}>
-        <legend className="text-sm font-semibold">Кой може да отваря страницата ти</legend>
-        <a href={playerHash(publicId)} className="text-xs leading-5 text-gold-400 underline underline-offset-4">Виж страницата</a>
+        <legend className="text-sm font-semibold">Кой вижда профила ти</legend>
+        <a href={playerHash(publicId)} className="text-xs leading-5 text-gold-400 underline underline-offset-4">Виж профила</a>
         <div className="mt-2 grid gap-2">
             {visibilityChoices.map(choice => <label key={choice.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-white/20 has-checked:border-gold-500/60 has-checked:bg-gold-500/[0.08] has-focus-visible:outline-2 has-focus-visible:outline-gold-400">
                 <input type="radio" name="visibility" value={choice.id} checked={(visibility ?? "players") === choice.id} onChange={() => void choose(choice.id)} className="size-4 shrink-0 accent-gold-500" />
                 <span className="text-sm font-medium">{choice.label}</span>
             </label>)}
         </div>
-        <p className="mt-2 text-xs leading-5 text-muted">Името ти остава видимо в класирането, купите и на масата.</p>
+        <p className="mt-2 text-xs leading-5 text-muted">Името ти остава видимо в класирането, турнирите и на масата.</p>
     </fieldset>;
 }
 
@@ -359,7 +359,7 @@ function Achievements() {
                 </section>)}
             </div>
         </Sheet>}
-        {!!awards?.length && <><h3 className="mt-5 text-sm font-semibold">Места в купи</h3>
+        {!!awards?.length && <><h3 className="mt-5 text-sm font-semibold">Места в турнири</h3>
             <ul className="mt-2 flex flex-wrap gap-2">
                 {awards.map(award => <li key={award.cupId} title={cupTitles[award.game]} className="rounded-full border border-gold-500/30 bg-gold-500/[0.07] px-3 py-1 text-xs">
                     <span aria-hidden="true">{award.place === 1 ? "🏆" : award.place === 2 ? "🥈" : "🥉"} </span>
@@ -457,7 +457,7 @@ function BlockedCard({ notify }: { notify: Notify }) {
         setBusy(null);
         if (!ok) return notify("error", "Не успяхме да отблокираме. Опитай отново.");
         setPeople(current => current?.filter(item => item.id !== person.id) ?? null);
-        notify("ok", `Отблокирахме ${person.name}.`);
+        notify("ok", `Играчът е отблокиран.`);
     }
 
     return (
@@ -557,7 +557,7 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
                     Изтрий профила
                 </button> : <div className="rounded-2xl border border-red-400/25 bg-red-500/[0.06] p-4">
                     <p className="text-sm leading-6 text-red-100">
-                        Профилът, снимката, настройките и статистиката ти ще бъдат изтрити завинаги. В историята на другите играчи игрите остават само с името, с което си играл(а).
+                        Профилът, снимката, настройките и статистиката ти ще бъдат изтрити завинаги. В историята на другите играчи ще остане само името ти от изиграните игри.
                     </p>
                     <label className="mt-3 block text-xs text-soft">Напиши <strong className="text-red-200">{confirmWord}</strong>, за да потвърдиш
                         <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" className={`${field} mt-2`} />
@@ -602,7 +602,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
             <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-3xl lg:max-w-page lg:px-8" : "max-w-md"}`}>
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}
-                {account.status === "off" && <p className="mt-16 text-center text-sm text-muted">Профилите не са включени на този сайт. Можеш да играеш като гост.</p>}
+                {account.status === "off" && <p className="mt-16 text-center text-sm text-muted">Профилите не са достъпни в момента. Можеш да играеш като гост.</p>}
                 {account.status === "guest" && <SignInCard heading="h1" className="mt-6" title="Профил" text="Влез, за да видиш статистиката си." />}
                 {signedIn && <div className="space-y-4 pt-6 lg:pt-7">
                     <div className="flex flex-wrap items-center justify-between gap-4">

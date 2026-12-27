@@ -52,7 +52,9 @@ export const cupPoints = { win: 2, streakWin: 3 } as const;
 export const cupPrizeDays = [30, 7, 7] as const;
 
 export const cupGameNames: Record<CupGame, string> = { belote: "Белот", santase: "Сантасе" };
-export const cupTitles: Record<CupGame, string> = { belote: "Неделна купа", santase: "Съботна купа" };
+export const cupTitles: Record<CupGame, string> = { belote: "Неделен турнир", santase: "Съботен турнир" };
+/** The same names inside a sentence: "1-во място в неделния турнир". */
+const cupTitlesInText: Record<CupGame, string> = { belote: "неделния турнир", santase: "съботния турнир" };
 
 /** The table link that starts a cup search ("#/belote?cup"). */
 export function cupHref(game: CupGame): string {
@@ -132,5 +134,5 @@ export const placeNames = ["", "1-во място", "2-ро място", "3-то
 /** The text shared with a cup result. */
 export function shareText(game: CupGame, row: Pick<CupRow, "place" | "points">, siteName: string): string {
     const place = row.place <= 3 ? placeNames[row.place] : `${row.place}. място`;
-    return `${place} в ${cupTitles[game]} по ${cupGameNames[game].toLowerCase()} на ${siteName} с ${row.points} точки. Ела в следващата!`;
+    return `${place} в ${cupTitlesInText[game]} по ${cupGameNames[game].toLowerCase()} на ${siteName} с ${row.points} точки. Ела в следващия!`;
 }

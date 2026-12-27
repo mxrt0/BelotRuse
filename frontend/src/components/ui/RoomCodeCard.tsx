@@ -28,7 +28,7 @@ export default function RoomCodeCard({ code, game, width = "max-w-2xl", children
     async function share() {
         if (navigator.share) {
             try {
-                await navigator.share({ title: brand.name, text: `Ела да играем ${tableGameNames[game]}! Стая ${code}`, url: link });
+                await navigator.share({ title: brand.name, text: `Ела да играем ${tableGameNames[game]}! Код на масата: ${code}`, url: link });
                 return;
             } catch (err) {
                 if (err instanceof DOMException && err.name === "AbortError") return;
@@ -43,7 +43,7 @@ export default function RoomCodeCard({ code, game, width = "max-w-2xl", children
             <button type="button" onClick={() => void write(code, code)}
                 className={`flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl border border-felt-700 bg-felt-800 px-4 text-left transition hover:border-gold-500/50 ${children ? "max-[429px]:basis-full" : ""}`}>
                 <span className="min-w-0">
-                    <span className="block whitespace-nowrap text-xs text-muted">Код на стаята</span>
+                    <span className="block whitespace-nowrap text-xs text-muted">Код на масата</span>
                     <span className="block font-mono text-2xl font-extrabold tracking-[0.15em] sm:text-3xl">{code}</span>
                     <span className="sr-only">Копирай кода</span>
                 </span>

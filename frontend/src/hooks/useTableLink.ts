@@ -6,7 +6,7 @@ import type { TableLink } from "../services/tableLink";
 import { useLatest } from "./useLatest";
 
 /**
- * Follows links to a table (invites, "Гледай", quick, cup and league games), both the one the page opened with
+ * Follows links to a table (invites, "Наблюдавай", quick, cup and league games), both the one the page opened with
  * and any followed while it is open. Each link acts once and then leaves the address. A restored seat wins over
  * the link the page opened with.
  */

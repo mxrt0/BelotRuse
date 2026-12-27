@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { tableEmojis, quickChats } from "../src/services/callouts.ts";
 import { allowedTheme, cardBacks, felts, isPremiumTheme } from "../src/services/theme.ts";
-import { historyLength, listPrices, premiumDate, priceIdFor } from "../src/services/premium.ts";
+import { displayPrice, historyLength, listPrices, premiumDate, priceIdFor, yearlySaving } from "../src/services/premium.ts";
 import { routeFor } from "../src/services/routes.ts";
 
 const reactions = readFileSync(new URL("../../backend/BelotRuse.Api/Rooms/TableReactions.cs", import.meta.url), "utf8");
@@ -46,4 +46,11 @@ test("the premium page has a route and picks the plan's price", () => {
     assert.equal(priceIdFor(billing, "monthly"), "pri_m");
     assert.equal(priceIdFor(billing, "yearly"), "pri_y");
     assert.equal(premiumDate("2030-01-06T12:00:00Z"), "6 януари 2030");
+});
+
+test("the yearly saving comes from the prices, and euros are written the Bulgarian way", () => {
+    assert.equal(yearlySaving(), 44);
+    assert.equal(yearlySaving({ monthly: "10,00 €", yearly: "120,00 €" }), 0);
+    assert.equal(displayPrice("€2.99"), listPrices.monthly);
+    assert.equal(displayPrice("$3.49"), "$3.49");
 });

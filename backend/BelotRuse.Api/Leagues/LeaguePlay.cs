@@ -10,7 +10,7 @@ public static class LeaguePlay
     public const string WrongGame = "Тази лига е за друга игра.";
     public const string NotMember = "Не си в тази лига.";
     public const string Paused = "Лигата е на пауза, докато собственикът ѝ поднови премиум.";
-    public const string NoAccounts = "Лигите не са включени.";
+    public const string NoAccounts = "Лигите не са достъпни в момента.";
 
     /// <summary>The league's current season, or an error message to show.</summary>
     public static async Task<(CupWindow? Season, string? Error)> Season(IServiceProvider services, string? code, string game, Guid userId,
