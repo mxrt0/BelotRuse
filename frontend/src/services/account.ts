@@ -10,6 +10,7 @@ import { authErrorText, devNameMax, devToken, minPasswordLength, parseAccountCon
 import { authReturnUrl, cleanAuthUrl, confirmMarker, googleMarker, hasPasswordLogin, nameFromProfile, readAuthRedirect, resetMarker } from "./authRedirect.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
+import { t } from "./i18n.ts";
 
 // Optional accounts. Supabase Auth signs players in; our API keeps their profile (name and table
 // settings). When the server reports accounts as off, nothing here loads and the site stays guest-only.
@@ -147,7 +148,7 @@ const devKey = "belotruse.dev-account";
 export async function devSignIn(name: string): Promise<AccountResult> {
     const trimmed = name.trim();
     if (!state.dev) return { ok: false, error: authErrorText(null) };
-    if (!trimmed || trimmed.length > devNameMax) return { ok: false, error: `Име до ${devNameMax} знака.` };
+    if (!trimmed || trimmed.length > devNameMax) return { ok: false, error: t("Име до {devNameMax} знака.", { devNameMax }) };
     accessToken = devToken(trimmed);
     pendingName = trimmed;
     localStorage.setItem(devKey, trimmed);
@@ -268,11 +269,11 @@ export async function sendPasswordReset(email: string): Promise<AccountResult> {
 
 /** Sets the password after a reset link signed the player in. Returns an error message, or null on success. */
 export async function setNewPassword(next: string): Promise<string | null> {
-    if (!client || state.status !== "signedIn") return "Линкът за смяна на паролата е изтекъл. Поискай нов.";
-    if (next.length < minPasswordLength) return `Паролата трябва да е поне ${minPasswordLength} знака.`;
+    if (!client || state.status !== "signedIn") return t("Линкът за смяна на паролата е изтекъл. Поискай нов.");
+    if (next.length < minPasswordLength) return t("Паролата трябва да е поне {minPasswordLength} знака.", { minPasswordLength });
     const { error } = await client.auth.updateUser({ password: next });
     if (!error) { setState({ prompt: "none" }); return null; }
-    if (error.code === "same_password") return "Новата парола трябва да е различна от старата.";
+    if (error.code === "same_password") return t("Новата парола трябва да е различна от старата.");
     return authErrorText(error);
 }
 
@@ -346,15 +347,15 @@ export function getAccessToken(): string | null {
 
 /** Uploads an already-prepared square photo. Returns an error message, or null on success. */
 export async function uploadPhoto(photo: Blob): Promise<string | null> {
-    if (!accessToken) return "Влез в профила си.";
+    if (!accessToken) return t("Влез в профила си.");
     try {
         const response = await fetch(`${apiBase}/api/profile/photo`, {
             method: "PUT",
             headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": photo.type || "application/octet-stream" },
             body: photo
         });
-        if (response.status === 413) return "Снимката е твърде голяма.";
-        if (!response.ok) return "Снимката не можа да се запази. Опитай с друга.";
+        if (response.status === 413) return t("Снимката е твърде голяма.");
+        if (!response.ok) return t("Снимката не можа да се запази. Опитай с друга.");
         const { photo: address } = await response.json() as { photo: string };
         setState({ photo: address });
         return null;
@@ -364,10 +365,10 @@ export async function uploadPhoto(photo: Blob): Promise<string | null> {
 }
 
 export async function removePhoto(): Promise<string | null> {
-    if (!accessToken) return "Влез в профила си.";
+    if (!accessToken) return t("Влез в профила си.");
     try {
         const response = await fetch(`${apiBase}/api/profile/photo`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
-        if (!response.ok) return "Снимката не можа да се премахне.";
+        if (!response.ok) return t("Снимката не можа да се премахне.");
         setState({ photo: null });
         return null;
     } catch {
@@ -377,15 +378,15 @@ export async function removePhoto(): Promise<string | null> {
 
 /** Checks the current password with Supabase, then sets the new one. Returns an error message, or null on success. */
 export async function changePassword(current: string, next: string): Promise<string | null> {
-    if (!client || !state.email) return "Влез в профила си.";
-    if (next.length < minPasswordLength) return `Новата парола трябва да е поне ${minPasswordLength} знака.`;
-    if (next === current) return "Новата парола трябва да е различна от сегашната.";
+    if (!client || !state.email) return t("Влез в профила си.");
+    if (next.length < minPasswordLength) return t("Новата парола трябва да е поне {minPasswordLength} знака.", { minPasswordLength });
+    if (next === current) return t("Новата парола трябва да е различна от сегашната.");
     const check = await client.auth.signInWithPassword({ email: state.email, password: current });
-    if (check.error) return check.error.code === "invalid_credentials" ? "Сегашната парола е грешна." : authErrorText(check.error);
+    if (check.error) return check.error.code === "invalid_credentials" ? t("Сегашната парола е грешна.") : authErrorText(check.error);
     const { error } = await client.auth.updateUser({ password: next });
     if (!error) return null;
-    if (error.code === "same_password") return "Новата парола трябва да е различна от сегашната.";
-    if (error.code === "reauthentication_needed") return "Влез отново и опитай пак.";
+    if (error.code === "same_password") return t("Новата парола трябва да е различна от сегашната.");
+    if (error.code === "reauthentication_needed") return t("Влез отново и опитай пак.");
     return authErrorText(error);
 }
 
@@ -421,13 +422,13 @@ export async function refreshPremium(): Promise<boolean> {
 
 /** Deletes the account for good, then signs out on this device. Returns an error message, or null on success. */
 export async function deleteAccount(): Promise<string | null> {
-    if (!accessToken) return "Влез в профила си.";
+    if (!accessToken) return t("Влез в профила си.");
     try {
         const response = await fetch(`${apiBase}/api/profile`, { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
-        if (response.status === 409) return "Абонаментът за премиум още е активен. Откажи го от страницата „Премиум“ и после изтрий профила.";
-        if (!response.ok) return "Профилът не беше изтрит. Опитай отново.";
+        if (response.status === 409) return t("Абонаментът за премиум още е активен. Откажи го от страницата „Премиум“ и после изтрий профила.");
+        if (!response.ok) return t("Профилът не беше изтрит. Опитай отново.");
     } catch {
-        return "Няма връзка със сървъра.";
+        return t("Няма връзка със сървъра.");
     }
     clearTimeout(saveTimer);
     await stopNotifications();

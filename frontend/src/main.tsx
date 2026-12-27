@@ -6,15 +6,19 @@ import AppErrorBoundary from './components/ui/AppErrorBoundary.tsx'
 import { startMonitoring } from './services/monitoring.ts'
 import { listenForInstall } from './services/install.ts'
 import { keepFocusInDialogs } from './services/dialogFocus.ts'
+import { openChosenLanguage } from './services/i18n.ts'
 
-listenForInstall()
-keepFocusInDialogs()
-void startMonitoring()
+// Leaving for the other language's page: nothing to draw here.
+if (!openChosenLanguage()) {
+  listenForInstall()
+  keepFocusInDialogs()
+  void startMonitoring()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <AppErrorBoundary>
-      <App />
-    </AppErrorBoundary>
-  </StrictMode>
-)
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
+    </StrictMode>
+  )
+}

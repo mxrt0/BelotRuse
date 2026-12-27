@@ -1,6 +1,7 @@
 import { apiBase } from "./apiBase.ts";
 import type { GameSection } from "./siteNav.ts";
 import type { PublicRoom } from "./publicRooms.ts";
+import { t } from "./i18n.ts";
 
 export interface RoomFound { game: GameSection | null; error: string | null }
 
@@ -12,15 +13,15 @@ const games: readonly GameSection[] = ["belote", "poker", "santase"];
 export async function findRoom(code: string, fetcher: Fetch = input => fetch(input)): Promise<RoomFound> {
     try {
         const response = await fetcher(`${apiBase}/api/rooms/${encodeURIComponent(code)}`);
-        if (response.status === 404) return { game: null, error: "Няма маса с този код. Провери го и опитай пак." };
-        if (response.status === 429) return { game: null, error: "Твърде много опити. Изчакай минута." };
-        if (!response.ok) return { game: null, error: "Сървърът не отговори. Опитай пак." };
+        if (response.status === 404) return { game: null, error: t("Няма маса с този код. Провери го и опитай пак.") };
+        if (response.status === 429) return { game: null, error: t("Твърде много опити. Изчакай минута.") };
+        if (!response.ok) return { game: null, error: t("Сървърът не отговори. Опитай пак.") };
         const body = await response.json() as { game?: string };
         return games.includes(body.game as GameSection)
             ? { game: body.game as GameSection, error: null }
-            : { game: null, error: "Сървърът не отговори. Опитай пак." };
+            : { game: null, error: t("Сървърът не отговори. Опитай пак.") };
     } catch {
-        return { game: null, error: "Няма връзка със сървъра. Опитай пак." };
+        return { game: null, error: t("Няма връзка със сървъра. Опитай пак.") };
     }
 }
 

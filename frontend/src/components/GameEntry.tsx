@@ -13,6 +13,7 @@ import { labels } from "../services/uiText";
 import { Spinner } from "./ui/Loading";
 import { PlusIcon } from "./ui/topbarStyles";
 import { pillPrimary, textField, pageTitle } from "./ui/styles";
+import { t } from "../services/i18n";
 
 const card = "rounded-2xl border border-white/[0.08] bg-felt-900/90 p-4";
 
@@ -64,29 +65,29 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
     }
 
     const player = name
-        ? <p className="text-sm text-muted">Играеш като {signedIn
+        ? <p className="text-sm text-muted">{t("Играеш като")} {signedIn
             ? <a href="#/profile" className="font-semibold text-ink underline-offset-4 hover:text-gold-400 hover:underline">{name}</a>
-            : <span className="font-semibold text-ink">{name}</span>}{!signedIn && " (гост)"}</p>
-        : <p className="text-sm text-muted">Още нямаш име. <button type="button" onClick={onAskName} disabled={disabled}
-            className="cursor-pointer font-semibold text-gold-400 underline-offset-4 hover:underline disabled:opacity-50">Избери</button></p>;
+            : <span className="font-semibold text-ink">{name}</span>}{!signedIn && t(" (гост)")}</p>
+        : <p className="text-sm text-muted">{t("Още нямаш име.")} <button type="button" onClick={onAskName} disabled={disabled}
+            className="cursor-pointer font-semibold text-gold-400 underline-offset-4 hover:underline disabled:opacity-50">{t("Избери")}</button></p>;
 
     const byCode = <section aria-labelledby="join-title" className={`${card} ${invitedCode ? "border-gold-500/60 bg-[#231f12]/80" : ""}`}>
-        <h2 id="join-title" className="text-sm font-semibold">{invitedCode ? "Покана за маса" : "Имаш код?"}</h2>
-        <label htmlFor="room-code" className="sr-only">Код на масата</label>
+        <h2 id="join-title" className="text-sm font-semibold">{invitedCode ? t("Покана за маса") : t("Имаш код?")}</h2>
+        <label htmlFor="room-code" className="sr-only">{t("Код на масата")}</label>
         <input id="room-code" ref={codeInput} maxLength={6} value={code} inputMode="text" autoCapitalize="characters" autoComplete="off" spellCheck={false}
             aria-invalid={codeMissing} aria-describedby="room-code-hint"
             onChange={event => { setCode(event.target.value.toUpperCase()); setCodeMissing(false); }}
             onKeyDown={event => { if (event.key === "Enter" && !disabled) withCode(onJoin); }}
-            placeholder="Код на масата" className={`${textField} mt-2.5 rounded-xl py-2.5 text-center font-mono uppercase tracking-[0.25em] placeholder:font-sans placeholder:text-sm placeholder:normal-case placeholder:tracking-normal aria-invalid:border-red-400`} />
+            placeholder={t("Код на масата")} className={`${textField} mt-2.5 rounded-xl py-2.5 text-center font-mono uppercase tracking-[0.25em] placeholder:font-sans placeholder:text-sm placeholder:normal-case placeholder:tracking-normal aria-invalid:border-red-400`} />
         <p id="room-code-hint" role="status" className="mt-1.5 text-xs text-red-300 empty:hidden">{codeMissing ? labels.needCode : ""}</p>
         <div className="mt-2.5 flex gap-2">
             <button type="button" disabled={disabled} onClick={() => withCode(onJoin)} className={roomActionPrimary}>{labels.join}</button>
-            <button type="button" disabled={disabled} onClick={() => withCode(onWatch)} className={roomActionSecondary}><WatchIcon />Наблюдавай</button>
+            <button type="button" disabled={disabled} onClick={() => withCode(onWatch)} className={roomActionSecondary}><WatchIcon />{t("Наблюдавай")}</button>
         </div>
     </section>;
 
     return <div className="mx-auto max-w-md pb-28 pt-6 [@media(max-height:480px)]:pb-6 sm:max-w-2xl lg:grid lg:max-w-none lg:grid-cols-[20.5rem_minmax(0,1fr)] lg:pb-0 lg:pt-0">
-        <aside aria-label={`Лоби за ${gameNames[game]}`}
+        <aside aria-label={t("Лоби за {gameNames}", { gameNames: gameNames[game] })}
             className="flex flex-col gap-4 lg:min-h-[calc(100dvh-68px)] lg:border-r lg:border-white/[0.07] lg:bg-[#0d1714]/80 lg:px-6 lg:py-6">
             <header>
                 <div className="flex items-center justify-between gap-3">
@@ -94,7 +95,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
                     <a href={`#/${game}/rules`} className="inline-flex min-h-10 items-center rounded-xl border border-white/12 px-4 text-sm font-medium text-soft transition hover:border-gold-500/50 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-gold-400">{labels.rules}</a>
                 </div>
                 <div className="mt-1">{player}</div>
-                {game === "belote" && !invitedCode && <a href="#/belote/learn" className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-400">Нов играч? Виж краткия урок</a>}
+                {game === "belote" && !invitedCode && <a href="#/belote/learn" className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-gold-400">{t("Нов играч? Виж краткия урок")}</a>}
             </header>
 
             {/* An invitation comes before everything else. */}
@@ -106,7 +107,7 @@ export default function GameEntry({ game, name, signedIn, onAskName, invitedCode
                         <h2 id="quick-title" className="font-semibold">{labels.quickGame}</h2>
                     </div>
                     <button type="button" disabled={disabled} onClick={onQuickMatch} className={`${roomActionPrimary} mt-4 w-full flex-none sm:mt-auto lg:mt-4`}>
-                        {busy ? <Spinner label="Изчакай" /> : "Намери маса веднага"}
+                        {busy ? <Spinner label={t("Изчакай")} /> : t("Намери маса веднага")}
                     </button>
                 </section>}
                 {!invitedCode && byCode}

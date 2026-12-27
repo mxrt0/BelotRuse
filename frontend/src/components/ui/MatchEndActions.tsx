@@ -6,6 +6,7 @@ import { rematchText } from "../../services/rematch";
 import type { RematchView } from "../../services/rematch";
 import { requestFriend, useSocial } from "../../services/social";
 import { ghostButton, primaryButton } from "./styles";
+import { t } from "../../services/i18n";
 
 export interface TablePerson { seat: string; name: string; playerId?: string | null }
 
@@ -28,8 +29,8 @@ function AddFriends({ people }: { people: TablePerson[] }) {
     };
     const done = (id: string) => ["requested", "accepted", "alreadyRequested", "alreadyFriends"].includes(sent[id]);
     const last = Object.values(sent).at(-1);
-    return <div role="group" aria-label="Добави приятел" className="mt-3 border-t border-white/10 pt-3">
-        <p aria-hidden="true" className="text-xs text-white/70">Добави приятел</p>
+    return <div role="group" aria-label={t("Добави приятел")} className="mt-3 border-t border-white/10 pt-3">
+        <p aria-hidden="true" className="text-xs text-white/70">{t("Добави приятел")}</p>
         <div className="mt-1.5 flex flex-wrap justify-center gap-2">
             {shown.map(({ playerId, name }) => <button key={playerId} type="button" disabled={busy !== null || done(playerId!)} onClick={() => void add(playerId!)}
                 className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-gold-500/50 px-4 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:cursor-default disabled:opacity-70">
@@ -37,7 +38,7 @@ function AddFriends({ people }: { people: TablePerson[] }) {
             </button>)}
         </div>
         <p role="status" className="mt-1.5 text-xs text-white/80 empty:hidden">
-            {!last ? "" : last === "failed" ? "Поканата не беше изпратена. Опитай пак." : last === "notFound" ? "Този играч не може да бъде добавен." : requestResultText[last]}
+            {!last ? "" : last === "failed" ? t("Поканата не беше изпратена. Опитай пак.") : last === "notFound" ? t("Този играч не може да бъде добавен.") : requestResultText[last]}
         </p>
     </div>;
 }
@@ -60,10 +61,10 @@ export default function MatchEndActions({ rematch, mySeat, disabled, onRematch, 
         {rematch && <p role="status" className="mb-2 text-sm text-white/80 empty:hidden">{rematchText(rematch)}</p>}
         <div className="flex flex-wrap gap-2 *:flex-1 *:whitespace-nowrap *:py-2.5">
             {rematch && <button type="button" disabled={disabled || agreed} onClick={() => void onRematch()} className={primaryButton}>
-                {agreed ? "Чакаме…" : "Реванш"}
+                {agreed ? t("Чакаме…") : t("Реванш")}
             </button>}
-            {onQuickAgain && <button type="button" disabled={disabled} onClick={() => void onQuickAgain()} className={second}>Нова бърза игра</button>}
-            {onLobby && <button type="button" disabled={disabled} onClick={() => void onLobby()} className={second}>Към лобито</button>}
+            {onQuickAgain && <button type="button" disabled={disabled} onClick={() => void onQuickAgain()} className={second}>{t("Нова бърза игра")}</button>}
+            {onLobby && <button type="button" disabled={disabled} onClick={() => void onLobby()} className={second}>{t("Към лобито")}</button>}
         </div>
         <AddFriends people={others} />
     </div>;

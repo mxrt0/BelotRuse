@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../services/i18n";
 
 export type ToastTone = "ok" | "error";
 interface ToastMessage { id: number; tone: ToastTone; text: string }
@@ -29,7 +30,7 @@ export function useToast(): [React.ReactNode, (tone: ToastTone, text: string) =>
                         : <svg viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M10 5v6M10 14.5v.5" /></svg>}
                 </span>
                 <span className="min-w-0 flex-1">{toast.text}</span>
-                <button type="button" aria-label="Затвори" onClick={() => setToast(null)}
+                <button type="button" aria-label={t("Затвори")} onClick={() => setToast(null)}
                     className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition hover:bg-white/10 hover:text-white">
                     <svg viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 5 10 10M15 5 5 15" /></svg>
                 </button>

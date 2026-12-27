@@ -19,7 +19,7 @@ export default function PlayerPage() {
     }, []);
     useEffect(() => { window.scrollTo(0, 0); }, [id]);
 
-    return <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
+    return <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
         <SiteTopbar />
         <div className="mx-auto max-w-md px-4 pt-6 sm:max-w-2xl sm:px-7 lg:max-w-4xl">
             {account.status === "loading" ? <LoadingBlock className="py-16" />

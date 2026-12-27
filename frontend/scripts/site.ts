@@ -65,6 +65,51 @@ export function webManifest(): string {
   }, null, 2) + '\n'
 }
 
+/** What the English page says before the app runs. */
+export const englishHead = {
+  title: `${brand.name} — Belote, Poker and Santase online`,
+  description: 'Free online Belote with friends, nothing to install, with Ruse or classic rules. Private tables with a link, quick games, bots, statistics and rankings. Also Texas Hold’em Poker and Santase (66) for two.',
+  share: 'Create a table, invite your friends with a link and play right away. Free, nothing to install, on phone and computer.',
+  imageAlt: `${brand.name} — four jacks and the words “Belote online with friends”`,
+  short: 'Free online Belote with friends, with Ruse or classic rules, Texas Hold’em Poker and Santase.',
+  browser: 'Any modern browser',
+  noscript: 'Free Belote, Poker and Santase in your browser. To play, turn on JavaScript.',
+}
+
+/**
+ * The English page (/en/), made from the finished index.html: its own texts, and the script with every English text of the app
+ * in front of the app itself. Throws when index.html changes in a way that would leave something in Bulgarian.
+ */
+export function englishHtml(indexHtml: string, textsScript: string): string {
+  let html = indexHtml
+  const set = (pattern: RegExp, text: string) => {
+    if (!pattern.test(html)) throw new Error(`index.html has no ${pattern}`)
+    html = html.replace(pattern, (_match, before: string, after: string) => before + text + after)
+  }
+  const meta = (attribute: string, text: string) => set(new RegExp(`(<meta ${attribute} content=")[^"]*(")`), escapeAttr(text))
+  set(/(<html lang=")bg(")/, 'en')
+  set(/(<title>)[^<]*(<\/title>)/, escapeAttr(englishHead.title))
+  meta('name="description"', englishHead.description)
+  meta('property="og:locale"', 'en_GB')
+  meta('property="og:title"', englishHead.title)
+  meta('property="og:description"', englishHead.share)
+  meta('property="og:image:alt"', englishHead.imageAlt)
+  set(/("description": ")[^"]*(")/, englishHead.short)
+  set(/("inLanguage": ")[^"]*(")/, 'en')
+  set(/("operatingSystem": ")[^"]*(")/, englishHead.browser)
+  set(/(<noscript>\s*<h1>)[^<]*(<\/h1>)/, escapeAttr(englishHead.title))
+  set(/(<\/h1>\s*<p>)[^<]*(<\/p>\s*<\/noscript>)/, englishHead.noscript)
+  // Not for search engines until everything is translated.
+  set(/(<head>)()/, `\n    <meta name="robots" content="noindex" />\n    <script defer src="${textsScript}"></script>`)
+  if (/[А-Яа-я]/.test(html)) throw new Error('The English page still has Bulgarian text.')
+  return html
+}
+
+/** The script englishHtml loads. */
+export function englishScript(texts: object): string {
+  return `globalThis.kartarenaEnglish=${JSON.stringify(texts)}\n`
+}
+
 export interface StaticPage {
   /** Address path, ending with a slash; the file is written to <path>index.html. */
   path: string

@@ -3,11 +3,12 @@ import PlayerAvatar from "./PlayerAvatar";
 import { freeSeats, roomTitle, seatsOf, type PublicRoom, type PublicSeat } from "../services/publicRooms";
 import { tableRulesNames } from "../services/ruleSets";
 import type { GameSection } from "../services/siteNav";
+import { t } from "../services/i18n";
 
 const gameTags: Record<GameSection, { label: string; className: string }> = {
-    belote: { label: "Белот", className: "bg-emerald-400/12 text-emerald-200" },
-    poker: { label: "Покер", className: "bg-rose-400/12 text-rose-200" },
-    santase: { label: "Сантасе", className: "bg-teal-400/12 text-teal-200" }
+    belote: { label: t("Белот"), className: "bg-emerald-400/12 text-emerald-200" },
+    poker: { label: t("Покер"), className: "bg-rose-400/12 text-rose-200" },
+    santase: { label: t("Сантасе"), className: "bg-teal-400/12 text-teal-200" }
 };
 
 /** One place in the row: a person's picture, a bot, or an open place. */
@@ -40,36 +41,36 @@ export default function RoomCard({ room, game, showGame = false, actions }: {
     const tag = gameTags[game];
     // Names fit under the seats of the two- and four-player tables; poker's six stay compact.
     const small = room.maxPlayers > 4;
-    const status = room.inGame ? "В игра" : !room.joinable ? "Пълна" : open === 0 ? "Място на бот" : "Чака играчи";
+    const status = room.inGame ? t("В игра") : !room.joinable ? t("Пълна") : open === 0 ? t("Място на бот") : t("Чака играчи");
     const badge = "rounded-full px-2.5 py-0.5";
 
     return <article className="flex h-full flex-col rounded-2xl border border-white/[0.08] bg-felt-900 shadow-[0_12px_32px_#0006] transition-colors focus-within:border-emerald-400/35 hover:border-emerald-400/35" aria-label={`${roomTitle(room)}, ${tag.label}`}>
         <header className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
             <div className="min-w-0">
                 <h3 className="truncate font-semibold">{roomTitle(room)}</h3>
-                <p className="mt-0.5 truncate text-xs text-muted">Домакин: {room.hostName}</p>
+                <p className="mt-0.5 truncate text-xs text-muted">{t("Домакин: {hostName}", { hostName: room.hostName })}</p>
             </div>
             <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${room.inGame ? "border-gold-500/35 bg-gold-500/10 text-gold-400" : room.joinable ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-300" : "border-white/12 bg-white/[0.06] text-soft"}`}>
                 {status}
             </span>
         </header>
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:gap-2">
-            <ul aria-label={`${room.humans} ${room.humans === 1 ? "играч" : "играчи"}${people ? ` (${people})` : ""}${room.bots ? `, ${room.bots} ${room.bots === 1 ? "бот" : "бота"}` : ""}, ${open === 1 ? "1 свободно място" : `${open} свободни места`}`} className={`flex min-w-0 flex-wrap gap-1.5 ${small ? "" : "lg:grid lg:w-[13rem] lg:grid-cols-4 lg:gap-0"}`}>
-                {shown.map((player, index) => <li key={index} aria-hidden="true" title={!player ? "Свободно място" : player.isHost ? `Домакин: ${player.name}` : player.name}
+            <ul aria-label={`${room.humans} ${room.humans === 1 ? t("играч") : t("играчи")}${people ? ` (${people})` : ""}${room.bots ? `, ${room.bots} ${room.bots === 1 ? t("бот") : t("бота")}` : ""}, ${open === 1 ? t("1 свободно място") : t("{open} свободни места", { open })}`} className={`flex min-w-0 flex-wrap gap-1.5 ${small ? "" : "lg:grid lg:w-[13rem] lg:grid-cols-4 lg:gap-0"}`}>
+                {shown.map((player, index) => <li key={index} aria-hidden="true" title={!player ? t("Свободно място") : player.isHost ? t("Домакин: {name}", { name: player.name }) : player.name}
                     className={`flex min-w-0 flex-col items-center gap-1 ${small ? "" : "w-12 lg:w-auto"}`}>
                     <Seat player={player} small={small} />
                     {!small && <span className={`w-full truncate px-px text-center ${player ? "text-[11px] text-soft" : "text-[10px] text-emerald-300"}`}>
-                        {!player ? "Място" : player.isBot ? "Бот" : player.name}
+                        {!player ? t("Място") : player.isBot ? t("Бот") : player.name}
                     </span>}
                 </li>)}
             </ul>
             <span className="shrink-0 rounded-xl border border-white/10 bg-black/20 px-2.5 py-1 lg:px-1.5 text-center leading-tight">
                 <span className="block text-base font-bold tabular-nums">{seated} / {room.maxPlayers}</span>
-                <span className="block text-[10px] text-muted">места</span>
+                <span className="block text-[10px] text-muted">{t("места")}</span>
             </span>
         </div>
         <div className="flex flex-wrap gap-1.5 px-4 pb-3 text-[11px] font-medium">
-            {open > 0 && <span className={`${badge} bg-emerald-400/12 text-emerald-300`}>{open === 1 ? "1 свободно място" : `${open} свободни места`}</span>}
+            {open > 0 && <span className={`${badge} bg-emerald-400/12 text-emerald-300`}>{open === 1 ? t("1 свободно място") : t("{open} свободни места", { open })}</span>}
             {showGame && <span className={`${badge} ${tag.className}`}>{tag.label}</span>}
             {game === "belote" && <span className={`${badge} border border-white/10 text-soft`}>{tableRulesNames[room.ruleSet ?? "ruse"]}</span>}
         </div>

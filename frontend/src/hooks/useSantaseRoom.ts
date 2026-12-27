@@ -12,10 +12,11 @@ import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
 import { leagueCodeOf } from "../services/leagues";
 import { useLatest } from "./useLatest";
+import { t } from "../services/i18n";
 
 function errorMessage(error: unknown) {
     const text = error instanceof Error ? error.message : String(error);
-    return text.split("HubException:").at(-1)?.trim() ?? "Нещо се обърка.";
+    return text.split("HubException:").at(-1)?.trim() ?? t("Нещо се обърка.");
 }
 
 /**
@@ -105,7 +106,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
                         }
                     } catch (failure) {
                         const message = errorMessage(failure);
-                        if (/не е намерена|невалидна/.test(message)) {
+                        if (/не е намерена|невалидна/.test(message)) { // bg-only
                             forget();
                             setRestoring(false);
                             setError(message);
@@ -217,7 +218,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
 
     const sendReaction = async (reaction: string) => {
         const hub = connection.current;
-        if (!hub) throw new Error("Няма връзка.");
+        if (!hub) throw new Error(t("Няма връзка."));
         await hub.invoke("SendReaction", reaction);
     };
 

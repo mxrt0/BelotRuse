@@ -1,4 +1,5 @@
 import type { NewTableRules, TableRules } from "./ruleSets";
+import { t } from "./i18n.ts";
 
 /** The create form's choices. Rooms start private; `rules` is Belote's. */
 export interface NewRoom {
@@ -38,7 +39,7 @@ export const roomNameLimit = 30;
 export const listRefreshMs = 5000;
 
 export function roomTitle(room: Pick<PublicRoom, "name" | "hostName">): string {
-    return room.name ?? `Масата на ${room.hostName}`;
+    return room.name ?? t("Масата на {hostName}", { hostName: room.hostName });
 }
 
 /** Free places at the table right now; bots count as taken. */
@@ -49,8 +50,8 @@ export function freeSeats(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayers
 /** Every place at the table in the order the card shows them; null is an open one. */
 export function seatsOf(room: PublicRoom): (PublicSeat | null)[] {
     const players = room.players ?? [
-        ...Array.from({ length: room.humans }, (_, index) => ({ name: index === 0 ? room.hostName : "Играч", isHost: index === 0, isBot: false })),
-        ...Array.from({ length: room.bots }, () => ({ name: "Бот", isHost: false, isBot: true }))
+        ...Array.from({ length: room.humans }, (_, index) => ({ name: index === 0 ? room.hostName : t("Играч"), isHost: index === 0, isBot: false })),
+        ...Array.from({ length: room.bots }, () => ({ name: t("Бот"), isHost: false, isBot: true }))
     ];
     return [...players, ...Array.from({ length: freeSeats(room) }, () => null)];
 }
@@ -58,7 +59,7 @@ export function seatsOf(room: PublicRoom): (PublicSeat | null)[] {
 /** What the join button does: takes a free place, or a bot's place when none is free. Null when nobody can join. */
 export function joinLabel(room: Pick<PublicRoom, "humans" | "bots" | "maxPlayers" | "joinable" | "inGame">): string | null {
     if (!room.joinable) return null;
-    return room.inGame || freeSeats(room) === 0 ? "Замени бот" : "Влез в масата";
+    return room.inGame || freeSeats(room) === 0 ? t("Замени бот") : t("Влез в масата");
 }
 
 /** The lobby's filter chips: everything, tables with a free seat, games in progress, or one Belote rule set. */

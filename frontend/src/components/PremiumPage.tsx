@@ -117,7 +117,7 @@ export default function PremiumPage() {
     const premiumActive = !!billing?.premium?.active;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#2a2a1b_0%,#0b1413_55%)] pb-16 text-ink">
+        <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#2a2a1b_0%,#0b1413_55%)] pb-16 text-ink">
             <SiteTopbar />
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-2xl">
 

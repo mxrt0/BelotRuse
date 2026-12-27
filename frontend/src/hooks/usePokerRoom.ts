@@ -7,10 +7,11 @@ import { showPhotoOnSeat } from "../services/account";
 import { pokerErrorText } from "../services/pokerText";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
+import { t } from "../services/i18n";
 
 function errorMessage(error: unknown) {
     const text = error instanceof Error ? error.message : String(error);
-    return text.split("HubException:").at(-1)?.trim() ?? "Нещо се обърка.";
+    return text.split("HubException:").at(-1)?.trim() ?? t("Нещо се обърка.");
 }
 
 /** Owns the poker hub connection: reconnects with backoff, restores the saved seat, and keeps the newest snapshot. */

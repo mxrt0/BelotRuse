@@ -1,12 +1,13 @@
 import type { BotLevel, RoomSnapshot } from "../types/game";
 import PlayerAvatar from "./PlayerAvatar";
+import { locale, t } from "../services/i18n";
 
 const teams = [
-    { label: "Отбор 1", seats: ["North", "South"] },
-    { label: "Отбор 2", seats: ["West", "East"] }
+    { label: t("Отбор 1"), seats: ["North", "South"] },
+    { label: t("Отбор 2"), seats: ["West", "East"] }
 ];
 
-const levelNames: Record<BotLevel, string> = { Easy: "Лесен", Normal: "Нормален", Hard: "Труден" };
+const levelNames: Record<BotLevel, string> = { Easy: t("Лесен"), Normal: t("Нормален"), Hard: t("Труден") };
 
 // The level button cycles Лесен → Нормален → Труден → Лесен.
 const nextLevel: Record<BotLevel, BotLevel> = { Easy: "Normal", Normal: "Hard", Hard: "Easy" };
@@ -41,37 +42,37 @@ export default function LobbyTeams({ room, yourSeat, busy, isHost, onChooseSeat,
                         {player ? <>
                             <span className="size-10"><PlayerAvatar avatar={player.avatar} color={player.color} photo={player.photo} /></span>
                             <span className="w-full truncate text-sm font-semibold">{player.displayName}</span>
-                            <span className="text-xs text-muted">{!player.isConnected ? "Без връзка" : isYou ? "Ти" : player.isBot ? (isHost ? "Бот" : `Бот · ${levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase("bg-BG")}`) : "Размени ↔"}</span>
-                            <span className="sr-only">{isYou ? "Смени аватара" : "Размени мястото си с този играч"}</span>
+                            <span className="text-xs text-muted">{!player.isConnected ? t("Без връзка") : isYou ? t("Ти") : player.isBot ? (isHost ? t("Бот") : t("Бот · {value}", { value: levelNames[player.botLevel ?? "Normal"].toLocaleLowerCase(locale) })) : t("Размени ↔")}</span>
+                            <span className="sr-only">{isYou ? t("Смени аватара") : t("Размени мястото си с този играч")}</span>
                         </> : <>
                             <span aria-hidden="true" className="text-3xl font-light text-muted">+</span>
-                            <span className="text-xs font-semibold text-muted">Заеми място<span className="sr-only"> в {team.label.toLocaleLowerCase("bg-BG")}</span></span>
+                            <span className="text-xs font-semibold text-muted">{t("Заеми място")}<span className="sr-only"> {t("в {value}", { value: team.label.toLocaleLowerCase(locale) })}</span></span>
                         </>}
                     </button>
                     {isHost && !player && <button type="button" disabled={busy}
-                        aria-label={`Добави бот в ${team.label.toLocaleLowerCase("bg-BG")}`}
+                        aria-label={t("Добави бот в {value}", { value: team.label.toLocaleLowerCase(locale) })}
                         onClick={() => void onSetBot(seat, true)}
                         className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-xl px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
-                        Добави бот
+                        {t("Добави бот")}
                     </button>}
                     {isHost && player && !player.isBot && !player.isConnected && <button type="button" disabled={busy}
-                        aria-label={`Освободи мястото на ${player.displayName}`}
+                        aria-label={t("Освободи мястото на {displayName}", { displayName: player.displayName })}
                         onClick={() => void onRemovePlayer(seat)}
                         className="absolute inset-x-0 bottom-0 min-h-9 w-full cursor-pointer rounded-xl px-2 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10 disabled:opacity-40">
-                        Освободи мястото
+                        {t("Освободи мястото")}
                     </button>}
                     {isHost && player?.isBot && <div className="absolute inset-x-0 bottom-0 flex min-h-9 sm:gap-1">
                         <button type="button" disabled={busy}
-                            aria-label={`Трудност на ${player.displayName}: ${levelNames[player.botLevel ?? "Normal"]}. Смени`}
+                            aria-label={t("Трудност на {displayName}: {levelNames}. Смени", { displayName: player.displayName, levelNames: levelNames[player.botLevel ?? "Normal"] })}
                             onClick={() => void onSetBotLevel(seat, nextLevel[player.botLevel ?? "Normal"])}
                             className={`flex-auto cursor-pointer rounded-lg px-0.5 sm:flex-1 text-xs font-semibold transition disabled:opacity-40 ${levelStyles[player.botLevel ?? "Normal"]}`}>
                             {levelNames[player.botLevel ?? "Normal"]}
                         </button>
                         <button type="button" disabled={busy}
-                            aria-label={`Махни ${player.displayName}`}
+                            aria-label={t("Махни {displayName}", { displayName: player.displayName })}
                             onClick={() => void onSetBot(seat, false)}
                             className="flex-auto cursor-pointer rounded-lg px-0.5 text-xs font-semibold text-gold-400 sm:flex-1 transition hover:bg-gold-500/10 disabled:opacity-40">
-                            Махни
+                            {t("Махни")}
                         </button>
                     </div>}
                     </div>;

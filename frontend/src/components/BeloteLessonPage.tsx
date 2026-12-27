@@ -113,7 +113,7 @@ export default function BeloteLessonPage() {
     const [us, them] = cardScore(settled ? index + 1 : index, played);
     const table = !!playing || step?.type === "bid";
 
-    return <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-12 text-ink">
+    return <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-12 text-ink">
         <SiteTopbar active="belote" />
         <div className="mx-auto max-w-5xl px-4 pt-4 sm:px-7 lg:pt-8">
             <div className="flex items-center gap-4">

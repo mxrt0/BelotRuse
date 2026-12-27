@@ -3,20 +3,21 @@ import { legal, legalPages } from "../../services/legal";
 import { rulesPages } from "../../services/rulesPages";
 import { LogoMark } from "./Brand";
 import { brand } from "../../services/brand";
+import { t } from "../../services/i18n";
 
 const groups: readonly { title: string; links: readonly { href: string; title: string }[] }[] = [
-    { title: "Игри", links: [
-        { href: rulesPages.belote.path, title: "Правила на белота" },
-        { href: rulesPages.poker.path, title: "Правила на покера" },
-        { href: rulesPages.santase.path, title: "Правила на сантасето" }
+    { title: t("Игри"), links: [
+        { href: rulesPages.belote.path, title: t("Правила на белота") },
+        { href: rulesPages.poker.path, title: t("Правила на покера") },
+        { href: rulesPages.santase.path, title: t("Правила на сантасето") }
     ] },
-    { title: "Общност", links: [
-        { href: "#/cups", title: "Седмични турнири" },
-        { href: "#/leagues", title: "Лиги" },
-        { href: "#/leaderboard", title: "Класиране" },
-        { href: "#/premium", title: "Премиум" }
+    { title: t("Общност"), links: [
+        { href: "#/cups", title: t("Седмични турнири") },
+        { href: "#/leagues", title: t("Лиги") },
+        { href: "#/leaderboard", title: t("Класиране") },
+        { href: "#/premium", title: t("Премиум") }
     ] },
-    { title: "Правна информация", links: [...legalPages, { href: `mailto:${legal.contactEmail}`, title: "Контакт" }] }
+    { title: t("Правна информация"), links: [...legalPages, { href: `mailto:${legal.contactEmail}`, title: t("Контакт") }] }
 ];
 
 // The rules links go to the pre-rendered pages, which search engines can follow and index.
@@ -24,7 +25,7 @@ const groups: readonly { title: string; links: readonly { href: string; title: s
 export default function SiteFooter() {
     const id = useId();
     return <footer className="mt-12 border-t border-felt-700/70 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-8 text-sm text-muted">
-        <nav aria-label="Връзки" className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
+        <nav aria-label={t("Връзки")} className="grid grid-cols-2 gap-x-6 gap-y-7 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
             <div className="col-span-2 flex items-center gap-3 md:col-span-1 md:flex-col md:items-start">
                 <LogoMark className="size-10" />
                 <p className="text-xs">© {new Date().getFullYear()} {brand.name}</p>

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
@@ -5,7 +6,7 @@ import react from '@vitejs/plugin-react'
 import { createServer, defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 import { precompress } from './scripts/compress.ts'
-import { brandHtml, siteFiles, siteTags, staticPageHtml, webManifest } from './scripts/site.ts'
+import { brandHtml, englishHtml, englishScript, siteFiles, siteTags, staticPageHtml, webManifest } from './scripts/site.ts'
 import { rulesPages } from './src/services/rulesPages.ts'
 import type { RulesGame } from './src/services/rulesPages.ts'
 
@@ -35,6 +36,18 @@ function siteMeta(site: string): Plugin {
         response.setHeader('Content-Type', 'application/manifest+json')
         response.end(webManifest())
       })
+      // The English page, as the build writes it.
+      const english = '/en/texts.js'
+      server.middlewares.use(async (request, response, next) => {
+        const address = request.url?.split('?')[0]
+        if (address !== '/en/' && address !== english) { next(); return }
+        try {
+          response.setHeader('Content-Type', address === english ? 'text/javascript' : 'text/html')
+          response.end(address === english
+            ? englishScript((await server.ssrLoadModule('/src/i18n/en/index.ts')).default)
+            : englishHtml(await server.transformIndexHtml('/', await readFile(path.join(root, 'index.html'), 'utf8')), english))
+        } catch (error) { next(error) }
+      })
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: webManifest() })
@@ -50,6 +63,11 @@ function siteMeta(site: string): Plugin {
       try {
         const { renderRules } = await server.ssrLoadModule('/src/prerender.tsx') as { renderRules: (game: RulesGame) => string }
         const indexHtml = await readFile(path.join(outDir, 'index.html'), 'utf8')
+        const texts = englishScript((await server.ssrLoadModule('/src/i18n/en/index.ts')).default)
+        const textsFile = `assets/en-${createHash('sha256').update(texts).digest('hex').slice(0, 10)}.js`
+        await writeFile(path.join(outDir, textsFile), texts)
+        await mkdir(path.join(outDir, 'en'), { recursive: true })
+        await writeFile(path.join(outDir, 'en', 'index.html'), englishHtml(indexHtml, `/${textsFile}`))
         for (const [game, page] of Object.entries(rulesPages) as [RulesGame, typeof rulesPages[RulesGame]][]) {
           const folder = path.join(outDir, ...page.path.split('/').filter(Boolean))
           await mkdir(folder, { recursive: true })

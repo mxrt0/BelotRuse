@@ -1,4 +1,5 @@
 // Pure helpers for accounts, kept apart from the Supabase client so tests can import them.
+import { t } from "./i18n.ts";
 
 export interface AccountConfig {
     supabaseUrl: string;
@@ -41,19 +42,19 @@ export function validEmail(email: string): boolean {
 /** Bulgarian text for a Supabase Auth error (by its error code) or a failed request. */
 export function authErrorText(error: { code?: string; status?: number; name?: string; message?: string } | null | undefined): string {
     switch (error?.code) {
-        case "invalid_credentials": return "Грешен имейл или парола.";
+        case "invalid_credentials": return t("Грешен имейл или парола.");
         case "user_already_exists":
-        case "email_exists": return "Вече има профил с този имейл. Влез вместо това.";
-        case "weak_password": return `Паролата е твърде слаба. Използвай поне ${minPasswordLength} знака.`;
+        case "email_exists": return t("Вече има профил с този имейл. Влез вместо това.");
+        case "weak_password": return t("Паролата е твърде слаба. Използвай поне {minPasswordLength} знака.", { minPasswordLength });
         case "email_address_invalid":
-        case "validation_failed": return "Невалиден имейл адрес.";
-        case "email_not_confirmed": return "Имейлът още не е потвърден.";
+        case "validation_failed": return t("Невалиден имейл адрес.");
+        case "email_not_confirmed": return t("Имейлът още не е потвърден.");
         case "over_request_rate_limit":
-        case "over_email_send_rate_limit": return "Твърде много опити. Опитай отново след малко.";
+        case "over_email_send_rate_limit": return t("Твърде много опити. Опитай отново след малко.");
         case "signup_disabled":
-        case "email_provider_disabled": return "Регистрацията временно не е възможна.";
+        case "email_provider_disabled": return t("Регистрацията временно не е възможна.");
     }
     if (error?.name === "AuthRetryableFetchError" || error?.status === 0 || error?.name === "TypeError")
-        return "Няма връзка. Провери интернета и опитай отново.";
-    return "Нещо се обърка. Опитай отново.";
+        return t("Няма връзка. Провери интернета и опитай отново.");
+    return t("Нещо се обърка. Опитай отново.");
 }

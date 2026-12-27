@@ -3,6 +3,7 @@ import {
     capotChoices, houseRuleDefaults, ruleSetNames, ruleSets, ruleSetScoring, tableRuleChoices, tableRulesNames,
     type HouseRule, type HouseRules, type RuleSet, type TableRules
 } from "../services/ruleSets";
+import { language, t } from "../services/i18n";
 
 /**
  * Lobby control for the scoring rules: "Правила на масата" offers Русенски, Класически or Персонализирани.
@@ -38,8 +39,8 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
 
     return (
         <fieldset className={`min-w-0 ${inForm ? "" : "mt-4"}`} disabled={!isHost || busy}>
-            <legend className={`mb-2 w-full text-sm font-medium text-slate-200 ${inForm ? "" : "text-center"}`}>Правила на масата</legend>
-            <div role="radiogroup" aria-label="Правила на масата"
+            <legend className={`mb-2 w-full text-sm font-medium text-slate-200 ${inForm ? "" : "text-center"}`}>{t("Правила на масата")}</legend>
+            <div role="radiogroup" aria-label={t("Правила на масата")}
                 className="grid grid-cols-[1fr_1fr_1.4fr] gap-1 rounded-xl border border-felt-700 bg-felt-900 p-1">
                 {tableRuleChoices.map(option => {
                     const selected = option === choice;
@@ -59,13 +60,13 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
             <details open={showSettings} className="group/rules mt-2.5 rounded-xl border border-white/10 bg-black/15">
                 <summary onClick={event => { event.preventDefault(); setOpened(!showSettings); }}
                     className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3 text-sm font-semibold text-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-gold-400 [&::-webkit-details-marker]:hidden">
-                    Настройки на правилата
+                    {t("Настройки на правилата")}
                     <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-open/rules:rotate-180 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7.5 5 5 5-5" /></svg>
                 </summary>
                 <div className="px-3 pb-1">
                 <div className="flex min-h-11 items-center justify-between gap-3">
-                    <span className="min-w-0 text-sm text-ink">Точкуване</span>
-                    <span role="radiogroup" aria-label="Точкуване" className="flex shrink-0 gap-1 rounded-lg bg-felt-900 p-0.5">
+                    <span className="min-w-0 text-sm text-ink">{t("Точкуване")}</span>
+                    <span role="radiogroup" aria-label={t("Точкуване")} className="flex shrink-0 gap-1 rounded-lg bg-felt-900 p-0.5">
                         {ruleSets.map(option => {
                             const selected = option === ruleSet;
                             return <button key={option} type="button" role="radio" aria-checked={selected}
@@ -79,18 +80,18 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
                     </span>
                 </div>
                 <ul className="divide-y divide-white/5 border-t border-white/5">
-                    <SwitchRow label="Кертик" detail="Наказание за паднала игра и капо"
+                    <SwitchRow label={t("Кертик")} detail={t("Наказание за паднала игра и капо")}
                         checked={houseRules.kertik} changed={houseRules.kertik !== houseRuleDefaults[ruleSet].kertik}
                         onToggle={on => onHouseRule("kertik", on ? 1 : 0)} />
-                    <SwitchRow label="4 аса в Без коз" detail={`${ruleSetScoring.ruse.fourAcesNoTrump} точки`}
+                    <SwitchRow label={t("4 аса в Без коз")} detail={t("{fourAcesNoTrump} точки", { fourAcesNoTrump: ruleSetScoring.ruse.fourAcesNoTrump })}
                         checked={houseRules.fourAces} changed={houseRules.fourAces !== houseRuleDefaults[ruleSet].fourAces}
                         onToggle={on => onHouseRule("fourAces", on ? 1 : 0)} />
                     <li className="flex min-h-12 items-center justify-between gap-3 py-1.5">
                         <span className="min-w-0">
-                            <span className="block text-sm text-ink">Капо в Без коз<ChangedDot show={houseRules.noTrumpCapot !== houseRuleDefaults[ruleSet].noTrumpCapot} /></span>
-                            <span className="block text-xs text-muted">Точки към резултата</span>
+                            <span className="block text-sm text-ink">{t("Капо в Без коз")}<ChangedDot show={houseRules.noTrumpCapot !== houseRuleDefaults[ruleSet].noTrumpCapot} /></span>
+                            <span className="block text-xs text-muted">{t("Точки към резултата")}</span>
                         </span>
-                        <span role="radiogroup" aria-label="Капо в Без коз" className="flex shrink-0 gap-1 rounded-lg bg-felt-900 p-0.5">
+                        <span role="radiogroup" aria-label={t("Капо в Без коз")} className="flex shrink-0 gap-1 rounded-lg bg-felt-900 p-0.5">
                             {capotChoices.map(points => {
                                 const selected = houseRules.noTrumpCapot === points;
                                 return <button key={points} type="button" role="radio" aria-checked={selected}
@@ -108,7 +109,11 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
             </details>
 
             {isCustom && <p className={`mt-2 text-xs text-muted ${inForm ? "" : "text-center"}`}>
-                Мачът няма да влиза в рейтинга.
+                {t("Мачът няма да влиза в рейтинга.")}
+            </p>}
+            {/* Bulgarians know the city; everyone else reads "Ruse" as an ordinary word. */}
+            {language === "en" && !isCustom && ruleSet === "ruse" && <p className={`mt-2 text-xs text-muted ${inForm ? "" : "text-center"}`}>
+                House rules from Ruse, a city in Bulgaria: kertik penalties and a bigger No Trumps capot.
             </p>}
         </fieldset>
     );
@@ -139,15 +144,15 @@ function SwitchRow({ label, detail, checked, changed, onToggle }: {
 /** Marks a rule that differs from the preset, so the table can see what was changed. */
 function ChangedDot({ show }: { show: boolean }) {
     if (!show) return null;
-    return <span title="Променено спрямо правилата" className="ml-1.5 inline-block size-1.5 rounded-full bg-amber-300 align-middle" />;
+    return <span title={t("Променено спрямо правилата")} className="ml-1.5 inline-block size-1.5 rounded-full bg-amber-300 align-middle" />;
 }
 
 /** A small marker for Classic and personalised tables; plain Ruse is the default and needs none. */
 export function RuleSetChip({ rules, className = "" }: { rules: TableRules; className?: string }) {
     if (rules === "ruse") return null;
     const custom = rules === "custom";
-    return <span title={custom ? "Персонализирани правила" : "Класически правила"}
+    return <span title={custom ? t("Персонализирани правила") : t("Класически правила")}
         className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${custom ? "bg-amber-300/15 text-amber-200" : "bg-sky-400/15 text-sky-200"} ${className}`}>
-        {custom ? "Персонализирани" : "Класически"}
+        {custom ? t("Персонализирани") : t("Класически")}
     </span>;
 }

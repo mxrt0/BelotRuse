@@ -237,7 +237,7 @@ export default function LeaguesPage() {
     const close = () => { window.location.hash = "#/leagues"; };
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
+        <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
             <SiteTopbar />
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-2xl">
                 {code && <button type="button" onClick={close}
