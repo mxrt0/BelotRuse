@@ -31,9 +31,9 @@ test("the service worker shows what the server sent, and something even without 
 
 test("a tapped notification opens only this site's pages", () => {
     const { listeners, opened } = worker();
-    for (const url of ["/#/belote?room=ABCDEF&join", "https://evil.example/", "//evil.example/#/", "javascript:alert(1)", undefined])
+    for (const url of ["/#/belote?room=ABCDEF&join", "/en/#/cups", "/en//evil.example/#/", "https://evil.example/", "//evil.example/#/", "javascript:alert(1)", undefined])
         listeners.notificationclick({ notification: { close: () => {}, data: { url } }, waitUntil: () => {} });
-    assert.deepEqual(opened, ["/#/belote?room=ABCDEF&join", "/", "/", "/", "/"]);
+    assert.deepEqual(opened, ["/#/belote?room=ABCDEF&join", "/en/#/cups", "/", "/", "/", "/", "/"]);
 });
 
 test("notifications stay hidden until the server has a key", () => {

@@ -35,6 +35,12 @@ const guest = [
     ["#/cups", "Точки и награди"], ["#/leaderboard", "Класиране"], ["#/leagues", "Лиги"], ["#/premium", "Премиум"], ["#/friends", "Приятели"],
     ["#/profile", "Профил"], ["#/privacy", "поверителност"], ["#/terms", "Условия"], ["#/refunds", "Връщане"], ["#/cookies", "Бисквитки"]
 ].map(([hash, text]) => ({ name: hash, hash, text }));
+// The same components in English: enough pages to find a label that is missing or doesn't match there.
+const english = [
+    ["#/", "Questions"], ["#/belote", "Public tables"], ["#/belote/rules", "What are Ruse rules?"], ["#/belote/learn", "Two against two"],
+    ["#/cups", "Points and prizes"], ["#/premium", "Premium"], ["#/privacy", "This is a translation"]
+].map(([hash, text]) => ({ name: `en/${hash}`, hash: `en/${hash}`, text })).concat(
+    { name: "Belote table in English", hash: "en/#/belote?bots", text: "Bot", open: page => page.until(`document.querySelectorAll("[role=group] button, section button").length > 4`, "the table") });
 const states = [
     { name: "menu", hash: "#/", text: "Въпроси", only: "phone", open: page => page.until(press("Меню"), "the menu button") },
     { name: "sign-in dialog", hash: "#/", text: "Въпроси", open: page => page.until(press("Вход"), "the sign-in button") },
@@ -91,7 +97,7 @@ async function check(size, { name, hash, text, open }, account) {
 
 try {
     const jobs = Object.keys(sizes).flatMap(size => [
-        ...[...guest, ...states].filter(item => !item.only || item.only === size).map(item => () => check(size, item)),
+        ...[...guest, ...states, ...english].filter(item => !item.only || item.only === size).map(item => () => check(size, item)),
         ...signedIn.map(item => () => check(size, item, `Мария ${run}`))
     ]);
     // A few at a time: enough to be quick without starving the pages of processor time.

@@ -158,7 +158,8 @@ export function openCheckout(paddle: PaddleJs, billing: BillingView, plan: Plan,
         items: [{ priceId, quantity: 1 }],
         customData: { userId: billing.userId },
         ...(email ? { customer: { email } } : {}),
-        settings: { displayMode: "overlay", theme: "dark", allowLogout: false }
+        // Paddle has no Bulgarian: without a language it follows the browser's.
+        settings: { displayMode: "overlay", theme: "dark", allowLogout: false, ...(language === "en" ? { locale: "en" } : {}) }
     });
 }
 

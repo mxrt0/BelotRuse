@@ -3,7 +3,7 @@ import { getAccessToken } from "./account.ts";
 import { apiBase } from "./apiBase.ts";
 import { loadConfig } from "./config.ts";
 import { isAppleTouch, isInstalled } from "./install.ts";
-import { t } from "./i18n.ts";
+import { language, t } from "./i18n.ts";
 
 // Notifications on this device. The server encrypts them for this browser (Social/PushNotifications.cs) and public/sw.js
 // shows them. Nothing asks for permission until the player turns a switch on.
@@ -87,12 +87,18 @@ export async function savePush(key: string, choices: PushChoices): Promise<SaveR
         if (device && toBase64Url(device.options.applicationServerKey) !== key) { await device.unsubscribe(); device = null; }
         device ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
         const response = await send("", "PUT", {
-            endpoint: device.endpoint, p256dh: toBase64Url(device.getKey("p256dh")), auth: toBase64Url(device.getKey("auth")), ...choices
+            endpoint: device.endpoint, p256dh: toBase64Url(device.getKey("p256dh")), auth: toBase64Url(device.getKey("auth")), ...choices, language
         });
         return response.ok ? "saved" : "failed";
     } catch {
         return "failed";
     }
+}
+
+/** Notifications here follow the site's language, also after the player changes it. Nothing is sent without a device. */
+export async function updatePushLanguage(): Promise<void> {
+    const device = await subscription().catch(() => null);
+    if (device) await send("/language", "POST", { endpoint: device.endpoint, language }).catch(() => undefined);
 }
 
 /** Stops notifications on this device, also on signing out, so the next person here doesn't get them. */

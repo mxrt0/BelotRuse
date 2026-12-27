@@ -48,9 +48,9 @@ export function cleanAuthUrl(href: string): string | null {
     return url.toString();
 }
 
-/** Where Supabase should send the player back: the site's root, with a marker for what they came from. */
-export function authReturnUrl(origin: string, marker: typeof resetMarker | typeof confirmMarker | typeof googleMarker): string {
-    return `${origin}/?${marker}`;
+/** Where Supabase should send the player back: the app in the player's language ("https://site/" or "https://site/en/"), with a marker for what they came from. */
+export function authReturnUrl(home: string, marker: typeof resetMarker | typeof confirmMarker | typeof googleMarker): string {
+    return `${home}?${marker}`;
 }
 
 /** A display name from the account's metadata (a Google profile, or the name typed at sign-up), within the 24 characters the server allows. */

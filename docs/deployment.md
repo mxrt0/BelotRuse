@@ -186,11 +186,33 @@ that cover a launch; these steps use Resend.
    signing up, the player sees "Потвърди имейла си" and can ask for the link
    again. The link signs them in on the browser they signed up with; anywhere
    else it confirms the email and asks them to sign in.
-6. **Templates in Bulgarian** (Authentication → Emails → Templates). Keep
-   `{{ .ConfirmationURL }}` as the link in each:
-   - **Confirm signup:** subject `Потвърди профила си`. Body: `<p>Здравей! Натисни, за да потвърдиш профила си и да започнеш да играеш:</p><p><a href="{{ .ConfirmationURL }}">Потвърди профила</a></p><p>Ако не си се регистрирал(а), просто игнорирай това писмо.</p>`
-   - **Reset password:** subject `Нова парола`. Body: `<p>Някой (надяваме се ти) поиска нова парола.</p><p><a href="{{ .ConfirmationURL }}">Избери нова парола</a></p><p>Връзката работи само в браузъра, от който я поиска. Ако не си бил(а) ти, игнорирай писмото.</p>`
-   - **Magic link** and **Change email address:** the same style, with the subjects `Вход в профила` and `Потвърди новия имейл`.
+6. **Templates in both languages** (Authentication → Emails → Templates). One
+   template serves everyone, so each has the Bulgarian first and the English
+   under it. Keep `{{ .ConfirmationURL }}` as the link:
+   - **Confirm signup:** subject `Потвърди профила си · Confirm your account`. Body:
+
+     ```html
+     <p>Здравей! Натисни, за да потвърдиш профила си и да започнеш да играеш.</p>
+     <p><a href="{{ .ConfirmationURL }}">Потвърди профила</a></p>
+     <p>Ако не си се регистрирал(а) в Kartarena, не прави нищо.</p>
+     <hr>
+     <p>Hello! Confirm your account to start playing.</p>
+     <p><a href="{{ .ConfirmationURL }}">Confirm my account</a></p>
+     <p>If you didn't sign up for Kartarena, you can ignore this email.</p>
+     ```
+   - **Reset password:** subject `Нова парола · New password`. Body:
+
+     ```html
+     <p>Някой (надяваме се ти) поиска нова парола за Kartarena.</p>
+     <p><a href="{{ .ConfirmationURL }}">Избери нова парола</a></p>
+     <p>Връзката работи само в браузъра, от който я поиска. Ако не си ти, не прави нищо: паролата ти остава същата.</p>
+     <hr>
+     <p>Someone (hopefully you) asked for a new Kartarena password.</p>
+     <p><a href="{{ .ConfirmationURL }}">Choose a new password</a></p>
+     <p>The link works only in the browser you asked from. If it wasn't you, ignore this email: your password stays the same.</p>
+     ```
+   - **Magic link** and **Change email address:** the same style, with the
+     subjects `Вход в профила · Sign in` and `Потвърди новия имейл · Confirm your new email`.
 7. **Test it.** Use "Забравена парола?" with your own address and check that
    the email arrives and isn't marked as spam. Gmail's "Show original" should
    show `SPF: PASS` and `DKIM: PASS`.

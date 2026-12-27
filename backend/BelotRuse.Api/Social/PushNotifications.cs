@@ -42,7 +42,7 @@ public sealed class PushOptions
     public string? PublicKey => Key is { } key ? Base64Url.EncodeToString(PushCrypto.PublicKey(key)) : null;
 }
 
-/// <summary>What the service worker shows. A newer notification with the same tag replaces the older one.</summary>
+/// <summary>What the service worker shows, in the device's language. A newer notification with the same tag replaces the older one.</summary>
 public sealed record PushMessage(string Title, string Body, string Url, string Tag)
 {
     public required TimeSpan KeepFor { get; init; }
@@ -82,7 +82,7 @@ public sealed class PushSender(IHttpClientFactory clients, IPushStore store, Pus
         // Checked again here: this is where the server would call an address it was given.
         if (options.Key is not { } key || !PushRules.IsPushService(device.Endpoint)) return;
         var address = new Uri(device.Endpoint);
-        var payload = JsonSerializer.SerializeToUtf8Bytes(new { message.Title, message.Body, message.Url, message.Tag }, Json);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new { message.Title, message.Body, message.Url, message.Tag, Lang = device.Language }, Json);
         using var request = new HttpRequestMessage(HttpMethod.Post, address)
         {
             Content = new ByteArrayContent(PushCrypto.Encrypt(payload,
@@ -132,10 +132,13 @@ public sealed class PushNotifications(IPushStore store, PushSender sender, Prese
 
     public async Task Invite(TableInvite invite, Guid to, CancellationToken cancellation)
     {
-        var game = GameNames.TryGetValue(invite.Game, out var name) ? name : invite.Game;
-        var message = new PushMessage($"{invite.FromName} те кани на маса", $"{game}, маса {invite.RoomCode}",
-            $"/#/{invite.Game}?room={invite.RoomCode}&join", Tag("invite", invite.FromId)) { KeepFor = InviteLife, Urgent = true };
-        foreach (var device in await store.Devices(to, PushKind.Invites, cancellation)) sender.Enqueue(device, message);
+        foreach (var device in await store.Devices(to, PushKind.Invites, cancellation))
+        {
+            var (from, game) = (Name(device, invite.FromName), GameNames.TryGetValue(invite.Game, out var names) ? Say(device, names.Bulgarian, names.English) : invite.Game);
+            sender.Enqueue(device, new PushMessage(Say(device, $"{from} те кани на маса", $"{from} invites you to a table"),
+                Say(device, $"{game}, маса {invite.RoomCode}", $"{game}, table {invite.RoomCode}"),
+                Page(device, $"{invite.Game}?room={invite.RoomCode}&join"), Tag("invite", invite.FromId)) { KeepFor = InviteLife, Urgent = true });
+        }
     }
 
     /// <summary>Never throws: the message is already stored, whatever happens to its notification.</summary>
@@ -160,9 +163,9 @@ public sealed class PushNotifications(IPushStore store, PushSender sender, Prese
                 if (!_messages.TryAdd((from, to), now)) return;
             }
             var name = (await profiles.GetOrCreate(from, cancellation)).DisplayName;
-            var message = new PushMessage(name.Length > 0 ? name : ProfileRules.Unnamed, "Ново съобщение", $"/#/friends?chat={from}", Tag("message", from))
-                { KeepFor = TimeSpan.FromDays(1), Urgent = true };
-            foreach (var device in devices) sender.Enqueue(device, message);
+            foreach (var device in devices)
+                sender.Enqueue(device, new PushMessage(Name(device, name), Say(device, "Ново съобщение", "New message"),
+                    Page(device, $"friends?chat={from}"), Tag("message", from)) { KeepFor = TimeSpan.FromDays(1), Urgent = true });
         }
         catch (Exception error) { logger.LogWarning("Could not notify about a message: {Error}.", error.GetType().Name); }
     }
@@ -171,14 +174,24 @@ public sealed class PushNotifications(IPushStore store, PushSender sender, Prese
     public async Task<bool> Cup(CupWindow cup, string starts, string ends, CancellationToken cancellation)
     {
         if (!await store.ClaimReminder(cup.Id, cancellation)) return false;
-        var message = new PushMessage($"Турнир по {CupNames[cup.Game]} в {starts}", $"Играе се до {ends}. Участието е безплатно.",
-            "/#/cups", Tag("cup", cup.Game)) { KeepFor = cup.EndsAt - time.GetUtcNow() };
         foreach (var (userId, device) in await store.CupDevices(cancellation))
-            if (Away(userId)) sender.Enqueue(device, message);
+            if (Away(userId))
+                sender.Enqueue(device, new PushMessage(
+                    Say(device, $"Турнир по {CupNames[cup.Game]} в {starts}", $"{GameNames[cup.Game].English} tournament at {starts}"),
+                    Say(device, $"Играе се до {ends}. Участието е безплатно.", $"Runs until {ends}, Sofia time. Free to enter."),
+                    Page(device, "cups"), Tag("cup", cup.Game)) { KeepFor = cup.EndsAt - time.GetUtcNow() });
         return true;
     }
 
-    private static readonly Dictionary<string, string> GameNames = new() { [TableSeat.Belote] = "Белот", [TableSeat.Poker] = "Покер", [TableSeat.Santase] = "Сантасе" };
+    private static string Say(PushSubscription device, string bulgarian, string english) => device.Language == PushRules.English ? english : bulgarian;
+    private static string Name(PushSubscription device, string name) => name.Length > 0 && name != ProfileRules.Unnamed ? name : Say(device, ProfileRules.Unnamed, "Player");
+    /// <summary>A page of the site in the device's language; public/sw.js opens only these two kinds of address.</summary>
+    private static string Page(PushSubscription device, string route) => Say(device, "/#/", "/en/#/") + route;
+
+    private static readonly Dictionary<string, (string Bulgarian, string English)> GameNames = new()
+    {
+        [TableSeat.Belote] = ("Белот", "Belote"), [TableSeat.Poker] = ("Покер", "Poker"), [TableSeat.Santase] = ("Сантасе", "Santase")
+    };
     private static readonly Dictionary<string, string> CupNames = new() { [TableSeat.Belote] = "белот", [TableSeat.Santase] = "сантасе" };
 
     /// <summary>At most 32 characters, as the Topic header allows, and hashed so push services never see an account id.</summary>
@@ -220,8 +233,9 @@ public sealed class CupReminders(PushNotifications push, CupSchedule schedule, T
 
 public static class PushEndpoints
 {
-    public sealed record DeviceBody(string? Endpoint, string? P256dh, string? Auth, bool Invites, bool Messages, bool Cups);
+    public sealed record DeviceBody(string? Endpoint, string? P256dh, string? Auth, bool Invites, bool Messages, bool Cups, string? Language = null);
     public sealed record EndpointBody(string? Endpoint);
+    public sealed record LanguageBody(string? Endpoint, string? Language);
 
     public static void AddPushNotifications(this IServiceCollection services)
     {
@@ -247,10 +261,16 @@ public static class PushEndpoints
         push.MapPut("", async (DeviceBody body, ClaimsPrincipal user, IPushStore store, CancellationToken cancel) =>
         {
             if (AccountEndpoints.UserId(user) is not { } id) return Results.Unauthorized();
-            var device = new PushSubscription(body.Endpoint ?? "", body.P256dh ?? "", body.Auth ?? "");
+            var device = new PushSubscription(body.Endpoint ?? "", body.P256dh ?? "", body.Auth ?? "", PushRules.Language(body.Language));
             var choices = new PushChoices(body.Invites, body.Messages, body.Cups);
             if (!choices.Any || !PushRules.IsValid(device)) return Results.BadRequest("Unknown push subscription.");
             await store.Save(id, device, choices, cancel);
+            return Results.NoContent();
+        });
+        push.MapPost("/language", async (LanguageBody body, ClaimsPrincipal user, IPushStore store, CancellationToken cancel) =>
+        {
+            if (AccountEndpoints.UserId(user) is not { } id) return Results.Unauthorized();
+            if (body.Endpoint is { Length: > 0 } endpoint) await store.SetLanguage(id, endpoint, PushRules.Language(body.Language), cancel);
             return Results.NoContent();
         });
         push.MapPost("/remove", async (EndpointBody body, ClaimsPrincipal user, IPushStore store, CancellationToken cancel) =>

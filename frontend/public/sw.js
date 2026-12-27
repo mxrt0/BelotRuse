@@ -10,7 +10,7 @@ self.addEventListener("push", event => {
         renotify: !!shown.tag,
         icon: "/icon-192.png",
         badge: "/badge-96.png",
-        lang: "bg",
+        lang: shown.lang || "bg",
         data: { url: shown.url }
     }));
 });
@@ -19,5 +19,5 @@ self.addEventListener("notificationclick", event => {
     event.notification.close();
     const url = event.notification.data?.url;
     // Only this site's own pages.
-    event.waitUntil(self.clients.openWindow(typeof url === "string" && url.startsWith("/#/") ? url : "/"));
+    event.waitUntil(self.clients.openWindow(typeof url === "string" && /^\/(en\/)?#\//.test(url) ? url : "/"));
 });

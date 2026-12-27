@@ -3,8 +3,8 @@ using Npgsql;
 
 namespace BelotRuse.Api.Social;
 
-/// <summary>One browser that receives notifications: the address its maker gave it, and the keys to encrypt for it.</summary>
-public sealed record PushSubscription(string Endpoint, string P256dh, string Auth);
+/// <summary>One browser that receives notifications: the address its maker gave it, the keys to encrypt for it, and the language it reads.</summary>
+public sealed record PushSubscription(string Endpoint, string P256dh, string Auth, string Language = PushRules.Bulgarian);
 
 /// <summary>What a device is told about.</summary>
 public sealed record PushChoices(bool Invites, bool Messages, bool Cups)
@@ -20,6 +20,10 @@ public static class PushRules
     /// <summary>Devices kept per player; the oldest goes when another is added.</summary>
     public const int MaxDevices = 10;
     private const int MaxEndpoint = 1000;
+    public const string Bulgarian = "bg", English = "en";
+
+    /// <summary>One of the site's languages; Bulgarian for anything else, such as a page from before there were two.</summary>
+    public static string Language(string? language) => language == English ? English : Bulgarian;
 
     // The push services of Chrome (and Edge on Android), Firefox, Edge and Safari. The server sends requests to these
     // addresses, so nothing else a client names is accepted.
@@ -52,6 +56,8 @@ public interface IPushStore
     Task Save(Guid userId, PushSubscription subscription, PushChoices choices, CancellationToken cancellation);
     /// <summary>What this player's device is told about; null when it isn't theirs or is off.</summary>
     Task<PushChoices?> Choices(Guid userId, string endpoint, CancellationToken cancellation);
+    /// <summary>The player changed the site's language on this device.</summary>
+    Task SetLanguage(Guid userId, string endpoint, string language, CancellationToken cancellation);
     Task Remove(Guid userId, string endpoint, CancellationToken cancellation);
     /// <summary>The push service says this browser is gone.</summary>
     Task Forget(string endpoint, CancellationToken cancellation);
@@ -84,11 +90,11 @@ public sealed class PostgresPushStore(NpgsqlDataSource database) : IPushStore
     public async Task Save(Guid userId, PushSubscription subscription, PushChoices choices, CancellationToken cancellation)
     {
         await using (var save = Command("""
-            insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, invites, messages, cups)
-            values ($1, $2, $3, $4, $5, $6, $7)
+            insert into public.push_subscriptions (user_id, endpoint, p256dh, auth, invites, messages, cups, language)
+            values ($1, $2, $3, $4, $5, $6, $7, $8)
             on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
-                invites = excluded.invites, messages = excluded.messages, cups = excluded.cups
-            """, userId, subscription.Endpoint, subscription.P256dh, subscription.Auth, choices.Invites, choices.Messages, choices.Cups))
+                invites = excluded.invites, messages = excluded.messages, cups = excluded.cups, language = excluded.language
+            """, userId, subscription.Endpoint, subscription.P256dh, subscription.Auth, choices.Invites, choices.Messages, choices.Cups, subscription.Language))
             await save.ExecuteNonQueryAsync(cancellation);
         await using var trim = Command($"""
             delete from public.push_subscriptions where user_id = $1 and endpoint <> $2 and id not in (
@@ -101,6 +107,12 @@ public sealed class PostgresPushStore(NpgsqlDataSource database) : IPushStore
     {
         await using var command = Command("select invites, messages, cups from public.push_subscriptions where user_id = $1 and endpoint = $2", userId, endpoint);
         return (await ReadChoices(command, cancellation)).FirstOrDefault();
+    }
+
+    public async Task SetLanguage(Guid userId, string endpoint, string language, CancellationToken cancellation)
+    {
+        await using var command = Command("update public.push_subscriptions set language = $3 where user_id = $1 and endpoint = $2 and language <> $3", userId, endpoint, language);
+        await command.ExecuteNonQueryAsync(cancellation);
     }
 
     public async Task Remove(Guid userId, string endpoint, CancellationToken cancellation)
@@ -117,10 +129,10 @@ public sealed class PostgresPushStore(NpgsqlDataSource database) : IPushStore
 
     public async Task<IReadOnlyList<PushSubscription>> Devices(Guid userId, PushKind kind, CancellationToken cancellation)
     {
-        await using var command = Command($"select endpoint, p256dh, auth from public.push_subscriptions where user_id = $1 and {Column(kind)}", userId);
+        await using var command = Command($"select endpoint, p256dh, auth, language from public.push_subscriptions where user_id = $1 and {Column(kind)}", userId);
         List<PushSubscription> list = [];
         await using var reader = await command.ExecuteReaderAsync(cancellation);
-        while (await reader.ReadAsync(cancellation)) list.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2)));
+        while (await reader.ReadAsync(cancellation)) list.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
         return list;
     }
 
@@ -136,10 +148,10 @@ public sealed class PostgresPushStore(NpgsqlDataSource database) : IPushStore
 
     public async Task<IReadOnlyList<(Guid UserId, PushSubscription Device)>> CupDevices(CancellationToken cancellation)
     {
-        await using var command = Command("select user_id, endpoint, p256dh, auth from public.push_subscriptions where cups");
+        await using var command = Command("select user_id, endpoint, p256dh, auth, language from public.push_subscriptions where cups");
         List<(Guid, PushSubscription)> list = [];
         await using var reader = await command.ExecuteReaderAsync(cancellation);
-        while (await reader.ReadAsync(cancellation)) list.Add((reader.GetGuid(0), new(reader.GetString(1), reader.GetString(2), reader.GetString(3))));
+        while (await reader.ReadAsync(cancellation)) list.Add((reader.GetGuid(0), new(reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4))));
         return list;
     }
 
@@ -195,6 +207,16 @@ public sealed class InMemoryPushStore : IPushStore
     public Task<PushChoices?> Choices(Guid userId, string endpoint, CancellationToken cancellation)
     {
         lock (_lock) return Task.FromResult(_devices.FirstOrDefault(item => item.UserId == userId && item.Device.Endpoint == endpoint).Choices)!;
+    }
+
+    public Task SetLanguage(Guid userId, string endpoint, string language, CancellationToken cancellation)
+    {
+        lock (_lock)
+        {
+            var at = _devices.FindIndex(item => item.UserId == userId && item.Device.Endpoint == endpoint);
+            if (at >= 0) _devices[at] = _devices[at] with { Device = _devices[at].Device with { Language = language } };
+        }
+        return Task.CompletedTask;
     }
 
     public Task Remove(Guid userId, string endpoint, CancellationToken cancellation)

@@ -3,7 +3,7 @@ import Brand from "./Brand";
 import { brand } from "../../services/brand";
 import { siteNav } from "../../services/siteNav";
 import type { Section } from "../../services/siteNav";
-import { t } from "../../services/i18n";
+import { homePath, t } from "../../services/i18n";
 
 /**
  * The topbar's layout without any account or social code, so the pre-rendered rules pages can use it too.
@@ -15,7 +15,7 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
     active?: Section;
     /** Whether cups, friends and the leaderboard exist on this server. */
     accounts: boolean;
-    /** Absolute "/#/..." links, for pages served outside the app. */
+    /** Absolute links ("/#/..." or "/en/#/..."), for pages served outside the app. */
     staticLinks?: boolean;
     /** A count shown on a section (friend requests). */
     badges?: Partial<Record<Section, number>>;
@@ -24,7 +24,7 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
     /** At a lobby or a quick-match search: only the wordmark, so a stray tap can't leave the table. */
     locked?: boolean;
 }) {
-    const href = (hash: string) => staticLinks ? `/${hash}` : hash;
+    const href = (hash: string) => staticLinks ? homePath + hash : hash;
     const items = siteNav.filter(item => accounts || !item.accounts);
 
     return <header className="sticky top-0 z-40 shrink-0 border-b border-white/[0.07] bg-felt-950/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
@@ -45,7 +45,7 @@ export default function TopbarFrame({ active, accounts, staticLinks = false, bad
                         return <li key={item.id} className={`flex ${item.wide ? "hidden xl:flex" : ""}`}>
                             <a href={href(item.hash)} aria-current={current ? "page" : undefined}
                                 aria-label={count ? t("{label}, {count} нови", { label: item.label, count }) : undefined}
-                                className="group relative flex items-center gap-1.5 px-3 text-sm font-medium text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400 aria-[current=page]:bg-gradient-to-t aria-[current=page]:from-emerald-400/[0.16] aria-[current=page]:to-transparent aria-[current=page]:text-ink">
+                                className="group relative flex items-center gap-1.5 px-2 text-sm font-medium text-soft xl:px-2.5 min-[90rem]:px-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400 aria-[current=page]:bg-gradient-to-t aria-[current=page]:from-emerald-400/[0.16] aria-[current=page]:to-transparent aria-[current=page]:text-ink">
                                 {item.label}
                                 {count > 0 && <span aria-hidden="true" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gold-500 px-1 text-[11px] font-bold tabular-nums text-felt-950">{count}</span>}
                                 <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-0.5 transition-opacity ${current
