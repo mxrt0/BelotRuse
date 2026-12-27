@@ -82,5 +82,13 @@ export function fromServer<T>(data: T): T {
     return data && typeof data === "object" ? Object.fromEntries(Object.entries(data).map(([key, value]) => [key, fromServer(value)])) as T : data;
 }
 
+/** Every text of some prepared data, such as the lesson, in the player's language. */
+export function everyText<T>(data: T): T {
+    if (!dictionary) return data;
+    if (typeof data === "string") return t(data) as T; // bg-only
+    if (Array.isArray(data)) return data.map(everyText) as T;
+    return data && typeof data === "object" ? Object.fromEntries(Object.entries(data).map(([key, value]) => [key, everyText(value)])) as T : data;
+}
+
 /** Shown to everyone once every page is in English; until then only to someone who already has the site in English. */
 export const languageSwitchReady = language === "en";

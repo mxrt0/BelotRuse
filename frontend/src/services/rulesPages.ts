@@ -28,3 +28,22 @@ export const rulesPages: Record<RulesGame, RulesPage> = {
         description: "Правилата на сантасе (66) за двама: точки на картите, раздаване, двайсет и четирийсет, смяна на деветката, затваряне, обявяване на 66 и мач до 11."
     }
 };
+
+/** The same pages in English. */
+export const englishRulesPages: Record<RulesGame, RulesPage> = {
+    belote: {
+        path: "/en/rules/belote/",
+        title: `Belote rules: Ruse and Classic | ${brand.name}`,
+        description: "The full rules of Bulgarian Belote: cutting and dealing, bidding, card ranks and points, declarations, belote, doubling, capot and scoring, with Ruse and Classic rules."
+    },
+    poker: {
+        path: "/en/rules/poker/",
+        title: `Texas Hold’em poker rules | ${brand.name}`,
+        description: `The rules of Texas Hold’em on ${brand.name}: blinds and antes, betting, hands from strongest to weakest, all-in, side pots and the tournament format.`
+    },
+    santase: {
+        path: "/en/rules/santase/",
+        title: `Santase (66) rules | ${brand.name}`,
+        description: "The rules of Santase, or Sixty-six, for two: card points, dealing, marriages of twenty and forty, swapping the nine, closing, declaring 66 and the match to 11."
+    }
+};

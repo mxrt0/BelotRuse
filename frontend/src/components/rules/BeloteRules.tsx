@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import SuitIcon from "../SuitIcon";
 import RulesLayout from "./RulesLayout";
 import { rulesPages } from "../../services/rulesPages";
-import { Example, Fact, Fan, Prose, Questions, Table } from "./RulesParts";
+import { Example, Fact, Fan, Prose, Questions, RankLadder, Table } from "./RulesParts";
 import { noTrumpCapotPoints, ruleSetScoring } from "../../services/ruleSets";
 
 // Every number here mirrors the game engine (CardPointValues, CardRules, PlayRules,
@@ -31,32 +31,6 @@ const questions = [
 ];
 
 type SectionId = typeof sections[number]["id"];
-
-const trumpOrder = [["Jack", 20], ["Nine", 14], ["Ace", 11], ["Ten", 10], ["King", 4], ["Queen", 3], ["Eight", 0], ["Seven", 0]] as const;
-const plainOrder = [["Ace", 11], ["Ten", 10], ["King", 4], ["Queen", 3], ["Jack", 2], ["Nine", 0], ["Eight", 0], ["Seven", 0]] as const;
-const rankLabel: Record<string, string> = { Seven: "7", Eight: "8", Nine: "9", Ten: "10", Jack: "J", Queen: "Q", King: "K", Ace: "A" };
-
-function RankLadder({ title, order, suit }: { title: string; order: readonly (readonly [string, number])[]; suit: string }) {
-    const red = suit === "Hearts" || suit === "Diamonds";
-    return (
-        <figure className="rounded-2xl border border-felt-700 bg-felt-900/70 p-4">
-            <figcaption className="mb-3 flex items-center gap-2 text-sm font-semibold text-gold-400">
-                <SuitIcon suit={suit} className={`size-4 ${red ? "text-[#e0687a]" : "text-slate-100"}`} />{title}
-            </figcaption>
-            <ol className="grid grid-cols-8 gap-1" aria-label={`${title}: от най-силна към най-слаба`}>
-                {order.map(([rank, points]) => (
-                    <li key={rank} className="flex flex-col items-center gap-1">
-                        <span className={`grid h-11 w-full max-w-10 place-items-center rounded-md border border-stone-300 bg-paper text-base font-bold shadow-sm ${red ? "text-[#be2940]" : "text-[#192333]"}`}>
-                            {rankLabel[rank]}
-                        </span>
-                        <span className={`text-xs tabular-nums ${points ? "font-semibold text-slate-100" : "text-muted"}`}>{points}</span>
-                    </li>
-                ))}
-            </ol>
-            <p className="mt-2 text-xs text-muted">Отляво надясно: от най-силната към най-слабата карта. Отдолу са точките.</p>
-        </figure>
-    );
-}
 
 function content(id: SectionId): ReactNode {
     switch (id) {
@@ -96,8 +70,8 @@ function content(id: SectionId): ReactNode {
         case "cards": return <Prose>
             <p>При обява на боя тя е <strong>коз</strong>. При <strong>Всичко коз</strong> всяка боя е коз, а при <strong>Без коз</strong> няма коз.</p>
             <div className="grid gap-3 md:grid-cols-2">
-                <RankLadder title="Коз" order={trumpOrder} suit="Hearts" />
-                <RankLadder title="Не коз" order={plainOrder} suit="Spades" />
+                <RankLadder title="Коз" trump suit="Hearts" />
+                <RankLadder title="Не коз" suit="Spades" />
             </div>
             <p>Последната ръка носи още <strong>10 точки</strong>. Общо точки в раздаване:</p>
             <div className="grid grid-cols-3 gap-2">

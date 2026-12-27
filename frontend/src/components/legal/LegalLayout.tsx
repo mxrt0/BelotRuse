@@ -4,6 +4,7 @@ import SiteTopbar from "../ui/SiteTopbar";
 import SiteFooter from "../ui/SiteFooter";
 import { legal, legalDetailsMissing, legalPages } from "../../services/legal";
 import type { LegalPage } from "../../services/legal";
+import { language, t } from "../../services/i18n";
 
 /** One section of a legal page: a numbered heading and its text. */
 export function Clause({ title, children }: { title: string; children: ReactNode }) {
@@ -28,7 +29,7 @@ export default function LegalLayout({ page, title, intro, children }: {
         <SiteTopbar />
         <div className="relative mx-auto max-w-3xl px-5 sm:px-8">
 
-            <nav aria-label="Правни страници" className="mt-6 flex flex-wrap gap-2">
+            <nav aria-label={t("Правни страници")} className="mt-6 flex flex-wrap gap-2">
                 {legalPages.map(item => <a key={item.id} href={item.href} aria-current={item.id === page ? "page" : undefined}
                     className="rounded-full border border-felt-700 px-3 py-1.5 text-xs font-medium text-muted transition hover:text-white aria-[current=page]:border-gold-500 aria-[current=page]:bg-gold-500/15 aria-[current=page]:text-gold-400">
                     {item.title}
@@ -37,9 +38,12 @@ export default function LegalLayout({ page, title, intro, children }: {
 
             <article className="selectable py-8 sm:py-10">
                 <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-                <p className="mt-2 text-sm text-muted">В сила от {legal.updated}</p>
+                <p className="mt-2 text-sm text-muted">{t("В сила от {updated}", { updated: legal.updated })}</p>
                 {legalDetailsMissing && <p role="note" className="mt-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
-                    Данните на оператора все още не са попълнени.
+                    {t("Данните на оператора все още не са попълнени.")}
+                </p>}
+                {language === "en" && <p role="note" className="mt-4 rounded-lg border border-felt-700 bg-white/[0.03] px-4 py-3 text-sm text-soft">
+                    This is a translation. If it differs from the Bulgarian version, the Bulgarian version applies.
                 </p>}
                 <p className="mt-6 leading-relaxed text-soft">{intro}</p>
                 {children}

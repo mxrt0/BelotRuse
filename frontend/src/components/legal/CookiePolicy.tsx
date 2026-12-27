@@ -1,31 +1,25 @@
 import LegalLayout, { Clause } from "./LegalLayout";
+import { StoredList } from "./StoredList";
 import { brand } from "../../services/brand";
 
-const stored = [
-    { name: "belotruse_session", where: "sessionStorage", why: "Връща ви на мястото на масата за белот, ако връзката прекъсне. Изтрива се със затваряне на раздела." },
-    { name: "belotruse_poker_session", where: "sessionStorage", why: "Същото за покер масата." },
-    { name: "belotruse_santase_session", where: "sessionStorage", why: "Същото за масата за сантасе." },
-    { name: "belotruse.guest-name", where: "sessionStorage", why: "Името, с което играете като гост, за да важи във всички игри. Изтрива се със затваряне на раздела." },
-    { name: "belotruse_mutes", where: "sessionStorage", why: "Играчите, чиито реакции сте скрили на масата. Изтрива се, когато напуснете масата или затворите раздела." },
-    { name: "belotruse_chunk_reload", where: "sessionStorage", why: "Бележка, че страницата вече се презареди веднъж след обновяване на сайта, за да не се презарежда отново. Изтрива се при следващото успешно зареждане." },
-    { name: "belotruse.settings", where: "localStorage", why: "Вашите настройки: звук, вибрация, подредба на картите, аватар, цвят и тема." },
-    { name: "belotruse.auth", where: "localStorage", why: "Държи ви влезли в профила. Има го само ако сте влезли." },
-    { name: "belotruse.auth-code-verifier", where: "localStorage", why: "Еднократен ключ, който пази входа с Google и линка за нова парола. Изтрива се, щом се върнете на сайта." }
-];
+const stored = {
+    "belotruse_session": "Връща ви на мястото на масата за белот, ако връзката прекъсне. Изтрива се със затваряне на раздела.",
+    "belotruse_poker_session": "Същото за покер масата.",
+    "belotruse_santase_session": "Същото за масата за сантасе.",
+    "belotruse.guest-name": "Името, с което играете като гост, за да важи във всички игри. Изтрива се със затваряне на раздела.",
+    "belotruse_mutes": "Играчите, чиито реакции сте скрили на масата. Изтрива се, когато напуснете масата или затворите раздела.",
+    "belotruse_chunk_reload": "Бележка, че страницата вече се презареди веднъж след обновяване на сайта, за да не се презарежда отново. Изтрива се при следващото успешно зареждане.",
+    "belotruse.settings": "Вашите настройки: звук, вибрация, подредба на картите, аватар, цвят и тема.",
+    "belotruse.language": "Езикът, който сте избрали за сайта. Има го само ако сте го сменили.",
+    "belotruse.auth": "Държи ви влезли в профила. Има го само ако сте влезли.",
+    "belotruse.auth-code-verifier": "Еднократен ключ, който пази входа с Google и линка за нова парола. Изтрива се, щом се върнете на сайта."
+};
 
 export default function CookiePolicy() {
     return <LegalLayout page="cookies" title="Бисквитки и съхранение"
         intro={`${brand.name} не използва рекламни бисквитки и не ви проследява из други сайтове. Пазим в браузъра ви само нещата, без които сайтът не може да работи, затова не ви питаме за съгласие с банер.`}>
         <Clause title="1. Какво пазим в браузъра ви">
-            <dl className="divide-y divide-felt-700 rounded-xl border border-felt-700">
-                {stored.map(item => <div key={item.name} className="px-4 py-3">
-                    <dt className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <span className="font-mono text-xs text-ink">{item.name}</span>
-                        <span className="text-xs text-muted">{item.where}</span>
-                    </dt>
-                    <dd className="mt-1 text-sm">{item.why}</dd>
-                </div>)}
-            </dl>
+            <StoredList why={stored} />
             <p>Ако включите известия, браузърът пази и адреса, на който ги получава, и малък скрипт (<span className="font-mono text-xs">sw.js</span>), който ги показва. Изтриват се, щом ги изключите или излезете от профила си.</p>
             <p>Всичко това е строго необходимо за услугата, която сте поискали, и затова не изисква съгласие (чл. 5, ал. 3 от Директива 2002/58/ЕО).</p>
         </Clause>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import TopbarFrame from "../ui/TopbarFrame";
 import type { GameSection } from "../../services/siteNav";
+import { t } from "../../services/i18n";
 
 export interface RulesSection<Id extends string> { id: Id; title: string }
 
@@ -64,7 +65,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
         <main className="min-h-dvh bg-felt-950 text-ink selection:bg-amber-400/30">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
             {topbar ?? <TopbarFrame active={section} accounts staticLinks={staticPage}
-                right={<a href={playHref} className="inline-flex min-h-10 items-center rounded-full bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400">Играй</a>} />}
+                right={<a href={playHref} className="inline-flex min-h-10 items-center rounded-full bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400">{t("Играй")}</a>} />}
             <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
 
                 <div className="py-8 sm:py-12">
@@ -73,10 +74,10 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                     {extra}
                     {staticPage
                         ? <a href={playHref} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-gold-500 px-5 text-sm font-semibold text-felt-950 transition hover:bg-gold-400">{playLabel}</a>
-                        : <a href={pageHref} className="mt-3 inline-flex min-h-6 items-center text-sm text-gold-400 underline-offset-4 hover:underline">Отвори като отделна страница</a>}
+                        : <a href={pageHref} className="mt-3 inline-flex min-h-6 items-center text-sm text-gold-400 underline-offset-4 hover:underline">{t("Отвори като отделна страница")}</a>}
                 </div>
 
-                <nav aria-label="Раздели" className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 -mx-4 mb-6 overflow-x-auto border-b border-felt-700 bg-felt-950/95 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+                <nav aria-label={t("Раздели")} className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 -mx-4 mb-6 overflow-x-auto border-b border-felt-700 bg-felt-950/95 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
                     <ul className="flex gap-1.5">
                         {sections.map(section => (
                             <li key={section.id}>
@@ -90,7 +91,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                 </nav>
 
                 <div className="grid gap-10 pb-20 lg:grid-cols-[220px_1fr]">
-                    <nav aria-label="Раздели" className="hidden lg:block">
+                    <nav aria-label={t("Раздели")} className="hidden lg:block">
                         <ol className="sticky top-24 space-y-1 border-l border-felt-700">
                             {sections.map((section, index) => (
                                 <li key={section.id}>

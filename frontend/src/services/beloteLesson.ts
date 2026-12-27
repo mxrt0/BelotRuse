@@ -1,5 +1,6 @@
 import data from "../data/beloteLesson.json" with { type: "json" };
 import type { CardDto } from "../types/game.ts";
+import { everyText } from "./i18n.ts";
 
 // The beginners' lesson. All of it (cards, texts, answers) is in data/beloteLesson.json, which a C# test plays through
 // the game's engine (Rules/BeloteLessonTests.cs); this file only reads it.
@@ -15,7 +16,7 @@ export interface BidStep extends Base { type: "bid"; right: string; wrong: Recor
 export interface ChoiceStep extends Base { type: "choice"; cards?: string[]; tally?: boolean; options: { label: string; right?: string; wrong?: string }[] }
 export type LessonStep = (Base & { type: "info" }) | PlayStep | PickStep | BidStep | ChoiceStep;
 
-export const lesson = data as unknown as {
+export const lesson = everyText(data) as unknown as {
     contract: string;
     hands: Record<LessonSeat, string[]>;
     points: { trump: Record<string, number>; plain: Record<string, number>; lastTrick: number };
