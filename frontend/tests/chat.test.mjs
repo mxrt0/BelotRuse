@@ -35,6 +35,6 @@ test("merging keeps each message once, in order, and only the newest fifty", () 
 test("seat changes become short lines", () => {
     const before = [{ seat: "North", name: "Ана", isBot: false }, { seat: "East", name: null, isBot: false }, { seat: "West", name: "Иво", isBot: false }];
     const after = [{ seat: "North", name: "Бот Ана", isBot: true }, { seat: "East", name: "Борис", isBot: false }, { seat: "West", name: null, isBot: false }];
-    assert.deepEqual(seatNotices(before, after), ["Ана стана. Бот зае мястото.", "Борис седна на масата.", "Иво стана от масата."]);
+    assert.deepEqual(seatNotices(before, after), ["Ана напусна. Бот зае мястото.", "Борис седна на масата.", "Иво напусна масата."]);
     assert.deepEqual(seatNotices(after, after), []);
 });

@@ -85,7 +85,7 @@ export function seasonName(startsAt: string): string {
 export class LeagueError extends Error {}
 
 const errors: Record<string, string> = {
-    premiumRequired: "Създаването на лига е с премиум.",
+    premiumRequired: "За да създадеш лига, ти трябва премиум.",
     tooManyOwned: `Можеш да имаш най-много ${leagueLimits.maxOwned} лиги.`,
     full: `Лигата е пълна (${leagueLimits.maxMembers} души).`,
     tooMany: `Можеш да си в най-много ${leagueLimits.maxJoined} лиги.`
@@ -108,7 +108,7 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
     if (!response.ok) {
         const reply = await response.json().catch(() => null) as { error?: string; result?: string } | null;
         const reason = reply?.error ?? reply?.result ?? "";
-        throw new LeagueError(errors[reason] ?? (response.status === 400 && reason ? "Избери друго име." : "Не стана. Опитай отново."));
+        throw new LeagueError(errors[reason] ?? (response.status === 400 && reason ? "Избери друго име." : "Нещо се обърка. Опитай отново."));
     }
     return response.status === 204 ? undefined as T : await response.json() as T;
 }

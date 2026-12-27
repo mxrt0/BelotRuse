@@ -29,15 +29,15 @@ export default function QuickMatchSearch({ queue, busy, onCancel, seats = 4 }: {
                 {seat < waiting ? "♠" : "?"}
             </span>)}
         </div>
-        {queue.cup && <p className="mb-2 text-sm font-medium text-gold-400">🏆 Игра за купата</p>}
-        {queue.league && <p className="mb-2 text-sm font-medium text-gold-400">👥 Игра в лигата</p>}
+        {queue.cup && <p className="mb-2 text-sm font-medium text-gold-400">🏆 Игра от турнира</p>}
+        {queue.league && <p className="mb-2 text-sm font-medium text-gold-400">👥 Игра от лигата</p>}
         <h1 className="text-2xl font-semibold">{seats === 2 ? "Търсим противник…" : "Търсим играчи…"}</h1>
         <p className="mt-2 text-sm text-muted">
-            {queue.league ? "Сядаш само с хора от лигата" : queue.cup ? "Сядаш само с играчи от купата" : queue.waiting <= 1 ? "Засега чакаш само ти" : `${queue.waiting} души чакат`}
+            {queue.league ? "Играеш само с членове на лигата" : queue.cup ? "Играеш само с участници в турнира" : queue.waiting <= 1 ? "Засега си само ти" : `${queue.waiting} играчи чакат`}
         </p>
         <p className="mt-6 text-sm text-gold-400">
-            {queue.league ? seats === 2 ? "Масата тръгва, щом дойде някой от лигата." : "Тръгваме, щом сте поне двама от лигата."
-                : seconds > 0 ? seats === 2 ? `Ако никой не дойде, играеш срещу бот след ${seconds} сек.` : `Ботове заемат празните места след ${seconds} сек.` : "Сядаме на масата…"}
+            {queue.league ? seats === 2 ? "Играта започва, щом се включи още един член на лигата." : "Играта започва, щом се съберат поне двама от лигата."
+                : seconds > 0 ? seats === 2 ? `Ако никой не дойде, играеш срещу бот след ${seconds} сек.` : `Ботове заемат празните места след ${seconds} сек.` : "Играта започва…"}
         </p>
         <button type="button" disabled={busy} onClick={onCancel} className={`${ghostButton} mt-8`}>Откажи</button>
     </section>;

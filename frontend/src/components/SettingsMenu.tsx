@@ -79,7 +79,7 @@ export default function SettingsMenu({ game = "belote" }: { game?: "belote" | "p
                     </button>
                 ))}
                 <div className="mt-1 border-t border-white/10 px-3 pb-2 pt-3">
-                    {premiumShown && !account.premium && <p className="mb-2 text-[11px] leading-4 text-muted">Със 👑 са за премиум играчи.</p>}
+                    {premiumShown && !account.premium && <p className="mb-2 text-[11px] leading-4 text-muted">Темите с 👑 са за премиум.</p>}
                     <p id={`${panelId}-felt`} className="mb-2 text-xs text-muted">Маса</p>
                     <div role="radiogroup" aria-labelledby={`${panelId}-felt`} className="flex flex-wrap gap-2">
                         {felts.filter(felt => premiumShown || !isPremiumTheme(felt.id)).map(felt => {

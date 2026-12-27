@@ -225,7 +225,7 @@ export function useBeloteRoom() {
         connection.on("RoomClosed", () => {
             setCallouts([]);
             forgetRoom();
-            setError("Стаята е затворена.");
+            setError("Масата е затворена.");
         });
         connection.onreconnecting(() => {
             setCallouts([]);

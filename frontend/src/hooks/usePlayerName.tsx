@@ -27,7 +27,7 @@ export function usePlayerName({ lobby, error, clearError }: {
     // The server puts the account's own name on the seat whatever is sent, so the guest's is enough while the profile hasn't loaded.
     const name = signedIn ? account.displayName.trim() || guest : ready ? guest : "";
     const [question, setQuestion] = useState<Question | null>(null);
-    // Watching needs no name, so a "Гледай" link isn't interrupted.
+    // Watching needs no name, so a "Наблюдавай" link isn't interrupted.
     const [watching] = useState(() => tableLink(window.location.hash)?.mode === "watch");
     const latest = useLatest({ name, clearError });
 

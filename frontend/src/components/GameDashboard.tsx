@@ -136,16 +136,16 @@ function GameCard({ game, title, badge, subtitle, tags, art, onPrepare }: {
 
 // What isn't said elsewhere on the page.
 const benefits = [
-    { icon: "♦", title: "Маса с приятели", text: "Прати код или линк. Може и само да гледат." },
-    { icon: "♥", title: "Ботове на три нива", text: "Лесен, нормален и труден за празните места." },
-    { icon: "♣", title: "Чат и реакции", text: "Пиши на масата или прати емоджи." }
+    { icon: "♦", title: "Маса с приятели", text: "Покани ги с код или линк, да играят или да наблюдават." },
+    { icon: "♥", title: "Ботове на три нива", text: "Заемат свободните места, когато не достигат играчи." },
+    { icon: "♣", title: "Чат и реакции", text: "Пиши на другите или прати емотикон." }
 ];
 
 // Questions about the site itself; each game's own are at the end of its rules page.
 const questions: { q: string; a: string; link?: { href: string; label: string } }[] = [
-    { q: "Безплатно ли е?", a: "Да. Няма такси за игра и залози с истински пари." },
+    { q: "Безплатно ли е?", a: "Да, всички игри са безплатни и няма залози с истински пари. Премиум абонаментът е по желание." },
     { q: "Трябва ли да инсталирам нещо?", a: "Не. Играеш направо в браузъра, на телефона или на компютъра." },
-    { q: "За какво ми е профил?", a: "Профилът пази снимка, настройки, статистика и място в класирането. Без него играеш като гост." },
+    { q: "Трябва ли ми профил?", a: "Не, можеш да играеш и като гост. Профилът пази статистиката, рейтинга и настройките ти и ти дава приятели, турнири и класиране." },
     { q: "Не знам белот. Откъде да започна?", a: "Има кратък урок: едно раздаване стъпка по стъпка, без профил.", link: { href: "#/belote/learn", label: "Към урока" } },
     { q: "Какво става, ако връзката прекъсне?", a: "Сайтът се свързва отново и те връща на мястото ти." }
 ];
@@ -224,7 +224,7 @@ export default function GameDashboard({ onPrepare }: {
                             </button>
                         </div>
                         {open === "create" && <div id="hero-create" className="mt-3 max-w-sm">
-                            <p className="mb-2 text-sm text-muted">За коя игра е масата?</p>
+                            <p className="mb-2 text-sm text-muted">Избери игра</p>
                             <ul className="grid grid-cols-3 gap-2">
                                 {(["belote", "poker", "santase"] as const).map(game => <li key={game}>
                                     <a href={createHash(game)} onPointerDown={() => onPrepare?.(game)}

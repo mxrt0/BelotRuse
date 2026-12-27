@@ -8,14 +8,14 @@ export interface DailyChallenge { id: string; game: GameKind | null; target: num
 /** Same ids as ChallengeRules in Challenges.cs; tests/challenges.test.mjs compares them. */
 export const challengeTexts: Record<string, string> = {
     "belote-win": "Спечели игра на белот",
-    "santase-closed": "Спечели раздаване на сантасе, в което ти затваряш",
-    "two-games": "Завърши 2 игри, които и да са",
-    "poker-final": "Стигни до последните двама на покер маса с поне 3 играчи",
+    "santase-closed": "Затвори и спечели раздаване на сантасе",
+    "two-games": "Завърши 2 игри по избор",
+    "poker-final": "Остани сред последните двама в покер игра с поне 3 играчи",
     "belote-points": "Събери поне 100 точки в игра на белот",
     "santase-win": "Спечели игра на сантасе",
-    "any-win": "Спечели една игра, която и да е",
-    "belote-game": "Изиграй игра на белот докрай",
-    "poker-win": "Спечели на покер маса",
+    "any-win": "Спечели една игра по избор",
+    "belote-game": "Завърши игра на белот",
+    "poker-win": "Спечели покер игра",
     "santase-two": "Завърши 2 игри на сантасе"
 };
 

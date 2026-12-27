@@ -29,8 +29,8 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
 
     return (
         <fieldset className="mt-4" disabled={busy}>
-            <legend className="mb-2 w-full text-center text-sm font-medium text-slate-200">Кой вижда стаята</legend>
-            <div role="radiogroup" aria-label="Видимост на стаята" className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/25 p-1">
+            <legend className="mb-2 w-full text-center text-sm font-medium text-slate-200">Кой вижда масата</legend>
+            <div role="radiogroup" aria-label="Видимост на масата" className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/25 p-1">
                 {[false, true].map(option => (
                     <button key={String(option)} type="button" role="radio" aria-checked={isPublic === option}
                         onClick={() => { if (isPublic !== option) onChange(option, roomName); }}
@@ -40,7 +40,7 @@ export default function RoomListing({ isPublic, roomName, hostName, isHost, busy
                 ))}
             </div>
             {isPublic && <label className="mt-3 block text-xs text-slate-300">
-                Име на стаята
+                Име на масата
                 <input value={name} maxLength={roomNameLimit} placeholder={`Масата на ${hostName}`}
                     onChange={event => setDraft(event.target.value)} onBlur={saveName}
                     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
@@ -59,9 +59,9 @@ export function NewRoomVisibility({ isPublic, name, onToggle, onName }: {
 }) {
     return (
         <div className="text-left">
-            <button type="button" role="switch" aria-checked={isPublic} aria-label="Публична стая" onClick={() => onToggle(!isPublic)}
+            <button type="button" role="switch" aria-checked={isPublic} aria-label="Публична маса" onClick={() => onToggle(!isPublic)}
                 className="flex w-full cursor-pointer items-center justify-between min-h-11 gap-3 rounded-xl py-1 text-left text-sm text-slate-200">
-                Публична стая
+                Публична маса
                 <span aria-hidden="true" className={`relative h-6 w-11 shrink-0 rounded-full transition ${isPublic ? "bg-gold-500" : "bg-white/15"}`}>
                     <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${isPublic ? "left-[22px]" : "left-0.5"}`} />
                 </span>

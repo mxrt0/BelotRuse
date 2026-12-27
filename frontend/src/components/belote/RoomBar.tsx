@@ -29,7 +29,7 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
 }) {
     const copy = useCopyFeedback();
     const watchers = room.spectatorCount ?? 0;
-    const leaveLabel = spectating ? "Спри да гледаш" : inGame ? "Напусни играта (бот ще заеме мястото ти)" : "Напусни стаята";
+    const leaveLabel = spectating ? "Спри наблюдаването" : inGame ? "Напусни играта (бот ще заеме мястото ти)" : "Напусни масата";
 
     async function copyCode() {
         try {
@@ -44,7 +44,7 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
     if (inGame) return <div className="flex h-8 shrink-0 items-center justify-between gap-3 sm:mb-1 sm:h-9">
         <div className="flex items-center gap-2">
             <button type="button" onClick={() => void copyCode()}
-                aria-label={`Копирай кода на стаята ${room.code}`} title="Копирай кода на стаята"
+                aria-label={`Копирай кода на масата ${room.code}`} title="Копирай кода на масата"
                 className="cursor-pointer rounded px-1 py-2 font-mono text-xs tracking-widest text-muted hover:bg-white/5 hover:text-white">
                 {room.code}
             </button>
@@ -53,7 +53,7 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
             <RuleSetChip rules={tableRulesOf(room)} />
             <WatcherCount count={watchers} />
             {isHost && !room.isQuick && <button type="button" disabled={disabled} onClick={onToggleListing}
-                aria-label={room.isPublic ? "Публична стая. Направи я частна" : "Частна стая. Направи я публична"}
+                aria-label={room.isPublic ? "Публична маса. Направи я частна" : "Частна маса. Направи я публична"}
                 title={room.isPublic ? "Публична: вижда се в списъка" : "Частна: само с код или покана"}
                 className="grid size-8 cursor-pointer place-items-center rounded text-sm hover:bg-white/5 disabled:opacity-40">
                 {room.isPublic ? "🌐" : "🔒"}

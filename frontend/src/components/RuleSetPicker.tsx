@@ -88,7 +88,7 @@ export default function RuleSetPicker({ ruleSet, houseRules, isCustom, isHost, b
                     <li className="flex min-h-12 items-center justify-between gap-3 py-1.5">
                         <span className="min-w-0">
                             <span className="block text-sm text-ink">Капо в Без коз<ChangedDot show={houseRules.noTrumpCapot !== houseRuleDefaults[ruleSet].noTrumpCapot} /></span>
-                            <span className="block text-xs text-muted">Точки за мача, на 0</span>
+                            <span className="block text-xs text-muted">Точки към резултата</span>
                         </span>
                         <span role="radiogroup" aria-label="Капо в Без коз" className="flex shrink-0 gap-1 rounded-lg bg-felt-900 p-0.5">
                             {capotChoices.map(points => {

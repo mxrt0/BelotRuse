@@ -196,9 +196,9 @@ public sealed class BelotHub : Hub
     public async Task<QuickQueueStatus> FindCupMatch(string displayName, string? accessToken)
     {
         var account = await _accounts.Identify(accessToken)
-            ?? throw new HubException("Влез в профила си, за да играеш в купата.");
+            ?? throw new HubException("Влез в профила си, за да играеш в турнира.");
         var cup = _services.GetRequiredService<Cups.CupSchedule>().Open("belote", _services.GetRequiredService<TimeProvider>().GetUtcNow())
-            ?? throw new HubException("Купата не е отворена в момента.");
+            ?? throw new HubException("В момента не се играе турнир.");
         await _blocks.Load(account.UserId, Context.ConnectionAborted);
         QuickQueueStatus status;
         try { status = _rooms.FindCupMatch(Context.ConnectionId, account.Name ?? displayName, account.UserId, cup); }

@@ -4,7 +4,7 @@ import { leagueMatchFromHash } from "./leagues.ts";
 /** Something a link asks a game's page to do straight away: take a seat, watch a table or look for a game. */
 export type TableLink = { mode: "join" | "watch" | "league"; code: string } | { mode: "quick" | "cup" | "bots" };
 
-/** What a hash asks for: a friend's invite ("&join"), "Гледай" ("?watch="), "?league=", "?cup", "?bots" or "?quick". Null for a plain page or invite. */
+/** What a hash asks for: a friend's invite ("&join"), "Наблюдавай" ("?watch="), "?league=", "?cup", "?bots" or "?quick". Null for a plain page or invite. */
 export function tableLink(hash: string): TableLink | null {
     const watch = watchCode(hash);
     if (watch) return { mode: "watch", code: watch };

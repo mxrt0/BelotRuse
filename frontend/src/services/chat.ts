@@ -71,8 +71,8 @@ export function seatNotices(before: readonly SeatView[], after: readonly SeatVie
         const old = at(before, id);
         const seat = at(after, id);
         if (old.name === seat.name && old.isBot === seat.isBot) continue;
-        if (old.name && !old.isBot && seat.isBot) lines.push(`${old.name} стана. Бот зае мястото.`);
-        else if (old.name && !old.isBot && !seat.name) lines.push(`${old.name} стана от масата.`);
+        if (old.name && !old.isBot && seat.isBot) lines.push(`${old.name} напусна. Бот зае мястото.`);
+        else if (old.name && !old.isBot && !seat.name) lines.push(`${old.name} напусна масата.`);
         else if (seat.name && !seat.isBot) lines.push(`${seat.name} седна на масата.`);
     }
     return lines;

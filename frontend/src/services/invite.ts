@@ -25,13 +25,13 @@ export function wantsBots(hash: string): boolean {
     return hashRoute(hash) === "#/belote" && !!query && new URLSearchParams(query).has("bots");
 }
 
-// "#/belote?cup" (the cups page's "Играй в купата") starts looking for a cup game.
+// "#/belote?cup" (the cups page's "Играй в турнира") starts looking for a cup game.
 export function wantsCupMatch(hash: string): boolean {
     const query = hash.split("?")[1];
     return !!query && new URLSearchParams(query).has("cup");
 }
 
-// "#/belote?watch=ABC234" opens the room as a spectator (the friends page's "Гледай").
+// "#/belote?watch=ABC234" opens the room as a spectator (the friends page's "Наблюдавай").
 export function watchCode(hash: string): string | null {
     const query = hash.split("?")[1];
     if (!query) return null;

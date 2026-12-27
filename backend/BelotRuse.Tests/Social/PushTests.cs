@@ -301,7 +301,7 @@ public sealed class PushTests
             await reminders.SendDue(default);
         }
         var shown = await Sent(sent);
-        if (sent > 0) Assert.That(shown[0].GetProperty("title").GetString(), Is.EqualTo("Купа по белот в 20:00"));
+        if (sent > 0) Assert.That(shown[0].GetProperty("title").GetString(), Is.EqualTo("Турнир по белот в 20:00"));
         if (sent > 0) Assert.That(shown[0].GetProperty("body").GetString(), Does.Contain("до 21:30"));
     }
 }

@@ -25,8 +25,8 @@ export default function ServerWakeup({ children, section }: { children: ReactNod
         <SiteTopbar active={section} />
         {state === "waking" && <div role="status" className="m-auto w-full max-w-sm px-6 pb-16 text-center">
             <LogoMark className="mx-auto mb-5 size-20" />
-            <h1 className="text-xl font-semibold">Събуждаме сървъра…</h1>
-            <p className="mt-2 text-sm leading-6 text-soft">Първото влизане след пауза отнема до минута.</p>
+            <h1 className="text-xl font-semibold">Свързваме се със сървъра…</h1>
+            <p className="mt-2 text-sm leading-6 text-soft">Това може да отнеме до минута.</p>
             <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-felt-800" aria-hidden="true">
                 <div className="wake-progress h-full rounded-full bg-gold-500" />
             </div>

@@ -146,7 +146,7 @@ export default function SantaseApp() {
                 </div>}
                 <ConnectionNotice connected={connected} className="mt-3" />
                 </div>
-                {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Възстановяване на стаята…</p>
+                {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Връщаме те на масата…</p>
                     : queue ? <QuickMatchSearch queue={queue} busy={busy} seats={2} onCancel={() => void santase.cancelMatch()} />
                         : <GameEntry game="santase" name={name} signedIn={signedIn} onAskName={askName} invitedCode={invitedCode}
                             createRequest={createRequest} onRequestCreate={requestCreate}
@@ -156,7 +156,7 @@ export default function SantaseApp() {
                             onJoin={code => withName(name => void santase.enter("JoinRoom", name, code))}
                             onWatch={code => void santase.watch(code)} />
                     : <>
-                        <nav aria-label="Стая за сантасе" className="flex h-12 items-center justify-between">
+                        <nav aria-label="Маса за сантасе" className="flex h-12 items-center justify-between">
                             <div className="flex items-center gap-2">
                                 {(state.phase !== "Lobby" || state.isSpectator) && <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="min-h-9 cursor-pointer font-mono text-sm tracking-widest text-soft">{state.code}</button>}
                                 {copy.copied && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-500">Копирано ✓</span>}
@@ -166,8 +166,8 @@ export default function SantaseApp() {
                             <div className="flex items-center gap-1">
                                 <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} className="size-11" />
                                 <SettingsMenu game="santase" />
-                                <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри да гледаш" : "Напусни стаята"}
-                                    title={state.isSpectator ? "Спри да гледаш" : state.phase === "Playing" || state.phase === "DealOver" ? "Напусни играта" : "Напусни стаята"}
+                                <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри наблюдаването" : "Напусни масата"}
+                                    title={state.isSpectator ? "Спри наблюдаването" : state.phase === "Playing" || state.phase === "DealOver" ? "Напусни играта" : "Напусни масата"}
                                     onClick={() => state.leavingIsALoss ? setLeaving(true) : void santase.leave()} className="grid size-11 cursor-pointer place-items-center rounded-lg text-red-300 hover:bg-red-950/50 disabled:opacity-40">
                                     <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>
                                 </button>

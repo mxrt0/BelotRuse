@@ -22,7 +22,7 @@ const shows = text => `document.body.innerText.toLowerCase().includes(${JSON.str
 
 async function sitWithBots(page, game, seats) {
     await page.until(press("Създай маса"), "the create button");
-    await page.until(shows("Публична стая"), "the create pop-up");
+    await page.until(shows("Публична маса"), "the create pop-up");
     await page.until(press("Създай маса"), "the pop-up's create button");
     for (let bot = 0; bot < seats; bot++) await page.until(press(game === "santase" ? "Нормален" : "Добави бот"), "the bot button");
     await page.until(shows("Започни"), "the start button");
@@ -32,14 +32,14 @@ async function sitWithBots(page, game, seats) {
 const guest = [
     ["#/", "Въпроси"], ["#/tables", "Маси"], ["#/belote", "Публични маси"], ["#/poker", "Публични маси"], ["#/santase", "Публични маси"],
     ["#/belote/rules", "Правила"], ["#/poker/rules", "Правила"], ["#/santase/rules", "Правила"], ["#/belote/learn", "Двама срещу двама"],
-    ["#/cups", "Как се играе"], ["#/leaderboard", "Класиране"], ["#/leagues", "Лиги"], ["#/premium", "Премиум"], ["#/friends", "Приятели"],
+    ["#/cups", "Точки и награди"], ["#/leaderboard", "Класиране"], ["#/leagues", "Лиги"], ["#/premium", "Премиум"], ["#/friends", "Приятели"],
     ["#/profile", "Профил"], ["#/privacy", "поверителност"], ["#/terms", "Условия"], ["#/refunds", "Връщане"], ["#/cookies", "Бисквитки"]
 ].map(([hash, text]) => ({ name: hash, hash, text }));
 const states = [
     { name: "menu", hash: "#/", text: "Въпроси", only: "phone", open: page => page.until(press("Меню"), "the menu button") },
     { name: "sign-in dialog", hash: "#/", text: "Въпроси", open: page => page.until(press("Вход"), "the sign-in button") },
-    { name: "tables, choosing a game", hash: "#/tables", text: "Маси", open: page => page.until(`!!document.querySelector("[aria-label='За коя игра е масата?']") || (document.querySelector("main li button[aria-expanded], main section button[aria-expanded]")?.click(), false)`, "the game choice") },
-    { name: "create table", hash: "#/belote?create", text: "Публична стая" },
+    { name: "tables, choosing a game", hash: "#/tables", text: "Маси", open: page => page.until(`!!document.querySelector("[aria-label='Избери игра']") || (document.querySelector("main li button[aria-expanded], main section button[aria-expanded]")?.click(), false)`, "the game choice") },
+    { name: "create table", hash: "#/belote?create", text: "Публична маса" },
     { name: "Belote lobby", hash: "#/belote", text: "Публични маси", open: page => sitWithBots(page, "belote", 3) },
     { name: "Belote table", hash: "#/belote?bots", text: "Бот", open: page => page.until(`document.querySelectorAll("[role=group] button, section button").length > 4`, "the table") },
     { name: "poker lobby", hash: "#/poker", text: "Публични маси", open: page => sitWithBots(page, "poker", 2) },
@@ -48,7 +48,7 @@ const states = [
 ];
 const signedIn = [
     { name: "own profile", hash: "#/profile", text: "Последни игри" },
-    { name: "edit profile", hash: "#/profile?edit", text: "Кой може да отваря" },
+    { name: "edit profile", hash: "#/profile?edit", text: "Кой вижда профила ти" },
     { name: "own friends", hash: "#/friends", text: "код" }
 ];
 

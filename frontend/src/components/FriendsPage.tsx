@@ -82,7 +82,7 @@ export default function FriendsPage() {
                 </div>
 
                 {account.status === "loading" && <LoadingBlock className="py-16" />}
-                {account.status === "off" && <Notice title="Приятелите са изключени" />}
+                {account.status === "off" && <Notice title="Приятелите не са достъпни в момента" />}
                 {account.status === "guest" && <SignInCard className="mt-6 lg:py-16" title="Играй с приятелите си" text="Влез, за да ги добавяш и каниш на маса." />}
 
                 {account.status === "signedIn" && <div className="lg:mt-5 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-6">
@@ -301,10 +301,10 @@ function FriendGroup({ title, friends, counted = true, presence, conversations, 
                                     : !conversation && <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5 text-muted transition group-hover:text-gold-400" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4.500h12a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500H9l-3.500 3v-3H4A1.500 1.500 0 0 1 2.500 13V6A1.500 1.500 0 0 1 4 4.500Z" /></svg>}
                             </span>
                         </button>
-                        {playing && <a href={tableHash(status.game!, status.roomCode!, status.started ? "watch" : "join")} aria-label={`${status.started ? "Гледай масата" : "Влез в масата"} на ${friend.name}`}
+                        {playing && <a href={tableHash(status.game!, status.roomCode!, status.started ? "watch" : "join")} aria-label={`${status.started ? "Наблюдавай масата" : "Влез в масата"} на ${friend.name}`}
                             className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white/[0.07] px-3.5 text-sm font-medium lg:border lg:border-gold-500/45 lg:bg-transparent text-ink transition hover:bg-white/[0.12]">
                             <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-gold-500" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 10s3-5.500 8-5.500S18 10 18 10s-3 5.500-8 5.500S2 10 2 10Z" /><circle cx="10" cy="10" r="2.500" /></svg>
-                            {status.started ? "Гледай" : "Влез"}
+                            {status.started ? "Наблюдавай" : "Влез"}
                         </a>}
                         <button type="button" onClick={() => onOpen(friend)} aria-label={`Още за ${friend.name}`} title="Профил, премахване и блокиране"
                             className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-soft transition hover:bg-white/5 hover:text-white">
@@ -330,7 +330,7 @@ function Requests({ people, onToast }: { people: FriendPerson[]; onToast: ShowTo
         setDeclining(null);
         if (!ok) onToast("error", "Не успяхме да отговорим. Опитай отново.");
         else if (answer === "accept") { onToast("ok", `${person.name} вече ти е приятел.`); track("friend_added"); }
-        else if (answer === "block") { onToast("ok", `Блокирахме ${person.name}. Може да го отмениш от профила си.`); track("player_blocked", { game: "friends" }); }
+        else if (answer === "block") { onToast("ok", `Играчът е блокиран. Можеш да го отблокираш от профила си.`); track("player_blocked", { game: "friends" }); }
     }
     return (
         <section className="mt-6 overflow-hidden rounded-2xl lg:mt-0 lg:rounded-2xl bg-gold-500/[0.09] ring-1 ring-gold-500/30">
@@ -375,7 +375,7 @@ function Requests({ people, onToast }: { people: FriendPerson[]; onToast: ShowTo
 function Suggestions({ people, onToast }: { people: FriendPerson[]; onToast: ShowToast }) {
     const [sent, setSent] = useState<Record<string, boolean>>({});
     async function block(person: FriendPerson) {
-        if (await blockPlayer(person.id)) { onToast("ok", `Блокирахме ${person.name}. Може да го отмениш от профила си.`); track("player_blocked", { game: "friends" }); }
+        if (await blockPlayer(person.id)) { onToast("ok", `Играчът е блокиран. Можеш да го отблокираш от профила си.`); track("player_blocked", { game: "friends" }); }
         else onToast("error", "Не успяхме да блокираме. Опитай отново.");
     }
     async function add(person: FriendPerson) {
@@ -452,12 +452,12 @@ function FriendDetails({ friend, presence, onToast, onDone, onMessage }: {
     const [confirming, setConfirming] = useState<"remove" | "block" | null>(null);
     const playing = presence?.state === "playing" && presence.game && presence.roomCode;
     async function remove() {
-        if (await removeFriend(friend.id)) { onToast("ok", `${friend.name} е премахнат от приятелите.`); onDone(); }
+        if (await removeFriend(friend.id)) { onToast("ok", `Играчът е премахнат от приятелите.`); onDone(); }
         else onToast("error", "Не успяхме да премахнем приятеля. Опитай отново.");
     }
     async function block() {
         if (await blockPlayer(friend.id)) {
-            onToast("ok", `Блокирахме ${friend.name}. Може да го отмениш от профила си.`);
+            onToast("ok", `Играчът е блокиран. Можеш да го отблокираш от профила си.`);
             track("player_blocked", { game: "friends" });
             onDone();
         } else onToast("error", "Не успяхме да блокираме. Опитай отново.");
@@ -476,7 +476,7 @@ function FriendDetails({ friend, presence, onToast, onDone, onMessage }: {
             <div className="mt-6 grid gap-2.5">
                 {playing && <a href={tableHash(presence.game!, presence.roomCode!, "watch")}
                     className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gold-500 font-semibold text-felt-950 transition hover:bg-gold-400">
-                    Гледай масата
+                    Наблюдавай масата
                 </a>}
                 <button type="button" onClick={onMessage}
                     className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full font-semibold transition ${playing
@@ -501,10 +501,10 @@ function FriendDetails({ friend, presence, onToast, onDone, onMessage }: {
                     : <div className="rounded-2xl bg-red-500/[0.08] p-3 ring-1 ring-red-400/25">
                         <p className="text-sm text-red-100">{confirming === "remove"
                             ? `Да премахнем ли ${friend.name} от приятелите?`
-                            : `Да блокираме ли ${friend.name}? Вече няма да сте приятели, бързата игра няма да ви събира и няма да може да те кани.`}</p>
+                            : `Да блокираме ли ${friend.name}? Приятелството ви ще приключи, няма да се срещате в бърза игра и няма да получаваш покани от този играч.`}</p>
                         <div className="mt-3 flex gap-2">
                             <button type="button" onClick={() => setConfirming(null)}
-                                className="min-h-11 flex-1 cursor-pointer rounded-xl text-sm text-soft transition hover:bg-white/5">Остави</button>
+                                className="min-h-11 flex-1 cursor-pointer rounded-xl text-sm text-soft transition hover:bg-white/5">Отказ</button>
                             <button type="button" onClick={() => void (confirming === "remove" ? remove() : block())}
                                 className="min-h-11 flex-1 cursor-pointer rounded-xl bg-red-400/90 text-sm font-semibold text-[#2a0d0d] transition hover:bg-red-300">
                                 {confirming === "remove" ? "Премахни" : "Блокирай"}
@@ -527,7 +527,7 @@ function EmptyFriends({ onShare, onAdd }: { onShare: () => void; onAdd: () => vo
                     </span>
                 ))}
             </div>
-            <h2 className={`${sectionTitle} mt-4`}>Още нямаш приятели тук</h2>
+            <h2 className={`${sectionTitle} mt-4`}>Още нямаш приятели</h2>
             <div className="mt-5 flex justify-center gap-2.5">
                 <button type="button" onClick={onShare} className={compactPrimary}>Сподели кода си</button>
                 <button type="button" onClick={onAdd} className={compactOutline}>Въведи код</button>

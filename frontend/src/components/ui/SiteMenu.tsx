@@ -55,7 +55,7 @@ function RulesRow({ onNavigate }: { onNavigate: () => void }) {
             <ul className={`min-h-0 overflow-hidden transition-[visibility] duration-200 motion-reduce:transition-none ${open ? "visible" : "invisible"}`}>
                 <li className="pl-[52px]">
                     <a href="#/belote/learn" onClick={onNavigate}
-                        className="flex min-h-11 items-center rounded-xl px-1 text-sm font-medium text-gold-400 transition hover:text-gold-500 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">Научи белот, урок</a>
+                        className="flex min-h-11 items-center rounded-xl px-1 text-sm font-medium text-gold-400 transition hover:text-gold-500 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">Урок по белот</a>
                 </li>
                 {rulesNav.map(item => <li key={item.hash} className="pl-[52px]">
                     <a href={item.hash} onClick={onNavigate} aria-label={`Правила на ${item.of}`}
@@ -81,7 +81,7 @@ export function MenuCreate({ active, onCreate, onNavigate }: {
         ? <button type="button" onClick={onCreate} className={wide}><PlusIcon />{createLabels[game]}</button>
         : <a href={createHash(game)} onClick={onNavigate} className={wide}><PlusIcon />{createLabels[game]}</a>;
     return <>
-        {open && <ul id={id} aria-label="За коя игра е масата?" className="mb-2.5 grid grid-cols-3 gap-2">
+        {open && <ul id={id} aria-label="Избери игра" className="mb-2.5 grid grid-cols-3 gap-2">
             {(Object.keys(gameNames) as GameSection[]).map(id => <li key={id}>
                 <a href={createHash(id)} onClick={onNavigate} aria-label={createLabels[id]}
                     className="grid min-h-11 place-items-center rounded-xl border border-gold-500/45 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400">{gameNames[id]}</a>
