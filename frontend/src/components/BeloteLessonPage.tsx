@@ -11,8 +11,9 @@ import TableFelt from "./table/TableFelt";
 import PlayerAvatar from "./PlayerAvatar";
 import SiteFooter from "./ui/SiteFooter";
 import SiteTopbar from "./ui/SiteTopbar";
+import { t } from "../services/i18n";
 
-const seatLabels: Record<LessonSeat, string> = { South: "Ти", North: "Партньор", West: "Противник", East: "Противник" };
+const seatLabels: Record<LessonSeat, string> = { South: t("Ти"), North: t("Партньор"), West: t("Противник"), East: t("Противник") };
 const seatLooks: Record<Exclude<LessonSeat, "South">, { avatar: string; color: string; place: string }> = {
     North: { avatar: "owl", color: "gold", place: "left-1/2 top-2 -translate-x-1/2 sm:top-4" },
     West: { avatar: "panda", color: "slate", place: "left-1 top-1/2 -translate-y-1/2 sm:left-6" },
@@ -42,9 +43,9 @@ function Cards({ codes, label, onPick }: { codes: string[]; label: string; onPic
 
 function Tally() {
     const { cards, declarations, belote, total } = lesson.score;
-    const rows = [["Карти и последна ръка", cards[0], cards[1]], ["Терца", declarations, "–"], ["Белот", belote, "–"], ["Общо", total[0], total[1]]] as const;
+    const rows = [[t("Карти и последна ръка"), cards[0], cards[1]], [t("Терца"), declarations, "–"], [t("Белот"), belote, "–"], [t("Общо"), total[0], total[1]]] as const;
     return <table className="mx-auto w-full max-w-sm text-sm tabular-nums">
-        <thead><tr className="text-muted"><td /><th scope="col" className="pb-1.5 text-right font-medium">Ние</th><th scope="col" className="w-16 pb-1.5 text-right font-medium">Вие</th></tr></thead>
+        <thead><tr className="text-muted"><td /><th scope="col" className="pb-1.5 text-right font-medium">{t("Ние")}</th><th scope="col" className="w-16 pb-1.5 text-right font-medium">{t("Вие")}</th></tr></thead>
         <tbody>{rows.map(([label, us, them]) => <tr key={label} className="border-t border-white/10 last:font-bold last:text-gold-400">
             <th scope="row" className="py-2 text-left font-[inherit]">{label}</th><td className="text-right">{us}</td><td className="text-right">{them}</td>
         </tr>)}</tbody>
@@ -117,24 +118,24 @@ export default function BeloteLessonPage() {
         <SiteTopbar active="belote" />
         <div className="mx-auto max-w-5xl px-4 pt-4 sm:px-7 lg:pt-8">
             <div className="flex items-center gap-4">
-                <p className="shrink-0 text-sm font-semibold">Научи белот</p>
-                <div role="progressbar" aria-label="Напредък в урока" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={index}
+                <p className="shrink-0 text-sm font-semibold">{t("Научи белот")}</p>
+                <div role="progressbar" aria-label={t("Напредък в урока")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={index}
                     className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
                     <span className="block h-full rounded-full bg-gold-500 transition-[width] motion-reduce:transition-none" style={{ width: `${index / steps.length * 100}%` }} />
                 </div>
-                <p className="shrink-0 text-xs tabular-nums text-muted">{Math.min(index + 1, steps.length)} от {steps.length}</p>
+                <p className="shrink-0 text-xs tabular-nums text-muted">{t("{value} от {length}", { value: Math.min(index + 1, steps.length), length: steps.length })}</p>
             </div>
 
             {finished ? <section className="mx-auto max-w-xl py-10 text-center sm:py-16">
-                <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold outline-none sm:text-4xl">Вече можеш да играеш белот</h1>
-                <p className="mx-auto mt-3 max-w-md text-pretty leading-7 text-soft">Знаеш как се избира коз, кога се отговаря и кога се цака, и какво носи точки.</p>
+                <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold outline-none sm:text-4xl">{t("Вече можеш да играеш белот")}</h1>
+                <p className="mx-auto mt-3 max-w-md text-pretty leading-7 text-soft">{t("Знаеш как се избира коз, кога се отговаря и кога се цака, и какво носи точки.")}</p>
                 <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                    <a href="#/belote?bots" className={primary}>Играй с ботове</a>
-                    <a href="#/belote/rules" className={secondary}>Всички правила</a>
+                    <a href="#/belote?bots" className={primary}>{t("Играй с ботове")}</a>
+                    <a href="#/belote/rules" className={secondary}>{t("Всички правила")}</a>
                 </div>
-                <button type="button" onClick={() => go(0)} className="mt-4 min-h-11 cursor-pointer px-4 text-sm font-medium text-gold-400 underline-offset-4 hover:underline">Започни урока отначало</button>
+                <button type="button" onClick={() => go(0)} className="mt-4 min-h-11 cursor-pointer px-4 text-sm font-medium text-gold-400 underline-offset-4 hover:underline">{t("Започни урока отначало")}</button>
             </section> : <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-7 lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-                <section aria-label="Урок" className="max-lg:min-h-[11.75rem] lg:pt-4">
+                <section aria-label={t("Урок")} className="max-lg:min-h-[11.75rem] lg:pt-4">
                     <h1 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none sm:text-2xl">{step!.title}</h1>
                     {/* On phones the answer takes the place of the text, so the table below doesn't jump. */}
                     {step!.text.map((line, at) => <p key={line} className={`selectable mt-2 text-pretty text-[15px] leading-6 text-soft ${message?.ok || message && at < step!.text.length - 1 ? "max-lg:hidden" : ""}`}>{line}</p>)}
@@ -143,11 +144,11 @@ export default function BeloteLessonPage() {
                             ? "border-emerald-400/35 bg-emerald-400/[0.09] text-emerald-50" : "border-amber-300/35 bg-amber-300/[0.08] text-amber-50"}`}>{message.text}</p>}
                     </div>
                     {done && <button ref={next} type="button" onClick={() => go(index + 1)} className={`${primary} mt-3 w-full sm:w-auto`}>
-                        {index === 0 ? "Започни" : index === steps.length - 1 ? "Завърши" : "Напред"}
+                        {index === 0 ? t("Започни") : index === steps.length - 1 ? t("Завърши") : t("Напред")}
                     </button>}
                 </section>
 
-                {table ? <section aria-label="Маса" className="min-w-0">
+                {table ? <section aria-label={t("Маса")} className="min-w-0">
                     <div className={`relative isolate rounded-2xl sm:h-[400px] ${playing ? "h-[clamp(200px,calc(100dvh-27.5rem),290px)]" : "h-[270px]"}`}>
                         <TableFelt className="inset-0" bare />
                         {(["North", "West", "East"] as const).map(seat => <div key={seat} className={`absolute z-10 flex flex-col items-center gap-1 ${seatLooks[seat].place}`}>
@@ -155,10 +156,10 @@ export default function BeloteLessonPage() {
                             <span className="whitespace-nowrap rounded-full bg-black/45 px-1.5 text-[10px] font-medium leading-4 sm:px-2 sm:text-xs sm:leading-5">{seatLabels[seat]}</span>
                         </div>)}
                         {playing && <p className="absolute left-3 top-2.5 z-10 flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 text-xs font-medium sm:left-5 sm:top-4">
-                            Коз <SuitIcon suit={lesson.contract} className="size-3.5 text-[#ff8d9c]" /><span className="sr-only">{gameNames[lesson.contract]}</span>
+                            {t("Коз")} <SuitIcon suit={lesson.contract} className="size-3.5 text-[#ff8d9c]" /><span className="sr-only">{gameNames[lesson.contract]}</span>
                         </p>}
                         {playing && <p className="absolute right-3 top-2.5 z-10 rounded-full bg-black/45 px-2.5 py-1 text-xs tabular-nums sm:right-5 sm:top-4">
-                            <span className="sr-only">Точки от карти: </span>Ние <b className="text-gold-400">{us}</b> : {them} Вие
+                            <span className="sr-only">{t("Точки от карти:")} </span>{t("Ние")} <b className="text-gold-400">{us}</b> {t(": {them} Вие", { them })}
                         </p>}
                         {step!.type === "bid" && <div className="absolute inset-0 z-20 grid place-items-center">
                             <BiddingPanel bidding={bidding} legalActions={allBids} yourSeat="South" busy={!!answer?.ok}
@@ -169,7 +170,7 @@ export default function BeloteLessonPage() {
                                 }} />
                         </div>}
                         {/* The cards are smaller than in a game, so all four fit between the players on a phone. */}
-                        <ul aria-label="Карти на масата" className="absolute left-1/2 top-[58%] scale-[0.8] sm:top-[54%] sm:scale-90 max-sm:[@media(max-height:730px)]:scale-[0.6]">
+                        <ul aria-label={t("Карти на масата")} className="absolute left-1/2 top-[58%] scale-[0.8] sm:top-[54%] sm:scale-90 max-sm:[@media(max-height:730px)]:scale-[0.6]">
                             {onTable.map(({ seat, card }) => <li key={`${index}-${seat}`} aria-label={`${seatLabels[seat]}: ${cardName(cardOf(card))}`}
                                 className={`trick-card-enter absolute ${settled && playing!.winner === seat ? "z-10" : ""}`} style={{ "--play-x": trickSpots[seat].from[0], "--play-y": trickSpots[seat].from[1] } as React.CSSProperties}>
                                 <div style={{ transform: trickSpots[seat].at }} className={settled ? playing!.winner === seat ? "rounded-xl ring-4 ring-gold-400" : "brightness-[0.62]" : ""}>
@@ -179,16 +180,16 @@ export default function BeloteLessonPage() {
                         </ul>
                         {playing?.announce && mine && <p className="declaration-enter absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-paper px-4 py-1 text-sm font-bold text-felt-950 shadow-lg">{playing.announce}!</p>}
                     </div>
-                    <div className="mt-3 min-h-[102px] sm:min-h-[135px]"><Cards codes={hand} label="Твоите карти" onPick={playing && !mine ? play : undefined} /></div>
+                    <div className="mt-3 min-h-[102px] sm:min-h-[135px]"><Cards codes={hand} label={t("Твоите карти")} onPick={playing && !mine ? play : undefined} /></div>
                 </section>
-                : <section aria-label="Въпрос" className="grid min-h-[230px] place-items-center rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-8 lg:min-h-[400px]">
+                : <section aria-label={t("Въпрос")} className="grid min-h-[230px] place-items-center rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-8 lg:min-h-[400px]">
                     {step!.type === "info" ? <Partners />
-                        : step!.type === "pick" ? <Cards codes={answer?.ok ? [step!.answer] : step!.cards} label="Избери карта"
+                        : step!.type === "pick" ? <Cards codes={answer?.ok ? [step!.answer] : step!.cards} label={t("Избери карта")}
                             onPick={answer?.ok ? undefined : code => { if (step!.type === "pick") say(code === step!.answer ? step!.right : undefined, step!.wrong[code]); }} />
                         : step!.type === "choice" && <div className="grid w-full gap-7">
-                            {step!.cards && <Cards codes={step!.cards} label="Терца купа" />}
+                            {step!.cards && <Cards codes={step!.cards} label={t("Терца купа")} />}
                             {step!.tally && <Tally />}
-                            <div role="group" aria-label="Отговори" className="flex justify-center gap-2 sm:gap-3">
+                            <div role="group" aria-label={t("Отговори")} className="flex justify-center gap-2 sm:gap-3">
                                 {step!.options.map(option => <button key={option.label} type="button" disabled={!!answer?.ok} onClick={() => say(option.right, option.wrong)}
                                     className={`${secondary} min-w-20 max-sm:px-3 text-lg tabular-nums disabled:cursor-default ${answer?.ok ? option.right ? "border-gold-500 bg-gold-500/15 text-gold-400" : "opacity-40" : ""}`}>{option.label}</button>)}
                             </div>

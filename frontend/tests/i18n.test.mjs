@@ -4,16 +4,14 @@ import test from "node:test";
 import ts from "typescript";
 import en, { parts } from "../src/i18n/en/index.ts";
 import { englishHtml } from "../scripts/site.ts";
+import { lesson as bulgarianLesson } from "../src/services/beloteLesson.ts";
 import { chosenAddress, t, translate } from "../src/services/i18n.ts";
 
 const src = new URL("../src/", import.meta.url);
 const bulgarian = /[А-Яа-я]/;
 // Whole pages with an English version of their own, texts the build reads before a language is known, and what isn't translated yet.
-const separate = [/^i18n\//, /^services\/(i18n|brand|rulesPages)\.ts$/, /^components\/(legal|rules)\//];
-const pending = [
-    "components/BeloteLessonPage.tsx",
-    "services/legal.ts"
-];
+const separate = [/^i18n\//, /^services\/(i18n|brand|rulesPages)\.ts$/, /^components\/rules\/\w+Rules\.tsx$/, /^components\/legal\/\w+(Policy|OfUse)\.tsx$/];
+const translatedPages = files => files.filter(file => /^components\/(legal|rules)\/en\//.test(file));
 
 const files = readdirSync(src, { recursive: true }).map(file => file.replaceAll("\\", "/"))
     .filter(file => /\.tsx?$/.test(file) && !separate.some(rule => rule.test(file)));
@@ -42,12 +40,36 @@ function read(file) {
 }
 
 const found = files.map(file => ({ file, ...read(file) }));
-const used = new Set(found.flatMap(item => item.keys));
+// The lesson's texts are data: everyText() looks each of them up.
+const lessonTexts = [];
+JSON.stringify(bulgarianLesson.steps, (key, value) => { if (typeof value === "string" && bulgarian.test(value)) lessonTexts.push(value); return value; });
+const used = new Set([...found.flatMap(item => item.keys), ...lessonTexts]);
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort().join();
 
 test("every Bulgarian text goes through t()", () => {
-    assert.deepEqual(found.filter(item => !pending.includes(item.file)).flatMap(item => item.loose), []);
-    assert.deepEqual(pending.filter(file => !found.some(item => item.file === file && item.loose.length)), [], "no longer pending");
+    assert.deepEqual(found.flatMap(item => item.loose), []);
+});
+
+/** The texts of a page, without its imports, class names and ids. */
+function pageText(file) {
+    const source = ts.createSourceFile(file, readFileSync(new URL(file, src), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX), texts = [];
+    const visit = node => {
+        if (ts.isImportDeclaration(node) || ts.isJsxAttribute(node) && /^(className|href|suit|cards|size)$/.test(node.name.getText())) return;
+        if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isNumericLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) texts.push(node.text);
+        ts.forEachChild(node, visit);
+    };
+    visit(source);
+    return texts.join(" ");
+}
+
+test("the English rules and legal pages carry the same numbers as the Bulgarian ones", () => {
+    const pages = translatedPages(files);
+    assert.equal(pages.length, 7);
+    for (const page of pages) {
+        const numbers = file => pageText(file).match(/\d+/g).sort().join(" ");
+        assert.equal(numbers(page), numbers(page.replace("/en/", "/")), page);
+        assert.doesNotMatch(pageText(page), /Russian/i, page);
+    }
 });
 
 /** What the C# can send to a player: every Bulgarian text except notifications (written on the server) and the name filter's words. */

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import PokerCard from "../poker/PokerCard";
 import RulesLayout from "./RulesLayout";
 import { rulesPages } from "../../services/rulesPages";
-import { Example, Fact, Prose, Questions, Table } from "./RulesParts";
+import { CardRow, Example, Fact, HandList, Prose, Questions, Table, Term } from "./RulesParts";
+import type { HandName } from "./RulesParts";
 
 // Every rule here mirrors the poker engine (PokerGame, PokerHandEvaluator) and PokerRooms.
 
@@ -26,39 +26,21 @@ const questions = [
 ];
 
 type SectionId = typeof sections[number]["id"];
-type Card = { rank: string; suit: string };
 
-const c = (rank: string, suit: string): Card => ({ rank, suit });
+const c = (rank: string, suit: string) => ({ rank, suit });
 
-// Strongest first, with an example five-card hand for each.
-const hands: { name: string; description: string; cards: Card[] }[] = [
-    { name: "Royal flush", description: "10, J, Q, K и A от една боя — най-силната ръка", cards: [c("Ten", "Spades"), c("Jack", "Spades"), c("Queen", "Spades"), c("King", "Spades"), c("Ace", "Spades")] },
-    { name: "Straight flush", description: "пет поредни карти от една боя", cards: [c("Five", "Hearts"), c("Six", "Hearts"), c("Seven", "Hearts"), c("Eight", "Hearts"), c("Nine", "Hearts")] },
-    { name: "Four of a kind", description: "четири еднакви карти (каре)", cards: [c("Queen", "Clubs"), c("Queen", "Diamonds"), c("Queen", "Hearts"), c("Queen", "Spades"), c("Three", "Clubs")] },
-    { name: "Full house", description: "три еднакви плюс чифт", cards: [c("Ten", "Clubs"), c("Ten", "Hearts"), c("Ten", "Spades"), c("Four", "Diamonds"), c("Four", "Clubs")] },
-    { name: "Flush", description: "пет карти от една боя, не поредни", cards: [c("Two", "Diamonds"), c("Six", "Diamonds"), c("Nine", "Diamonds"), c("Jack", "Diamonds"), c("King", "Diamonds")] },
-    { name: "Straight", description: "пет поредни карти от различни бои", cards: [c("Six", "Clubs"), c("Seven", "Hearts"), c("Eight", "Spades"), c("Nine", "Diamonds"), c("Ten", "Clubs")] },
-    { name: "Three of a kind", description: "три еднакви карти", cards: [c("Eight", "Clubs"), c("Eight", "Hearts"), c("Eight", "Spades"), c("King", "Diamonds"), c("Two", "Clubs")] },
-    { name: "Two pair", description: "два различни чифта", cards: [c("Jack", "Clubs"), c("Jack", "Diamonds"), c("Five", "Hearts"), c("Five", "Spades"), c("Ace", "Clubs")] },
-    { name: "Pair", description: "две еднакви карти", cards: [c("Ace", "Hearts"), c("Ace", "Spades"), c("Nine", "Clubs"), c("Six", "Diamonds"), c("Three", "Hearts")] },
-    { name: "High card", description: "нищо от горните — решава най-високата карта", cards: [c("King", "Clubs"), c("Jack", "Hearts"), c("Eight", "Diamonds"), c("Five", "Spades"), c("Two", "Clubs")] }
-];
-
-function CardRow({ cards, size = "small" }: { cards: Card[]; size?: "small" | "large" }) {
-    return (
-        <div className="flex gap-1" aria-hidden="true">
-            {cards.map(card => (
-                <div key={card.rank + card.suit} className={size === "small" ? "h-11 w-8" : "h-16 w-11 sm:h-20 sm:w-14"}>
-                    <PokerCard card={card} />
-                </div>
-            ))}
-        </div>
-    );
-}
-
-function Term({ children }: { children: ReactNode }) {
-    return <span lang="en" className="rounded bg-gold-500/15 px-1.5 py-0.5 font-semibold text-gold-400">{children}</span>;
-}
+const hands: Record<HandName, string> = {
+    "Royal flush": "10, J, Q, K и A от една боя — най-силната ръка",
+    "Straight flush": "пет поредни карти от една боя",
+    "Four of a kind": "четири еднакви карти (каре)",
+    "Full house": "три еднакви плюс чифт",
+    "Flush": "пет карти от една боя, не поредни",
+    "Straight": "пет поредни карти от различни бои",
+    "Three of a kind": "три еднакви карти",
+    "Two pair": "два различни чифта",
+    "Pair": "две еднакви карти",
+    "High card": "нищо от горните — решава най-високата карта"
+};
 
 function content(id: SectionId): ReactNode {
     switch (id) {
@@ -135,20 +117,7 @@ function content(id: SectionId): ReactNode {
         </Prose>;
         case "hands": return <Prose>
             <p>От най-силната към най-слабата. При еднаква комбинация решават по-високите карти в нея, а после останалите карти от петицата.</p>
-            <ol className="divide-y divide-felt-700 overflow-hidden rounded-xl border border-felt-700">
-                {hands.map((hand, index) => (
-                    <li key={hand.name} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-felt-900/40 px-4 py-3">
-                        <span className="flex min-w-0 items-baseline gap-3">
-                            <span className="w-5 shrink-0 text-xs tabular-nums text-muted">{index + 1}</span>
-                            <span>
-                                <span lang="en" className="block font-semibold text-white">{hand.name}</span>
-                                <span className="block text-sm text-muted">{hand.description}</span>
-                            </span>
-                        </span>
-                        <CardRow cards={hand.cards} />
-                    </li>
-                ))}
-            </ol>
+            <HandList descriptions={hands} />
             <p className="text-sm text-muted">Асото е най-високата карта, но може да е и най-ниската в поредица: A-2-3-4-5 е най-слабият <span lang="en">Straight</span>.</p>
         </Prose>;
         case "pots": return <Prose>
