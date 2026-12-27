@@ -7,6 +7,7 @@ import { RuleSetChip } from "../RuleSetPicker";
 import { tableRulesOf } from "../../services/ruleSets";
 import { useCopyFeedback } from "../../hooks/useCopyFeedback";
 import type { RoomSnapshot } from "../../types/game";
+import { t } from "../../services/i18n";
 
 const leaveIcon = <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>;
 
@@ -29,14 +30,14 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
 }) {
     const copy = useCopyFeedback();
     const watchers = room.spectatorCount ?? 0;
-    const leaveLabel = spectating ? "Спри наблюдаването" : inGame ? "Напусни играта (бот ще заеме мястото ти)" : "Напусни масата";
+    const leaveLabel = spectating ? t("Спри наблюдаването") : inGame ? t("Напусни играта (бот ще заеме мястото ти)") : t("Напусни масата");
 
     async function copyCode() {
         try {
             await navigator.clipboard.writeText(room.code);
             copy.mark(room.code);
         } catch {
-            onError("Кодът не беше копиран. Копирай го ръчно.");
+            onError(t("Кодът не беше копиран. Копирай го ръчно."));
         }
     }
 
@@ -44,24 +45,24 @@ export default function RoomBar({ room, inGame, spectating, isHost, disabled, on
     if (inGame) return <div className="flex h-8 shrink-0 items-center justify-between gap-3 sm:mb-1 sm:h-9">
         <div className="flex items-center gap-2">
             <button type="button" onClick={() => void copyCode()}
-                aria-label={`Копирай кода на масата ${room.code}`} title="Копирай кода на масата"
+                aria-label={t("Копирай кода на масата {code}", { code: room.code })} title={t("Копирай кода на масата")}
                 className="cursor-pointer rounded px-1 py-2 font-mono text-xs tracking-widest text-muted hover:bg-white/5 hover:text-white">
                 {room.code}
             </button>
-            {copy.copied === room.code && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-400">Копирано ✓</span>}
+            {copy.copied === room.code && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-400">{t("Копирано ✓")}</span>}
             {spectating && <SpectatorChip />}
             <RuleSetChip rules={tableRulesOf(room)} />
             <WatcherCount count={watchers} />
             {isHost && !room.isQuick && <button type="button" disabled={disabled} onClick={onToggleListing}
-                aria-label={room.isPublic ? "Публична маса. Направи я частна" : "Частна маса. Направи я публична"}
-                title={room.isPublic ? "Публична: вижда се в списъка" : "Частна: само с код или покана"}
+                aria-label={room.isPublic ? t("Публична маса. Направи я частна") : t("Частна маса. Направи я публична")}
+                title={room.isPublic ? t("Публична: вижда се в списъка") : t("Частна: само с код или покана")}
                 className="grid size-8 cursor-pointer place-items-center rounded text-sm hover:bg-white/5 disabled:opacity-40">
                 {room.isPublic ? "🌐" : "🔒"}
             </button>}
         </div>
         <div className="flex gap-3">
             {chatButton}
-            <button type="button" onClick={onOpenScoreSheet} aria-label="Тефтер" title="Тефтер"
+            <button type="button" onClick={onOpenScoreSheet} aria-label={t("Тефтер")} title={t("Тефтер")}
                 className="flex size-9 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-white/5 hover:text-white">
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6Z" /><path d="M6 3v18M4 7h4M4 12h4M4 17h4M11 8h5M11 12h5M11 16h3" />

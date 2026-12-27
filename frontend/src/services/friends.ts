@@ -1,6 +1,7 @@
 // Pure helpers for the friends page and invites. Mirrors Accounts/Friends.cs and Social/Presence.cs.
 import { tableGameNames } from "./invite.ts";
 import type { TableGame } from "./invite.ts";
+import { t } from "./i18n.ts";
 
 export interface FriendPerson {
     id: string; name: string; avatar: string | null; color: string | null; photo: string | null; rating: number | null;
@@ -46,31 +47,31 @@ export function friendLink(code: string, location: Pick<Location, "origin" | "pa
 
 /** One short line under a friend's name. */
 export function presenceLabel(presence: FriendPresence | undefined): string {
-    if (!presence || presence.state === "offline") return "Офлайн";
-    if (presence.state === "online") return "Онлайн";
+    if (!presence || presence.state === "offline") return t("Офлайн");
+    if (presence.state === "online") return t("Онлайн");
     const game = tableGameNames[presence.game ?? "belote"];
-    return presence.started ? `Играе ${game}` : `Чака на маса за ${game}`;
+    return presence.started ? t("Играе {game}", { game }) : t("Чака на маса за {game}", { game });
 }
 
 export const requestResultText: Record<FriendRequestResult, string> = {
-    requested: "Поканата за приятелство е изпратена.",
-    accepted: "Вече сте приятели.",
-    alreadyRequested: "Вече изпрати покана на този играч.",
-    alreadyFriends: "Вече сте приятели.",
-    notFound: "Няма играч с този код.",
-    self: "Това е твоят собствен код.",
-    tooManyFriends: "Достигна максимума от 200 приятели.",
-    tooManyRequests: "Имаш 20 чакащи покани. Изчакай някой да отговори."
+    requested: t("Поканата за приятелство е изпратена."),
+    accepted: t("Вече сте приятели."),
+    alreadyRequested: t("Вече изпрати покана на този играч."),
+    alreadyFriends: t("Вече сте приятели."),
+    notFound: t("Няма играч с този код."),
+    self: t("Това е твоят собствен код."),
+    tooManyFriends: t("Достигна максимума от 200 приятели."),
+    tooManyRequests: t("Имаш 20 чакащи покани. Изчакай някой да отговори.")
 };
 
 export const inviteResultText: Record<InviteResult, string> = {
-    sent: "Поканата е изпратена.",
-    notSignedIn: "Влез в профила си, за да каниш приятели.",
-    notFriends: "Можеш да каниш само приятели.",
-    friendOffline: "Приятелят вече не е онлайн.",
-    notSeated: "Седни на маса, преди да каниш.",
-    tableStarted: "Играта вече е започнала.",
-    tooSoon: "Вече покани този приятел. Опитай след малко."
+    sent: t("Поканата е изпратена."),
+    notSignedIn: t("Влез в профила си, за да каниш приятели."),
+    notFriends: t("Можеш да каниш само приятели."),
+    friendOffline: t("Приятелят вече не е онлайн."),
+    notSeated: t("Седни на маса, преди да каниш."),
+    tableStarted: t("Играта вече е започнала."),
+    tooSoon: t("Вече покани този приятел. Опитай след малко.")
 };
 
 /** Friends split into the page's groups: at a table, online, offline, each sorted by name. */

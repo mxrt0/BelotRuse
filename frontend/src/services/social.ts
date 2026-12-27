@@ -10,6 +10,7 @@ import { receiveMessage } from "./messages.ts";
 import type { Conversation, DirectMessage } from "./messages.ts";
 import { achievementTexts } from "./achievements.ts";
 import { challengeTexts } from "./challenges.ts";
+import { t } from "./i18n.ts";
 
 // Friends for signed-in players: the list comes from /api/friends, online status and invites from the
 // social hub. Nothing here runs for guests or when the site has no accounts.
@@ -194,14 +195,14 @@ export async function markDirectRead(friendId: string): Promise<void> {
 /** Sends a message. Resolves to the stored message, or to the reason it was refused. */
 export async function sendDirectMessage(friendId: string, text: string): Promise<{ message: DirectMessage } | { error: string }> {
     const hub = connection;
-    if (!connected(hub)) return { error: "Няма връзка. Опитай отново след малко." };
+    if (!connected(hub)) return { error: t("Няма връзка. Опитай отново след малко.") };
     try {
         const message = await hub.invoke<DirectMessage>("SendMessage", friendId, text);
         setState({ conversations: receiveMessage(state.conversations, message, message.fromId, state.openChat) });
         return { message };
     } catch (error) {
         const text = error instanceof Error ? error.message : "";
-        return { error: text.includes("HubException:") ? text.split("HubException:").at(-1)!.trim() : "Съобщението не беше изпратено." };
+        return { error: text.includes("HubException:") ? text.split("HubException:").at(-1)!.trim() : t("Съобщението не беше изпратено.") };
     }
 }
 

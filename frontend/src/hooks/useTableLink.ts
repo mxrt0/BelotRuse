@@ -4,6 +4,7 @@ import type { TableGame } from "../services/invite";
 import { tableLink } from "../services/tableLink";
 import type { TableLink } from "../services/tableLink";
 import { useLatest } from "./useLatest";
+import { t } from "../services/i18n";
 
 /**
  * Follows links to a table (invites, "Наблюдавай", quick, cup and league games), both the one the page opened with
@@ -47,7 +48,7 @@ export function useTableLink({ game, ready, room, spectating, searching, withNam
             if (now.room) {
                 clearLink(game);
                 if (!link && !code || target === now.room) return;
-                if (!now.spectating) { now.refuse("Вече си на маса. Напусни я, за да отвориш друга."); return; }
+                if (!now.spectating) { now.refuse(t("Вече си на маса. Напусни я, за да отвориш друга.")); return; }
                 void now.leave();
             } else if (link && now.searching) void now.cancelSearch?.();
             if (link) pending.current = link;

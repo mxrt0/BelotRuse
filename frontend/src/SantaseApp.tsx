@@ -28,6 +28,7 @@ import { quickChats } from "./services/callouts";
 import { isMuted, useMutes } from "./services/mutes";
 import TableChat, { ChatButton } from "./components/chat/TableChat";
 import { useChatOpen, useTableChat } from "./hooks/useTableChat";
+import { t } from "./services/i18n";
 
 const bubbleMs = 2600;
 
@@ -130,23 +131,23 @@ export default function SantaseApp() {
     const entry = !state && !savedPending && !queue;
     async function copyCode() {
         try { await navigator.clipboard.writeText(state!.code); copy.mark(state!.code); }
-        catch { setError("Кодът не беше копиран. Копирай го ръчно."); }
+        catch { setError(t("Кодът не беше копиран. Копирай го ръчно.")); }
     }
 
     return (
-        <main lang="bg" className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && state.phase !== "Lobby" ? "lg:bg-[radial-gradient(ellipse_70%_60%_at_50%_45%,#17392c,#0b1413)] lg:pb-2" : ""} ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
-            {state && <h1 className="sr-only">Сантасе, маса {state.code}</h1>}
+        <main className={`min-h-dvh bg-felt-950 pb-5 text-ink ${state && state.phase !== "Lobby" ? "lg:bg-[radial-gradient(ellipse_70%_60%_at_50%_45%,#17392c,#0b1413)] lg:pb-2" : ""} ${state && chatOpen.open ? "xl:pr-80" : ""}`}>
+            {state && <h1 className="sr-only">{t("Сантасе, маса {code}", { code: state.code })}</h1>}
             {/* At the table the room bar is enough on desktop, as in Belote: the height goes to the felt. */}
             <div className={state && state.phase !== "Lobby" ? "lg:hidden" : "contents"}><SiteTopbar active="santase" locked={!!state || savedPending || !!queue}
                 create={entry ? { game: "santase", onCreate: requestCreate } : undefined} /></div>
             <div className={`mx-auto max-w-6xl px-3 sm:px-7 ${entry ? "lg:max-w-[120rem] lg:px-0" : "lg:max-w-page lg:px-8"}`}>
                 <div className={entry ? "lg:px-6" : "contents"}>
                 {error && <div role="alert" className="my-3 flex items-center justify-between gap-3 rounded-lg border border-red-400/30 bg-red-950/50 px-4 py-3 text-sm text-red-200">
-                    {error}<button type="button" aria-label="Затвори" onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
+                    {error}<button type="button" aria-label={t("Затвори")} onClick={() => setError(null)} className="cursor-pointer px-2 text-xl">×</button>
                 </div>}
                 <ConnectionNotice connected={connected} className="mt-3" />
                 </div>
-                {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">Връщаме те на масата…</p>
+                {!state ? savedPending ? <p className="py-10 text-center text-sm text-soft">{t("Връщаме те на масата…")}</p>
                     : queue ? <QuickMatchSearch queue={queue} busy={busy} seats={2} onCancel={() => void santase.cancelMatch()} />
                         : <GameEntry game="santase" name={name} signedIn={signedIn} onAskName={askName} invitedCode={invitedCode}
                             createRequest={createRequest} onRequestCreate={requestCreate}
@@ -156,18 +157,18 @@ export default function SantaseApp() {
                             onJoin={code => withName(name => void santase.enter("JoinRoom", name, code))}
                             onWatch={code => void santase.watch(code)} />
                     : <>
-                        <nav aria-label="Маса за сантасе" className="flex h-12 items-center justify-between">
+                        <nav aria-label={t("Маса за сантасе")} className="flex h-12 items-center justify-between">
                             <div className="flex items-center gap-2">
-                                {(state.phase !== "Lobby" || state.isSpectator) && <button type="button" onClick={() => void copyCode()} aria-label={`Копирай кода ${state.code}`} className="min-h-9 cursor-pointer font-mono text-sm tracking-widest text-soft">{state.code}</button>}
-                                {copy.copied && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-500">Копирано ✓</span>}
+                                {(state.phase !== "Lobby" || state.isSpectator) && <button type="button" onClick={() => void copyCode()} aria-label={t("Копирай кода {code}", { code: state.code })} className="min-h-9 cursor-pointer font-mono text-sm tracking-widest text-soft">{state.code}</button>}
+                                {copy.copied && <span key={copy.count} role="status" className="copy-feedback text-xs text-gold-500">{t("Копирано ✓")}</span>}
                                 {state.isSpectator && <SpectatorChip />}
                                 <WatcherCount count={state.spectatorCount} />
                             </div>
                             <div className="flex items-center gap-1">
                                 <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} className="size-11" />
                                 <SettingsMenu game="santase" />
-                                <button type="button" disabled={disabled} aria-label={state.isSpectator ? "Спри наблюдаването" : "Напусни масата"}
-                                    title={state.isSpectator ? "Спри наблюдаването" : state.phase === "Playing" || state.phase === "DealOver" ? "Напусни играта" : "Напусни масата"}
+                                <button type="button" disabled={disabled} aria-label={state.isSpectator ? t("Спри наблюдаването") : t("Напусни масата")}
+                                    title={state.isSpectator ? t("Спри наблюдаването") : state.phase === "Playing" || state.phase === "DealOver" ? t("Напусни играта") : t("Напусни масата")}
                                     onClick={() => state.leavingIsALoss ? setLeaving(true) : void santase.leave()} className="grid size-11 cursor-pointer place-items-center rounded-lg text-red-300 hover:bg-red-950/50 disabled:opacity-40">
                                     <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 4H4v16h5m5-13 5 5-5 5M8 12h11" /></svg>
                                 </button>
@@ -190,7 +191,7 @@ export default function SantaseApp() {
             </div>
             {nameDialog}
             {leaving && state?.leavingIsALoss && <LeaveMatchDialog disabled={disabled} onClose={() => setLeaving(false)} onLeave={() => void santase.leave()}>
-                {`Мачът свършва веднага и е загуба за теб. ${state.players.find(player => player.seat !== state.yourSeat)?.name ?? "Противникът"} печели.`}
+                {t("Мачът свършва веднага и е загуба за теб. {value} печели.", { value: state.players.find(player => player.seat !== state.yourSeat)?.name ?? t("Противникът") })}
             </LeaveMatchDialog>}
             {state && <TableChat open={chatOpen.open} onClose={chatOpen.close} messages={chat.messages} notices={chat.notices}
                 mySeat={state.isSpectator ? null : String(state.yourSeat)} canWrite={!state.isSpectator} hidden={hiddenInChat} onSend={chat.send} />}

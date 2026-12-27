@@ -3,12 +3,13 @@ import { useLatest } from "./useLatest";
 import type { HubConnection } from "@microsoft/signalr";
 import { chatMaxLength, mergeChat, seatNotices } from "../services/chat";
 import type { ChatMessage, ChatNotice, SeatView } from "../services/chat";
+import { t } from "../services/i18n";
 
 const keepNotices = 20;
 
 function hubMessage(error: unknown): string {
     const text = error instanceof Error ? error.message : String(error);
-    return text.includes("HubException:") ? text.split("HubException:").at(-1)!.trim() : "Съобщението не беше изпратено.";
+    return text.includes("HubException:") ? text.split("HubException:").at(-1)!.trim() : t("Съобщението не беше изпратено.");
 }
 
 /**
@@ -69,8 +70,8 @@ export function useTableChat({ getConnection, connected, room, seats, open }: {
         const connection = getConnection();
         const clean = text.trim();
         if (!clean) return null;
-        if (clean.length > chatMaxLength) return `Съобщението е до ${chatMaxLength} знака.`;
-        if (!connection) return "Няма връзка със сървъра.";
+        if (clean.length > chatMaxLength) return t("Съобщението е до {chatMaxLength} знака.", { chatMaxLength });
+        if (!connection) return t("Няма връзка със сървъра.");
         try {
             await connection.invoke("SendChat", clean);
             return null;

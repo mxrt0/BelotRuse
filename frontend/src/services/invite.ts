@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 const codePattern = /^[A-HJ-NP-Z2-9]{6}$/;
 
 // The route part of a hash such as "#/belote?room=ABC123" → "#/belote".
@@ -64,7 +65,7 @@ export function wantsAutoJoin(hash: string): boolean {
 export type TableGame = "belote" | "poker" | "santase";
 
 /** The game name in a sentence such as "Чака на маса за …". */
-export const tableGameNames: Record<TableGame, string> = { belote: "белот", poker: "покер", santase: "сантасе" };
+export const tableGameNames: Record<TableGame, string> = { belote: t("белот"), poker: t("покер"), santase: t("сантасе") };
 
 export function tableHash(game: TableGame, code: string, mode: "join" | "watch"): string {
     return mode === "watch" ? `#/${game}?watch=${encodeURIComponent(code)}` : `#/${game}?room=${encodeURIComponent(code)}&join`;

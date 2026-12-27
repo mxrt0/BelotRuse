@@ -13,6 +13,7 @@ import { createHash, gameNames } from "../services/siteNav";
 import type { GameSection } from "../services/siteNav";
 import { findRoom } from "../services/roomLookup";
 import { tableHash } from "../services/invite";
+import { t } from "../services/i18n";
 
 const jacks = ["Clubs", "Diamonds", "Hearts", "Spades"].map(suit => ({ suit, rank: "Jack" }));
 
@@ -136,18 +137,18 @@ function GameCard({ game, title, badge, subtitle, tags, art, onPrepare }: {
 
 // What isn't said elsewhere on the page.
 const benefits = [
-    { icon: "♦", title: "Маса с приятели", text: "Покани ги с код или линк, да играят или да наблюдават." },
-    { icon: "♥", title: "Ботове на три нива", text: "Заемат свободните места, когато не достигат играчи." },
-    { icon: "♣", title: "Чат и реакции", text: "Пиши на другите или прати емотикон." }
+    { icon: "♦", title: t("Маса с приятели"), text: t("Покани ги с код или линк, да играят или да наблюдават.") },
+    { icon: "♥", title: t("Ботове на три нива"), text: t("Заемат свободните места, когато не достигат играчи.") },
+    { icon: "♣", title: t("Чат и реакции"), text: t("Пиши на другите или прати емотикон.") }
 ];
 
 // Questions about the site itself; each game's own are at the end of its rules page.
 const questions: { q: string; a: string; link?: { href: string; label: string } }[] = [
-    { q: "Безплатно ли е?", a: "Да, всички игри са безплатни и няма залози с истински пари. Премиум абонаментът е по желание." },
-    { q: "Трябва ли да инсталирам нещо?", a: "Не. Играеш направо в браузъра, на телефона или на компютъра." },
-    { q: "Трябва ли ми профил?", a: "Не, можеш да играеш и като гост. Профилът пази статистиката, рейтинга и настройките ти и ти дава приятели, турнири и класиране." },
-    { q: "Не знам белот. Откъде да започна?", a: "Има кратък урок: едно раздаване стъпка по стъпка, без профил.", link: { href: "#/belote/learn", label: "Към урока" } },
-    { q: "Какво става, ако връзката прекъсне?", a: "Сайтът се свързва отново и те връща на мястото ти." }
+    { q: t("Безплатно ли е?"), a: t("Да, всички игри са безплатни и няма залози с истински пари. Премиум абонаментът е по желание.") },
+    { q: t("Трябва ли да инсталирам нещо?"), a: t("Не. Играеш направо в браузъра, на телефона или на компютъра.") },
+    { q: t("Трябва ли ми профил?"), a: t("Не, можеш да играеш и като гост. Профилът пази статистиката, рейтинга и настройките ти и ти дава приятели, турнири и класиране.") },
+    { q: t("Не знам белот. Откъде да започна?"), a: t("Има кратък урок: едно раздаване стъпка по стъпка, без профил."), link: { href: "#/belote/learn", label: t("Към урока") } },
+    { q: t("Какво става, ако връзката прекъсне?"), a: t("Сайтът се свързва отново и те връща на мястото ти.") }
 ];
 
 const primaryCta = "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gold-500 px-6 font-bold text-felt-950 shadow-[0_8px_24px_#e5be7833] transition hover:bg-gold-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400";
@@ -161,7 +162,7 @@ function JoinByCode() {
     async function submit(event: FormEvent) {
         event.preventDefault();
         const target = code.trim().toUpperCase();
-        if (!/^[A-Z0-9]{6}$/.test(target)) { setState({ busy: false, error: "Кодът е 6 знака." }); return; }
+        if (!/^[A-Z0-9]{6}$/.test(target)) { setState({ busy: false, error: t("Кодът е 6 знака.") }); return; }
         setState({ busy: true, error: null });
         const found = await findRoom(target);
         if (found.game) {
@@ -173,7 +174,7 @@ function JoinByCode() {
     }
 
     return <form onSubmit={event => void submit(event)} className="mt-3 max-w-sm">
-        <label htmlFor="hero-code" className="sr-only">Код на масата</label>
+        <label htmlFor="hero-code" className="sr-only">{t("Код на масата")}</label>
         <div className="flex gap-2">
             <input id="hero-code" autoFocus maxLength={6} value={code} inputMode="text" autoCapitalize="characters" spellCheck={false} autoComplete="off"
                 aria-invalid={!!state.error} aria-describedby="hero-code-hint"
@@ -181,11 +182,11 @@ function JoinByCode() {
                 placeholder="ABC234"
                 className="min-h-12 min-w-0 flex-1 rounded-xl border border-white/15 bg-black/30 px-4 font-mono text-lg uppercase tracking-[0.25em] text-ink outline-none transition placeholder:text-muted focus:border-gold-500 aria-invalid:border-red-400" />
             <button type="submit" disabled={state.busy} className={`${primaryCta} px-5 disabled:cursor-wait disabled:opacity-70`}>
-                {state.busy ? "Търсим…" : "Влез"}
+                {state.busy ? t("Търсим…") : t("Влез")}
             </button>
         </div>
         <p id="hero-code-hint" role={state.error ? "alert" : undefined} className={`mt-1.5 min-h-5 text-sm ${state.error ? "text-red-300" : "text-muted"}`}>
-            {state.error ?? "Кодът е в поканата от домакина."}
+            {state.error ?? t("Кодът е в поканата от домакина.")}
         </p>
     </form>;
 }
@@ -208,23 +209,23 @@ export default function GameDashboard({ onPrepare }: {
                 <section aria-labelledby="hero-title" className="grid items-center gap-8 pb-10 pt-8 sm:pt-12 lg:grid-cols-2 lg:gap-10 lg:pb-12 lg:pt-10">
                     <div className="max-w-xl">
                         <h1 id="hero-title" className="text-balance text-[2.5rem] font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-[4.25rem]">
-                            Играй карти с приятели
+                            {t("Играй карти с приятели")}
                         </h1>
                         <p className="mt-5 max-w-md text-pretty text-lg leading-8 text-soft">
-                            Белот, Покер и Сантасе на една платформа. Създай маса, покани приятели и започни веднага.
+                            {t("Белот, Покер и Сантасе на една платформа. Създай маса, покани приятели и започни веднага.")}
                         </p>
                         <div className="mt-7 flex flex-col gap-3 min-[400px]:flex-row">
                             <button type="button" aria-expanded={open === "create"} aria-controls="hero-create" onClick={() => toggle("create")} className={primaryCta}>
                                 <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M10 4.5v11M4.5 10h11" /></svg>
-                                Създай маса
+                                {t("Създай маса")}
                             </button>
                             <button type="button" aria-expanded={open === "code"} aria-controls="hero-code-panel" onClick={() => toggle("code")} className={secondaryCta}>
                                 <svg viewBox="0 0 20 20" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="7" cy="12.5" r="3.5" /><path d="m9.5 10 6.5-6.5M13.5 6l2 2" /></svg>
-                                Влез с код
+                                {t("Влез с код")}
                             </button>
                         </div>
                         {open === "create" && <div id="hero-create" className="mt-3 max-w-sm">
-                            <p className="mb-2 text-sm text-muted">Избери игра</p>
+                            <p className="mb-2 text-sm text-muted">{t("Избери игра")}</p>
                             <ul className="grid grid-cols-3 gap-2">
                                 {(["belote", "poker", "santase"] as const).map(game => <li key={game}>
                                     <a href={createHash(game)} onPointerDown={() => onPrepare?.(game)}
@@ -238,7 +239,7 @@ export default function GameDashboard({ onPrepare }: {
                         <a href="#/belote?quick" onPointerDown={() => onPrepare?.("belote")}
                             className="group mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] pl-3.5 pr-4 text-sm font-medium text-soft transition hover:border-gold-500/45 hover:bg-gold-500/10 hover:text-ink active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400">
                             <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 text-gold-400" fill="currentColor"><path d="M11.5 1.5 4 11h5l-1 7.5L16 9h-5Z" /></svg>
-                            Бърза игра на Белот
+                            {t("Бърза игра на Белот")}
                         </a>
                     </div>
                     <HeroTable />
@@ -250,19 +251,19 @@ export default function GameDashboard({ onPrepare }: {
                 {accounts && <CupBanner className="lg:order-1 lg:mb-0 lg:flex-1" />}
                 {accounts && <DailyChallenge className="order-2 mt-3 md:mt-4 lg:mt-0 lg:flex-1" />}
 
-                <section aria-label="Игри" className="grid gap-3 lg:w-full md:grid-cols-3 md:gap-4">
-                    <GameCard game="belote" title="Белот" badge="32 карти" art={beloteArt} onPrepare={() => onPrepare?.("belote")}
-                        tags={["Русенски", "Класически", "Персонализирани"]} />
-                    <GameCard game="poker" title="Покер" badge="52 карти" art={pokerArt} onPrepare={() => onPrepare?.("poker")}
+                <section aria-label={t("Игри")} className="grid gap-3 lg:w-full md:grid-cols-3 md:gap-4">
+                    <GameCard game="belote" title={t("Белот")} badge={t("32 карти")} art={beloteArt} onPrepare={() => onPrepare?.("belote")}
+                        tags={[t("Русенски"), t("Класически"), t("Персонализирани")]} />
+                    <GameCard game="poker" title={t("Покер")} badge={t("52 карти")} art={pokerArt} onPrepare={() => onPrepare?.("poker")}
                         tags={["Texas Hold’em", "Ante"]} />
-                    <GameCard game="santase" title="Сантасе" badge="24 карти" art={santaseArt} onPrepare={() => onPrepare?.("santase")}
-                        subtitle="Бърза игра за двама" />
+                    <GameCard game="santase" title={t("Сантасе")} badge={t("24 карти")} art={santaseArt} onPrepare={() => onPrepare?.("santase")}
+                        subtitle={t("Бърза игра за двама")} />
                 </section>
                 </div>
 
                 <div className="mt-10 grid gap-8 sm:mt-14 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
                 <section aria-labelledby="faq-title" className="min-w-0">
-                    <h2 id="faq-title" className="text-lg font-semibold sm:text-xl">Въпроси</h2>
+                    <h2 id="faq-title" className="text-lg font-semibold sm:text-xl">{t("Въпроси")}</h2>
                     <div className="mt-4 divide-y divide-line/50 rounded-xl border border-white/[0.06]">
                         {questions.map(item => <details key={item.q} className="group px-4">
                             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-soft transition hover:text-ink sm:text-base [&::-webkit-details-marker]:hidden">
@@ -273,7 +274,7 @@ export default function GameDashboard({ onPrepare }: {
                         </details>)}
                     </div>
                 </section>
-                <section aria-label="На масата" className="lg:mt-11">
+                <section aria-label={t("На масата")} className="lg:mt-11">
                     <ul className="grid gap-5 sm:grid-cols-3 lg:grid-cols-1 lg:gap-6">
                         {benefits.map(benefit => <li key={benefit.title} className="flex items-start gap-3">
                             <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-gold-500/10 text-lg text-gold-500">{benefit.icon}</span>

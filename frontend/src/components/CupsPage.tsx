@@ -103,7 +103,7 @@ export default function CupsPage() {
     const shownId = cup?.current?.id ?? cup?.previous?.id;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
+        <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
             <SiteTopbar active="cups" />
             <div className="mx-auto max-w-md px-4 sm:max-w-2xl sm:px-7 lg:max-w-page lg:px-8">
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">

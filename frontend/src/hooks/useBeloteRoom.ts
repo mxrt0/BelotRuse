@@ -17,6 +17,7 @@ import { track } from "../services/monitoring";
 import { defaultTableRules, ruleCalls } from "../services/ruleSets";
 import type { NewRoom } from "../services/publicRooms";
 import { leagueCodeOf } from "../services/leagues";
+import { t } from "../services/i18n";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 export type LobbyMethod = "ChooseSeat" | "SetBot" | "RemovePlayer" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetHouseRule" | "SetListing";
@@ -198,7 +199,7 @@ export function useBeloteRoom() {
             } catch (err) {
                 if (!disposed) {
                     if (!isSessionRejected(err)) throw err;
-                    setError(`Сесията не беше възстановена. ${localizedError(err)}`);
+                    setError(t("Сесията не беше възстановена. {localizedError}", { localizedError: localizedError(err) }));
                     forgetRoom();
                 }
                 return false;
@@ -225,7 +226,7 @@ export function useBeloteRoom() {
         connection.on("RoomClosed", () => {
             setCallouts([]);
             forgetRoom();
-            setError("Масата е затворена.");
+            setError(t("Масата е затворена."));
         });
         connection.onreconnecting(() => {
             setCallouts([]);
@@ -249,7 +250,7 @@ export function useBeloteRoom() {
         connection.onclose(() => {
             if (disposed) return;
             setStatus("disconnected");
-            setError("Връзката прекъсна. Свързване…");
+            setError(t("Връзката прекъсна. Свързване…"));
             retryTimer = window.setTimeout(() => void start(), 3000);
         });
 
@@ -287,7 +288,7 @@ export function useBeloteRoom() {
 
     const invoke = useCallback(async <T,>(method: string, ...args: unknown[]): Promise<T> => {
         const connection = connectionRef.current;
-        if (!connection || connection.state !== HubConnectionState.Connected) throw new Error("Няма връзка със сървъра.");
+        if (!connection || connection.state !== HubConnectionState.Connected) throw new Error(t("Няма връзка със сървъра."));
         return connection.invoke<T>(method, ...args);
     }, []);
 

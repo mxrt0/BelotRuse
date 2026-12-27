@@ -5,6 +5,7 @@ import { tableHash } from "../services/invite";
 import { useSocial } from "../services/social";
 import PlayerAvatar from "./PlayerAvatar";
 import { SkeletonRows } from "./ui/Loading";
+import { t } from "../services/i18n";
 
 const shownFriends = 8;
 
@@ -23,23 +24,23 @@ export default function FriendsPanel({ className = "" }: { className?: string })
         className={`rounded-2xl border border-white/[0.08] bg-felt-900/90 p-4 shadow-[0_12px_32px_#0005] ${className}`}>
         <div className="flex items-baseline justify-between gap-3">
             <h2 id={titleId} className="text-sm font-semibold text-ink">
-                Твоите приятели{count ? <span className="ml-1.5 text-xs font-normal tabular-nums text-muted">{count}</span> : null}
+                {t("Твоите приятели")}{count ? <span className="ml-1.5 text-xs font-normal tabular-nums text-muted">{count}</span> : null}
             </h2>
-            {account.status === "signedIn" && <a href="#/friends" className="inline-flex min-h-10 items-center text-xs text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400">Всички</a>}
+            {account.status === "signedIn" && <a href="#/friends" className="inline-flex min-h-10 items-center text-xs text-soft underline decoration-line underline-offset-4 transition hover:text-gold-400">{t("Всички")}</a>}
         </div>
         {body}
     </section>;
 
     if (account.status === "guest")
         return frame(<p className="mt-2 text-sm leading-6 text-muted">
-            <a href="#/friends" className="text-soft underline decoration-line underline-offset-4 hover:text-gold-400">Влез</a>, за да виждаш приятелите си.
+            <a href="#/friends" className="text-soft underline decoration-line underline-offset-4 hover:text-gold-400">{t("Влез##account")}</a>{t(", за да виждаш приятелите си.")}
         </p>);
     if (!social.loaded) return frame(<div className="mt-3"><SkeletonRows count={2} className="h-11" /></div>);
 
     const friends = social.data?.friends ?? [];
     if (friends.length === 0)
         return frame(<p className="mt-2 text-sm leading-6 text-muted">
-            Още нямаш приятели. <a href="#/friends" className="text-soft underline decoration-line underline-offset-4 hover:text-gold-400">Добави приятел</a> с неговия код.
+            {t("Още нямаш приятели.")} <a href="#/friends" className="text-soft underline decoration-line underline-offset-4 hover:text-gold-400">{t("Добави приятел")}</a> {t("с неговия код.")}
         </p>);
 
     const groups = groupFriends(friends, social.presence);
@@ -60,9 +61,9 @@ export default function FriendsPanel({ className = "" }: { className?: string })
                     <span className={`block truncate text-xs ${state === "playing" ? "text-gold-400" : state === "online" ? "text-emerald-300" : "text-muted"}`}>{presenceLabel(status)}</span>
                 </span>
                 {table && <a href={tableHash(table.game, table.code, table.started ? "watch" : "join")}
-                    aria-label={`${table.started ? "Наблюдавай масата" : "Влез в масата"} на ${friend.name}`}
+                    aria-label={t("{word} на {name}", { word: table.started ? t("Наблюдавай масата") : t("Влез в масата"), name: friend.name })}
                     className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-gold-500/45 px-3 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/10">
-                    {table.started ? "Наблюдавай" : "Влез"}
+                    {table.started ? t("Наблюдавай") : t("Влез")}
                 </a>}
             </li>;
         })}

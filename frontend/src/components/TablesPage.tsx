@@ -9,10 +9,11 @@ import { loadPublicTables, type PublicTables } from "../services/roomLookup";
 import { filterRooms, joinLabel, listRefreshMs } from "../services/publicRooms";
 import { tableHash } from "../services/invite";
 import type { GameSection } from "../services/siteNav";
+import { t } from "../services/i18n";
 
 type Filter = "all" | GameSection;
 const filters: { id: Filter; label: string }[] = [
-    { id: "all", label: "Всички" }, { id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }, { id: "santase", label: "Сантасе" }
+    { id: "all", label: t("Всички") }, { id: "belote", label: t("Белот") }, { id: "poker", label: t("Покер") }, { id: "santase", label: t("Сантасе") }
 ];
 
 /** "Маси": every game's public tables in one list, refreshed every few seconds while the tab is visible. */
@@ -46,47 +47,47 @@ export default function TablesPage() {
 
     const listed = !!tables && tables !== "failed" && games.some(game => tables[game].length > 0);
 
-    return <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#173a2c_0%,#0b1413_60%)] pb-16 text-ink">
+    return <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#173a2c_0%,#0b1413_60%)] pb-16 text-ink">
         <SiteTopbar active="tables" />
         <div className="mx-auto max-w-6xl px-4 sm:px-8 lg:max-w-page">
-            <h1 className={`${pageTitle} pb-5 pt-6`}>Маси</h1>
+            <h1 className={`${pageTitle} pb-5 pt-6`}>{t("Маси")}</h1>
 
             <div className="flex flex-wrap items-center gap-2 border-y border-white/[0.06] py-3">
                 <label className="relative hidden w-80 lg:block">
-                    <span className="sr-only">Търси маса</span>
+                    <span className="sr-only">{t("Търси маса")}</span>
                     <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3 3" /></svg>
-                    <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Търси по име или код"
+                    <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Търси по име или код")}
                         className="min-h-11 w-full rounded-xl border border-white/10 bg-black/25 pl-10 pr-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-gold-500/60" />
                 </label>
-                <div role="radiogroup" aria-label="Игра" className="flex flex-wrap gap-2">
+                <div role="radiogroup" aria-label={t("Игра")} className="flex flex-wrap gap-2">
                     {filters.map(item => <button key={item.id} type="button" role="radio" aria-checked={filter === item.id} onClick={() => setFilter(item.id)}
                         className={filterChip}>
                         {item.label}
                     </button>)}
                 </div>
                 <label className="ml-auto flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-soft lg:ml-0 lg:min-h-11 lg:rounded-xl lg:border lg:border-white/10 lg:bg-black/25 lg:px-3.5">
-                    Само със свободни места
+                    {t("Само със свободни места")}
                     <input type="checkbox" checked={openOnly} onChange={event => setOpenOnly(event.target.checked)} className="peer sr-only" />
                     <span aria-hidden="true" className="relative h-6 w-10 rounded-full bg-white/15 transition peer-checked:bg-emerald-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold-400 after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 motion-reduce:after:transition-none" />
                 </label>
             </div>
 
             {tables === null ? <div className="mt-6"><SkeletonRows count={3} /></div>
-                : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">Масите не се заредиха. Опитваме отново…</p>
-                    : rows.length === 0 ? <EmptyState className="mt-6" title={listed ? "Няма маси с тези филтри" : "Няма публични маси в момента"}>
-                        {listed ? <button type="button" onClick={() => { setQuery(""); setOpenOnly(false); }} className={compactOutline}>Покажи всички</button>
+                : tables === "failed" ? <p role="alert" className="mt-8 rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-4 text-sm text-red-200">{t("Масите не се заредиха. Опитваме отново…")}</p>
+                    : rows.length === 0 ? <EmptyState className="mt-6" title={listed ? t("Няма маси с тези филтри") : t("Няма публични маси в момента")}>
+                        {listed ? <button type="button" onClick={() => { setQuery(""); setOpenOnly(false); }} className={compactOutline}>{t("Покажи всички")}</button>
                             : <CreateTablePicker key={filter} games={games} />}
                     </EmptyState>
                         : <ul className={`mt-6 ${roomGrid}`}>
                             {rows.map(({ game, room }) => <li key={`${game}-${room.code}`} className="min-w-0">
                                 <RoomCard room={room} game={game} showGame={filter === "all"} actions={<>
                                     {room.joinable ? <a href={tableHash(game, room.code, "join")} className={roomActionPrimary}>{joinLabel(room)}</a>
-                                        : !room.inGame && <span aria-disabled="true" className={roomActionPrimary}>Масата е пълна</span>}
-                                    <a href={tableHash(game, room.code, "watch")} className={roomActionSecondary}><WatchIcon />Наблюдавай</a>
+                                        : !room.inGame && <span aria-disabled="true" className={roomActionPrimary}>{t("Масата е пълна")}</span>}
+                                    <a href={tableHash(game, room.code, "watch")} className={roomActionSecondary}><WatchIcon />{t("Наблюдавай")}</a>
                                 </>} />
                             </li>)}
                             {rows.length < 8 && <li className={inviteTile}>
-                                <p className="font-medium">Не намираш маса?</p>
+                                <p className="font-medium">{t("Не намираш маса?")}</p>
                                 <CreateTablePicker key={filter} games={games} />
                             </li>}
                         </ul>}

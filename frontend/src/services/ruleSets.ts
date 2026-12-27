@@ -1,10 +1,11 @@
 // The two Belote rule sets a host can pick. Numbers mirror BelotRuse.Game/Scoring/RuleSets.cs;
 // tests/ruleSets.test.mjs reads that file so the two can't drift apart.
+import { t } from "./i18n.ts";
 export type RuleSet = "ruse" | "classic";
 
 export const ruleSets: RuleSet[] = ["ruse", "classic"];
 
-export const ruleSetNames: Record<RuleSet, string> = { ruse: "Русенски", classic: "Класически" };
+export const ruleSetNames: Record<RuleSet, string> = { ruse: t("Русенски"), classic: t("Класически") };
 
 export interface RuleSetScoring {
     capotBonus: number;
@@ -88,6 +89,6 @@ export function tableRulesOf(room: { ruleSet?: RuleSet | null; isCustomRules?: b
     return room?.isCustomRules ? "custom" : ruleSetOf(room);
 }
 
-export const tableRulesNames: Record<TableRules, string> = { ...ruleSetNames, custom: "Персонализирани" };
+export const tableRulesNames: Record<TableRules, string> = { ...ruleSetNames, custom: t("Персонализирани") };
 /** The lobby's three choices, in order. */
 export const tableRuleChoices: TableRules[] = ["ruse", "classic", "custom"];

@@ -10,6 +10,7 @@ import { labels } from "../../services/uiText";
 import { panel, primaryButton } from "../ui/styles";
 import type { RoomSnapshot } from "../../types/game";
 import type { LobbyMethod } from "../../hooks/useBeloteRoom";
+import { t } from "../../services/i18n";
 
 /** The room before the game: seats and bots first, then the collapsed room settings and the host's start button. */
 export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabled, canStart, onAction, onStart, onEditAppearance }: {
@@ -25,11 +26,11 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
 }) {
     const ruleSet = ruleSetOf(room);
     const missing = 4 - room.players.length;
-    const summary = [!room.isQuick && tableRulesNames[tableRulesOf(room)], `${room.turnSeconds} с`, room.isPublic ? "Публична" : "Частна"].filter(Boolean).join(" · ");
+    const summary = [!room.isQuick && tableRulesNames[tableRulesOf(room)], t("{turnSeconds} с", { turnSeconds: room.turnSeconds }), room.isPublic ? t("Публична") : t("Частна")].filter(Boolean).join(" · ");
 
     return <section className={`${panel} mx-auto max-w-2xl p-4 sm:p-6`}>
         <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-soft">Места <span className="tabular-nums text-ink">{room.players.length}/4</span></h2>
+            <h2 className="text-sm font-semibold text-soft">{t("Места")} <span className="tabular-nums text-ink">{room.players.length}/4</span></h2>
             <span className="flex items-center gap-2">
                 <WatcherCount count={room.spectatorCount ?? 0} />
                 {isHost && missing > 0 && <button type="button" disabled={disabled} onClick={() => void onAction("FillWithBots")}
@@ -40,7 +41,7 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
         </div>
 
         {spectating && <p className="mb-3 rounded-lg border border-gold-500/30 bg-gold-500/10 px-3 py-2 text-sm text-gold-400">
-            Наблюдаваш като зрител.
+            {t("Наблюдаваш като зрител.")}
         </p>}
 
         <LobbyTeams room={room} yourSeat={spectating ? "" : yourSeat}
@@ -67,7 +68,7 @@ export default function LobbyScreen({ room, yourSeat, spectating, isHost, disabl
 
         {!spectating && (isHost ? <>
             <button type="button" disabled={!canStart} onClick={onStart} className={`${primaryButton} mt-4 w-full`}>{labels.startGame}</button>
-            {missing > 0 && <StartHint>Нужни са 4 играчи. Добави бот или покани приятел.</StartHint>}
-        </> : <p className="mt-4 text-center text-sm text-muted">Домакинът започва играта.</p>)}
+            {missing > 0 && <StartHint>{t("Нужни са 4 играчи. Добави бот или покани приятел.")}</StartHint>}
+        </> : <p className="mt-4 text-center text-sm text-muted">{t("Домакинът започва играта.")}</p>)}
     </section>;
 }

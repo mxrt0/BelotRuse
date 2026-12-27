@@ -4,9 +4,10 @@ import { useAccount } from "../services/account";
 import { firstAsk, nameLength, setGuestName, useGuestName } from "../services/playerName";
 import { tableLink } from "../services/tableLink";
 import { useLatest } from "./useLatest";
+import { t } from "../services/i18n";
 
 /** The server's refusals of a name, as every game shows them. */
-const refusals = ["Избери друго име.", nameLength];
+const refusals = [t("Избери друго име."), nameLength];
 
 type Question = { then?: (name: string) => void; refused?: boolean };
 

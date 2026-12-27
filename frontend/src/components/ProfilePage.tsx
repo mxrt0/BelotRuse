@@ -597,7 +597,7 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
     useEffect(() => { window.scrollTo(0, 0); }, []);
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-28 text-ink">
+        <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-28 text-ink">
             <SiteTopbar />
             <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-3xl lg:max-w-page lg:px-8" : "max-w-md"}`}>
 

@@ -25,6 +25,7 @@ import { track } from "./services/monitoring";
 import TableChat, { ChatButton } from "./components/chat/TableChat";
 import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 import { isMuted, useMutes } from "./services/mutes";
+import { t } from "./services/i18n";
 
 function BeloteApp() {
     const belote = useBeloteRoom();
@@ -92,7 +93,7 @@ function BeloteApp() {
     return (
         <main className={`${game ? "fixed inset-x-0 top-0 h-dvh overflow-clip" : "min-h-screen"} ${room && chatOpen.open ? "xl:pr-80" : ""} bg-felt-950 text-ink selection:bg-amber-400/30`}>
             <div className="pointer-events-none fixed inset-x-0 top-0 h-112.5 bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_70%)]" />
-            {room && <h1 className="sr-only">Белот, маса {room.code}</h1>}
+            {room && <h1 className="sr-only">{t("Белот, маса {code}", { code: room.code })}</h1>}
             {/* In a lobby or a search only the wordmark shows, so a stray tap can't leave the table. */}
             {!game && <SiteTopbar active="belote" locked={!!room || !!belote.queue}
                 create={entry ? { game: "belote", onCreate: requestCreate } : undefined} />}
@@ -121,7 +122,7 @@ function BeloteApp() {
                             onToggleListing={() => void belote.lobbyAction("SetListing", !room.isPublic, room.roomName)}
                             onLeave={() => roomState?.leavingIsALoss ? setLeaving(true) : void belote.leaveRoom()} />
                         {leaving && roomState?.leavingIsALoss && <LeaveMatchDialog disabled={disabled} onClose={() => setLeaving(false)} onLeave={() => void belote.leaveRoom()}>
-                            Бот ще заеме мястото ти, а играта ще се брои за загуба, каквото и да стане после.
+                            {t("Бот ще заеме мястото ти, а играта ще се брои за загуба, каквото и да стане после.")}
                         </LeaveMatchDialog>}
 
                         {game ? <>

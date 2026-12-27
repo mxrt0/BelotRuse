@@ -1,15 +1,16 @@
 // Labels that appear on more than one screen, so both games and the home page name each action the same way.
+import { t } from "./i18n.ts";
 export const labels = {
-    quickGame: "Бърза игра",
-    playWithFriends: "Игра с приятели",
-    createRoom: "Създай маса",
-    join: "Влез",
-    name: "Име",
-    allGames: "Всички игри",
-    rules: "Правила",
-    fillWithBots: "Запълни с ботове",
-    roomSettings: "Настройки на масата",
-    startGame: "Започни игра",
-    needName: "Въведи име, за да продължиш.",
-    needCode: "Кодът е 6 знака."
+    quickGame: t("Бърза игра"),
+    playWithFriends: t("Игра с приятели"),
+    createRoom: t("Създай маса"),
+    join: t("Влез"),
+    name: t("Име"),
+    allGames: t("Всички игри"),
+    rules: t("Правила"),
+    fillWithBots: t("Запълни с ботове"),
+    roomSettings: t("Настройки на масата"),
+    startGame: t("Започни игра"),
+    needName: t("Въведи име, за да продължиш."),
+    needCode: t("Кодът е 6 знака.")
 } as const;

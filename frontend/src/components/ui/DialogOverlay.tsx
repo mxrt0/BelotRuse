@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLatest } from "../../hooks/useLatest";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
+import { t } from "../../services/i18n";
 
 /**
  * The dimmed backdrop behind the account dialogs; a click on it or Escape closes them. It is drawn on the body because the
@@ -18,7 +19,7 @@ export default function DialogOverlay({ onClose, children }: { onClose: () => vo
     }, [close]);
     return createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
-            <button type="button" aria-label="Затвори" tabIndex={-1} onClick={onClose}
+            <button type="button" aria-label={t("Затвори")} tabIndex={-1} onClick={onClose}
                 className="absolute inset-0 cursor-default bg-black/60 backdrop-blur-[2px]" />
             {children}
         </div>, document.body);

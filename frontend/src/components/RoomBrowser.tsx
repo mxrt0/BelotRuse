@@ -9,13 +9,14 @@ import { LogoMark } from "./ui/Brand";
 import { SkeletonRows } from "./ui/Loading";
 import EmptyState from "./ui/EmptyState";
 import { compactOutline } from "./ui/styles";
+import { t } from "../services/i18n";
 
 const baseFilters: { id: RoomFilter; label: string }[] = [
-    { id: "all", label: "Всички маси" },
-    { id: "playing", label: "В игра" }
+    { id: "all", label: t("Всички маси") },
+    { id: "playing", label: t("В игра") }
 ];
 
-const gameNames: Record<GameSection, string> = { belote: "белот", poker: "покер", santase: "сантасе" };
+const gameNames: Record<GameSection, string> = { belote: t("белот"), poker: t("покер"), santase: t("сантасе") };
 
 /**
  * A game's public tables in its lobby: search, filter chips and room cards.
@@ -37,7 +38,7 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
     const { presence } = useSocial();
     const filters: { id: RoomFilter | "friends"; label: string }[] = [
         ...baseFilters,
-        ...(status === "signedIn" ? [{ id: "friends" as const, label: "С приятели" }] : []),
+        ...(status === "signedIn" ? [{ id: "friends" as const, label: t("С приятели") }] : []),
         ...(game === "belote" ? tableRuleChoices.map(id => ({ id, label: tableRulesNames[id] })) : [])
     ];
     const friendRooms = new Set(Object.values(presence).filter(friend => friend.game === game).map(friend => friend.roomCode));
@@ -46,37 +47,37 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
 
     return <section aria-labelledby="room-browser-title" className="min-w-0">
         <div className="flex items-baseline gap-2">
-            <h2 id="room-browser-title" className="text-lg font-semibold lg:text-xl">Публични маси</h2>
+            <h2 id="room-browser-title" className="text-lg font-semibold lg:text-xl">{t("Публични маси")}</h2>
             {rooms && rooms.length > 0 && <span className="text-sm tabular-nums text-muted">{rooms.length}</span>}
         </div>
 
         {rooms && rooms.length > 0 && <div className="mt-3 grid grid-cols-1 gap-3">
             <div className="flex items-center justify-between gap-3">
             <label className="relative block min-w-0 flex-1 lg:max-w-md">
-                <span className="sr-only">Търси маса</span>
+                <span className="sr-only">{t("Търси маса")}</span>
                 <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3 3" /></svg>
-                <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Търси маса или играч…"
+                <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Търси маса или играч…")}
                     className="min-h-11 w-full rounded-xl border border-white/10 bg-black/25 pl-10 pr-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-gold-500/60" />
             </label>
             <label className="relative shrink-0">
-                <span className="sr-only">Подреди</span>
+                <span className="sr-only">{t("Подреди")}</span>
                 <select value={order} onChange={event => setOrder(event.target.value as RoomOrder)}
                     className="min-h-11 cursor-pointer appearance-none rounded-xl border border-white/10 bg-felt-900 pl-3.5 pr-9 text-sm font-medium text-ink outline-none transition hover:border-white/20 focus:border-gold-500/60">
-                    <option value="newest">Най-нови</option>
-                    <option value="fullest">По запълненост</option>
+                    <option value="newest">{t("Най-нови")}</option>
+                    <option value="fullest">{t("По запълненост")}</option>
                 </select>
                 <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 7.5 5 5 5-5" /></svg>
             </label>
             </div>
             <div className="flex flex-col gap-2 border-y border-white/[0.06] py-3 xl:flex-row xl:items-center xl:justify-between">
-            <div role="radiogroup" aria-label="Покажи" className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
+            <div role="radiogroup" aria-label={t("Покажи")} className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
                 {filters.map(item => <button key={item.id} type="button" role="radio" aria-checked={filter === item.id} onClick={() => setFilter(item.id)}
                     className={filterChip}>
                     {item.label}
                 </button>)}
             </div>
             <label className="flex min-h-10 shrink-0 cursor-pointer items-center justify-between gap-3 text-sm text-soft">
-                Скрий пълните
+                {t("Скрий пълните")}
                 <input type="checkbox" role="switch" checked={hideFull} onChange={event => setHideFull(event.target.checked)} className="peer sr-only" />
                 <span aria-hidden="true" className="relative h-6 w-10 rounded-full bg-white/15 transition peer-checked:bg-emerald-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold-400 after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 motion-reduce:after:transition-none" />
             </label>
@@ -85,20 +86,20 @@ export default function RoomBrowser({ game, rooms, busy, onJoin, onWatch, onCrea
 
         <div className="mt-4" aria-live="polite">
             {shown === null ? <SkeletonRows count={1} className="h-52" />
-                : rooms!.length === 0 ? <EmptyState heading="p" art={<LogoMark className="hidden size-12 lg:block" />} title={`Няма публични маси за ${gameNames[game]}`}>
+                : rooms!.length === 0 ? <EmptyState heading="p" art={<LogoMark className="hidden size-12 lg:block" />} title={t("Няма публични маси за {gameNames}", { gameNames: gameNames[game] })}>
                     {/* Phones have the create button fixed at the bottom. */}
                     <button type="button" disabled={busy} onClick={onCreate} className={`${compactOutline} max-lg:hidden`}>{createLabels[game]}</button>
                 </EmptyState>
                     : shown.length === 0 ? <p className="rounded-2xl border border-dashed border-white/15 px-5 py-6 text-center text-sm text-muted">
-                        Няма маси с тези филтри. <button type="button" onClick={() => { setQuery(""); setFilter("all"); setHideFull(false); }}
-                            className="min-h-10 cursor-pointer text-soft underline decoration-line underline-offset-4 hover:text-gold-400">Покажи всички</button>
+                        {t("Няма маси с тези филтри.")} <button type="button" onClick={() => { setQuery(""); setFilter("all"); setHideFull(false); }}
+                            className="min-h-10 cursor-pointer text-soft underline decoration-line underline-offset-4 hover:text-gold-400">{t("Покажи всички")}</button>
                     </p>
                         : <ul className={roomGrid}>
                             {shown.map(room => <li key={room.code} className="grid min-w-0 grid-cols-1">
                                 <RoomCard room={room} game={game} actions={<>
                                     {room.joinable ? <button type="button" disabled={busy} onClick={() => onJoin(room.code)} className={roomActionPrimary}>{joinLabel(room)}</button>
-                                        : !room.inGame && <span aria-disabled="true" className={roomActionPrimary}>Масата е пълна</span>}
-                                    <button type="button" disabled={busy} onClick={() => onWatch(room.code)} className={roomActionSecondary}><WatchIcon />Наблюдавай</button>
+                                        : !room.inGame && <span aria-disabled="true" className={roomActionPrimary}>{t("Масата е пълна")}</span>}
+                                    <button type="button" disabled={busy} onClick={() => onWatch(room.code)} className={roomActionSecondary}><WatchIcon />{t("Наблюдавай")}</button>
                                 </>} />
                             </li>)}
                         </ul>}

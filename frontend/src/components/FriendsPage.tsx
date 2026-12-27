@@ -70,7 +70,7 @@ export default function FriendsPage() {
     const chatFriend = chatting ? data?.friends.find(friend => friend.id === chatting) ?? null : null;
 
     return (
-        <main lang="bg" className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
+        <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#1b3328_0%,#0b1413_55%)] pb-16 text-ink">
             <SiteTopbar active="friends" />
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-page lg:px-8">
                 <div className="relative mt-6 flex min-h-11 items-center justify-center lg:justify-start">

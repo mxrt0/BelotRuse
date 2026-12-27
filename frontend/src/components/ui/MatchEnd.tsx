@@ -7,6 +7,7 @@ import { ratingChangeLabel } from "../../services/ranks";
 import { dismissAchievement, useSocial } from "../../services/social";
 import AchievementBadge from "./AchievementBadge";
 import MatchEndActions from "./MatchEndActions";
+import { t } from "../../services/i18n";
 
 /** What the server needs to have saved before the rating change can be shown. */
 export interface RatedMatch { game: "belote" | "santase"; scores: number[]; endedAt: string }
@@ -83,8 +84,8 @@ export default function MatchEnd({ title, won, fresh, note, score, rated, action
                     <dd className="text-3xl font-bold tabular-nums">{value}</dd>
                 </div>)}
             </dl>}
-            {change !== null && <p role="status" className="mt-3 text-sm text-white/85">Рейтинг <strong className={`tabular-nums ${change > 0 ? "text-emerald-300" : change < 0 ? "text-red-300" : ""}`}>{ratingChangeLabel(change)}</strong></p>}
-            {kept.length > 0 && <ul aria-label="Нови постижения" className="mt-3 flex flex-wrap justify-center gap-2">
+            {change !== null && <p role="status" className="mt-3 text-sm text-white/85">{t("Рейтинг")} <strong className={`tabular-nums ${change > 0 ? "text-emerald-300" : change < 0 ? "text-red-300" : ""}`}>{ratingChangeLabel(change)}</strong></p>}
+            {kept.length > 0 && <ul aria-label={t("Нови постижения")} className="mt-3 flex flex-wrap justify-center gap-2">
                 {kept.map(id => <li key={id} className="flex items-center gap-2 rounded-xl bg-black/25 py-1 pl-1.5 pr-3 text-sm font-semibold">
                     <AchievementBadge icon={achievementTexts[id].icon} earned className="h-9 w-8" />{achievementTexts[id].title}
                 </li>)}

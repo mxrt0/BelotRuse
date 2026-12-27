@@ -6,6 +6,7 @@ import { LogoMark } from "./Brand";
 import InstallRow from "../InstallHelp";
 import { moreNav, rulesNav, siteNav } from "../../services/siteNav";
 import type { GameSection, MoreSection, Section } from "../../services/siteNav";
+import { t } from "../../services/i18n";
 
 const stroke = (path: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{path}</svg>;
 
@@ -47,7 +48,7 @@ function RulesRow({ onNavigate }: { onNavigate: () => void }) {
     return <li>
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)} className={`${rowClass} cursor-pointer`}>
             <span className={`${iconClass} bg-white/[0.07] text-soft`}>{stroke(<path d="M5 4.500h5.500A1.500 1.500 0 0 1 12 6v14a2 2 0 0 0-2-2H5ZM19 4.500h-5.500A1.500 1.500 0 0 0 12 6v14a2 2 0 0 1 2-2h5Z" />)}</span>
-            <span className="flex-1">Правила</span>
+            <span className="flex-1">{t("Правила")}</span>
             <Chevron className={`transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />
         </button>
         <div id={id} ref={list} onTransitionEnd={event => { if (open && event.target === list.current) list.current?.scrollIntoView({ block: "nearest" }); }}
@@ -55,10 +56,10 @@ function RulesRow({ onNavigate }: { onNavigate: () => void }) {
             <ul className={`min-h-0 overflow-hidden transition-[visibility] duration-200 motion-reduce:transition-none ${open ? "visible" : "invisible"}`}>
                 <li className="pl-[52px]">
                     <a href="#/belote/learn" onClick={onNavigate}
-                        className="flex min-h-11 items-center rounded-xl px-1 text-sm font-medium text-gold-400 transition hover:text-gold-500 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">Урок по белот</a>
+                        className="flex min-h-11 items-center rounded-xl px-1 text-sm font-medium text-gold-400 transition hover:text-gold-500 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">{t("Урок по белот")}</a>
                 </li>
                 {rulesNav.map(item => <li key={item.hash} className="pl-[52px]">
-                    <a href={item.hash} onClick={onNavigate} aria-label={`Правила на ${item.of}`}
+                    <a href={item.hash} onClick={onNavigate} aria-label={t("Правила на {of}", { of: item.of })}
                         className="flex min-h-11 items-center rounded-xl px-1 text-sm font-medium text-soft transition hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-400">{item.label}</a>
                 </li>)}
             </ul>
@@ -81,13 +82,13 @@ export function MenuCreate({ active, onCreate, onNavigate }: {
         ? <button type="button" onClick={onCreate} className={wide}><PlusIcon />{createLabels[game]}</button>
         : <a href={createHash(game)} onClick={onNavigate} className={wide}><PlusIcon />{createLabels[game]}</a>;
     return <>
-        {open && <ul id={id} aria-label="Избери игра" className="mb-2.5 grid grid-cols-3 gap-2">
+        {open && <ul id={id} aria-label={t("Избери игра")} className="mb-2.5 grid grid-cols-3 gap-2">
             {(Object.keys(gameNames) as GameSection[]).map(id => <li key={id}>
                 <a href={createHash(id)} onClick={onNavigate} aria-label={createLabels[id]}
                     className="grid min-h-11 place-items-center rounded-xl border border-gold-500/45 text-sm font-semibold text-gold-400 transition hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400">{gameNames[id]}</a>
             </li>)}
         </ul>}
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)} className={wide}><PlusIcon />Създай маса</button>
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)} className={wide}><PlusIcon />{t("Създай маса")}</button>
     </>;
 }
 
@@ -108,15 +109,15 @@ export default function SiteMenu({ active, accounts, premium, requests, onNaviga
                 className={`${rowClass} aria-[current=page]:bg-emerald-400/[0.13] aria-[current=page]:shadow-[inset_3px_0_0_#34d399] ${id === "premium" ? "border border-gold-500/35 px-[7px]" : ""}`}>
                 <span className={`${iconClass} ${tint}`}>{icon}</span>
                 <span className={`min-w-0 flex-1 truncate ${id === "premium" ? "text-gold-400" : ""}`}>{label}</span>
-                {id === "premium" && premium && <span className="rounded-md bg-gold-500/15 px-2 py-0.5 text-xs font-semibold text-gold-400">Активен</span>}
+                {id === "premium" && premium && <span className="rounded-md bg-gold-500/15 px-2 py-0.5 text-xs font-semibold text-gold-400">{t("Активен")}</span>}
                 {id === "friends" && requests > 0
-                    ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold-500 px-1.5 text-xs font-bold tabular-nums text-felt-950">{requests}<span className="sr-only"> нови</span></span>
+                    ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold-500 px-1.5 text-xs font-bold tabular-nums text-felt-950">{requests}<span className="sr-only"> {t("нови")}</span></span>
                     : <Chevron />}
             </a>
         </li>;
     };
 
-    return <nav aria-label="Раздели на сайта" className="relative isolate flex min-h-full flex-col">
+    return <nav aria-label={t("Раздели на сайта")} className="relative isolate flex min-h-full flex-col">
         <span aria-hidden="true" className="pointer-events-none absolute -inset-3 -z-10 overflow-hidden"><LogoMark mono className="absolute -bottom-10 -right-10 size-56 text-white/[0.022]" /></span>
         <ul className="grid grid-cols-3 gap-2">
             {visible.filter(item => item.id in tiles).map(item => {

@@ -30,8 +30,8 @@ export function Wordmark({ accent = "text-gold-500" }: { accent?: string }) {
 
 /** The logo beside the name. */
 export default function Brand() {
-    return <span className="flex items-center gap-2.5">
-        <LogoMark />
-        <span className="text-xl font-bold tracking-tight"><Wordmark /></span>
+    return <span className="flex items-center gap-2.5 max-[359px]:gap-1.5">
+        <LogoMark className="size-9 max-[359px]:size-7" />
+        <span className="text-xl font-bold tracking-tight max-[359px]:text-lg"><Wordmark /></span>
     </span>;
 }

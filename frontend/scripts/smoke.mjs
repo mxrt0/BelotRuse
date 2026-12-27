@@ -37,6 +37,11 @@ try {
         assert.match(await script.text(), /createRoot|jsx/, "the body decodes to the script");
     }
     // The pre-rendered rules pages are plain HTML; the address without a slash is sent to the folder.
+    // The English page brings its own texts, in front of the app.
+    const english = await (await fetch(`${base}/en/`, { signal: AbortSignal.timeout(10000) })).text();
+    assert.match(english, /<html lang="en">/);
+    const texts = await fetch(`${base}${english.match(/<script defer src="([^"]+)"/)[1]}`, { signal: AbortSignal.timeout(10000) });
+    assert.match(await texts.text(), /^globalThis\.kartarenaEnglish=/);
     const rules = await fetch(`${base}/pravila/belot`, { signal: AbortSignal.timeout(10000) });
     assert.equal(rules.status, 200);
     assert.match(rules.url, /\/pravila\/belot\/$/);

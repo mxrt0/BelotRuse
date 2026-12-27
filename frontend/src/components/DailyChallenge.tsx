@@ -7,6 +7,7 @@ import { gameNames } from "../services/siteNav";
 import type { GameSection } from "../services/siteNav";
 import { onAchievements } from "../services/social";
 import AccountDialog from "./AccountDialog";
+import { t } from "../services/i18n";
 
 /** Today's goal and the signed-in player's streak. Hidden on a guest-only site and until it has loaded. */
 export default function DailyChallenge({ here, className = "" }: {
@@ -58,7 +59,7 @@ export default function DailyChallenge({ here, className = "" }: {
     const left = countdown(Date.parse(challenge.endsAt), now + offset);
     const action = "inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-emerald-300/40 px-3.5 text-sm font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-300 hover:text-felt-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400";
 
-    return <section aria-label="Предизвикателство на деня"
+    return <section aria-label={t("Предизвикателство на деня")}
         className={`flex min-w-0 items-start gap-3.5 rounded-2xl border px-4 py-3.5 ${done ? "border-emerald-400/45 bg-emerald-400/[0.09]" : "border-emerald-400/25 bg-emerald-400/[0.045]"} ${className}`}>
         <span aria-hidden="true" className={`grid size-10 shrink-0 place-items-center rounded-full ${done ? "bg-emerald-400 text-felt-950" : "bg-emerald-400/15 text-emerald-300"}`}>
             <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -68,21 +69,21 @@ export default function DailyChallenge({ here, className = "" }: {
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
             <div className="min-w-0 flex-[1_1_10rem]">
                 <p className="flex flex-wrap gap-x-2 text-xs text-muted">
-                    <span className="font-medium text-emerald-300">Предизвикателство на деня</span>
-                    {!done && left && <span className="tabular-nums">още {left}</span>}
+                    <span className="font-medium text-emerald-300">{t("Предизвикателство на деня")}</span>
+                    {!done && left && <span className="tabular-nums">{t("още {left}", { left })}</span>}
                 </p>
                 <p className="mt-0.5 text-pretty font-semibold leading-5">{challengeTexts[challenge.id]}</p>
                 <p className="mt-1 text-pretty text-xs leading-4 text-soft empty:hidden">{challengeNote({ ...challenge, you })}</p>
                 {you && !done && challenge.target > 1 && <div className="mt-2 flex max-w-60 items-center gap-2">
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Напредък" aria-valuemin={0} aria-valuemax={challenge.target} aria-valuenow={you.progress}>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={t("Напредък")} aria-valuemin={0} aria-valuemax={challenge.target} aria-valuenow={you.progress}>
                         <span className="block h-full rounded-full bg-emerald-400" style={{ width: `${you.progress / challenge.target * 100}%` }} />
                     </span>
                     <span className="text-xs tabular-nums text-muted">{you.progress}/{challenge.target}</span>
                 </div>}
             </div>
-            {!you ? <button type="button" onClick={() => setSignIn(true)} className={action}>Вход</button>
-                : done ? you.bestStreak > you.streak && <span className="text-xs text-muted">Най-дълга серия: <span className="font-semibold tabular-nums text-soft">{dayCount(you.bestStreak)}</span></span>
-                    : challenge.game && challenge.game !== here && <a href={`#/${challenge.game}`} className={action}>Към {gameNames[challenge.game]}</a>}
+            {!you ? <button type="button" onClick={() => setSignIn(true)} className={action}>{t("Вход")}</button>
+                : done ? you.bestStreak > you.streak && <span className="text-xs text-muted">{t("Най-дълга серия:")} <span className="font-semibold tabular-nums text-soft">{dayCount(you.bestStreak)}</span></span>
+                    : challenge.game && challenge.game !== here && <a href={`#/${challenge.game}`} className={action}>{t("Към {gameNames}", { gameNames: gameNames[challenge.game] })}</a>}
         </div>
         {signIn && <AccountDialog onClose={() => setSignIn(false)} />}
     </section>;
