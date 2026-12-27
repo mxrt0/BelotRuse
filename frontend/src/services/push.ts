@@ -3,6 +3,7 @@ import { getAccessToken } from "./account.ts";
 import { apiBase } from "./apiBase.ts";
 import { loadConfig } from "./config.ts";
 import { isAppleTouch, isInstalled } from "./install.ts";
+import { t } from "./i18n.ts";
 
 // Notifications on this device. The server encrypts them for this browser (Social/PushNotifications.cs) and public/sw.js
 // shows them. Nothing asks for permission until the player turns a switch on.
@@ -11,9 +12,9 @@ export interface PushChoices { invites: boolean; messages: boolean; cups: boolea
 export const noPush: PushChoices = { invites: false, messages: false, cups: false };
 
 export const pushTexts: { id: keyof PushChoices; label: string }[] = [
-    { id: "invites", label: "Покани за маса" },
-    { id: "messages", label: "Съобщения" },
-    { id: "cups", label: "Седмични турнири" }
+    { id: "invites", label: t("Покани за маса") },
+    { id: "messages", label: t("Съобщения") },
+    { id: "cups", label: t("Седмични турнири") }
 ];
 
 /** What this browser can do: "install" means an iPhone, where the site must be on the home screen first. */

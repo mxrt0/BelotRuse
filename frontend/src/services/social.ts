@@ -10,7 +10,7 @@ import { receiveMessage } from "./messages.ts";
 import type { Conversation, DirectMessage } from "./messages.ts";
 import { achievementTexts } from "./achievements.ts";
 import { challengeTexts } from "./challenges.ts";
-import { serverText, t } from "./i18n.ts";
+import { fromServer, serverText, t } from "./i18n.ts";
 
 // Friends for signed-in players: the list comes from /api/friends, online status and invites from the
 // social hub. Nothing here runs for guests or when the site has no accounts.
@@ -75,7 +75,7 @@ async function api<T>(method: string, path = "", body?: unknown, base = "/api/fr
 export async function refreshFriends(): Promise<void> {
     try {
         const { status, data } = await api<FriendsData>("GET");
-        setState({ data: status === 200 ? data : state.data, loaded: true });
+        setState({ data: status === 200 ? fromServer(data) : state.data, loaded: true });
     } catch {
         setState({ loaded: true });
     }
@@ -127,7 +127,7 @@ export async function removeFriend(id: string): Promise<boolean> {
 export async function listBlocked(): Promise<FriendPerson[] | null> {
     try {
         const { status, data } = await api<FriendPerson[]>("GET", "", undefined, "/api/blocks");
-        return status === 200 ? data ?? [] : null;
+        return status === 200 ? fromServer(data ?? []) : null;
     } catch {
         return null;
     }

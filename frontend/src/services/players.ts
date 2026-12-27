@@ -1,13 +1,14 @@
 import { apiBase } from "./apiBase.ts";
 import type { CupGame } from "./cups.ts";
 import type { MatchStats } from "./stats.ts";
+import { fromServer, t } from "./i18n.ts";
 
 /** Who may open a player's page; the same values as ProfileRules.Visibilities (tests/players.test.mjs compares them). */
 export type ProfileVisibility = "players" | "friends" | "nobody";
 export const visibilityChoices: { id: ProfileVisibility; label: string }[] = [
-    { id: "players", label: "Играчи с профил" },
-    { id: "friends", label: "Само приятели" },
-    { id: "nobody", label: "Никой" }
+    { id: "players", label: t("Играчи с профил") },
+    { id: "friends", label: t("Само приятели") },
+    { id: "nobody", label: t("Никой") }
 ];
 
 export type PlayerRelation = "you" | "friends" | "requested" | "incoming" | "canAdd" | "none";
@@ -41,7 +42,7 @@ export function playerIdFromHash(hash: string): string | null {
 export async function loadPlayer(id: string, accessToken: string | null): Promise<PlayerView | "hidden" | null> {
     try {
         const response = await fetch(`${apiBase}/api/players/${id}`, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
-        return response.ok ? await response.json() as PlayerView : response.status === 404 ? "hidden" : null;
+        return response.ok ? fromServer(await response.json() as PlayerView) : response.status === 404 ? "hidden" : null;
     } catch {
         return null;
     }

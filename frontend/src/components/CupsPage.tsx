@@ -12,6 +12,7 @@ import { usePushKey } from "../services/push";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
 import { compactOutline, compactPrimary, pageTitle } from "./ui/styles";
+import { t } from "../services/i18n";
 
 const PollMs = 10_000;
 /** Ticks once a second, on the server's clock. */
@@ -36,11 +37,11 @@ function Status({ cup, now, signedIn, onSignIn }: { cup: CupGameView; now: numbe
         <span aria-hidden="true" className="pointer-events-none absolute -right-3 top-1/2 hidden -translate-y-1/2 text-[9rem] leading-none opacity-15 sm:block">🏆</span>
         <div className="relative">
             <h2 className="text-xl font-bold sm:text-2xl">{cupTitles[cup.game]}</h2>
-            <p className="mt-1 text-sm font-medium text-gold-400">{open ? `Играе се сега, ${cupHoursLabel(open)}` : `${start.charAt(0).toUpperCase()}${start.slice(1)} ч.`}</p>
-            <p className="mt-5 text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">{left || (open ? "Приключва…" : "Започва…")}</p>
-            <p className="mt-1 text-sm text-soft">{open ? "до края" : "до началото"}</p>
-            {open && signedIn ? <a href={cupHref(cup.game)} className={`${compactPrimary} mt-6`}>Играй в турнира</a>
-                : !signedIn && <button type="button" onClick={onSignIn} className={`${compactPrimary} mt-6`}>{open ? "Влез, за да играеш" : "Влез, за да участваш"}</button>}
+            <p className="mt-1 text-sm font-medium text-gold-400">{open ? t("Играе се сега, {cupHoursLabel}", { cupHoursLabel: cupHoursLabel(open) }) : t("{value}{value2} ч.", { value: start.charAt(0).toUpperCase(), value2: start.slice(1) })}</p>
+            <p className="mt-5 text-4xl font-bold tabular-nums tracking-tight sm:text-5xl">{left || (open ? t("Приключва…") : t("Започва…"))}</p>
+            <p className="mt-1 text-sm text-soft">{open ? t("до края") : t("до началото")}</p>
+            {open && signedIn ? <a href={cupHref(cup.game)} className={`${compactPrimary} mt-6`}>{t("Играй в турнира")}</a>
+                : !signedIn && <button type="button" onClick={onSignIn} className={`${compactPrimary} mt-6`}>{open ? t("Влез, за да играеш") : t("Влез, за да участваш")}</button>}
         </div>
     </div>;
 }
@@ -62,12 +63,12 @@ function YourResult({ game, row, final }: { game: CupGame; row: CupRow; final: b
     };
     return <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-4 py-3">
         <span className="min-w-0 flex-1 text-sm">
-            <span className="block font-medium">{final ? "Завърши" : "В момента си"} {ordinal(row.place)}</span>
-            <span className="block text-xs tabular-nums text-muted">{row.points} точки от {row.games} игри</span>
+            <span className="block font-medium">{final ? t("Завърши") : t("В момента си")} {ordinal(row.place)}</span>
+            <span className="block text-xs tabular-nums text-muted">{t("{points} точки от {games} игри", { points: row.points, games: row.games })}</span>
         </span>
         <button type="button" disabled={!prepared} onClick={() => void share()}
             className={`${compactOutline} shrink-0`}>
-            {shared === "copied" ? "Копирано" : shared === "failed" ? "Опитай пак" : "Сподели"}
+            {shared === "copied" ? t("Копирано") : shared === "failed" ? t("Опитай пак") : t("Сподели")}
         </button>
     </div>;
 }
@@ -107,9 +108,9 @@ export default function CupsPage() {
             <SiteTopbar active="cups" />
             <div className="mx-auto max-w-md px-4 sm:max-w-2xl sm:px-7 lg:max-w-page lg:px-8">
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-                <h1 className={pageTitle}>Седмични турнири</h1>
+                <h1 className={pageTitle}>{t("Седмични турнири")}</h1>
 
-                {games.length > 1 && <div role="tablist" aria-label="Игра" className="grid w-56 grid-cols-2 rounded-xl bg-black/25 p-1">
+                {games.length > 1 && <div role="tablist" aria-label={t("Игра")} className="grid w-56 grid-cols-2 rounded-xl bg-black/25 p-1">
                     {games.map(item => (
                         <button key={item.game} type="button" role="tab" aria-selected={cup?.game === item.game} onClick={() => setGame(item.game)}
                             className={`min-h-9 cursor-pointer rounded-lg text-sm font-medium transition ${cup?.game === item.game
@@ -123,29 +124,29 @@ export default function CupsPage() {
                 <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
                 <section aria-live="polite">
                     {view === undefined && <LoadingBlock className="py-12" />}
-                    {view === null && <p className="py-12 text-center text-sm text-muted">Турнирите не можаха да се заредят.</p>}
-                    {view && (!view.enabled || !cup) && <p className="py-12 text-center text-sm text-muted">В момента няма насрочени турнири.</p>}
+                    {view === null && <p className="py-12 text-center text-sm text-muted">{t("Турнирите не можаха да се заредят.")}</p>}
+                    {view && (!view.enabled || !cup) && <p className="py-12 text-center text-sm text-muted">{t("В момента няма насрочени турнири.")}</p>}
                     {cup && <>
                         <Status cup={cup} now={now} signedIn={signedIn} onSignIn={() => setSignIn(true)} />
-                        {signedIn && pushKey && <p className="mt-1"><a href="#/profile?notifications" className="inline-flex min-h-11 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">Напомняй ми с известие</a></p>}
+                        {signedIn && pushKey && <p className="mt-1"><a href="#/profile?notifications" className="inline-flex min-h-11 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">{t("Напомняй ми с известие")}</a></p>}
                         {cup.you && shownId && <YourResult game={cup.game} row={cup.you} final={!cup.current} />}
 
                         <h3 className="mb-2 mt-8 text-sm font-semibold text-soft">
-                            {cup.current ? "Класиране" : cup.previous ? `Последният турнир, ${cupStartLabel(cup.previous).split(",")[0]}` : "Класиране"}
+                            {cup.current ? t("Класиране##cup") : cup.previous ? t("Последният турнир, {value}", { value: cupStartLabel(cup.previous).split(",")[0] }) : t("Класиране##cup")}
                         </h3>
                         {cup.standings.length === 0
                             ? <p className="rounded-2xl bg-white/[0.03] px-4 py-6 text-center text-sm text-muted">
-                                {cup.current ? "Още никой не е завършил игра. Бъди първият!" : "Още няма изигран турнир."}
+                                {cup.current ? t("Още никой не е завършил игра. Бъди първият!") : t("Още няма изигран турнир.")}
                             </p>
                             : <ol className="space-y-1">{cup.standings.map(row => <StandingRow key={`${row.place}-${row.name}`} row={row} />)}</ol>}
                     </>}
                 </section>
 
                 <section className="mt-10 rounded-2xl lg:mt-0 border border-white/[0.07] bg-white/[0.03] px-5 py-5 text-sm leading-6 text-soft">
-                    <h2 className="text-base font-semibold text-ink">Точки и награди</h2>
+                    <h2 className="text-base font-semibold text-ink">{t("Точки и награди")}</h2>
                     <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-gold-500">
-                        <li>Победа носи {cupPoints.win} точки, а всяка следваща поред – {cupPoints.streakWin}.</li>
-                        <li>Първите трима получават трофей в профила.</li>
+                        <li>{t("Победа носи {win} точки, а всяка следваща поред – {streakWin}.", { win: cupPoints.win, streakWin: cupPoints.streakWin })}</li>
+                        <li>{t("Първите трима получават трофей в профила.")}</li>
                     </ul>
                 </section>
                 </div>

@@ -6,6 +6,7 @@ import { LoadingBlock } from "./ui/Loading";
 import EmptyState, { SignInCard } from "./ui/EmptyState";
 import SiteFooter from "./ui/SiteFooter";
 import SiteTopbar from "./ui/SiteTopbar";
+import { t } from "../services/i18n";
 
 /** #/player?id=…: a player's public page. Only signed-in players can open one. */
 export default function PlayerPage() {
@@ -25,14 +26,14 @@ export default function PlayerPage() {
             {account.status === "loading" ? <LoadingBlock className="py-16" />
                 : account.status === "signedIn" && id ? <>
                     {account.publicId === id && <p className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-soft">
-                        <span>Така те виждат другите играчи.</span>
-                        <a href="#/profile?edit" className="inline-flex min-h-10 items-center font-medium text-gold-400 underline-offset-4 hover:underline">Избери кой да я вижда</a>
+                        <span>{t("Така те виждат другите играчи.")}</span>
+                        <a href="#/profile?edit" className="inline-flex min-h-10 items-center font-medium text-gold-400 underline-offset-4 hover:underline">{t("Избери кой да я вижда")}</a>
                     </p>}
                     <PlayerProfile key={id} id={id} />
                 </>
                 : account.status === "guest" && id
-                    ? <SignInCard heading="h1" title="Профил на играч" text="Влез, за да видиш профила." />
-                    : <EmptyState heading="h1" title="Този профил не е достъпен" />}
+                    ? <SignInCard heading="h1" title={t("Профил на играч")} text={t("Влез, за да видиш профила.")} />
+                    : <EmptyState heading="h1" title={t("Този профил не е достъпен")} />}
             <SiteFooter />
         </div>
     </main>;

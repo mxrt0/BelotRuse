@@ -34,6 +34,7 @@ import type { ToastTone } from "./Toast";
 import { LoadingBlock } from "./ui/Loading";
 import { listBlocked, onAchievements, unblockPlayer } from "../services/social";
 import type { FriendPerson } from "../services/friends";
+import { t } from "../services/i18n";
 
 type Notify = (tone: ToastTone, text: string) => void;
 
@@ -88,7 +89,7 @@ function PhotoField({ notify }: { notify: Notify }) {
         try {
             setPending(await preparePhoto(file));
         } catch (failure) {
-            notify("error", failure instanceof Error ? failure.message : "Снимката не може да се отвори.");
+            notify("error", failure instanceof Error ? failure.message : t("Снимката не може да се отвори."));
         }
     }
 
@@ -99,31 +100,31 @@ function PhotoField({ notify }: { notify: Notify }) {
         setBusy(false);
         if (error) { notify("error", error); return; }
         setPending(null);
-        notify("ok", "Снимката е запазена.");
+        notify("ok", t("Снимката е запазена."));
     }
 
     async function remove() {
         setBusy(true);
         const error = await removePhoto();
         setBusy(false);
-        notify(error ? "error" : "ok", error ?? "Снимката е премахната.");
+        notify(error ? "error" : "ok", error ?? t("Снимката е премахната."));
     }
 
     return <div className="flex items-center gap-4">
         <div className="size-20 shrink-0 overflow-hidden rounded-full ring-2 ring-gold-500/50">
             {pending
-                ? <img src={pending.preview} alt="Новата снимка" className="h-full w-full object-cover" />
+                ? <img src={pending.preview} alt={t("Новата снимка")} className="h-full w-full object-cover" />
                 : <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} premium={account.premium} className="rounded-full" />}
         </div>
         <div className="min-w-0">
-            <p className="text-sm font-semibold">Снимка</p>
+            <p className="text-sm font-semibold">{t("Снимка")}</p>
             <div className="-ml-4 mt-1 flex flex-wrap gap-x-1">
                 {pending ? <>
-                    <button type="button" disabled={busy} onClick={() => void save()} className={`${quiet} text-gold-400`}>{busy ? "Запазване…" : "Запази снимката"}</button>
-                    <button type="button" disabled={busy} onClick={() => setPending(null)} className={`${quiet} text-soft`}>Отказ</button>
+                    <button type="button" disabled={busy} onClick={() => void save()} className={`${quiet} text-gold-400`}>{busy ? t("Запазване…") : t("Запази снимката")}</button>
+                    <button type="button" disabled={busy} onClick={() => setPending(null)} className={`${quiet} text-soft`}>{t("Отказ")}</button>
                 </> : <>
-                    <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className={`${quiet} text-gold-400`}>{account.photo ? "Смени" : "Качи снимка"}</button>
-                    {account.photo && <button type="button" disabled={busy} onClick={() => void remove()} className={`${quiet} text-soft`}>Премахни</button>}
+                    <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className={`${quiet} text-gold-400`}>{account.photo ? t("Смени") : t("Качи снимка")}</button>
+                    {account.photo && <button type="button" disabled={busy} onClick={() => void remove()} className={`${quiet} text-soft`}>{t("Премахни")}</button>}
                 </>}
             </div>
         </div>
@@ -141,32 +142,32 @@ function Hero({ stats, onEdit }: { stats: PlayerStats | null | undefined; onEdit
     const games = stats ? [stats.belote, stats.poker, stats.santase ?? { played: 0, wins: 0 }] : [];
     const total = { played: games.reduce((sum, game) => sum + game.played, 0), wins: games.reduce((sum, game) => sum + game.wins, 0) };
     const rate = winRate(total);
-    return <section aria-label="Играч" className="rounded-2xl border border-gold-500/60 bg-[radial-gradient(ellipse_at_50%_40%,#1b6242,#12382a_50%,#101c18)] p-5 shadow-[0_18px_50px_#0007] lg:flex lg:items-center lg:gap-7">
+    return <section aria-label={t("Играч")} className="rounded-2xl border border-gold-500/60 bg-[radial-gradient(ellipse_at_50%_40%,#1b6242,#12382a_50%,#101c18)] p-5 shadow-[0_18px_50px_#0007] lg:flex lg:items-center lg:gap-7">
         <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-6">
-            <button type="button" onClick={onEdit} aria-label="Смени снимката" className="group relative size-20 shrink-0 cursor-pointer rounded-full ring-2 ring-gold-500 ring-offset-4 ring-offset-[#12382a] focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-gold-400 sm:size-24">
+            <button type="button" onClick={onEdit} aria-label={t("Смени снимката")} className="group relative size-20 shrink-0 cursor-pointer rounded-full ring-2 ring-gold-500 ring-offset-4 ring-offset-[#12382a] focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-gold-400 sm:size-24">
                 <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} premium={account.premium} className="rounded-full" />
                 <span aria-hidden="true" className="absolute -bottom-1 -right-1 grid size-8 place-items-center rounded-full bg-[#0f1b17] text-gold-400 ring-1 ring-gold-500/60 transition group-hover:bg-gold-500 group-hover:text-felt-950"><Icon name="camera" className="size-4" /></span>
             </button>
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <h2 className="max-w-full truncate text-2xl font-bold sm:text-3xl">{account.displayName || "Без име"}</h2>
+                    <h2 className="max-w-full truncate text-2xl font-bold sm:text-3xl">{account.displayName || t("Без име")}</h2>
                     {best >= 0 && <RankBadge rating={best} />}
-                    {account.premium && <a href="#/premium" className="rounded-full border border-gold-500/50 bg-gold-500/15 px-2.5 py-0.5 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/25">👑 Премиум</a>}
+                    {account.premium && <a href="#/premium" className="rounded-full border border-gold-500/50 bg-gold-500/15 px-2.5 py-0.5 text-xs font-semibold text-gold-400 transition hover:bg-gold-500/25">{t("👑 Премиум")}</a>}
                 </div>
                 {next ? <div className="mt-3 max-w-md">
-                    <p className="text-xs text-soft"><span className="font-semibold tabular-nums text-ink">{best}</span> рейтинг, още <span className="font-semibold tabular-nums text-ink">{next.missing}</span> до {next.rank.name}</p>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full border border-emerald-300/25 bg-black/35" role="progressbar" aria-label={`До ${next.rank.name}`}
+                    <p className="text-xs text-soft"><span className="font-semibold tabular-nums text-ink">{best}</span> {t("рейтинг, още")} <span className="font-semibold tabular-nums text-ink">{next.missing}</span> {t("до {name}", { name: next.rank.name })}</p>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full border border-emerald-300/25 bg-black/35" role="progressbar" aria-label={t("До {name}", { name: next.rank.name })}
                         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(next.progress * 100)}>
                         <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-gold-500" style={{ width: `${Math.max(4, next.progress * 100)}%` }} />
                     </div>
-                </div> : best >= 0 && <p className="mt-2 text-sm text-soft">Достигна най-високия ранг.</p>}
+                </div> : best >= 0 && <p className="mt-2 text-sm text-soft">{t("Достигна най-високия ранг.")}</p>}
             </div>
         </div>
         {stats && <dl className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 lg:mt-0">
             {[
-                { label: "Изиграни", value: total.played, icon: "chart" as const },
-                { label: "Победи", value: total.wins, detail: rate === null ? "" : `${rate}%`, icon: "trophy" as const },
-                { label: "Рейтинг", value: best >= 0 ? best : "—", icon: "star" as const }
+                { label: t("Изиграни"), value: total.played, icon: "chart" as const },
+                { label: t("Победи"), value: total.wins, detail: rate === null ? "" : `${rate}%`, icon: "trophy" as const },
+                { label: t("Рейтинг"), value: best >= 0 ? best : "—", icon: "star" as const }
             ].map(item => <div key={item.label} className="min-w-0 rounded-xl border border-white/10 bg-black/25 px-3 py-3 sm:px-4 lg:min-w-36">
                 <dt className="flex items-center gap-1.5 text-xs text-soft"><Icon name={item.icon} className="hidden size-4 text-gold-400 sm:block" />{item.label}</dt>
                 <dd className="mt-1 truncate text-lg font-bold tabular-nums sm:text-2xl">{item.value}{"detail" in item && item.detail && <span className="ml-1.5 text-sm font-semibold text-soft max-[359px]:hidden sm:text-base">{item.detail}</span>}</dd>
@@ -197,32 +198,32 @@ function NameField({ notify }: { notify: Notify }) {
         const problem = await changeDisplayName(chosen);
         setBusy(false);
         setAsking("");
-        if (!problem) { setName(chosen); notify("ok", "Името е сменено."); return; }
+        if (!problem) { setName(chosen); notify("ok", t("Името е сменено.")); return; }
         setError({
-            length: nameLength, notAllowed: nameNotAllowed, taken: "Това име е заето. Избери друго.",
-            tooSoon: `Името може да се сменя веднъж на ${nameChangeDays} дни.`, failed: "Името не можа да се запази. Опитай отново."
+            length: nameLength, notAllowed: nameNotAllowed, taken: t("Това име е заето. Избери друго."),
+            tooSoon: t("Името може да се сменя веднъж на {nameChangeDays} дни.", { nameChangeDays }), failed: t("Името не можа да се запази. Опитай отново.")
         }[problem]);
         input.current?.focus();
     }
 
     return (
         <form onSubmit={submit}>
-            <label htmlFor="profile-name" className="text-sm font-semibold">Име</label>
+            <label htmlFor="profile-name" className="text-sm font-semibold">{t("Име")}</label>
             <div className="mt-2 flex gap-2">
                 <input ref={input} id="profile-name" maxLength={nameLimit} autoComplete="nickname" value={name} readOnly={locked || !!asking}
                     aria-invalid={!!error} aria-describedby={`profile-name-rule${error ? " profile-name-error" : ""}`}
                     onChange={event => { setName(event.target.value); setError(""); }} className={`${field} min-w-0 flex-1 read-only:text-muted aria-invalid:border-red-400`} />
-                {!locked && !asking && <button type="submit" disabled={chosen === account.displayName} className={`${primary} min-h-12`}>Запази</button>}
+                {!locked && !asking && <button type="submit" disabled={chosen === account.displayName} className={`${primary} min-h-12`}>{t("Запази")}</button>}
             </div>
             {error && <p id="profile-name-error" role="alert" className="mt-1.5 text-sm text-red-300">{error}</p>}
             <p id="profile-name-rule" className="mt-1.5 text-xs leading-5 text-muted">{locked
-                ? `Можеш да го смениш отново на ${nameChangeDate(account.nameChangeAt!)}.`
-                : `Можеш да го сменяш веднъж на ${nameChangeDays} дни.`}</p>
+                ? t("Можеш да го смениш отново на {nameChangeDate}.", { nameChangeDate: nameChangeDate(account.nameChangeAt!) })
+                : t("Можеш да го сменяш веднъж на {nameChangeDays} дни.", { nameChangeDays })}</p>
             {asking && <div role="group" aria-labelledby="profile-name-confirm" className="mt-3 rounded-xl border border-gold-500/40 bg-gold-500/[0.07] p-4">
-                <p id="profile-name-confirm" className="text-sm leading-6 text-ink">Ще се казваш <strong className="break-words">{chosen}</strong>. Следващата смяна е възможна на {asking}.</p>
+                <p id="profile-name-confirm" className="text-sm leading-6 text-ink">{t("Ще се казваш")} <strong className="break-words">{chosen}</strong>{t(". Следващата смяна е възможна на {asking}.", { asking })}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" autoFocus disabled={busy} onClick={() => void save()} className={primary}>{busy ? "Запазване…" : "Смени името"}</button>
-                    <button type="button" disabled={busy} onClick={() => setAsking("")} className={`${quiet} text-soft`}>Отказ</button>
+                    <button type="button" autoFocus disabled={busy} onClick={() => void save()} className={primary}>{busy ? t("Запазване…") : t("Смени името")}</button>
+                    <button type="button" disabled={busy} onClick={() => setAsking("")} className={`${quiet} text-soft`}>{t("Отказ")}</button>
                 </div>
             </div>}
         </form>
@@ -238,18 +239,18 @@ function VisibilityField({ notify }: { notify: Notify }) {
         setBusy(true);
         const ok = await saveVisibility(next);
         setBusy(false);
-        notify(ok ? "ok" : "error", ok ? "Запазено." : "Не можа да се запази. Опитай отново.");
+        notify(ok ? "ok" : "error", ok ? t("Запазено.") : t("Не можа да се запази. Опитай отново."));
     }
     return <fieldset disabled={busy}>
-        <legend className="text-sm font-semibold">Кой вижда профила ти</legend>
-        <a href={playerHash(publicId)} className="text-xs leading-5 text-gold-400 underline underline-offset-4">Виж профила</a>
+        <legend className="text-sm font-semibold">{t("Кой вижда профила ти")}</legend>
+        <a href={playerHash(publicId)} className="text-xs leading-5 text-gold-400 underline underline-offset-4">{t("Виж профила")}</a>
         <div className="mt-2 grid gap-2">
             {visibilityChoices.map(choice => <label key={choice.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-white/20 has-checked:border-gold-500/60 has-checked:bg-gold-500/[0.08] has-focus-visible:outline-2 has-focus-visible:outline-gold-400">
                 <input type="radio" name="visibility" value={choice.id} checked={(visibility ?? "players") === choice.id} onChange={() => void choose(choice.id)} className="size-4 shrink-0 accent-gold-500" />
                 <span className="text-sm font-medium">{choice.label}</span>
             </label>)}
         </div>
-        <p className="mt-2 text-xs leading-5 text-muted">Името ти остава видимо в класирането, турнирите и на масата.</p>
+        <p className="mt-2 text-xs leading-5 text-muted">{t("Името ти остава видимо в класирането, турнирите и на масата.")}</p>
     </fieldset>;
 }
 
@@ -277,22 +278,22 @@ function Ring({ percent }: { percent: number }) {
     </svg>;
 }
 
-const games = (count: number) => `${count} ${count === 1 ? "игра" : "игри"}`;
+const games = (count: number) => `${count} ${count === 1 ? t("игра") : t("игри")}`;
 
 /** Win rate and real figures for one game. */
 function GameCard({ game, stats, rating }: { game: GameKind; stats: MatchStats; rating?: PlayerRating | null }) {
     const rate = winRate(stats);
     const rows: [string, ReactNode][] = game === "poker"
-        ? [["Първи места", stats.wins], ["Класиране", "По победи"]]
-        : rating ? [["Рейтинг", rating.rating], ["Най-висок", rating.peak], ["Ранг", rankFor(rating.rating).name]]
-            : [["Рейтинг", "—"]];
+        ? [[t("Първи места"), stats.wins], [t("Класиране##order"), t("По победи")]]
+        : rating ? [[t("Рейтинг"), rating.rating], [t("Най-висок"), rating.peak], [t("Ранг"), rankFor(rating.rating).name]]
+            : [[t("Рейтинг"), "—"]];
     return <section aria-labelledby={`stats-${game}`} className="flex min-w-0 flex-col rounded-2xl border border-white/[0.09] bg-felt-900 p-4 shadow-[0_12px_32px_#0005]">
         <div className="flex items-center gap-4">
             <GameArt game={game} />
             <div className="min-w-0">
                 <h3 id={`stats-${game}`} className="font-semibold">{gameLabels[game]}</h3>
-                <p className="mt-0.5 text-2xl font-bold tabular-nums text-gold-400">{rate === null ? "Няма игри" : `${rate}% победи`}</p>
-                {rate !== null && <p className="mt-0.5 text-xs tabular-nums text-muted">{game === "poker" ? games(stats.played) : `${games(stats.played)}, ${stats.wins} ${stats.wins === 1 ? "победа" : "победи"}, ${stats.played - stats.wins} ${stats.played - stats.wins === 1 ? "загуба" : "загуби"}`}</p>}
+                <p className="mt-0.5 text-2xl font-bold tabular-nums text-gold-400">{rate === null ? t("Няма игри") : t("{rate}% победи", { rate })}</p>
+                {rate !== null && <p className="mt-0.5 text-xs tabular-nums text-muted">{game === "poker" ? games(stats.played) : `${games(stats.played)}, ${stats.wins} ${stats.wins === 1 ? t("победа") : t("победи")}, ${stats.played - stats.wins} ${stats.played - stats.wins === 1 ? t("загуба") : t("загуби")}`}</p>}
             </div>
         </div>
         <div className="mt-4 flex flex-1 items-center gap-5 border-t border-white/[0.07] pt-4">
@@ -317,7 +318,7 @@ function AchievementItem({ item }: { item: AchievementProgress }) {
         <span className="min-w-0 flex-1">
             <span className={`block text-sm font-semibold ${done ? "" : "text-soft"}`}>{title}</span>
             <span className="block text-xs leading-4 text-muted">{text}</span>
-            {item.earnedAt ? <span className="mt-1 block text-[11px] text-gold-400">Спечелено на {shortDate(item.earnedAt)}</span> : item.target > 1 && <span className="mt-1.5 flex items-center gap-2">
+            {item.earnedAt ? <span className="mt-1 block text-[11px] text-gold-400">{t("Спечелено на {shortDate}", { shortDate: shortDate(item.earnedAt) })}</span> : item.target > 1 && <span className="mt-1.5 flex items-center gap-2">
                 <span aria-hidden="true" className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-emerald-400" style={{ width: `${item.progress / item.target * 100}%` }} /></span>
                 <span className="text-[11px] tabular-nums text-muted">{item.progress}/{item.target}</span>
             </span>}
@@ -339,27 +340,27 @@ function Achievements() {
         return () => { open = false; stop(); };
     }, []);
     const earned = items?.filter(item => item.earnedAt).length ?? 0;
-    return <Panel title="Постижения" action={items && <span className="text-sm tabular-nums text-muted">{earned} от {items.length}</span>}>
+    return <Panel title={t("Постижения")} action={items && <span className="text-sm tabular-nums text-muted">{t("{earned} от {length}", { earned, length: items.length })}</span>}>
         {items === undefined && <LoadingBlock className="py-6" />}
-        {items === null && <p className="text-sm text-muted">Постиженията не можаха да се заредят.</p>}
+        {items === null && <p className="text-sm text-muted">{t("Постиженията не можаха да се заредят.")}</p>}
         {items && <ul className="grid gap-2.5 sm:grid-cols-2">
             {items.slice(0, firstAchievements).map(item => <AchievementItem key={item.id} item={item} />)}
         </ul>}
         {items && items.length > firstAchievements && <button type="button" onClick={() => setAll(true)}
             className="mt-3 min-h-11 w-full cursor-pointer rounded-xl border border-white/10 text-sm font-medium text-soft transition hover:bg-white/5">
-            Виж всички {items.length}
+            {t("Виж всички {length}", { length: items.length })}
         </button>}
-        {all && items && <Sheet title="Всички постижения" wide="extra" onClose={() => setAll(false)}>
+        {all && items && <Sheet title={t("Всички постижения")} wide="extra" onClose={() => setAll(false)}>
             <div className="space-y-5">
                 {([null, "belote", "poker", "santase"] as const).map(game => <section key={game ?? "all"}>
-                    <h3 className="mb-2 text-sm font-semibold text-muted">{game ? gameLabels[game] : "Във всички игри"}</h3>
+                    <h3 className="mb-2 text-sm font-semibold text-muted">{game ? gameLabels[game] : t("Във всички игри")}</h3>
                     <ul className="grid gap-2.5 sm:grid-cols-2">
                         {items.filter(item => item.game === game).map(item => <AchievementItem key={item.id} item={item} />)}
                     </ul>
                 </section>)}
             </div>
         </Sheet>}
-        {!!awards?.length && <><h3 className="mt-5 text-sm font-semibold">Места в турнири</h3>
+        {!!awards?.length && <><h3 className="mt-5 text-sm font-semibold">{t("Места в турнири")}</h3>
             <ul className="mt-2 flex flex-wrap gap-2">
                 {awards.map(award => <li key={award.cupId} title={cupTitles[award.game]} className="rounded-full border border-gold-500/30 bg-gold-500/[0.07] px-3 py-1 text-xs">
                     <span aria-hidden="true">{award.place === 1 ? "🏆" : award.place === 2 ? "🥈" : "🥉"} </span>
@@ -382,7 +383,7 @@ function PremiumLink() {
     return <a href="#/premium" className={`flex items-center gap-3.5 rounded-2xl lg:rounded-2xl border px-5 py-4 transition ${account.premium
         ? "border-gold-500/40 bg-gold-500/[0.07] hover:bg-gold-500/[0.11]" : "border-white/[0.07] bg-white/[0.03] hover:border-gold-500/35"}`}>
         <span aria-hidden="true" className="text-2xl">👑</span>
-        <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{account.premium ? "Премиум е включен" : "Премиум"}</span>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{account.premium ? t("Премиум е включен") : t("Премиум")}</span>
         <svg viewBox="0 0 20 20" aria-hidden="true" className="size-4 shrink-0 text-gold-500" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
     </a>;
 }
@@ -390,7 +391,7 @@ function PremiumLink() {
 /** The game cards, recent games and achievements. The numbers come from /api/profile/stats, the achievements from their own address. */
 function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
     if (stats === undefined) return <LoadingBlock className="py-10" />;
-    if (stats === null) return <p className="rounded-2xl border border-white/[0.07] py-8 text-center text-sm text-muted">Статистиката не можа да се зареди.</p>;
+    if (stats === null) return <p className="rounded-2xl border border-white/[0.07] py-8 text-center text-sm text-muted">{t("Статистиката не можа да се зареди.")}</p>;
     return <>
         <div>
             <div className="grid gap-4 lg:grid-cols-3">
@@ -398,12 +399,12 @@ function StatsArea({ stats }: { stats: PlayerStats | null | undefined }) {
                 <GameCard game="poker" stats={stats.poker} />
                 <GameCard game="santase" stats={stats.santase ?? { played: 0, wins: 0 }} rating={stats.santaseRating} />
             </div>
-            <p className="mt-2 px-1 text-xs text-muted">Броят се само игри без ботове.</p>
+            <p className="mt-2 px-1 text-xs text-muted">{t("Броят се само игри без ботове.")}</p>
         </div>
         <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
-            <Panel title="Последни игри" action={<a href="#/leaderboard" className="inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">Класиране</a>}>
+            <Panel title={t("Последни игри")} action={<a href="#/leaderboard" className="inline-flex min-h-10 items-center text-sm font-medium text-gold-400 underline-offset-4 hover:underline">{t("Класиране")}</a>}>
                 {stats.recent.length === 0
-                    ? <p className="text-sm leading-6 text-muted">Още няма завършени игри.</p>
+                    ? <p className="text-sm leading-6 text-muted">{t("Още няма завършени игри.")}</p>
                     : <ul className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
                         {stats.recent.map((match, index) => <RecentRow key={index} match={match} />)}
                     </ul>}
@@ -417,7 +418,7 @@ function RecentRow({ match }: { match: RecentMatch }) {
     const score = scoreLine(match);
     const won = isWin(match);
     return <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2.5 text-sm sm:grid-cols-[4.5rem_7.5rem_minmax(0,1fr)_auto_4.5rem]">
-        <span className="font-medium">{gameLabels[match.game]}</span>
+        <span className="font-medium">{match.game === "santase" ? t("Сантасе##short") : gameLabels[match.game]}</span>
         <span className={`justify-self-end whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums sm:justify-self-start ${won ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : match.game === "poker" ? "border-white/10 bg-white/[0.05] text-soft" : "border-red-400/25 bg-red-400/10 text-red-300"}`}>
             {resultLabel(match)}{match.ratingChange != null && ` (${ratingChangeLabel(match.ratingChange)})`}
         </span>
@@ -436,7 +437,7 @@ function NotificationsCard({ notify, settled }: { notify: Notify; settled: boole
         if (pushKey && window.location.hash.endsWith("?notifications")) card.current?.scrollIntoView({ block: "center" });
     }, [pushKey, settled]);
     if (!pushKey) return null;
-    return <div ref={card}><Card icon="bell" title="Известия на това устройство">
+    return <div ref={card}><Card icon="bell" title={t("Известия на това устройство")}>
         <NotificationSettings pushKey={pushKey} notify={notify} />
     </Card></div>;
 }
@@ -455,18 +456,18 @@ function BlockedCard({ notify }: { notify: Notify }) {
         setBusy(person.id);
         const ok = await unblockPlayer(person.id);
         setBusy(null);
-        if (!ok) return notify("error", "Не успяхме да отблокираме. Опитай отново.");
+        if (!ok) return notify("error", t("Не успяхме да отблокираме. Опитай отново."));
         setPeople(current => current?.filter(item => item.id !== person.id) ?? null);
-        notify("ok", `Играчът е отблокиран.`);
+        notify("ok", t("Играчът е отблокиран."));
     }
 
     return (
-        <Card icon="block" title="Блокирани">
+        <Card icon="block" title={t("Блокирани")}>
             <ul className="divide-y divide-white/[0.06]">
                 {people.map(person => <li key={person.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                     <span className="size-9 shrink-0"><PlayerAvatar avatar={person.avatar ?? undefined} color={person.color ?? undefined} photo={person.photo} className="rounded-full" /></span>
                     <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
-                    <button type="button" disabled={busy === person.id} onClick={() => void unblock(person)} className={`${quiet} text-soft`}>Отблокирай</button>
+                    <button type="button" disabled={busy === person.id} onClick={() => void unblock(person)} className={`${quiet} text-soft`}>{t("Отблокирай")}</button>
                 </li>)}
             </ul>
         </Card>
@@ -483,7 +484,7 @@ function PasswordField({ label, value, onChange, autoComplete, hint }: {
             <span className="relative block">
                 <input type={visible ? "text" : "password"} autoComplete={autoComplete} value={value}
                     onChange={event => onChange(event.target.value)} className={`${field} pr-12`} />
-                <button type="button" onClick={() => setVisible(shown => !shown)} aria-label={visible ? "Скрий паролата" : "Покажи паролата"}
+                <button type="button" onClick={() => setVisible(shown => !shown)} aria-label={visible ? t("Скрий паролата") : t("Покажи паролата")}
                     className="absolute inset-y-0 right-1 my-auto grid size-10 cursor-pointer place-items-center rounded-lg text-muted transition hover:text-ink">
                     <Icon name={visible ? "eyeOff" : "eye"} />
                 </button>
@@ -501,30 +502,30 @@ function PasswordCard({ notify }: { notify: Notify }) {
 
     async function submit(event: FormEvent) {
         event.preventDefault();
-        if (!current) { notify("error", "Въведи сегашната парола."); return; }
-        if (next.length < minPasswordLength) { notify("error", `Новата парола трябва да е поне ${minPasswordLength} знака.`); return; }
-        if (next !== repeat) { notify("error", "Новите пароли не съвпадат."); return; }
+        if (!current) { notify("error", t("Въведи сегашната парола.")); return; }
+        if (next.length < minPasswordLength) { notify("error", t("Новата парола трябва да е поне {minPasswordLength} знака.", { minPasswordLength })); return; }
+        if (next !== repeat) { notify("error", t("Новите пароли не съвпадат.")); return; }
         setBusy(true);
         const error = await changePassword(current, next);
         setBusy(false);
         if (error) { notify("error", error); return; }
         setCurrent(""); setNext(""); setRepeat("");
-        notify("ok", "Паролата е сменена.");
+        notify("ok", t("Паролата е сменена."));
     }
 
     return (
-        <Card icon="lock" title="Парола">
+        <Card icon="lock" title={t("Парола")}>
             <form noValidate onSubmit={event => void submit(event)} className="space-y-4">
-                <PasswordField label="Сегашна парола" autoComplete="current-password" value={current} onChange={setCurrent} />
-                <PasswordField label="Нова парола" autoComplete="new-password" value={next} onChange={setNext} hint={`Поне ${minPasswordLength} знака`} />
-                <PasswordField label="Повтори новата парола" autoComplete="new-password" value={repeat} onChange={setRepeat} />
-                <button type="submit" disabled={busy || !current || !next || !repeat} className={`${primary} mt-1 w-full`}>{busy ? "Момент…" : "Смени паролата"}</button>
+                <PasswordField label={t("Сегашна парола")} autoComplete="current-password" value={current} onChange={setCurrent} />
+                <PasswordField label={t("Нова парола")} autoComplete="new-password" value={next} onChange={setNext} hint={t("Поне {minPasswordLength} знака", { minPasswordLength })} />
+                <PasswordField label={t("Повтори новата парола")} autoComplete="new-password" value={repeat} onChange={setRepeat} />
+                <button type="submit" disabled={busy || !current || !next || !repeat} className={`${primary} mt-1 w-full`}>{busy ? t("Момент…") : t("Смени паролата")}</button>
             </form>
         </Card>
     );
 }
 
-const confirmWord = "ИЗТРИЙ";
+const confirmWord = t("ИЗТРИЙ");
 
 function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void }) {
     const [busy, setBusy] = useState(false);
@@ -535,7 +536,7 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
         setBusy(true);
         const ok = await downloadMyData();
         setBusy(false);
-        if (!ok) notify("error", "Данните не бяха изтеглени. Опитай отново.");
+        if (!ok) notify("error", t("Данните не бяха изтеглени. Опитай отново."));
     }
 
     async function remove() {
@@ -547,26 +548,26 @@ function DataCard({ notify, onDeleted }: { notify: Notify; onDeleted: () => void
     }
 
     return (
-        <Card icon="shield" title="Данни и профил">
+        <Card icon="shield" title={t("Данни и профил")}>
             <div className="space-y-3">
                 <button type="button" disabled={busy} onClick={() => void download()}
                     className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-white/10 text-sm font-medium text-ink transition hover:bg-white/5 disabled:opacity-40">
-                    Изтегли моите данни
+                    {t("Изтегли моите данни")}
                 </button>
                 {!confirming ? <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={`${quiet} w-full text-red-300 hover:text-red-200`}>
-                    Изтрий профила
+                    {t("Изтрий профила")}
                 </button> : <div className="rounded-2xl border border-red-400/25 bg-red-500/[0.06] p-4">
                     <p className="text-sm leading-6 text-red-100">
-                        Профилът, снимката, настройките и статистиката ти ще бъдат изтрити завинаги. В историята на другите играчи ще остане само името ти от изиграните игри.
+                        {t("Профилът, снимката, настройките и статистиката ти ще бъдат изтрити завинаги. В историята на другите играчи ще остане само името ти от изиграните игри.")}
                     </p>
-                    <label className="mt-3 block text-xs text-soft">Напиши <strong className="text-red-200">{confirmWord}</strong>, за да потвърдиш
+                    <label className="mt-3 block text-xs text-soft">{t("Напиши")} <strong className="text-red-200">{confirmWord}</strong>{t(", за да потвърдиш")}
                         <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" className={`${field} mt-2`} />
                     </label>
                     <div className="mt-3 flex gap-2">
-                        <button type="button" disabled={busy} onClick={() => { setConfirming(false); setTyped(""); }} className={`${quiet} flex-1 text-soft`}>Откажи</button>
+                        <button type="button" disabled={busy} onClick={() => { setConfirming(false); setTyped(""); }} className={`${quiet} flex-1 text-soft`}>{t("Откажи")}</button>
                         <button type="button" disabled={busy || typed.trim().toUpperCase() !== confirmWord} onClick={() => void remove()}
                             className="min-h-11 flex-1 cursor-pointer rounded-xl bg-red-500/80 px-4 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-default disabled:opacity-40">
-                            {busy ? "Момент…" : "Изтрий завинаги"}
+                            {busy ? t("Момент…") : t("Изтрий завинаги")}
                         </button>
                     </div>
                 </div>}
@@ -602,33 +603,33 @@ export default function ProfilePage({ onBack }: { onBack: () => void }) {
             <div className={`mx-auto px-4 sm:px-7 ${signedIn ? "max-w-3xl lg:max-w-page lg:px-8" : "max-w-md"}`}>
 
                 {account.status === "loading" && <LoadingBlock className="mt-16" />}
-                {account.status === "off" && <p className="mt-16 text-center text-sm text-muted">Профилите не са достъпни в момента. Можеш да играеш като гост.</p>}
-                {account.status === "guest" && <SignInCard heading="h1" className="mt-6" title="Профил" text="Влез, за да видиш статистиката си." />}
+                {account.status === "off" && <p className="mt-16 text-center text-sm text-muted">{t("Профилите не са достъпни в момента. Можеш да играеш като гост.")}</p>}
+                {account.status === "guest" && <SignInCard heading="h1" className="mt-6" title={t("Профил")} text={t("Влез, за да видиш статистиката си.")} />}
                 {signedIn && <div className="space-y-4 pt-6 lg:pt-7">
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                        <h1 className={pageTitle}>Профил и статистика</h1>
+                        <h1 className={pageTitle}>{t("Профил и статистика")}</h1>
                         <div className="flex w-full gap-2 sm:w-auto">
-                            <button type="button" onClick={() => setEditing(true)} className={headerButton}><Icon name="pencil" className="size-4" />Редактирай профила</button>
-                            <button type="button" onClick={() => { void signOut(); onBack(); }} className={headerButton}><Icon name="logout" className="size-4" />Изход</button>
+                            <button type="button" onClick={() => setEditing(true)} className={headerButton}><Icon name="pencil" className="size-4" />{t("Редактирай профила")}</button>
+                            <button type="button" onClick={() => { void signOut(); onBack(); }} className={headerButton}><Icon name="logout" className="size-4" />{t("Изход")}</button>
                         </div>
                     </div>
                     <ProfileNote onChoose={() => setEditing(true)} />
                     <Hero stats={stats} onEdit={() => setEditing(true)} />
                     <DailyChallenge />
                     <StatsArea stats={stats} />
-                    <h2 className={`${sectionTitle} pt-4`}>Акаунт</h2>
+                    <h2 className={`${sectionTitle} pt-4`}>{t("Акаунт")}</h2>
                     <div className="space-y-4 lg:columns-2 lg:gap-4 lg:space-y-0 lg:[&>*]:mb-4 lg:[&>*]:break-inside-avoid">
                     <PremiumLink />
                     <NotificationsCard notify={notify} settled={stats !== undefined} />
-                    {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title="Вход">
+                    {account.passwordLogin ? <PasswordCard notify={notify} /> : <Card icon="lock" title={t("Вход")}>
                         <p className="text-sm leading-6 text-soft">{account.dev
-                            ? "Тестов профил без парола."
-                            : "Влизаш с Google."}</p>
+                            ? t("Тестов профил без парола.")
+                            : t("Влизаш с Google.")}</p>
                     </Card>}
                     <BlockedCard notify={notify} />
                     <DataCard notify={notify} onDeleted={onBack} />
                     </div>
-                    {editing && <Sheet title="Редактирай профила" onClose={() => setEditing(false)}>
+                    {editing && <Sheet title={t("Редактирай профила")} onClose={() => setEditing(false)}>
                         <div className="space-y-6"><PhotoField notify={notify} /><NameField notify={notify} /><VisibilityField notify={notify} /></div>
                     </Sheet>}
                 </div>}

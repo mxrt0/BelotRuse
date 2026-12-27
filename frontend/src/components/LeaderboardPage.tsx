@@ -11,8 +11,9 @@ import RankBadge from "./ui/RankBadge";
 import { playerHash } from "../services/players";
 import { track } from "../services/monitoring";
 import { LoadingBlock } from "./ui/Loading";
+import { t } from "../services/i18n";
 
-const games: { id: GameKind; label: string }[] = [{ id: "belote", label: "Белот" }, { id: "poker", label: "Покер" }, { id: "santase", label: "Сантасе" }];
+const games: { id: GameKind; label: string }[] = [{ id: "belote", label: t("Белот") }, { id: "poker", label: t("Покер") }, { id: "santase", label: t("Сантасе") }];
 const medals = ["", "bg-gold-500 text-felt-950", "bg-soft text-[#1c2427]", "bg-[#c08a5b] text-[#21160d]"];
 
 function Row({ entry }: { entry: LeaderboardEntry }) {
@@ -27,17 +28,17 @@ function Row({ entry }: { entry: LeaderboardEntry }) {
             </span>
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-ink">
-                    {entry.playerId ? <a href={playerHash(entry.playerId)} className="outline-none after:absolute after:inset-0 after:rounded-2xl hover:text-gold-400 focus-visible:after:outline-2 focus-visible:after:outline-gold-400">{entry.name}</a> : entry.name}{entry.isYou && <span className="ml-1.5 text-xs font-normal text-gold-500">(ти)</span>}
+                    {entry.playerId ? <a href={playerHash(entry.playerId)} className="outline-none after:absolute after:inset-0 after:rounded-2xl hover:text-gold-400 focus-visible:after:outline-2 focus-visible:after:outline-gold-400">{entry.name}</a> : entry.name}{entry.isYou && <span className="ml-1.5 text-xs font-normal text-gold-500">{t("(ти)")}</span>}
                 </span>
                 <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-muted">
                     {entry.rating != null && <RankBadge rating={entry.rating} />}
-                    <span className="truncate">{entry.rating != null ? `${entry.played} игри` : `${entry.wins} победи · ${entry.played} игри`}</span>
+                    <span className="truncate">{entry.rating != null ? t("{played} игри", { played: entry.played }) : t("{wins} победи · {played} игри", { wins: entry.wins, played: entry.played })}</span>
                 </span>
             </span>
             {entry.rating != null
                 ? <span className="shrink-0 text-right">
                     <span className="block text-lg font-semibold leading-6 tabular-nums text-ink">{entry.rating}</span>
-                    <span className="block text-[11px] tabular-nums text-muted">{winRate(entry)}% победи</span>
+                    <span className="block text-[11px] tabular-nums text-muted">{t("{winRate}% победи", { winRate: winRate(entry) })}</span>
                 </span>
                 : <span className="shrink-0 text-lg font-semibold tabular-nums text-ink">
                     {winRate(entry)}<span className="ml-0.5 text-xs font-medium text-muted">%</span>
@@ -66,12 +67,12 @@ export default function LeaderboardPage() {
             <SiteTopbar active="leaderboard" />
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-3xl">
 
-                <h1 className={`${pageTitle} mt-6 text-center`}>Класиране</h1>
+                <h1 className={`${pageTitle} mt-6 text-center`}>{t("Класиране")}</h1>
                 <p className="mt-1.5 text-center text-xs text-muted">
-                    За играчи с поне {leaderboardMinimumGames} игри без ботове.
+                    {t("За играчи с поне {leaderboardMinimumGames} игри без ботове.", { leaderboardMinimumGames })}
                 </p>
 
-                <div role="tablist" aria-label="Игра" className="mx-auto mt-6 grid max-w-80 grid-cols-3 rounded-xl bg-black/25 p-1">
+                <div role="tablist" aria-label={t("Игра")} className="mx-auto mt-6 grid max-w-80 grid-cols-3 rounded-xl bg-black/25 p-1">
                     {games.map(item => (
                         <button key={item.id} type="button" role="tab" aria-selected={game === item.id} onClick={() => setGame(item.id)}
                             className={`min-h-9 cursor-pointer rounded-lg text-sm font-medium transition ${game === item.id
@@ -83,8 +84,8 @@ export default function LeaderboardPage() {
 
                 <section className="mt-6" aria-live="polite">
                     {entries === undefined && <LoadingBlock className="py-12" />}
-                    {entries === null && <p className="py-12 text-center text-sm text-muted">Класирането не можа да се зареди.</p>}
-                    {entries?.length === 0 && <EmptyState art={<span className="text-3xl">🏆</span>} title="Още няма класирани играчи" />}
+                    {entries === null && <p className="py-12 text-center text-sm text-muted">{t("Класирането не можа да се зареди.")}</p>}
+                    {entries?.length === 0 && <EmptyState art={<span className="text-3xl">🏆</span>} title={t("Още няма класирани играчи")} />}
                     {entries && entries.length > 0 && <ol className="space-y-1">
                         {entries.map(entry => <Row key={`${entry.rank}-${entry.name}-${entry.played}`} entry={entry} />)}
                     </ol>}
