@@ -1,4 +1,5 @@
 import { apiBase } from "./apiBase.ts";
+import { language, locale, t } from "./i18n.ts";
 
 /** Mirrors Billing/BillingEndpoints.cs (camelCase). */
 export interface PremiumView {
@@ -24,19 +25,22 @@ export type Plan = "monthly" | "yearly";
 /** Recent games on the profile, as the server sends them (AccountEndpoints.RecentMatches / PremiumRecentMatches). */
 export const historyLength = { free: 10, premium: 100 } as const;
 
+/** "2,99 €", or "€2.99" in English. */
+const inEuros = (amount: string) => language === "en" ? `€${amount}` : `${amount.replace(".", ",")} €`;
+
 /** The prices shown before Paddle's own load. They must match the prices in the Paddle catalog. */
-export const listPrices: Record<Plan, string> = { monthly: "2,99 €", yearly: "19,99 €" };
+export const listPrices: Record<Plan, string> = { monthly: inEuros("2.99"), yearly: inEuros("19.99") };
 
 /** How much less a year costs on the yearly plan than on twelve monthly payments, in whole percent. */
 export function yearlySaving(prices: Record<Plan, string> = listPrices): number {
-    const amount = (text: string) => Number(text.replace(/[^\d,]/g, "").replace(",", "."));
+    const amount = (text: string) => Number(text.replace(/[^\d.,]/g, "").replace(",", "."));
     return Math.floor((1 - amount(prices.yearly) / (12 * amount(prices.monthly))) * 100);
 }
 
-/** Paddle writes euros as "€2.99"; the site writes them as "2,99 €". Other currencies stay as Paddle shows them. */
+/** Paddle writes euros as "€2.99"; the Bulgarian site writes them as "2,99 €". Other currencies stay as Paddle shows them. */
 export function displayPrice(price: string): string {
-    const euros = price.match(/^€(\d+)\.(\d{2})$/);
-    return euros ? `${euros[1]},${euros[2]} €` : price;
+    const euros = price.match(/^€(\d+\.\d{2})$/);
+    return euros ? inEuros(euros[1]) : price;
 }
 
 /** Days after the first payment in which a buyer gets a full refund, no reason needed. */
@@ -44,11 +48,11 @@ export const refundDays = 14;
 
 /** What premium adds. Nothing here changes how a game is played or scored. */
 export const premiumPerks = [
-    { icon: "themes", title: "Допълнителни теми и гърбове", text: "Две теми за масата и два гърба за картите." },
-    { icon: "emotes", title: "Анимирани емотикони", text: "Корона, огън, ракета и сърце." },
-    { icon: "frame", title: "Златна рамка на профила", text: "Вижда се около снимката ти на масата." },
-    { icon: "leagues", title: "Частни лиги", text: "Месечни турнири с приятели. За тях е безплатно." },
-    { icon: "history", title: "Разширена история", text: `Последните ${historyLength.premium} игри вместо ${historyLength.free}.` }
+    { icon: "themes", title: t("Допълнителни теми и гърбове"), text: t("Две теми за масата и два гърба за картите.") },
+    { icon: "emotes", title: t("Анимирани емотикони"), text: t("Корона, огън, ракета и сърце.") },
+    { icon: "frame", title: t("Златна рамка на профила"), text: t("Вижда се около снимката ти на масата.") },
+    { icon: "leagues", title: t("Частни лиги"), text: t("Месечни турнири с приятели. За тях е безплатно.") },
+    { icon: "history", title: t("Разширена история"), text: t("Последните {premium} игри вместо {free}.", { premium: historyLength.premium, free: historyLength.free }) }
 ] as const;
 
 export async function loadBilling(accessToken: string | null): Promise<BillingView | null> {
@@ -160,6 +164,6 @@ export function openCheckout(paddle: PaddleJs, billing: BillingView, plan: Plan,
 
 /** "6 януари 2030". */
 export function premiumDate(value: string): string {
-    return new Intl.DateTimeFormat("bg-BG", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Sofia" })
-        .format(new Date(value)).replace(/\s*г\.$/, "");
+    return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Sofia" })
+        .format(new Date(value)).replace(/\s*г\.$/, ""); // bg-only
 }

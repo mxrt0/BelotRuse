@@ -1,6 +1,7 @@
 import { brand } from "./brand.ts";
 import { cupGameNames, cupTitles, placeNames, shareText } from "./cups.ts";
 import type { CupGame, CupRow } from "./cups.ts";
+import { language, t } from "./i18n.ts";
 
 const medal = ["#e5be78", "#e5be78", "#c9d1d6", "#c08a5b"];
 
@@ -29,11 +30,11 @@ async function resultImage(game: CupGame, row: Pick<CupRow, "place" | "points" |
     const color = medal[row.place] ?? "#f6f4eb";
     context.fillStyle = color;
     context.font = "700 150px system-ui, sans-serif";
-    context.fillText(row.place <= 3 ? placeNames[row.place] : `${row.place}. място`, 600, 320);
+    context.fillText(row.place <= 3 ? placeNames[row.place] : t("{place}. място", { place: row.place }), 600, 320);
 
     context.fillStyle = "#f6f4eb";
     context.font = "500 46px system-ui, sans-serif";
-    context.fillText(`${row.points} точки · ${row.wins} ${row.wins === 1 ? "победа" : "победи"} от ${row.games} ${row.games === 1 ? "игра" : "игри"}`, 600, 410);
+    context.fillText(t("{points} точки · {wins} {word} от {games} {word2}", { points: row.points, wins: row.wins, word: row.wins === 1 ? t("победа") : t("победи"), games: row.games, word2: row.games === 1 ? t("игра") : t("игри") }), 600, 410);
 
     context.fillStyle = "#8fa197";
     context.font = "600 38px system-ui, sans-serif";
@@ -55,7 +56,7 @@ export async function prepareCupShare(game: CupGame, row: Pick<CupRow, "place" |
     const url = `${location.origin}${location.pathname}#/cups`;
     const text = shareText(game, row, brand.name);
     const image = typeof navigator.share === "function" ? await resultImage(game, row).catch(() => null) : null;
-    const file = image ? new File([image], "kupa.png", { type: "image/png" }) : null;
+    const file = image ? new File([image], language === "en" ? "tournament.png" : "kupa.png", { type: "image/png" }) : null;
     const data: ShareData = file && navigator.canShare?.({ files: [file] }) ? { files: [file], text: `${text} ${url}` } : { text, url };
     return { data, copy: `${text} ${url}` };
 }

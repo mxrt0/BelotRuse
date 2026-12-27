@@ -9,10 +9,11 @@ import AccountDialog from "./AccountDialog";
 import { LoadingBlock } from "./ui/Loading";
 import SiteFooter from "./ui/SiteFooter";
 import { compactOutline, compactPrimary, pageTitle } from "./ui/styles";
+import { t } from "../services/i18n";
 
 const plans: { id: Plan; title: string; period: string; note?: string }[] = [
-    { id: "monthly", title: "Месечно", period: "на месец" },
-    { id: "yearly", title: "Годишно", period: "на година", note: "Най-изгодно" }
+    { id: "monthly", title: t("Месечно"), period: t("на месец") },
+    { id: "yearly", title: t("Годишно"), period: t("на година"), note: t("Най-изгодно") }
 ];
 
 const perkIcons: Record<(typeof premiumPerks)[number]["icon"], ReactNode> = {
@@ -42,17 +43,17 @@ function Status({ billing }: { billing: BillingView }) {
     };
     return <section className="mt-6 rounded-2xl border border-gold-500/35 bg-gold-500/[0.07] px-5 py-5 text-center">
         <p aria-hidden="true" className="text-3xl">👑</p>
-        <p className="mt-2 text-lg font-semibold">Премиум до {premiumDate(premium.until)}</p>
+        <p className="mt-2 text-lg font-semibold">{t("Премиум до {premiumDate}", { premiumDate: premiumDate(premium.until) })}</p>
         <p className="mt-1 text-sm text-soft">
             {premium.subscribed
-                ? premium.cancelsAtPeriodEnd ? "Абонаментът няма да се поднови." : "Абонаментът се подновява автоматично."
-                : "Награда от седмичен турнир."}
+                ? premium.cancelsAtPeriodEnd ? t("Абонаментът няма да се поднови.") : t("Абонаментът се подновява автоматично.")
+                : t("Награда от седмичен турнир.")}
         </p>
         {premium.subscribed && billing.enabled && <>
             <button type="button" onClick={() => void manage()} disabled={opening} className={`${outline} mt-4`}>
-                {opening ? "Отваряме…" : "Управлявай абонамента"}
+                {opening ? t("Отваряме…") : t("Управлявай абонамента")}
             </button>
-            {failed && <p role="status" className="mt-2 text-xs text-rose-200">Страницата на абонамента не се отвори. Опитай пак след малко.</p>}
+            {failed && <p role="status" className="mt-2 text-xs text-rose-200">{t("Страницата на абонамента не се отвори. Опитай пак след малко.")}</p>}
         </>}
     </section>;
 }
@@ -121,9 +122,9 @@ export default function PremiumPage() {
             <SiteTopbar />
             <div className="mx-auto max-w-md px-4 sm:px-7 lg:max-w-2xl">
 
-                <h1 className={`${pageTitle} mt-6 text-center`}>Премиум</h1>
+                <h1 className={`${pageTitle} mt-6 text-center`}>{t("Премиум")}</h1>
                 <p className="mx-auto mt-2 max-w-sm text-balance text-center text-sm leading-6 text-soft">
-                    Персонализирай профила си и отключи допълнителни възможности.
+                    {t("Персонализирай профила си и отключи допълнителни възможности.")}
                 </p>
 
                 {billing === undefined && !accountsOff && <LoadingBlock className="py-10" />}
@@ -142,11 +143,11 @@ export default function PremiumPage() {
                 </ul>
 
                 {waiting && <p role="status" className="mt-6 rounded-2xl bg-gold-500/10 px-4 py-3 text-center text-sm text-gold-400">
-                    Благодарим! Включваме премиум, това отнема няколко секунди…
+                    {t("Благодарим! Включваме премиум, това отнема няколко секунди…")}
                 </p>}
 
                 {/* The prices show even while selling is off or the API sleeps: Paddle's website review needs them in public. */}
-                {!(selling && premiumActive) && <section aria-label="Планове" className="mt-7 grid grid-cols-2 gap-3">
+                {!(selling && premiumActive) && <section aria-label={t("Планове")} className="mt-7 grid grid-cols-2 gap-3">
                     {plans.map(plan => <div key={plan.id}
                         className={`relative flex flex-col rounded-2xl border px-3 pb-4 pt-5 text-center sm:px-4 ${plan.note ? "border-gold-500/50 bg-gold-500/[0.05]" : "border-white/10 bg-white/[0.03]"}`}>
                         {plan.note && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gold-500 px-2.5 py-0.5 text-[11px] font-semibold text-felt-950">{plan.note}</span>}
@@ -154,35 +155,35 @@ export default function PremiumPage() {
                         <span className="mt-1.5 min-h-8 text-2xl font-semibold tabular-nums">{prices[plan.id] ?? listPrices[plan.id]}</span>
                         <span className="text-xs text-muted">{plan.period}</span>
                         {/* Kept empty on the monthly plan, so both buttons stay on one line. */}
-                        <span className="mt-1.5 min-h-5 text-xs font-medium leading-5 text-gold-400">{plan.id === "yearly" && `Спестяваш ${yearlySaving()}%`}</span>
+                        <span className="mt-1.5 min-h-5 text-xs font-medium leading-5 text-gold-400">{plan.id === "yearly" && t("Спестяваш {yearlySaving}%", { yearlySaving: yearlySaving() })}</span>
                         {selling && <button type="button" onClick={() => void buy(plan.id)} disabled={paddleFailed || waiting} className={`${gold} mt-3 min-h-11 px-2`}>
-                            {signedIn ? "Абонирай се" : "Влез и се абонирай"}
+                            {signedIn ? t("Абонирай се") : t("Влез и се абонирай")}
                         </button>}
                     </div>)}
                 </section>}
                 {(accountsOff || billing && !selling) && <section className="mt-7 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-5 py-6 text-center">
-                    <h2 className="text-base font-semibold">Скоро</h2>
+                    <h2 className="text-base font-semibold">{t("Скоро")}</h2>
                     <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-soft">
-                        Дотогава можеш да го спечелиш в седмичните турнири: 30 дни за първото място, 7 за второто и третото.
+                        {t("Дотогава можеш да го спечелиш в седмичните турнири: 30 дни за първото място, 7 за второто и третото.")}
                     </p>
-                    {!accountsOff && <a href="#/cups" className={`${outline} mt-4 inline-flex items-center`}>Към турнирите</a>}
+                    {!accountsOff && <a href="#/cups" className={`${outline} mt-4 inline-flex items-center`}>{t("Към турнирите")}</a>}
                 </section>}
 
                 {selling && paddleFailed && <p role="status" className="mt-3 text-center text-xs text-rose-200">
-                    Плащането не се зареди. Спри блокирането на реклами за сайта или опитай от друг браузър.
+                    {t("Плащането не се зареди. Спри блокирането на реклами за сайта или опитай от друг браузър.")}
                 </p>}
 
                 <section aria-labelledby="premium-terms" className="selectable mt-7 text-[13px] leading-5 text-soft">
-                    <h2 id="premium-terms" className="text-sm font-semibold text-ink">Условия на абонамента</h2>
+                    <h2 id="premium-terms" className="text-sm font-semibold text-ink">{t("Условия на абонамента")}</h2>
                     <div className="mt-2 space-y-2">
-                        <p>Подновява се автоматично всеки месец или година, докато не го откажеш.</p>
-                        <p>Отказваш по всяко време от „Управлявай абонамента“. Премиум остава активен до края на платения период.</p>
-                        <p>До {refundDays} дни след първото плащане връщаме цялата сума.</p>
-                        <p>Цените са с ДДС. Продавачът е Paddle.com: обработва плащането и издава фактурата.</p>
+                        <p>{t("Подновява се автоматично всеки месец или година, докато не го откажеш.")}</p>
+                        <p>{t("Отказваш по всяко време от „Управлявай абонамента“. Премиум остава активен до края на платения период.")}</p>
+                        <p>{t("До {refundDays} дни след първото плащане връщаме цялата сума.", { refundDays })}</p>
+                        <p>{t("Цените са с ДДС. Продавачът е Paddle.com: обработва плащането и издава фактурата.")}</p>
                     </div>
                     <p className="mt-1 flex flex-wrap gap-x-5">
-                        <a href="#/refunds" className={termsLink}>Връщане на суми</a>
-                        <a href="#/terms" className={termsLink}>Условия за ползване</a>
+                        <a href="#/refunds" className={termsLink}>{t("Връщане на суми")}</a>
+                        <a href="#/terms" className={termsLink}>{t("Условия за ползване")}</a>
                     </p>
                 </section>
 

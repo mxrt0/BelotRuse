@@ -1,4 +1,5 @@
 // Mirrors the API's StatsView (BelotRuse.Api/Accounts/Matches.cs).
+import { t } from "./i18n.ts";
 export interface MatchStats { played: number; wins: number }
 export interface RecentPlayer { name: string; team: number | null; place: number; isBot: boolean; isYou: boolean }
 export interface RecentMatch {
@@ -37,15 +38,15 @@ export function winRate({ played, wins }: MatchStats): number | null {
     return played > 0 ? Math.round((wins / played) * 100) : null;
 }
 
-const ordinals = ["", "1-во", "2-ро", "3-то", "4-то", "5-то", "6-то"];
+const ordinals = ["", t("1-во"), t("2-ро"), t("3-то"), t("4-то"), t("5-то"), t("6-то")];
 
-export const gameLabels: Record<GameKind, string> = { belote: "Белот", poker: "Покер", santase: "Сантасе" };
+export const gameLabels: Record<GameKind, string> = { belote: t("Белот"), poker: t("Покер"), santase: t("Сантасе") };
 
 /** "Победа" / "Загуба" for Belote and Santase; the finishing place for poker. */
 export function resultLabel(match: RecentMatch): string {
-    if (match.left) return "Напусна";
-    if (match.game !== "poker") return match.place === 1 ? "Победа" : "Загуба";
-    return `${ordinals[match.place] ?? `${match.place}-то`} място`;
+    if (match.left) return t("Напусна");
+    if (match.game !== "poker") return match.place === 1 ? t("Победа") : t("Загуба##match");
+    return t("{value} място", { value: ordinals[match.place] ?? t("{place}-то", { place: match.place }) });
 }
 
 export function isWin(match: RecentMatch): boolean {
@@ -55,19 +56,19 @@ export function isWin(match: RecentMatch): boolean {
 /** One line about who else played: partner and opponents in Belote, the opponent in Santase, the field size in poker. */
 export function matchDetails(match: RecentMatch): string {
     const you = match.players.find(player => player.isYou);
-    if (match.game === "poker") return `от ${match.players.length} играчи`;
+    if (match.game === "poker") return t("от {length} играчи", { length: match.players.length });
     if (match.game === "santase") {
         const opponent = match.players.find(player => !player.isYou);
-        return opponent ? `срещу ${opponent.name}` : "";
+        return opponent ? t("срещу {name}", { name: opponent.name }) : "";
     }
     const partner = match.players.find(player => !player.isYou && player.team === you?.team);
     const opponents = match.players.filter(player => player.team !== you?.team).map(player => player.name);
-    return [partner && `с ${partner.name}`, opponents.length > 0 && `срещу ${opponents.join(" и ")}`].filter(Boolean).join(" · ");
+    return [partner && t("с {name}", { name: partner.name }), opponents.length > 0 && t("срещу {value}", { value: opponents.join(t(" и ")) })].filter(Boolean).join(" · ");
 }
 
 /** Why a game changed nothing in your stats, or "" when it counted. */
 export function uncountedNote(match: RecentMatch): string {
-    return match.hasBots ? "с ботове" : match.counted === false ? "не се брои" : "";
+    return match.hasBots ? t("с ботове") : match.counted === false ? t("не се брои") : "";
 }
 
 /** The final score with the player's own side first, e.g. "151 : 80". */
@@ -85,7 +86,7 @@ export function scoreLine(match: RecentMatch): string | null {
     return `${mine} : ${theirs}`;
 }
 
-const months = ["яну", "фев", "мар", "апр", "май", "юни", "юли", "авг", "сеп", "окт", "ное", "дек"];
+const months = [t("яну"), t("фев"), t("мар"), t("апр"), t("май"), t("юни"), t("юли"), t("авг"), t("сеп"), t("окт"), t("ное"), t("дек")];
 
 /** A short local date such as "13 дек"; the year is added for older games. */
 export function shortDate(iso: string, now = new Date()): string {

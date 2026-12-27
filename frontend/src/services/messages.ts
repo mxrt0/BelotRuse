@@ -1,5 +1,6 @@
 // Friend messages: shapes and limits shared by the social connection and the conversation sheet. Free of React
 // and SignalR so tests/messages.test.mjs can check it. Mirrors Social/DirectMessages.cs.
+import { locale, t } from "./i18n.ts";
 
 export const messageMaxLength = 500;
 export const messageRetentionDays = 30;
@@ -35,7 +36,7 @@ export function messageTime(sentUtc: string, now = new Date()): string {
     const sent = new Date(sentUtc);
     const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
     const days = Math.round((day(now) - day(sent)) / 86_400_000);
-    if (days <= 0) return sent.toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" });
-    if (days === 1) return "вчера";
+    if (days <= 0) return sent.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    if (days === 1) return t("вчера");
     return `${String(sent.getDate()).padStart(2, "0")}.${String(sent.getMonth() + 1).padStart(2, "0")}.`;
 }

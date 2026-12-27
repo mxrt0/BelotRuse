@@ -1,5 +1,5 @@
 import { apiBase } from "./apiBase.ts";
-import { language, locale, t } from "./i18n.ts";
+import { fromServer, language, locale, t } from "./i18n.ts";
 
 /** Mirrors Cups/CupEndpoints.cs (camelCase). */
 export type CupGame = "belote" | "santase";
@@ -66,7 +66,7 @@ export function cupHref(game: CupGame): string {
 export async function loadCups(accessToken: string | null): Promise<CupsView | null> {
     try {
         const response = await fetch(`${apiBase}/api/cups`, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
-        return response.ok ? await response.json() as CupsView : null;
+        return response.ok ? fromServer(await response.json() as CupsView) : null;
     } catch {
         return null;
     }

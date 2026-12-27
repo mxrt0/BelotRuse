@@ -12,30 +12,7 @@ const bulgarian = /[А-Яа-я]/;
 const separate = [/^i18n\//, /^services\/(i18n|brand|rulesPages)\.ts$/, /^components\/(legal|rules)\//];
 const pending = [
     "components/BeloteLessonPage.tsx",
-    "components/CupsPage.tsx",
-    "components/FriendsPage.tsx",
-    "components/LeaderboardPage.tsx",
-    "components/LeaguesPage.tsx",
-    "components/NotificationSettings.tsx",
-    "components/PlayerPage.tsx",
-    "components/PlayerProfile.tsx",
-    "components/PremiumPage.tsx",
-    "components/ProfileNote.tsx",
-    "components/ProfilePage.tsx",
-    "components/SocialLayer.tsx",
-    "components/friends/ConversationSheet.tsx",
-    "services/achievements.ts",
-    "services/cupShare.ts",
-    "services/leagues.ts",
-    "services/legal.ts",
-    "services/messages.ts",
-    "services/photo.ts",
-    "services/players.ts",
-    "services/premium.ts",
-    "services/push.ts",
-    "services/ranks.ts",
-    "services/reports.ts",
-    "services/stats.ts"
+    "services/legal.ts"
 ];
 
 const files = readdirSync(src, { recursive: true }).map(file => file.replaceAll("\\", "/"))

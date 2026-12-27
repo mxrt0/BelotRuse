@@ -4,6 +4,7 @@ import { loadDirectMessages, markDirectRead, onDirectMessage, sendDirectMessage,
 import { mergeMessages, messageMaxLength, messageRetentionDays, messageTime } from "../../services/messages";
 import type { DirectMessage } from "../../services/messages";
 import type { FriendPerson } from "../../services/friends";
+import { t } from "../../services/i18n";
 
 const pageSize = 50;
 
@@ -80,18 +81,18 @@ export default function ConversationSheet({ friend, onClose }: { friend: FriendP
 
     const left = messageMaxLength - draft.length;
     return <Sheet title={friend.name} onClose={onClose}>
-        <div ref={list} role="log" aria-label={`Съобщения с ${friend.name}`} onScroll={event => {
+        <div ref={list} role="log" aria-label={t("Съобщения с {name}", { name: friend.name })} onScroll={event => {
             const box = event.currentTarget;
             stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
         }} className="-mx-5 h-[min(50dvh,26rem)] overflow-y-auto overscroll-contain px-5">
-            {failed ? <p className="pt-10 text-center text-sm text-soft">Съобщенията не се заредиха. Можеш да пишеш само на приятели.</p>
-                : messages === null ? <p className="pt-10 text-center text-sm text-muted">Зареждане…</p>
+            {failed ? <p className="pt-10 text-center text-sm text-soft">{t("Съобщенията не се заредиха. Можеш да пишеш само на приятели.")}</p>
+                : messages === null ? <p className="pt-10 text-center text-sm text-muted">{t("Зареждане…")}</p>
                     : messages.length === 0 ? <p className="mx-auto max-w-xs pt-10 text-center text-sm leading-6 text-soft">
-                        Още няма съобщения. Пазят се {messageRetentionDays} дни.
+                        {t("Още няма съобщения. Пазят се {messageRetentionDays} дни.", { messageRetentionDays })}
                     </p>
                         : <ol className="flex flex-col gap-1.5 pb-2">
                             {more && <li className="self-center"><button type="button" onClick={() => void older()}
-                                className="min-h-9 cursor-pointer rounded-full px-3 text-xs text-soft transition hover:bg-white/5 hover:text-white">По-стари съобщения</button></li>}
+                                className="min-h-9 cursor-pointer rounded-full px-3 text-xs text-soft transition hover:bg-white/5 hover:text-white">{t("По-стари съобщения")}</button></li>}
                             {messages.map((message, index) => {
                                 const mine = message.fromId !== friend.id;
                                 const previous = messages[index - 1];
@@ -107,17 +108,17 @@ export default function ConversationSheet({ friend, onClose }: { friend: FriendP
         {!failed && <form className="-mx-5 mt-2 border-t border-white/10 px-5 pt-3" onSubmit={event => { event.preventDefault(); void send(); }}>
             {error && <p role="alert" className="mb-1.5 text-xs text-red-300">{error}</p>}
             <div className="flex items-end gap-2">
-                <label className="sr-only" htmlFor="dm-text">Съобщение до {friend.name}</label>
-                <textarea id="dm-text" rows={1} value={draft} maxLength={messageMaxLength} placeholder="Напиши съобщение…"
+                <label className="sr-only" htmlFor="dm-text">{t("Съобщение до {name}", { name: friend.name })}</label>
+                <textarea id="dm-text" rows={1} value={draft} maxLength={messageMaxLength} placeholder={t("Напиши съобщение…")}
                     onChange={event => { setDraft(event.target.value); if (error) setError(null); }}
                     onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }}
                     className="max-h-28 min-h-11 flex-1 resize-none rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-base text-ink placeholder:text-muted focus:border-gold-500/60 focus:outline-none sm:text-sm" />
                 <button type="submit" disabled={!draft.trim() || sending}
                     className="min-h-11 shrink-0 cursor-pointer rounded-xl bg-gold-500 px-4 text-sm font-semibold text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40">
-                    Изпрати
+                    {t("Изпрати")}
                 </button>
             </div>
-            {left <= 60 && <p className={`mt-1 text-right text-[11px] ${left <= 15 ? "text-red-300" : "text-muted"}`}>Остават {left} знака</p>}
+            {left <= 60 && <p className={`mt-1 text-right text-[11px] ${left <= 15 ? "text-red-300" : "text-muted"}`}>{t("Остават {left} знака", { left })}</p>}
         </form>}
     </Sheet>;
 }

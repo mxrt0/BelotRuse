@@ -1,6 +1,7 @@
 import { apiBase } from "./apiBase.ts";
 import { getAccessToken } from "./account.ts";
 import type { CupRow } from "./cups.ts";
+import { fromServer, locale, t } from "./i18n.ts";
 
 // Mirrors Leagues/LeagueEndpoints.cs (camelCase). Seasons are calendar months, scored like the cups.
 
@@ -51,7 +52,7 @@ export interface LeagueView {
 /** Server limits, as in LeagueRules. */
 export const leagueLimits = { maxMembers: 30, maxOwned: 3, maxJoined: 10, nameMin: 2, nameMax: 30 } as const;
 
-export const leagueGameNames: Record<LeagueGame, string> = { belote: "Белот", santase: "Сантасе" };
+export const leagueGameNames: Record<LeagueGame, string> = { belote: t("Белот"), santase: t("Сантасе") };
 
 const codePattern = /^[A-HJ-NP-Z2-9]{8}$/;
 
@@ -77,23 +78,23 @@ export function leagueLink(code: string, location: Pick<Location, "origin" | "pa
 
 /** "Януари 2030" for a season starting then. */
 export function seasonName(startsAt: string): string {
-    const text = new Intl.DateTimeFormat("bg-BG", { month: "long", year: "numeric", timeZone: "Europe/Sofia" })
-        .format(new Date(startsAt)).replace(/\s*г\.$/, "");
-    return text.charAt(0).toLocaleUpperCase("bg-BG") + text.slice(1);
+    const text = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "Europe/Sofia" })
+        .format(new Date(startsAt)).replace(/\s*г\.$/, ""); // bg-only
+    return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 }
 
 export class LeagueError extends Error {}
 
 const errors: Record<string, string> = {
-    premiumRequired: "За да създадеш лига, ти трябва премиум.",
-    tooManyOwned: `Можеш да имаш най-много ${leagueLimits.maxOwned} лиги.`,
-    full: `Лигата е пълна (${leagueLimits.maxMembers} души).`,
-    tooMany: `Можеш да си в най-много ${leagueLimits.maxJoined} лиги.`
+    premiumRequired: t("За да създадеш лига, ти трябва премиум."),
+    tooManyOwned: t("Можеш да имаш най-много {maxOwned} лиги.", { maxOwned: leagueLimits.maxOwned }),
+    full: t("Лигата е пълна ({maxMembers} души).", { maxMembers: leagueLimits.maxMembers }),
+    tooMany: t("Можеш да си в най-много {maxJoined} лиги.", { maxJoined: leagueLimits.maxJoined })
 };
 
 async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
     const token = getAccessToken();
-    if (!token) throw new LeagueError("Влез в профила си.");
+    if (!token) throw new LeagueError(t("Влез в профила си."));
     let response: Response;
     try {
         response = await fetch(`${apiBase}/api/leagues${path}`, {
@@ -102,15 +103,15 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
             body: body ? JSON.stringify(body) : undefined
         });
     } catch {
-        throw new LeagueError("Няма връзка със сървъра.");
+        throw new LeagueError(t("Няма връзка със сървъра."));
     }
-    if (response.status === 404) throw new LeagueError("Няма такава лига.");
+    if (response.status === 404) throw new LeagueError(t("Няма такава лига."));
     if (!response.ok) {
         const reply = await response.json().catch(() => null) as { error?: string; result?: string } | null;
         const reason = reply?.error ?? reply?.result ?? "";
-        throw new LeagueError(errors[reason] ?? (response.status === 400 && reason ? "Избери друго име." : "Нещо се обърка. Опитай отново."));
+        throw new LeagueError(errors[reason] ?? (response.status === 400 && reason ? t("Избери друго име.") : t("Нещо се обърка. Опитай отново.")));
     }
-    return response.status === 204 ? undefined as T : await response.json() as T;
+    return response.status === 204 ? undefined as T : fromServer(await response.json() as T);
 }
 
 export const loadLeagues = () => call<LeaguesView>("GET", "");
