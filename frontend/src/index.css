@@ -32,9 +32,37 @@ html {
     color-scheme: dark;
 }
 
+/* Labels, buttons and cards can't be highlighted. Texts people read closely or copy have the class
+   "selectable"; fields (Safari blocks typing without it), chats and errors are selectable everywhere. */
 body {
     margin: 0;
     min-width: 320px;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.selectable,
+input,
+textarea,
+[role=alert],
+[role=log] {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+:is(.selectable, [role=alert], [role=log]) :is(button, nav, svg) {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+button,
+img,
+svg {
+    -webkit-touch-callout: none;
+}
+
+img {
+    -webkit-user-drag: none;
 }
 
 a:focus-visible,

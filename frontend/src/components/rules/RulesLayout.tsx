@@ -123,7 +123,7 @@ export default function RulesLayout<Id extends string>({ sections, render, title
                                                 <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 text-muted transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
                                             </button>}
                                     </h2>
-                                    {expanded && <div id={`rules-${section.id}-body`} className="px-5 pb-6 sm:px-7 sm:pb-7 sm:pl-[4.75rem]">
+                                    {expanded && <div id={`rules-${section.id}-body`} className="selectable px-5 pb-6 sm:px-7 sm:pb-7 sm:pl-[4.75rem]">
                                         {render(section.id)}
                                     </div>}
                                 </section>

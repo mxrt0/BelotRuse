@@ -172,7 +172,7 @@ export default function PremiumPage() {
                     Плащането не се зареди. Спри блокирането на реклами за сайта или опитай от друг браузър.
                 </p>}
 
-                <section aria-labelledby="premium-terms" className="mt-7 text-[13px] leading-5 text-soft">
+                <section aria-labelledby="premium-terms" className="selectable mt-7 text-[13px] leading-5 text-soft">
                     <h2 id="premium-terms" className="text-sm font-semibold text-ink">Условия на абонамента</h2>
                     <div className="mt-2 space-y-2">
                         <p>Подновява се автоматично всеки месец или година, докато не го откажеш.</p>

@@ -40,7 +40,7 @@ function HeroTable() {
         <span className="relative block size-11 sm:size-14 lg:size-[68px]"><PlayerAvatar avatar={avatar} color={color} className="rounded-full shadow-[0_6px_18px_#0009]" /></span>
     </div>;
 
-    return <div aria-hidden="true" className="relative mx-auto aspect-[16/11] w-full max-w-[560px] select-none lg:aspect-[16/10] lg:max-w-[660px]">
+    return <div aria-hidden="true" className="relative mx-auto aspect-[16/11] w-full max-w-[560px] lg:aspect-[16/10] lg:max-w-[660px]">
         {/* Rim, gold rail and felt. */}
         <div className="absolute inset-x-[3%] inset-y-[9%] rounded-[50%] lg:rounded-full bg-[linear-gradient(#252d2a,#0d1311)] shadow-[0_30px_70px_#000c,inset_0_2px_0_#ffffff1a]" />
         <div className="absolute inset-x-[5.5%] inset-y-[13%] rounded-[50%] lg:rounded-full border border-gold-500/45" />
@@ -269,7 +269,7 @@ export default function GameDashboard({ onPrepare }: {
                                 {item.q}
                                 <span aria-hidden="true" className="text-lg text-gold-500 transition-transform group-open:rotate-45">+</span>
                             </summary>
-                            <p className="pb-4 text-sm leading-6 text-soft">{item.a}{item.link && <> <a href={item.link.href} className="font-medium text-gold-400 underline underline-offset-4">{item.link.label}</a></>}</p>
+                            <p className="selectable pb-4 text-sm leading-6 text-soft">{item.a}{item.link && <> <a href={item.link.href} className="font-medium text-gold-400 underline underline-offset-4">{item.link.label}</a></>}</p>
                         </details>)}
                     </div>
                 </section>
