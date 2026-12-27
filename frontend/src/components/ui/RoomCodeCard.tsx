@@ -44,7 +44,7 @@ export default function RoomCodeCard({ code, game, width = "max-w-2xl", children
                 className={`flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-xl border border-felt-700 bg-felt-800 px-4 text-left transition hover:border-gold-500/50 ${children ? "max-[429px]:basis-full" : ""}`}>
                 <span className="min-w-0">
                     <span className="block whitespace-nowrap text-xs text-muted">Код на масата</span>
-                    <span className="block font-mono text-2xl font-extrabold tracking-[0.15em] sm:text-3xl">{code}</span>
+                    <span className="selectable block font-mono text-2xl font-extrabold tracking-[0.15em] sm:text-3xl">{code}</span>
                     <span className="sr-only">Копирай кода</span>
                 </span>
                 <span className="shrink-0 text-xs font-semibold text-gold-400">

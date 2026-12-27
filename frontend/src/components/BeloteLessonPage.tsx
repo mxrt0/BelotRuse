@@ -137,9 +137,9 @@ export default function BeloteLessonPage() {
                 <section aria-label="Урок" className="max-lg:min-h-[11.75rem] lg:pt-4">
                     <h1 ref={heading} tabIndex={-1} className="text-xl font-bold outline-none sm:text-2xl">{step!.title}</h1>
                     {/* On phones the answer takes the place of the text, so the table below doesn't jump. */}
-                    {step!.text.map((line, at) => <p key={line} className={`mt-2 text-pretty text-[15px] leading-6 text-soft ${message?.ok || message && at < step!.text.length - 1 ? "max-lg:hidden" : ""}`}>{line}</p>)}
+                    {step!.text.map((line, at) => <p key={line} className={`selectable mt-2 text-pretty text-[15px] leading-6 text-soft ${message?.ok || message && at < step!.text.length - 1 ? "max-lg:hidden" : ""}`}>{line}</p>)}
                     <div role="status" className="mt-3">
-                        {message && <p className={`rounded-xl border px-3.5 py-2.5 text-pretty text-sm leading-6 ${message.ok
+                        {message && <p className={`selectable rounded-xl border px-3.5 py-2.5 text-pretty text-sm leading-6 ${message.ok
                             ? "border-emerald-400/35 bg-emerald-400/[0.09] text-emerald-50" : "border-amber-300/35 bg-amber-300/[0.08] text-amber-50"}`}>{message.text}</p>}
                     </div>
                     {done && <button ref={next} type="button" onClick={() => go(index + 1)} className={`${primary} mt-3 w-full sm:w-auto`}>

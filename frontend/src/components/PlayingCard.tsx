@@ -29,7 +29,7 @@ export default function PlayingCard({
     const classes = [
         "relative block shrink-0 overflow-hidden",
         "rounded-xl border-2 border-stone-300 p-0",
-        "font-bold select-none",
+        "font-bold",
         "transition-[translate,background-color,color,box-shadow] duration-150 motion-reduce:transition-none",
         small
             ? "h-[76px] w-[53px] sm:h-[91px] sm:w-[63px]"

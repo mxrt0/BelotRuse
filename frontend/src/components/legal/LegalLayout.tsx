@@ -35,7 +35,7 @@ export default function LegalLayout({ page, title, intro, children }: {
                 </a>)}
             </nav>
 
-            <article className="py-8 sm:py-10">
+            <article className="selectable py-8 sm:py-10">
                 <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
                 <p className="mt-2 text-sm text-muted">В сила от {legal.updated}</p>
                 {legalDetailsMissing && <p role="note" className="mt-4 rounded-lg border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">

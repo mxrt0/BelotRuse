@@ -215,7 +215,7 @@ function CallingCard({ code, onShare, onCopy }: { code: string | null; onShare: 
                             <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full border-0" />
                         </span>
                         <p className="mt-1.5 max-w-full truncate text-sm font-semibold">{name}</p>
-                        <p className="mt-2 font-mono text-[26px] font-bold leading-none tracking-[0.14em] tabular-nums text-[#0f2a20] sm:text-[28px] lg:text-[19px]">
+                        <p className="selectable mt-2 font-mono text-[26px] font-bold leading-none tracking-[0.14em] tabular-nums text-[#0f2a20] sm:text-[28px] lg:text-[19px]">
                             {code ? spacedCode(code) : "···· ····"}
                         </p>
                         <p className="mt-1.5 text-[11px] text-[#55645c]">Кодът ти за приятели</p>
