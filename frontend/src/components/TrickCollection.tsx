@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { playCollectSound } from "../services/sound";
+import { t } from "../services/i18n";
 
 export default function TrickCollection({ winner, trickNumber, table, final, onFinished, children }: {
     winner?: string;
@@ -40,5 +41,5 @@ export default function TrickCollection({ winner, trickNumber, table, final, onF
         };
     }, [winner, trickNumber, table, final, onFinished]);
 
-    return <div ref={pile} aria-label={winner ? "Прибиране на ръката" : undefined}>{children}</div>;
+    return <div ref={pile} aria-label={winner ? t("Прибиране на ръката") : undefined}>{children}</div>;
 }

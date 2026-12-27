@@ -17,7 +17,7 @@ import { track } from "../services/monitoring";
 import { defaultTableRules, ruleCalls } from "../services/ruleSets";
 import type { NewRoom } from "../services/publicRooms";
 import { leagueCodeOf } from "../services/leagues";
-import { t } from "../services/i18n";
+import { fromServer, t } from "../services/i18n";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
 export type LobbyMethod = "ChooseSeat" | "SetBot" | "RemovePlayer" | "SetBotLevel" | "FillWithBots" | "SetTurnTimer" | "SetRuleSet" | "SetHouseRule" | "SetListing";
@@ -73,7 +73,8 @@ export function useBeloteRoom() {
         setRoomState(null);
     }, []);
 
-    const applySnapshot = useCallback((snapshot: RoomSyncSnapshot) => {
+    const applySnapshot = useCallback((received: RoomSyncSnapshot) => {
+        const snapshot = fromServer(received);
         // Ignore snapshots from an old room and responses older than the latest accepted state.
         if (snapshot.room.code !== roomCodeRef.current || snapshot.version < versionRef.current) return;
         versionRef.current = snapshot.version;
@@ -293,7 +294,7 @@ export function useBeloteRoom() {
     }, []);
 
     const getConnection = useCallback(() => connectionRef.current, []);
-    const loadLastDeal = useCallback(() => invoke<DealReview | null>("GetLastDeal"), [invoke]);
+    const loadLastDeal = useCallback(() => invoke<DealReview | null>("GetLastDeal").then(fromServer), [invoke]);
     const setAppearance = useCallback((avatar: string, color: string) =>
         invoke("SetAppearance", avatar, color).catch(() => undefined), [invoke]);
 

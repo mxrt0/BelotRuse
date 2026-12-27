@@ -40,6 +40,7 @@ import { handLayout } from "../services/handLayout";
 import { CUT_DURATION, DEAL_REVEAL_LEAD, FLIGHT_DURATION, planDeal } from "../services/dealing";
 import type { CutOrigin, DealBatch } from "../services/dealing";
 import TableFelt from "./table/TableFelt";
+import { locale, t } from "../services/i18n";
 
 type BidAction = "Pass" | "Bid" | "Contra" | "Recontra";
 
@@ -132,10 +133,10 @@ function Player({
             <div data-player-seat={seat} data-deal-origin={dealer && !showDeck ? "" : undefined} className="relative mb-1 size-11 sm:size-[72px]">
                 {hand}
                 {lastBid && <span className="pointer-events-none absolute -top-2 left-1/2 z-10 max-w-[76px] -translate-x-1/2 -translate-y-full truncate rounded bg-gold-500 px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-felt-950 shadow-sm sm:max-w-32 sm:text-xs sm:leading-4"
-                    title={lastBid.toLocaleUpperCase("bg-BG")}>{lastBid}</span>}
+                    title={lastBid.toLocaleUpperCase(locale)}>{lastBid}</span>}
                 <PlayerAvatar avatar={person?.avatar} color={person?.color} photo={person?.photo} active={active} premium={!!person?.isPremium} />
                 {person?.rating != null && <RankBadge rating={person.rating} variant="pip" className="pointer-events-auto absolute -left-2 -top-1 z-10" />}
-                {dealer && <span role="img" aria-label="Раздаващ" title="Раздаващ"
+                {dealer && <span role="img" aria-label={t("Раздаващ")} title={t("Раздаващ")}
                     className="pointer-events-none absolute -bottom-1 -right-2 z-10 grid size-5 place-items-center rounded-full border border-[#fff0bc] bg-[#edae2d] text-xs font-bold leading-none text-felt-950 shadow-sm sm:size-6 sm:text-sm">D</span>}
                 {dealer && showDeck && <div
                     className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0 [transform:var(--mobile-deck-transform)] sm:[transform:var(--desktop-deck-transform)]"
@@ -143,7 +144,7 @@ function Player({
                         "--mobile-deck-transform": `rotate(${deckAngle}deg) translateY(-${deckDistance}px)`,
                         "--desktop-deck-transform": `rotate(${deckAngle}deg) translateY(-230px)`
                     } as CSSProperties}>
-                    <div data-deal-origin role="img" aria-label="Тесте пред раздаващия"
+                    <div data-deal-origin role="img" aria-label={t("Тесте пред раздаващия")}
                         className={`absolute h-[78px] w-[52px] -translate-x-1/2 -translate-y-1/2 sm:h-[122px] sm:w-[83px] ${deckRevealDelay ? "dealt-card-reveal" : ""}`}
                         style={deckRevealDelay ? { animationDelay: `${deckRevealDelay}ms` } : undefined}>
                         {[-6, -3, 0].map((angle, i) => <span key={angle} className="absolute inset-0"
@@ -156,7 +157,7 @@ function Player({
             </div>
             {onOpenMenu
                 ? <button type="button" onClick={onOpenMenu} aria-haspopup="dialog"
-                    aria-label={`${person?.displayName ?? seat}: ${canBlock ? "виж профила, скрий реакциите или блокирай" : "скрий реакциите"}`}
+                    aria-label={`${person?.displayName ?? seat}: ${canBlock ? t("виж профила, скрий реакциите или блокирай") : t("скрий реакциите")}`}
                     className="pointer-events-auto relative flex max-w-full cursor-pointer items-center gap-0.5 rounded before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] bg-[var(--felt-label)] px-1 text-[11px] font-semibold text-white transition hover:bg-black/50 sm:px-1.5 sm:text-sm">
                     <span className="truncate">{person?.displayName ?? seat}</span>
                     {muted && <MutedIcon />}
@@ -413,7 +414,7 @@ export default function GameTable({
     const showDropButton = canChooseCard && !!legal?.canDropRemaining;
 
     return (
-        <section ref={tableRef} aria-label="Маса за белот" className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] shadow-2xl sm:rounded-2xl">
+        <section ref={tableRef} data-belote-table aria-label={t("Маса за белот")} className="relative isolate flex min-h-[var(--table-min-height,0px)] flex-col rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-base)] shadow-2xl sm:rounded-2xl">
             {dealBatch && <DealAnimation key={dealBatch.id} batch={dealBatch} table={tableRef} />}
             {menuSeat && menuPerson && <PlayerMenu game="belote" code={state.room.code} seat={menuSeat} name={menuPerson.displayName} playerId={menuPerson.playerId}
                 signedIn={signedIn && !!onBlock} onBlock={() => onBlock!(menuSeat)} onReport={onReport && (reason => onReport(menuSeat, reason))} onClose={() => setMenuSeat(null)} />}
@@ -427,7 +428,7 @@ export default function GameTable({
             <div className="sticky top-2 z-30 h-0">
                 <div className="absolute left-2 top-2 w-24 sm:left-4 sm:top-4 sm:w-44">
                     <MatchScorePanel state={state} beforeDealResult={scoring && (!showResults || showReveal)} />
-                    <button type="button" onClick={onOpenScoreSheet} aria-label="Отвори тефтера" title="Тефтер"
+                    <button type="button" onClick={onOpenScoreSheet} aria-label={t("Отвори тефтера")} title={t("Тефтер")}
                         className="absolute inset-0 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500" />
                 </div>
             </div>
@@ -476,12 +477,12 @@ export default function GameTable({
                     </div>
 
                     {!cutting && <div className="sm:px-5">
-                        <div role="group" tabIndex={-1} data-turn={canChooseCard || undefined} aria-label={spectating ? undefined : "Твоите карти"} data-hand-target={spectating ? undefined : positions.bottom}
+                        <div role="group" tabIndex={-1} data-turn={canChooseCard || undefined} aria-label={spectating ? undefined : t("Твоите карти")} data-hand-target={spectating ? undefined : positions.bottom}
                             className="outline-none relative @container h-[90px] translate-y-3 [--card-height:102px] [--card-width:68px] [--fan-clearance:128px] sm:h-[132px] sm:translate-y-9 sm:[--card-height:135px] sm:[--card-width:92px] sm:[--fan-clearance:174px]">
-                            {showDropButton && <button type="button" aria-label="Свали картите"
+                            {showDropButton && <button type="button" aria-label={t("Свали картите")}
                                 disabled={!canAct || !!pendingCard} onClick={() => void onDropRemaining()}
                                 className="absolute bottom-full left-1/2 z-10 mb-3 min-h-11 -translate-x-1/2 cursor-pointer rounded-xl border border-gold-500/40 bg-[var(--felt-panel)] px-4 text-sm font-semibold text-gold-400 transition-colors hover:bg-[var(--felt-panel-active)] disabled:cursor-default disabled:opacity-40">
-                                Свали!
+                                {t("Свали!")}
                             </button>}
                             {sortedHand.map(({ card, handIndex }, i) => {
                                 const flight = dealBatch?.flights.find(f => f.seat === positions.bottom && f.handIndex === handIndex);
@@ -512,7 +513,7 @@ export default function GameTable({
                             <Player seat={positions.bottom} state={state} callout={speech(positions.bottom)} bubblePosition="above" showDeck={bidding || !!dealBatch} deckRevealDelay={dealBatch?.cutFrom ? CUT_DURATION : 0}
                                 hand={spectating ? <OpponentHand seat={positions.bottom} count={counts[positions.bottom] ?? 0} position="bottom" batch={dealBatch} /> : undefined} />
                             {!cutting && !spectating && <button type="button" disabled={!!dealBatch} onClick={() => updateSettings({ ascending: !ascending })}
-                                aria-label={ascending ? "Подреди в низходящ ред" : "Подреди във възходящ ред"}
+                                aria-label={ascending ? t("Подреди в низходящ ред") : t("Подреди във възходящ ред")}
                                 className="absolute left-full top-1/2 ml-2 mt-3 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg border border-gold-400 bg-gold-500 text-felt-950 shadow-md hover:bg-gold-400 active:bg-[#d6ad62] disabled:cursor-default disabled:opacity-60">
                                 <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-5 ${ascending ? "scale-y-[-1]" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M4 5h8M4 10h6M4 15h4M17 5v14m-3-3 3 3 3-3" />

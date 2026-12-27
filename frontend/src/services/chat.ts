@@ -1,5 +1,6 @@
 // The table chat: message shape, limits and how the panel groups messages. Kept free of React and SignalR
 // so tests/chat.test.mjs can check it. Mirrors Rooms/TableChat.cs.
+import { locale, t } from "./i18n.ts";
 
 export const chatMaxLength = 200;
 export const chatLogSize = 50;
@@ -71,14 +72,14 @@ export function seatNotices(before: readonly SeatView[], after: readonly SeatVie
         const old = at(before, id);
         const seat = at(after, id);
         if (old.name === seat.name && old.isBot === seat.isBot) continue;
-        if (old.name && !old.isBot && seat.isBot) lines.push(`${old.name} напусна. Бот зае мястото.`);
-        else if (old.name && !old.isBot && !seat.name) lines.push(`${old.name} напусна масата.`);
-        else if (seat.name && !seat.isBot) lines.push(`${seat.name} седна на масата.`);
+        if (old.name && !old.isBot && seat.isBot) lines.push(t("{name} напусна. Бот зае мястото.", { name: old.name }));
+        else if (old.name && !old.isBot && !seat.name) lines.push(t("{name} напусна масата.", { name: old.name }));
+        else if (seat.name && !seat.isBot) lines.push(t("{name} седна на масата.", { name: seat.name }));
     }
     return lines;
 }
 
 /** "14:05", in the player's own time. */
 export function chatTime(time: number): string {
-    return new Date(time).toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" });
+    return new Date(time).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 }

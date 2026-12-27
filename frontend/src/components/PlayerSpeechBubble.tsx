@@ -1,9 +1,10 @@
 import { Fragment } from "react";
 import type { VisibleCallout } from "../types/game";
 import { gameNames } from "../services/localization";
-import { isSuitContract, tableEmojis } from "../services/callouts";
+import { declarationName, isSuitContract, tableEmojis } from "../services/callouts";
 import AnimatedEmoji from "./AnimatedEmoji";
 import SuitIcon from "./SuitIcon";
+import { locale, t } from "../services/i18n";
 
 const placements = {
     above: "bottom-full left-1/2 mb-2 -translate-x-1/2 after:top-full after:left-1/2 after:-translate-x-1/2 after:border-t-[#dff9fa] after:border-b-0",
@@ -12,15 +13,17 @@ const placements = {
     right: "left-full top-1/2 ml-2 -translate-y-1/2 after:right-full after:top-1/2 after:-translate-y-1/2 after:border-r-[#dff9fa] after:border-l-0"
 };
 
+const isTierce = (call: VisibleCallout) => call.kind === "Sequence" && call.text === declarationName(false, 3);
+
 export default function PlayerSpeechBubble({ callouts, name, position = "above" }: {
     callouts: VisibleCallout[];
     name: string;
     position?: keyof typeof placements;
 }) {
-    const tierceCount = callouts.filter(call => call.kind === "Sequence" && call.text === "Терца").length;
-    const firstTierce = callouts.find(call => call.kind === "Sequence" && call.text === "Терца");
-    const shown = callouts.filter(call => call.text !== "Терца" || call === firstTierce)
-        .map(call => call === firstTierce && tierceCount > 1 ? { ...call, text: `${tierceCount} терци` } : call);
+    const tierceCount = callouts.filter(call => isTierce(call)).length;
+    const firstTierce = callouts.find(call => isTierce(call));
+    const shown = callouts.filter(call => !isTierce(call) || call === firstTierce)
+        .map(call => call === firstTierce && tierceCount > 1 ? { ...call, text: t("{tierceCount} терци", { tierceCount }) } : call);
     const text = shown.map(call => call.text).join(" · ");
     const hasQuickChat = shown.some(call => call.kind === "Reaction" && !tableEmojis.some(emoji => emoji.id === call.reaction));
     return (
@@ -31,13 +34,13 @@ export default function PlayerSpeechBubble({ callouts, name, position = "above" 
                     {call.kind === "Bid" && isSuitContract(call.contract) ? (
                         <span className="inline-flex items-center gap-1 align-middle">
                             <SuitIcon suit={call.contract} colored className="size-4" />
-                            {gameNames[call.contract].toLocaleUpperCase("bg-BG")}
+                            {gameNames[call.contract].toLocaleUpperCase(locale)}
                         </span>
                     ) : call.kind === "Reaction" ? (
                         tableEmojis.some(emoji => emoji.id === call.reaction)
                             ? <AnimatedEmoji id={call.reaction!} />
                             : <span className="whitespace-nowrap text-[10px] sm:text-sm">{call.text}</span>
-                    ) : call.text.toLocaleUpperCase("bg-BG")}
+                    ) : call.text.toLocaleUpperCase(locale)}
                 </Fragment>
             ))}
         </div>

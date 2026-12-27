@@ -1,5 +1,6 @@
 import type { BiddingSnapshot, LegalActionsSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
+import { t } from "../services/i18n";
 
 interface Props {
     bidding: BiddingSnapshot;
@@ -10,14 +11,14 @@ interface Props {
 }
 
 const bids = [
-    { value: "Clubs", symbol: "♣", label: "Спатия" },
-    { value: "NoTrump", symbol: "A", label: "Без коз" },
-    { value: "Diamonds", symbol: "♦", label: "Каро", red: true },
-    { value: "AllTrump", symbol: "J", label: "Всичко коз", red: true },
-    { value: "Hearts", symbol: "♥", label: "Купа", red: true },
-    { value: "Contra", symbol: "×2", label: "Контра" },
-    { value: "Spades", symbol: "♠", label: "Пика" },
-    { value: "Recontra", symbol: "×4", label: "Реконтра" }
+    { value: "Clubs", symbol: "♣", label: t("Спатия") },
+    { value: "NoTrump", symbol: "A", label: t("Без коз") },
+    { value: "Diamonds", symbol: "♦", label: t("Каро"), red: true },
+    { value: "AllTrump", symbol: "J", label: t("Всичко коз"), red: true },
+    { value: "Hearts", symbol: "♥", label: t("Купа"), red: true },
+    { value: "Contra", symbol: "×2", label: t("Контра") },
+    { value: "Spades", symbol: "♠", label: t("Пика") },
+    { value: "Recontra", symbol: "×4", label: t("Реконтра") }
 ];
 
 export default function BiddingPanel({ bidding, legalActions, yourSeat, busy, onBid }: Props) {
@@ -25,7 +26,7 @@ export default function BiddingPanel({ bidding, legalActions, yourSeat, busy, on
     const contracts = legalActions?.availableContracts ?? [];
     const canAct = bidding.currentPlayerSeat === yourSeat && !busy;
     return (
-        <section tabIndex={-1} data-turn aria-label="Избери обява" className="outline-none relative z-60 w-36 rounded-lg border-2 border-gold-500/70 bg-[#17313d] p-1.5 shadow-2xl sm:w-64">
+        <section tabIndex={-1} data-turn aria-label={t("Избери обява")} className="outline-none relative z-60 w-36 rounded-lg border-2 border-gold-500/70 bg-[#17313d] p-1.5 shadow-2xl sm:w-64">
             <div className="grid grid-cols-2 gap-1">
                 {bids.map(bid => {
                     const action = bid.value === "Contra" || bid.value === "Recontra" ? bid.value : "Bid";
@@ -42,7 +43,7 @@ export default function BiddingPanel({ bidding, legalActions, yourSeat, busy, on
                 })}
             </div>
             <button type="button" disabled={!canAct || !actions.includes("Pass")} onClick={() => void onBid("Pass")}
-                className="mt-1.5 w-full cursor-pointer rounded-sm bg-gold-500 py-2 text-base font-bold uppercase text-felt-950 hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40">Пас</button>
+                className="mt-1.5 w-full cursor-pointer rounded-sm bg-gold-500 py-2 text-base font-bold uppercase text-felt-950 hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-40">{t("Пас")}</button>
         </section>
     );
 }

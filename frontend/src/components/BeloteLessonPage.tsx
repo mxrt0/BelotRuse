@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cardOf, cardScore, handAt, leaderOf, lesson, orderFrom } from "../services/beloteLesson";
 import type { LessonSeat, LessonStep } from "../services/beloteLesson";
-import { gameNames } from "../services/localization";
+import { cardName, gameNames } from "../services/localization";
 import { track } from "../services/monitoring";
 import type { BiddingSnapshot, LegalActionsSnapshot } from "../types/game";
 import BiddingPanel from "./BiddingPanel";
@@ -170,7 +170,7 @@ export default function BeloteLessonPage() {
                         </div>}
                         {/* The cards are smaller than in a game, so all four fit between the players on a phone. */}
                         <ul aria-label="Карти на масата" className="absolute left-1/2 top-[58%] scale-[0.8] sm:top-[54%] sm:scale-90 max-sm:[@media(max-height:730px)]:scale-[0.6]">
-                            {onTable.map(({ seat, card }) => <li key={`${index}-${seat}`} aria-label={`${seatLabels[seat]}: ${gameNames[cardOf(card).rank]} ${gameNames[cardOf(card).suit]}`}
+                            {onTable.map(({ seat, card }) => <li key={`${index}-${seat}`} aria-label={`${seatLabels[seat]}: ${cardName(cardOf(card))}`}
                                 className={`trick-card-enter absolute ${settled && playing!.winner === seat ? "z-10" : ""}`} style={{ "--play-x": trickSpots[seat].from[0], "--play-y": trickSpots[seat].from[1] } as React.CSSProperties}>
                                 <div style={{ transform: trickSpots[seat].at }} className={settled ? playing!.winner === seat ? "rounded-xl ring-4 ring-gold-400" : "brightness-[0.62]" : ""}>
                                     <PlayingCard card={cardOf(card)} />

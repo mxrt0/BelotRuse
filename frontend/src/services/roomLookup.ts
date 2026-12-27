@@ -1,7 +1,7 @@
 import { apiBase } from "./apiBase.ts";
 import type { GameSection } from "./siteNav.ts";
 import type { PublicRoom } from "./publicRooms.ts";
-import { t } from "./i18n.ts";
+import { fromServer, t } from "./i18n.ts";
 
 export interface RoomFound { game: GameSection | null; error: string | null }
 
@@ -32,7 +32,7 @@ export async function loadPublicTables(fetcher: Fetch = input => fetch(input)): 
     try {
         const response = await fetcher(`${apiBase}/api/rooms/public`);
         if (!response.ok) return null;
-        const body = await response.json() as Partial<PublicTables>;
+        const body = fromServer(await response.json() as Partial<PublicTables>);
         return { belote: body.belote ?? [], poker: body.poker ?? [], santase: body.santase ?? [] };
     } catch {
         return null;

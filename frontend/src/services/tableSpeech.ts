@@ -1,9 +1,9 @@
-import type { CardDto, RoomSyncSnapshot } from "../types/game";
-import { gameNames } from "./localization.ts";
+import type { RoomSyncSnapshot } from "../types/game";
+import { cardName, gameNames } from "./localization.ts";
+import { t } from "./i18n.ts";
 
 const order = ["North", "West", "South", "East"];
-const bids: Record<string, string> = { Pass: "Пас", Contra: "Контра", Recontra: "Реконтра" };
-const cardName = (card: CardDto) => `${gameNames[card.rank]} ${gameNames[card.suit]}`;
+const bids: Record<string, string> = { Pass: t("Пас"), Contra: t("Контра"), Recontra: t("Реконтра") };
 
 /**
  * What a screen reader hears at the Belote table: the last bid or card and whose turn it is. Built from the snapshot
@@ -25,9 +25,9 @@ export function beloteSpeech(state: RoomSyncSnapshot): string {
         const trick = state.currentTrick?.plays.length ? state.currentTrick : state.completedTricks.at(-1);
         const play = trick?.plays.at(-1);
         if (play) said.push(`${name(play.seat)}: ${cardName(play.card)}.`);
-        else if (bidding?.contract) said.push(`Играе се ${gameNames[bidding.contract]}.`);
-        if (trick?.winnerSeat) said.push(`${name(trick.winnerSeat)} взема ръката.`);
+        else if (bidding?.contract) said.push(t("Играе се {gameNames}.", { gameNames: gameNames[bidding.contract] }));
+        if (trick?.winnerSeat) said.push(t("{name} взема ръката.", { name: name(trick.winnerSeat) }));
     }
-    said.push(yours ? "Твой ред е." : `На ход е ${name(game.currentPlayerSeat)}.`);
+    said.push(yours ? t("Твой ред е.") : t("На ход е {name}.", { name: name(game.currentPlayerSeat) }));
     return said.join(" ");
 }
