@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { GameSnapshot } from "../types/game";
+import { t } from "../services/i18n";
 
 export default function ActionTimer({ game }: { game: GameSnapshot }) {
     const initial = Math.max(0, Date.parse(game.actionDeadlineUtc ?? "") - Date.parse(game.serverTimeUtc));
@@ -17,7 +18,7 @@ export default function ActionTimer({ game }: { game: GameSnapshot }) {
     // Warn for the last five seconds, or the last third of a short turn.
     const warning = seconds <= Math.min(5, Math.ceil(game.actionDurationSeconds / 3));
     return (
-        <div role="timer" aria-live="off" aria-label={`${seconds} секунди остават`} className="mt-1.5 w-full min-w-10">
+        <div role="timer" aria-live="off" aria-label={t("{seconds} секунди остават", { seconds })} className="mt-1.5 w-full min-w-10">
             <div className="h-1.5 overflow-hidden rounded-sm bg-black/35">
                 <div className={`h-full transition-[width] duration-100 ease-linear motion-reduce:transition-none ${warning ? "bg-rose-400" : "bg-gold-500"}`} style={{ width: `${percent}%` }} />
             </div>

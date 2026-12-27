@@ -12,7 +12,7 @@ import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
 import { leagueCodeOf } from "../services/leagues";
 import { useLatest } from "./useLatest";
-import { t } from "../services/i18n";
+import { fromServer, t } from "../services/i18n";
 
 function errorMessage(error: unknown) {
     const text = error instanceof Error ? error.message : String(error);
@@ -41,7 +41,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
         if (snapshot.code !== credentials.current?.code || snapshot.version < version.current) return;
         version.current = snapshot.version;
         if (!snapshot.isSpectator) setBlockedSeats("santase", snapshot.code, snapshot.mutedSeats ?? []);
-        setState(snapshot);
+        setState(fromServer(snapshot));
         setReceivedAt(performance.now());
     }, []);
 
@@ -109,7 +109,7 @@ export function useSantaseRoom(onReaction?: (reaction: SantaseReaction) => void)
                         if (/не е намерена|невалидна/.test(message)) { // bg-only
                             forget();
                             setRestoring(false);
-                            setError(message);
+                            setError(localizedError(message));
                         } else throw failure;
                     }
                 }

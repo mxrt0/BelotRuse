@@ -3,6 +3,7 @@ import type { DealBatch } from "../services/dealing";
 import { DEAL_REVEAL_LEAD, FLIGHT_DURATION } from "../services/dealing";
 import CardBack from "./CardBack";
 import { gameNames } from "../services/localization";
+import { t } from "../services/i18n";
 
 export default function OpponentHand({ seat, count, position, batch }: {
     seat: string; count: number; position: "top" | "bottom" | "left" | "right"; batch: DealBatch | null;
@@ -13,7 +14,7 @@ export default function OpponentHand({ seat, count, position, batch }: {
     // The bottom fan (a spectator's view of South) opens upward, face-down cards standing upright.
     const upward = position === "bottom" ? -1 : 1;
     return (
-        <div role="img" aria-label={`Скрити карти — ${gameNames[seat]}`} data-hand-target={seat}
+        <div role="img" aria-label={t("Скрити карти — {gameNames}", { gameNames: gameNames[seat] })} data-hand-target={seat}
             className="pointer-events-none absolute inset-x-0 top-1/2 [--fan-inset:20px] [--fan-depth:28px] [--fan-spread:5px] sm:[--fan-inset:39px] sm:[--fan-depth:41px] sm:[--fan-spread:7px]">
             {Array.from({ length: count }, (_, i) => {
                 const flight = batch?.flights.find(f => f.seat === seat && f.handIndex === i);

@@ -11,57 +11,31 @@ const bulgarian = /[А-Яа-я]/;
 // Whole pages with an English version of their own, texts the build reads before a language is known, and what isn't translated yet.
 const separate = [/^i18n\//, /^services\/(i18n|brand|rulesPages)\.ts$/, /^components\/(legal|rules)\//];
 const pending = [
-    "components/ActionTimer.tsx",
-    "components/AnnouncementPanel.tsx",
     "components/BeloteLessonPage.tsx",
-    "components/BiddingPanel.tsx",
     "components/CupsPage.tsx",
-    "components/CutDeckPanel.tsx",
-    "components/DealConclusion.tsx",
-    "components/DealResultsPanel.tsx",
     "components/FriendsPage.tsx",
-    "components/GameTable.tsx",
-    "components/LastDealReview.tsx",
     "components/LeaderboardPage.tsx",
     "components/LeaguesPage.tsx",
-    "components/MatchScorePanel.tsx",
     "components/NotificationSettings.tsx",
-    "components/OpponentHand.tsx",
     "components/PlayerPage.tsx",
     "components/PlayerProfile.tsx",
-    "components/PlayerSpeechBubble.tsx",
     "components/PremiumPage.tsx",
     "components/ProfileNote.tsx",
     "components/ProfilePage.tsx",
-    "components/ScoreSheet.tsx",
     "components/SocialLayer.tsx",
-    "components/TableReactionMenu.tsx",
-    "components/TrickCollection.tsx",
-    "components/chat/TableChat.tsx",
     "components/friends/ConversationSheet.tsx",
-    "components/poker/PokerCard.tsx",
-    "components/poker/PokerTable.tsx",
-    "components/santase/SantaseTable.tsx",
     "services/achievements.ts",
-    "services/callouts.ts",
-    "services/chat.ts",
     "services/cupShare.ts",
     "services/leagues.ts",
     "services/legal.ts",
-    "services/localization.ts",
     "services/messages.ts",
     "services/photo.ts",
     "services/players.ts",
     "services/premium.ts",
     "services/push.ts",
     "services/ranks.ts",
-    "services/rematch.ts",
     "services/reports.ts",
-    "services/santase.ts",
-    "services/sound.ts",
-    "services/stats.ts",
-    "services/tableSpeech.ts",
-    "services/teams.ts"
+    "services/stats.ts"
 ];
 
 const files = readdirSync(src, { recursive: true }).map(file => file.replaceAll("\\", "/"))
@@ -99,9 +73,33 @@ test("every Bulgarian text goes through t()", () => {
     assert.deepEqual(pending.filter(file => !found.some(item => item.file === file && item.loose.length)), [], "no longer pending");
 });
 
+/** What the C# can send to a player: every Bulgarian text except notifications (written on the server) and the name filter's words. */
+function serverTexts() {
+    const texts = new Set();
+    for (const project of ["BelotRuse.Api", "BelotRuse.Game"]) {
+        const folder = new URL(`../../backend/${project}/`, src);
+        for (const file of readdirSync(folder, { recursive: true }).map(name => name.replaceAll("\\", "/"))) {
+            if (!file.endsWith(".cs") || /^(bin|obj)\/|NameFilter\.cs$|PushNotifications\.cs$/.test(file)) continue;
+            for (const line of readFileSync(new URL(file, folder), "utf8").split("\n")) {
+                if (/^\s*(\/\/|\*)/.test(line) || line.includes("LookAlike(") || line.includes("\"админ\"")) continue;
+                for (const [, text] of line.matchAll(/"((?:[^"\\]|\\.)*)"/g))
+                    if (bulgarian.test(text)) texts.add(text.replace(/\{[^}]+\}/g, "{n}"));
+            }
+        }
+    }
+    return texts;
+}
+const fromCSharp = serverTexts();
+
+test("everything the server writes has an English text", () => {
+    assert.ok(fromCSharp.size > 60);
+    assert.deepEqual([...fromCSharp].filter(text => !Object.hasOwn(en, text) && !Object.hasOwn(en, text.replace(/\d+/, "{n}"))), []);
+    assert.deepEqual(Object.keys(parts.server).filter(key => !fromCSharp.has(key) && ![...fromCSharp].some(text => text.replace(/\d+/, "{n}") === key)), []);
+});
+
 test("every text has an English one, and no English one is left over", () => {
     assert.deepEqual([...used].filter(key => !Object.hasOwn(en, key)), []);
-    assert.deepEqual(Object.keys(en).filter(key => !used.has(key)), []);
+    assert.deepEqual(Object.keys(en).filter(key => !used.has(key) && !Object.hasOwn(parts.server, key)), []);
 });
 
 test("English texts keep their values, hold no Bulgarian and never call Ruse Russian", () => {

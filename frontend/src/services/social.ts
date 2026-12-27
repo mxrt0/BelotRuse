@@ -10,7 +10,7 @@ import { receiveMessage } from "./messages.ts";
 import type { Conversation, DirectMessage } from "./messages.ts";
 import { achievementTexts } from "./achievements.ts";
 import { challengeTexts } from "./challenges.ts";
-import { t } from "./i18n.ts";
+import { serverText, t } from "./i18n.ts";
 
 // Friends for signed-in players: the list comes from /api/friends, online status and invites from the
 // social hub. Nothing here runs for guests or when the site has no accounts.
@@ -202,7 +202,7 @@ export async function sendDirectMessage(friendId: string, text: string): Promise
         return { message };
     } catch (error) {
         const text = error instanceof Error ? error.message : "";
-        return { error: text.includes("HubException:") ? text.split("HubException:").at(-1)!.trim() : t("Съобщението не беше изпратено.") };
+        return { error: (text.includes("HubException:") && serverText(text.split("HubException:").at(-1)!.trim())) || t("Съобщението не беше изпратено.") };
     }
 }
 

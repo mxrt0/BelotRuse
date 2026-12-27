@@ -1,36 +1,37 @@
 import type { PlayerCallout, VisibleCallout } from "../types/game";
+import { t } from "./i18n.ts";
 
 export const tableEmojis = [
-    { id: "Smile", text: "😊", label: "Усмивка" },
-    { id: "Laugh", text: "😂", label: "Смях" },
-    { id: "Surprise", text: "😮", label: "Изненада" },
-    { id: "Applause", text: "👏", label: "Аплодисменти" },
-    { id: "Snore", text: "😴", label: "Хъркане" },
-    { id: "Rage", text: "😡", label: "Яд" },
-    { id: "GoldTooth", text: "😁", label: "Златен зъб" },
-    { id: "ThumbsUp", text: "👍", label: "Палец нагоре" },
-    { id: "Cry", text: "😢", label: "Плач" },
+    { id: "Smile", text: "😊", label: t("Усмивка") },
+    { id: "Laugh", text: "😂", label: t("Смях") },
+    { id: "Surprise", text: "😮", label: t("Изненада") },
+    { id: "Applause", text: "👏", label: t("Аплодисменти") },
+    { id: "Snore", text: "😴", label: t("Хъркане") },
+    { id: "Rage", text: "😡", label: t("Яд") },
+    { id: "GoldTooth", text: "😁", label: t("Златен зъб") },
+    { id: "ThumbsUp", text: "👍", label: t("Палец нагоре") },
+    { id: "Cry", text: "😢", label: t("Плач") },
     // The premium pack: the server lets only premium seats send these (TableReactions.Premium).
-    { id: "Crown", text: "👑", label: "Корона", premium: true },
-    { id: "Fire", text: "🔥", label: "Огън", premium: true },
-    { id: "Rocket", text: "🚀", label: "Ракета", premium: true },
-    { id: "Heart", text: "❤️", label: "Сърце", premium: true }
+    { id: "Crown", text: "👑", label: t("Корона"), premium: true },
+    { id: "Fire", text: "🔥", label: t("Огън"), premium: true },
+    { id: "Rocket", text: "🚀", label: t("Ракета"), premium: true },
+    { id: "Heart", text: "❤️", label: t("Сърце"), premium: true }
 ] as const;
 
 export const quickChats = [
-    { id: "OhMy", text: "Майко мила!", label: "Майко мила!" },
-    { id: "Bravo", text: "Браво, колега!", label: "Браво, колега!" },
-    { id: "Thanks", text: "Благодаря!", label: "Благодаря!" },
-    { id: "KeepItUp", text: "Само така!", label: "Само така!" },
-    { id: "WellPlayed", text: "Добре изиграно!", label: "Добре изиграно!" },
-    { id: "Almost", text: "За малко!", label: "За малко!" },
-    { id: "Brave", text: "Пашата обича смелите!", label: "Пашата обича смелите!" },
-    { id: "RunBot", text: "Пускай бота и бягай!", label: "Пускай бота и бягай!" },
+    { id: "OhMy", text: t("Майко мила!"), label: t("Майко мила!") },
+    { id: "Bravo", text: t("Браво, колега!"), label: t("Браво, колега!") },
+    { id: "Thanks", text: t("Благодаря!"), label: t("Благодаря!") },
+    { id: "KeepItUp", text: t("Само така!"), label: t("Само така!") },
+    { id: "WellPlayed", text: t("Добре изиграно!"), label: t("Добре изиграно!") },
+    { id: "Almost", text: t("За малко!"), label: t("За малко!") },
+    { id: "Brave", text: t("Пашата обича смелите!"), label: t("Пашата обича смелите!") },
+    { id: "RunBot", text: t("Пускай бота и бягай!"), label: t("Пускай бота и бягай!") },
     { id: "Balright", text: "Balright!", label: "Balright!" },
-    { id: "Sorry", text: "Извинявай!", label: "Извинявай!" },
-    { id: "LearnRules", text: "Научи правилата!", label: "Научи правилата!" },
-    { id: "Ok", text: "ОК", label: "ОК" },
-    { id: "Kidding", text: "Шегуваш ли се?", label: "Шегуваш ли се?" }
+    { id: "Sorry", text: t("Извинявай!"), label: t("Извинявай!") },
+    { id: "LearnRules", text: t("Научи правилата!"), label: t("Научи правилата!") },
+    { id: "Ok", text: t("ОК"), label: t("ОК") },
+    { id: "Kidding", text: t("Шегуваш ли се?"), label: t("Шегуваш ли се?") }
 ] as const;
 
 export type TableReaction = typeof tableEmojis[number]["id"] | typeof quickChats[number]["id"];
@@ -56,12 +57,12 @@ export function addCallout(previous: VisibleCallout[], next: VisibleCallout, lim
 }
 
 export function declarationName(isCarre: boolean, cardCount?: number | null) {
-    return isCarre ? "Каре" : cardCount === 3 ? "Терца" : cardCount === 4 ? "50" : "100";
+    return isCarre ? t("Каре") : cardCount === 3 ? t("Терца") : cardCount === 4 ? "50" : "100";
 }
 
 const contracts: Record<string, string> = {
-    Clubs: "♣ Спатия", Diamonds: "♦ Каро", Hearts: "♥ Купа", Spades: "♠ Пика",
-    NoTrump: "Без коз", AllTrump: "Всичко коз"
+    Clubs: t("♣ Спатия"), Diamonds: t("♦ Каро"), Hearts: t("♥ Купа"), Spades: t("♠ Пика"),
+    NoTrump: t("Без коз"), AllTrump: t("Всичко коз")
 };
 
 export function isSuitContract(contract: string | null | undefined): contract is "Clubs" | "Diamonds" | "Hearts" | "Spades" {
@@ -72,10 +73,10 @@ export function calloutText(call: PlayerCallout): string | null {
     switch (call.kind) {
         case "Reaction": return [...tableEmojis, ...quickChats].find(reaction => reaction.id === call.reaction)?.label ?? null;
         case "Bid": return call.contract ? contracts[call.contract] ?? null : null;
-        case "Pass": return "Пас";
-        case "Contra": return "Контра!";
-        case "Recontra": return "Реконтра!";
-        case "Belote": return "Белот";
+        case "Pass": return t("Пас");
+        case "Contra": return t("Контра!");
+        case "Recontra": return t("Реконтра!");
+        case "Belote": return t("Белот");
         case "FourOfAKind": return declarationName(true);
         case "Sequence": return declarationName(false, call.cardCount);
         default: return null;

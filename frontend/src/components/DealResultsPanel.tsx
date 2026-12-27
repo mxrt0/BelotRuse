@@ -4,9 +4,10 @@ import type { DealAnnouncement, RoomSyncSnapshot } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { teamLabels } from "../services/teams";
 import MatchEnd from "./ui/MatchEnd";
+import { t } from "../services/i18n";
 
 const suits = ["Clubs", "Diamonds", "Hearts", "Spades"];
-const outcomes = ["Изкарана", "Вътре", "Виси"];
+const outcomes = [t("Изкарана"), t("Вътре"), t("Виси")];
 
 function ResultSuit({ suit }: { suit: string }) {
     return (
@@ -29,7 +30,7 @@ export function Announcement({ cards, points, isCanceled = false }: Pick<DealAnn
             <span className={`whitespace-nowrap font-semibold ${isCanceled ? "line-through decoration-red-500 decoration-2" : ""}`}>
                 {ranks}
             </span>
-            {isCanceled ? <span className="sr-only">Отменено</span> : <span className="text-gold-500">+{points}</span>}
+            {isCanceled ? <span className="sr-only">{t("Отменено")}</span> : <span className="text-gold-500">+{points}</span>}
         </span>
     );
 }
@@ -110,40 +111,40 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
                     </span>
                 )}
                 {deal.contractMultiplier > 1 && <span className="text-gold-500">{deal.contractMultiplier}×</span>}
-                {contract ? gameNames[contract] : "Раздаване"} ({labels[deal.contractTeam === us ? 0 : 1]})
+                {contract ? gameNames[contract] : t("Раздаване")} ({labels[deal.contractTeam === us ? 0 : 1]})
             </h2>
 
             <table className="w-full table-fixed text-[clamp(0.72rem,3.2vw,0.875rem)] text-ink sm:text-base">
                 <thead>
                     <tr className="text-gold-500">
-                        <th className="w-[34%]"><span className="sr-only">Точки</span></th>
+                        <th className="w-[34%]"><span className="sr-only">{t("Точки")}</span></th>
                         <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">{labels[0]}</th>
                         <th scope="col" className="w-[33%] py-1.5 text-base font-semibold uppercase sm:text-lg">{labels[1]}</th>
                     </tr>
                 </thead>
                 <tbody>
                     {complete && <>
-                        <Row label="Белоти" values={teams.map(belotes)} />
-                        <Row label="Обявяване" values={teams.map(announcements)} />
-                        <Row label="От ръцете" values={teams.map(team => {
+                        <Row label={t("Белоти")} values={teams.map(belotes)} />
+                        <Row label={t("Обявяване")} values={teams.map(announcements)} />
+                        <Row label={t("От ръцете")} values={teams.map(team => {
                             const score = breakdown[team]!;
                             return score.cardPoints + score.lastTrickPoints + score.capotPoints;
                         })} />
                     </>}
-                    <Row label="Сбор" values={teams.map(team => raw[team])} />
-                    <Row label="Изход" values={teams.map(team => team === deal.contractTeam && (
-                        <span className="whitespace-nowrap">{outcomes[deal.outcome]}{deal.isCapot && " · Капо"}</span>
+                    <Row label={t("Сбор")} values={teams.map(team => raw[team])} />
+                    <Row label={t("Изход##deal")} values={teams.map(team => team === deal.contractTeam && (
+                        <span className="whitespace-nowrap">{outcomes[deal.outcome]}{deal.isCapot && t(" · Капо")}</span>
                     ))} />
-                    {penalties.some(Boolean) && <Row label="Кертик" values={teams.map(team => penalties[team] ? `−${penalties[team]}` : "0")} />}
+                    {penalties.some(Boolean) && <Row label={t("Кертик")} values={teams.map(team => penalties[team] ? `−${penalties[team]}` : "0")} />}
                     {(deal.hangingPointsAwarded > 0 || deal.hangingPointsAdded > 0) && (
-                        <Row label="Висящи" values={teams.map(team => {
+                        <Row label={t("Висящи")} values={teams.map(team => {
                             if (deal.hangingPointsAdded && team === deal.contractTeam) return deal.hangingPointsAdded;
                             if (deal.hangingPointsAwarded && team === deal.winningTeam) return `+${deal.hangingPointsAwarded}`;
                             return "";
                         })} />
                     )}
                     <tr className="bg-gold-500 font-bold text-felt-950">
-                        <th scope="row" className="px-2.5 py-2.5 text-left uppercase sm:px-4">Резултат</th>
+                        <th scope="row" className="px-2.5 py-2.5 text-left uppercase sm:px-4">{t("Резултат")}</th>
                         {teams.map(team => (
                             <td key={team} className="py-2 text-center text-lg tabular-nums sm:text-xl">
                                 {deltas[team] + (deal.winningTeam === team ? deal.hangingPointsAwarded : 0)}
@@ -155,7 +156,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
 
             {!winner && nextDealSeconds !== null && (
                 <p className="px-2 py-2.5 text-center text-sm text-ink">
-                    {nextDealSeconds > 0 ? `Следващо раздаване след ${nextDealSeconds} сек.` : "Следващо раздаване…"}
+                    {nextDealSeconds > 0 ? t("Следващо раздаване след {nextDealSeconds} сек.", { nextDealSeconds }) : t("Следващо раздаване…")}
                 </p>
             )}
         </section>
@@ -165,7 +166,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
     const totals = [state.matchScore!.northSouthScore, state.matchScore!.westEastScore];
     return <div className="mx-auto max-w-md">
         <MatchEnd fresh={fresh} won={!state.isSpectator && wonMatch}
-            title={state.isSpectator ? `Печелят ${labels[wonMatch ? 0 : 1]}` : wonMatch ? "Победа!" : "Загуба"}
+            title={state.isSpectator ? t("Печелят {labels}", { labels: labels[wonMatch ? 0 : 1] }) : wonMatch ? t("Победа!") : t("Загуба")}
             score={teams.map((team, index) => ({ label: labels[index], value: totals[team] }))}
             rated={state.room.players.some(player => player.isBot) ? undefined : { game: "belote", scores: totals, endedAt: state.game!.serverTimeUtc }}
             actions={state.isSpectator ? undefined : {
@@ -175,7 +176,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
                     .map(player => ({ seat: player.seat, name: player.displayName, playerId: player.playerId }))
             }}>
             <details className="mt-3 border-t border-white/10 pt-1 text-left">
-                <summary className="flex min-h-11 cursor-pointer items-center justify-center text-sm font-semibold text-gold-400">Последно раздаване</summary>
+                <summary className="flex min-h-11 cursor-pointer items-center justify-center text-sm font-semibold text-gold-400">{t("Последно раздаване")}</summary>
                 {results}
             </details>
         </MatchEnd>

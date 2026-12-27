@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import type { CardDto, DealRecord, DealReview, RoomSyncSnapshot } from "../types/game";
-import { cardRankLabels, gameNames } from "../services/localization";
+import { cardName, cardRankLabels, gameNames } from "../services/localization";
 import { isSuitContract } from "../services/callouts";
 import { teamLabels } from "../services/teams";
 import { Announcement } from "./DealResultsPanel";
 import SuitIcon from "./SuitIcon";
+import { t } from "../services/i18n";
 
 const red = (suit: string) => suit === "Hearts" || suit === "Diamonds";
 
 function MiniCard({ card, winning }: { card: CardDto; winning: boolean }) {
     return (
         <span className={`inline-flex items-center gap-0.5 rounded-md bg-paper px-1.5 py-0.5 text-sm font-bold ${red(card.suit) ? "text-[#be2940]" : "text-felt-950"} ${winning ? "ring-2 ring-gold-500 ring-offset-1 ring-offset-felt-800" : ""}`}
-            aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}${winning ? ", взема" : ""}`}>
+            aria-label={`${cardName(card)}${winning ? t(", взема") : ""}`}>
             <span aria-hidden="true">{cardRankLabels[card.rank]}</span>
             <SuitIcon suit={card.suit} colored className="size-3.5" />
         </span>
@@ -20,7 +21,7 @@ function MiniCard({ card, winning }: { card: CardDto; winning: boolean }) {
 
 function bidText(kind: string, contract: string | null) {
     if (kind === "Bid" && contract) return gameNames[contract] ?? contract;
-    return kind === "Pass" ? "Пас" : kind === "Contra" ? "Контра" : kind === "Recontra" ? "Реконтра" : kind;
+    return kind === "Pass" ? t("Пас") : kind === "Contra" ? t("Контра") : kind === "Recontra" ? t("Реконтра") : kind;
 }
 
 /**
@@ -42,9 +43,9 @@ export default function LastDealReview({ state, line, load }: {
         // A newly finished deal replaces the review.
     }, [load, latest]);
 
-    if (review === "loading") return <p className="px-5 py-8 text-center text-sm text-muted">Зареждаме…</p>;
-    if (review === "failed") return <p role="alert" className="px-5 py-8 text-center text-sm text-rose-200">Не успяхме да заредим ръката. Опитай пак.</p>;
-    if (!review) return <p className="px-5 py-8 text-center text-sm text-muted">Още няма завършена ръка.</p>;
+    if (review === "loading") return <p className="px-5 py-8 text-center text-sm text-muted">{t("Зареждаме…")}</p>;
+    if (review === "failed") return <p role="alert" className="px-5 py-8 text-center text-sm text-rose-200">{t("Не успяхме да заредим ръката. Опитай пак.")}</p>;
+    if (!review) return <p className="px-5 py-8 text-center text-sm text-muted">{t("Още няма завършена ръка.")}</p>;
 
     const name = (seat: string) => state.room.players.find(player => player.seat === seat)?.displayName ?? gameNames[seat] ?? seat;
     const us = state.yourSeat === "North" || state.yourSeat === "South" ? 0 : 1;
@@ -57,19 +58,19 @@ export default function LastDealReview({ state, line, load }: {
         <div className="space-y-5 px-5 py-4">
             <div>
                 <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                    <span className="text-muted">Ръка {review.number}</span>
+                    <span className="text-muted">{t("Ръка {number}", { number: review.number })}</span>
                     {isSuitContract(review.contract) && <span className="grid size-6 place-items-center rounded bg-paper"><SuitIcon suit={review.contract} colored className="size-4" /></span>}
                     {review.multiplier > 1 && <span className="text-gold-400">{review.multiplier}×</span>}
                     <span>{contract}</span>
                 </h3>
                 <p className="mt-0.5 text-sm text-soft">
-                    Обяви {name(review.callerSeat)}
-                    {line && <> · {line.outcome === "Failed" ? "вътре" : line.outcome === "Hanging" ? "виси" : "изкарана"}{line.isCapot ? ", капо" : ""}</>}
+                    {t("Обяви {name}", { name: name(review.callerSeat) })}
+                    {line && <> · {line.outcome === "Failed" ? t("вътре") : line.outcome === "Hanging" ? t("виси") : t("изкарана")}{line.isCapot ? t(", капо") : ""}</>}
                 </p>
             </div>
 
             <section aria-labelledby="review-bids">
-                <h4 id="review-bids" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Наддаване</h4>
+                <h4 id="review-bids" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("Наддаване")}</h4>
                 <ol className="flex flex-wrap gap-1.5">
                     {review.bids.map((bid, index) => (
                         <li key={index} className={`rounded-lg px-2 py-1 text-xs ${bid.kind === "Pass" ? "bg-white/5 text-soft" : "bg-gold-500/15 text-gold-400"}`}>
@@ -80,7 +81,7 @@ export default function LastDealReview({ state, line, load }: {
             </section>
 
             <section aria-labelledby="review-tricks">
-                <h4 id="review-tricks" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Ръце</h4>
+                <h4 id="review-tricks" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("Ръце")}</h4>
                 <ol className="divide-y divide-felt-700 rounded-xl border border-felt-700">
                     {review.tricks.map((trick, index) => (
                         <li key={index} className="flex items-start gap-2 px-2.5 py-2">
@@ -96,15 +97,15 @@ export default function LastDealReview({ state, line, load }: {
                         </li>
                     ))}
                 </ol>
-                {review.tricks.length < 8 && <p className="mt-2 text-xs text-muted">Останалите карти бяха свалени.</p>}
+                {review.tricks.length < 8 && <p className="mt-2 text-xs text-muted">{t("Останалите карти бяха свалени.")}</p>}
             </section>
 
             {(declarations.length > 0 || belotes.length > 0) && <section aria-labelledby="review-declarations">
-                <h4 id="review-declarations" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Обяви</h4>
+                <h4 id="review-declarations" className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("Обяви")}</h4>
                 <ul className="space-y-1.5 text-sm">
                     {[...declarations, ...belotes].map((claim, index) => (
                         <li key={index} className="flex items-center justify-between gap-3">
-                            <span className="text-soft">{labels[claim.team === us ? 0 : 1]}{claim.isBelote ? " · белот" : ""}</span>
+                            <span className="text-soft">{labels[claim.team === us ? 0 : 1]}{claim.isBelote ? t(" · белот") : ""}</span>
                             <Announcement cards={claim.cards} points={claim.points} isCanceled={claim.isCanceled} />
                         </li>
                     ))}

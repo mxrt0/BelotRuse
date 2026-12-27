@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { HubConnectionState, type HubConnection } from "@microsoft/signalr";
 import { listRefreshMs, type PublicRoom } from "./publicRooms";
+import { fromServer } from "./i18n";
 
 // Polls the hub's public room list while the entry screen shows and the tab is visible.
 // Returns null until the first answer arrives.
@@ -18,7 +19,7 @@ export function usePublicRooms(connection: () => HubConnection | null, enabled: 
             if (!document.hidden && hub?.state === HubConnectionState.Connected) {
                 try {
                     const list = await hub.invoke<PublicRoom[]>("ListPublicRooms");
-                    if (!cancelled) setRooms(list);
+                    if (!cancelled) setRooms(fromServer(list));
                 } catch {
                     // A dropped connection retries on the next tick.
                 }

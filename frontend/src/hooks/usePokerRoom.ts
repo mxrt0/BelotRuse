@@ -7,7 +7,7 @@ import { showPhotoOnSeat } from "../services/account";
 import { pokerErrorText } from "../services/pokerText";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
-import { t } from "../services/i18n";
+import { fromServer, t } from "../services/i18n";
 
 function errorMessage(error: unknown) {
     const text = error instanceof Error ? error.message : String(error);
@@ -28,7 +28,7 @@ export function usePokerRoom() {
     const accept = useCallback((snapshot: PokerSnapshot) => {
         if (snapshot.code !== credentials.current?.code || snapshot.version < version.current) return;
         version.current = snapshot.version;
-        setState(snapshot);
+        setState(fromServer(snapshot));
     }, []);
 
     const forget = useCallback(() => {
@@ -121,7 +121,7 @@ export function usePokerRoom() {
             credentials.current = { code: session.snapshot.code, token: session.token };
             savePokerSession(credentials.current);
             version.current = session.snapshot.version;
-            setState(session.snapshot);
+            setState(fromServer(session.snapshot));
             if (method === "CreateRoom") track("room_created", { game: "poker" });
             // Rooms are created private; list it straight away if the creator asked for a public room.
             if (listing?.isPublic) {
@@ -138,7 +138,7 @@ export function usePokerRoom() {
             credentials.current = { code: snapshot.code, token: "", spectator: true };
             savePokerSession(credentials.current);
             version.current = snapshot.version;
-            setState(snapshot);
+            setState(fromServer(snapshot));
             track("spectate_started", { game: "poker" });
         });
     }

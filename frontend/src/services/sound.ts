@@ -1,4 +1,5 @@
 import { getSettings } from "./settings.ts";
+import { t } from "./i18n.ts";
 
 // Card sounds are synthesized from filtered noise, so no audio files are needed.
 let context: AudioContext | null = null;
@@ -248,7 +249,7 @@ export function vibrate(pattern: number | number[]): void {
 }
 
 // Flashes the tab title while the page is in the background; returns a stop function.
-export function startTitleAlert(message = "● Твой ход!"): () => void {
+export function startTitleAlert(message = t("● Твой ход!")): () => void {
     const original = document.title;
     let timer: number | undefined;
     let flashing = false;

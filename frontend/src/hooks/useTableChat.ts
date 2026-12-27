@@ -3,13 +3,13 @@ import { useLatest } from "./useLatest";
 import type { HubConnection } from "@microsoft/signalr";
 import { chatMaxLength, mergeChat, seatNotices } from "../services/chat";
 import type { ChatMessage, ChatNotice, SeatView } from "../services/chat";
-import { t } from "../services/i18n";
+import { serverText, t } from "../services/i18n";
 
 const keepNotices = 20;
 
 function hubMessage(error: unknown): string {
     const text = error instanceof Error ? error.message : String(error);
-    return text.includes("HubException:") ? text.split("HubException:").at(-1)!.trim() : t("Съобщението не беше изпратено.");
+    return (text.includes("HubException:") && serverText(text.split("HubException:").at(-1)!.trim())) || t("Съобщението не беше изпратено.");
 }
 
 /**

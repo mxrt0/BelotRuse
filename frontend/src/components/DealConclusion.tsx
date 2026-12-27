@@ -1,7 +1,8 @@
 import type { RoomSyncSnapshot } from "../types/game";
 import DealResultsPanel from "./DealResultsPanel";
 import SuitIcon from "./SuitIcon";
-import { cardRankLabels, gameNames } from "../services/localization";
+import { cardName, cardRankLabels, gameNames } from "../services/localization";
+import { t } from "../services/i18n";
 
 const handPositions = {
     top: "col-start-2 row-start-1",
@@ -26,7 +27,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
 
     if (reveal && revealDuration > 0) {
         const name = (seat: string) => seat === state.yourSeat && !state.isSpectator
-            ? "Ти"
+            ? t("Ти")
             : state.room.players.find(p => p.seat === seat)?.displayName ?? gameNames[seat];
         return (
             <div className="grid min-h-[calc(100dvh-56px)] place-items-center px-2 pb-3 pt-24 sm:px-6 sm:pt-8">
@@ -35,10 +36,10 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
                     style={{ animationDuration: `${revealDuration}ms` }}>
                     <div className="col-start-2 row-start-2 min-w-0 py-2">
                         <h2 id="drop-reveal-title" className="text-2xl font-black leading-tight text-paper sm:text-5xl">
-                            Долу картите!
+                            {t("Долу картите!")}
                         </h2>
                         <p className="mt-1 truncate text-sm font-semibold text-gold-400" title={name(reveal.seat)}>
-                            {reveal.seat === state.yourSeat && !state.isSpectator ? "Свали картите" : name(reveal.seat)}
+                            {reveal.seat === state.yourSeat && !state.isSpectator ? t("Свали картите") : name(reveal.seat)}
                         </p>
                     </div>
                     {(Object.keys(handPositions) as (keyof typeof handPositions)[]).map(position => {
@@ -52,7 +53,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
                                 <div className={`flex justify-center gap-0.5 sm:gap-1 ${side ? "flex-col" : ""}`}>
                                     {hand.cards.map(card => (
                                         <div key={`${card.suit}:${card.rank}`} role="img"
-                                            aria-label={`${gameNames[card.rank]} ${gameNames[card.suit]}`}
+                                            aria-label={cardName(card)}
                                             className={`flex min-w-0 items-center justify-center rounded-md border-2 bg-paper font-black leading-none text-felt-950 shadow-sm ${seat === reveal.seat ? "border-gold-500" : "border-[#182a22]"} ${side ? "h-7 w-full gap-0.5 text-sm sm:h-8 sm:text-lg [@media(max-height:520px)]:h-6" : "aspect-[5/7] w-10 flex-col text-[clamp(0.65rem,3.3vw,1rem)] sm:w-12 sm:text-xl [@media(max-height:520px)]:w-8 [@media(max-height:520px)]:text-base"}`}>
                                             <span aria-hidden="true">{cardRankLabels[card.rank]}</span>
                                             <SuitIcon suit={card.suit} colored className={side ? "size-4 sm:size-5" : "size-3/5"} />

@@ -4,10 +4,11 @@ import type { TableReaction } from "../services/callouts";
 import { localizedError } from "../services/localization";
 import AnimatedEmoji from "./AnimatedEmoji";
 import { useAccount } from "../services/account";
+import { t } from "../services/i18n";
 
 const menus = [
-    { id: "emoji", label: "Емотикони" },
-    { id: "chat", label: "Бързи реплики" }
+    { id: "emoji", label: t("Емотикони") },
+    { id: "chat", label: t("Бързи реплики") }
 ] as const;
 
 export default function TableReactionMenu({ disabled, cutting, promptOpen, clearingDropButton, premium = false, onSend }: {
@@ -94,13 +95,13 @@ export default function TableReactionMenu({ disabled, cutting, promptOpen, clear
                     </button>
                 ))}
             </div>
-            {visible && <div id={panelId} role="group" aria-label={open === "emoji" ? "Емотикони" : "Бързи реплики"}
+            {visible && <div id={panelId} role="group" aria-label={open === "emoji" ? t("Емотикони") : t("Бързи реплики")}
                 className={`pointer-events-auto absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-xl border border-white/20 bg-[var(--felt-menu)] p-1.5 text-paper shadow-xl sm:bottom-full sm:left-0 sm:mb-2 sm:translate-x-0 ${open === "chat" ? "sm:max-lg:mb-[172px] sm:max-lg:max-w-[min(27rem,calc(100vw-4rem))] lg:max-w-[17.5rem]" : "sm:max-w-none"} ${panelOffset}`}>
                 {open === "emoji" ? <div className="flex flex-wrap justify-center sm:gap-0.5">
                     {tableEmojis.filter(reaction => !("premium" in reaction) || packShown).map(reaction => {
                         const locked = "premium" in reaction && !premium;
-                        return <button key={reaction.id} type="button" aria-label={locked ? `${reaction.label} (премиум)` : reaction.label}
-                            title={locked ? `${reaction.label} · премиум` : reaction.label}
+                        return <button key={reaction.id} type="button" aria-label={locked ? t("{label} (премиум)", { label: reaction.label }) : reaction.label}
+                            title={locked ? t("{label} · премиум", { label: reaction.label }) : reaction.label}
                             disabled={sending || locked} onClick={() => void send(reaction.id)}
                             className="relative grid size-[34px] cursor-pointer sm:size-9 place-items-center rounded-md enabled:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50">
                             {locked ? <span aria-hidden="true" className="text-[1.6rem] leading-none grayscale">{reaction.text}</span> : <AnimatedEmoji id={reaction.id} />}

@@ -3,6 +3,7 @@ import type { AvailableAnnouncement, CardDto } from "../types/game";
 import SuitIcon from "./SuitIcon";
 import { gameNames } from "../services/localization";
 import { declarationName } from "../services/callouts";
+import { t } from "../services/i18n";
 
 const ranks: Record<string, string> = { Seven: "7", Eight: "8", Nine: "9", Ten: "10", Jack: "J", Queen: "Q", King: "K", Ace: "A" };
 const keyOf = (a: AvailableAnnouncement) => a.cards.map(c => `${c.suit}:${c.rank}`).sort().join("|");
@@ -46,13 +47,13 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
     return (
         <form aria-labelledby="announcement-title" onSubmit={e => { e.preventDefault(); void submit(); }}
             className="overflow-hidden rounded-lg border-2 border-gold-500 bg-[#091613]/90 p-3 text-paper shadow-2xl backdrop-blur-sm sm:p-5">
-            <h2 id="announcement-title" className="mb-3 text-center text-lg font-medium uppercase tracking-wide sm:mb-5 sm:text-2xl">Избери декларация</h2>
+            <h2 id="announcement-title" className="mb-3 text-center text-lg font-medium uppercase tracking-wide sm:mb-5 sm:text-2xl">{t("Избери декларация")}</h2>
             <div className="max-h-[min(24dvh,156px)] overflow-y-auto sm:max-h-[35vh]">
                 {beloteCard && <label className="flex cursor-pointer items-center justify-between gap-3 border-b border-gold-500/30 px-1 py-2 sm:py-4">
                     <span className="flex items-center gap-2">
                         <input type="checkbox" checked={belote} disabled={disabled} onChange={e => setBelote(e.target.checked)}
-                            aria-label={`Белот ${gameNames[beloteCard.suit]}`} className="size-5 accent-sky-400" />
-                        <span className="text-base uppercase sm:text-xl">Белот</span>
+                            aria-label={t("Белот {gameNames}", { gameNames: gameNames[beloteCard.suit] })} className="size-5 accent-sky-400" />
+                        <span className="text-base uppercase sm:text-xl">{t("Белот")}</span>
                     </span>
                     <span className="flex items-center gap-2 text-xl"><SuitIcon suit={beloteCard.suit}
                         className={`size-7 ${["Hearts", "Diamonds"].includes(beloteCard.suit) ? "text-rose-400" : ""}`} />K Q</span>
@@ -63,7 +64,7 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
                     return <label key={key} className="flex cursor-pointer flex-wrap items-center justify-between gap-3 border-b border-gold-500/30 px-1 py-2 sm:py-4 last:border-b-0">
                         <span className="flex items-center gap-2">
                             <input type="checkbox" checked={selected.has(key)} disabled={disabled}
-                                aria-label={`${name} ${gameNames[a.suit ?? a.rank ?? ""] ?? ""}, ${a.points} точки`}
+                                aria-label={t("{name} {value}, {points} точки", { name, value: gameNames[a.suit ?? a.rank ?? ""] ?? "", points: a.points })}
                                 onChange={e => setSelected(previous => {
                                     const next = new Set(previous);
                                     if (e.target.checked) {
@@ -82,8 +83,8 @@ export default function AnnouncementPanel({ announcements, beloteCard, busy, onC
                     </label>;
                 })}
             </div>
-            {failed && <p role="alert" className="mt-2 text-xs text-rose-200">Декларацията не беше приета. Опитай отново.</p>}
-            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-gold-500 py-2 text-base font-semibold sm:py-3 sm:text-xl uppercase text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? "Изчакай…" : "Продължи"}</button>
+            {failed && <p role="alert" className="mt-2 text-xs text-rose-200">{t("Декларацията не беше приета. Опитай отново.")}</p>}
+            <button type="submit" disabled={disabled} className="mt-4 w-full cursor-pointer rounded-md bg-gold-500 py-2 text-base font-semibold sm:py-3 sm:text-xl uppercase text-felt-950 transition hover:bg-gold-400 disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl">{submitting ? t("Изчакай…") : t("Продължи")}</button>
         </form>
     );
 }

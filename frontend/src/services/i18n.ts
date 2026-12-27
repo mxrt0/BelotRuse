@@ -65,5 +65,22 @@ export function t(key: string, params?: Params): string {
     return fill(context < 0 ? key : key.slice(0, context), params);
 }
 
+/**
+ * A Bulgarian text the server wrote, in the player's language; null when it has no English one. src/i18n/en/server.ts holds
+ * them, with {n} for a number, and tests/i18n.test.mjs finds them in the C#.
+ */
+export function serverText(text: string): string | null {
+    if (!dictionary) return text;
+    return translate(dictionary, text) ?? translate(dictionary, text.replace(/\d+/, "{n}"), { n: text.match(/\d+/)?.[0] }) ?? null;
+}
+
+/** Data from the server with its own Bulgarian names (bots, players without a name) in the player's language. */
+export function fromServer<T>(data: T): T {
+    if (!dictionary) return data;
+    if (typeof data === "string") return (/^(Бот |Играч$)/.test(data) ? serverText(data) ?? data : data) as T; // bg-only
+    if (Array.isArray(data)) return data.map(fromServer) as T;
+    return data && typeof data === "object" ? Object.fromEntries(Object.entries(data).map(([key, value]) => [key, fromServer(value)])) as T : data;
+}
+
 /** Shown to everyone once every page is in English; until then only to someone who already has the site in English. */
 export const languageSwitchReady = language === "en";
