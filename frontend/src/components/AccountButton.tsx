@@ -51,7 +51,7 @@ export default function AccountButton({ className = "" }: { className?: string }
         <div ref={root} className={className || "relative"}>
             <button type="button" aria-haspopup="true" aria-expanded={menu} aria-label={t("Профил: {shownName}{word}", { shownName, word: account.premium ? t(", премиум") : "" })}
                 onClick={() => setMenu(open => !open)}
-                className={`${pill} p-1 sm:max-w-44 sm:pr-3`}>
+                className={`${pill} p-1 sm:max-w-44 sm:pr-3 lg:max-w-32 min-[90rem]:max-w-44`}>
                 <span className="relative size-7 shrink-0">
                     <PlayerAvatar avatar={settings.avatar ?? defaultLook.avatar} color={settings.color ?? defaultLook.color} photo={account.photo} className="rounded-full" />
                     {account.premium && <span aria-hidden="true" title={t("Премиум")} className="absolute -right-1 -top-1.5 text-[11px] leading-none drop-shadow">👑</span>}

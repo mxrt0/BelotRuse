@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import en, { parts } from "../src/i18n/en/index.ts";
-import { englishHtml } from "../scripts/site.ts";
+import { englishHtml, siteTags } from "../scripts/site.ts";
 import { lesson as bulgarianLesson } from "../src/services/beloteLesson.ts";
 import { chosenAddress, t, translate } from "../src/services/i18n.ts";
 
@@ -140,5 +140,11 @@ test("the English page has no Bulgarian and loads its texts before the app", () 
     const html = englishHtml(readFileSync(new URL("../index.html", src), "utf8"), "/assets/en-1.js");
     assert.match(html, /<html lang="en">/);
     assert.ok(html.indexOf('defer src="/assets/en-1.js"') < html.indexOf('type="module"'));
+    assert.doesNotMatch(html, /noindex/);
+    assert.match(html, /href="\/en\/manifest\.webmanifest"/);
+    const tags = siteTags("https://site.test").map(tag => `<${tag.rel ? "link" : "meta"} ${Object.entries(tag).map(([name, value]) => `${name}="${value}"`).join(" ")}>`).join("\n");
+    const live = englishHtml(readFileSync(new URL("../index.html", src), "utf8").replace("</head>", `${tags}</head>`), "");
+    for (const tag of ['rel="canonical" href="https://site.test/en/"', 'property="og:url" content="https://site.test/en/"', 'property="og:image" content="https://site.test/og-image-en.png"',
+        'hreflang="bg" href="https://site.test/"', 'hreflang="en" href="https://site.test/en/"']) assert.ok(live.includes(tag), tag);
     assert.throws(() => englishHtml("<html></html>", ""), /no/);
 });

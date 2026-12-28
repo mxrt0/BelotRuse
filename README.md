@@ -2,7 +2,7 @@
 
 The code still uses its first name, BelotRuse (repository, projects, storage keys); players see Kartarena.
 
-A multiplayer card-game site in Bulgarian. Play with friends, strangers or bots, in the browser, on a phone or a computer, with no sign-up needed.
+A multiplayer card-game site in Bulgarian and English. Play with friends, strangers or bots, in the browser, on a phone or a computer, with no sign-up needed.
 
 - **Belot**: four players in two teams, with Ruse or classic scoring and optional house rules. Bots come in three levels (easy, normal and hard) and can fill any empty seat.
 - **Santase (66)**: two players, against a friend or a bot.

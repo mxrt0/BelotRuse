@@ -255,6 +255,30 @@ public sealed class PushTests
         Assert.That(shown.GetProperty("url").GetString(), Is.EqualTo("/#/santase?room=ABCDEF&join"));
     }
 
+    [Test]
+    public async Task EachDeviceIsWrittenToInItsOwnLanguage()
+    {
+        await _store.Save(_boris, Device("phone"), Everything, default);
+        await _store.Save(_boris, Device("laptop") with { Language = PushRules.English }, Everything, default);
+        await _push.Invite(new TableInvite(_ana, "Играч", null, TableSeat.Santase, "ABCDEF"), _boris, default);
+        var shown = (await Sent(2)).Single(item => item.GetProperty("lang").GetString() == "en");
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown.GetProperty("title").GetString(), Is.EqualTo("Player invites you to a table"));
+            Assert.That(shown.GetProperty("body").GetString(), Is.EqualTo("Santase, table ABCDEF"));
+            Assert.That(shown.GetProperty("url").GetString(), Is.EqualTo("/en/#/santase?room=ABCDEF&join"));
+        });
+
+        // Both devices changed language since.
+        await _store.SetLanguage(_boris, Device("phone").Endpoint, PushRules.English, default);
+        await _store.SetLanguage(_boris, Device("laptop").Endpoint, PushRules.Bulgarian, default);
+        await _store.SetLanguage(_ana, Device("laptop").Endpoint, PushRules.English, default);
+        await _push.Message(_ana, _boris, default);
+        var bodies = (await Sent(4)).TakeLast(2).Select(item => (item.GetProperty("body").GetString(), item.GetProperty("url").GetString()));
+        Assert.That(bodies, Is.EquivalentTo(new[] { ("New message", $"/en/#/friends?chat={_ana}"), ("Ново съобщение", $"/#/friends?chat={_ana}") }));
+        Assert.That(PushRules.Language("de"), Is.EqualTo(PushRules.Bulgarian));
+    }
+
     [TestCase(HttpStatusCode.Gone, 0), TestCase(HttpStatusCode.NotFound, 0), TestCase(HttpStatusCode.TooManyRequests, 1)]
     public async Task ABrowserThatIsGoneIsForgotten(HttpStatusCode answer, int left)
     {

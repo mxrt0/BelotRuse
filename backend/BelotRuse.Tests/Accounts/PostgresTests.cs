@@ -111,6 +111,11 @@ public sealed class PostgresTests
         Assert.That(await store.Choices(ana, Device(ana, 1).Endpoint, default), Is.EqualTo(new Api.Social.PushChoices(false, false, true)));
         Assert.That(await store.Devices(ana, Api.Social.PushKind.Invites, default), Has.Count.EqualTo(Api.Social.PushRules.MaxDevices - 1));
 
+        await store.Save(ana, Device(ana, 2) with { Language = "en" }, all, default);
+        await store.SetLanguage(ana, Device(ana, 3).Endpoint, "en", default);
+        Assert.That((await store.Devices(ana, Api.Social.PushKind.Invites, default)).Count(item => item.Language == "en"), Is.EqualTo(2));
+        Assert.That((await store.CupDevices(default)).Count(item => item.UserId == ana && item.Device.Language == "en"), Is.EqualTo(2));
+
         await store.Save(boris, Device(ana, 1), new(true, false, false), default);
         await store.Remove(ana, Device(ana, 1).Endpoint, default);
         Assert.That(await store.Choices(boris, Device(ana, 1).Endpoint, default), Is.EqualTo(new Api.Social.PushChoices(true, false, false)));

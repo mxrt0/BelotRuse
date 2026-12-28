@@ -1,5 +1,5 @@
 // The site's visible name, in one place. Renaming the site means changing this file and the
-// share image (public/og-image.png); index.html, the manifest and the pre-rendered pages read it
+// share images (public/og-image.png and og-image-en.png); index.html, the manifest and the pre-rendered pages read it
 // at build time (scripts/site.ts). Internal keys (belotruse_* storage, hub paths) stay as they are.
 export const brand = {
     /** The name as written everywhere: titles, share sheets, the manifest. */

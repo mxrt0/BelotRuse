@@ -10,7 +10,7 @@ import { authErrorText, devNameMax, devToken, minPasswordLength, parseAccountCon
 import { authReturnUrl, cleanAuthUrl, confirmMarker, googleMarker, hasPasswordLogin, nameFromProfile, readAuthRedirect, resetMarker } from "./authRedirect.ts";
 import { getSettings, isBlankRemote, mergeSettings, subscribeSettings, toSavedSettings, updateSettings } from "./settings.ts";
 import type { GameKind, LeaderboardEntry, PlayerStats } from "./stats.ts";
-import { fromServer, t } from "./i18n.ts";
+import { fromServer, homePath, t } from "./i18n.ts";
 
 // Optional accounts. Supabase Auth signs players in; our API keeps their profile (name and table
 // settings). When the server reports accounts as off, nothing here loads and the site stays guest-only.
@@ -229,7 +229,7 @@ export async function signUp(email: string, password: string, displayName: strin
     pendingName = displayName.trim().slice(0, 24);
     // The name also goes with the account, because the confirmation link opens a new page, maybe on another device.
     const { data, error } = await client.auth.signUp({
-        email: email.trim(), password, options: { data: { name: pendingName }, emailRedirectTo: authReturnUrl(window.location.origin, confirmMarker) }
+        email: email.trim(), password, options: { data: { name: pendingName }, emailRedirectTo: authReturnUrl(window.location.origin + homePath, confirmMarker) }
     });
     if (error) { pendingName = ""; return { ok: false, error: authErrorText(error) }; }
     // With "Confirm email" on there is no session until the link is opened. An address that already has an account gets
@@ -246,14 +246,14 @@ export async function signUp(email: string, password: string, displayName: strin
 /** Sends the confirmation email again. */
 export async function resendConfirmation(email: string): Promise<AccountResult> {
     if (!client) return { ok: false, error: authErrorText(null) };
-    const { error } = await client.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: authReturnUrl(window.location.origin, confirmMarker) } });
+    const { error } = await client.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: authReturnUrl(window.location.origin + homePath, confirmMarker) } });
     return error ? { ok: false, error: authErrorText(error) } : { ok: true };
 }
 
 /** Leaves for Google's sign-in page; Supabase brings the player back to the site's root. */
 export async function signInWithGoogle(): Promise<AccountResult> {
     if (!client) return { ok: false, error: authErrorText(null) };
-    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authReturnUrl(window.location.origin, googleMarker) } });
+    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: authReturnUrl(window.location.origin + homePath, googleMarker) } });
     if (error) return { ok: false, error: authErrorText(error) };
     track("google_sign_in");
     return { ok: true };
@@ -262,7 +262,7 @@ export async function signInWithGoogle(): Promise<AccountResult> {
 /** Emails a reset link. Succeeds for unknown addresses too, so the form never reveals who has an account. */
 export async function sendPasswordReset(email: string): Promise<AccountResult> {
     if (!client) return { ok: false, error: authErrorText(null) };
-    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: authReturnUrl(window.location.origin, resetMarker) });
+    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: authReturnUrl(window.location.origin + homePath, resetMarker) });
     if (error && error.code !== "user_not_found") return { ok: false, error: authErrorText(error) };
     return { ok: true };
 }

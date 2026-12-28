@@ -12,7 +12,7 @@ const storageKey = "belotruse.language";
 /** The other language's address when that is the one the player chose; null to stay. Only the two home addresses take part. */
 export function chosenAddress(saved: string | null | undefined, { pathname, search, hash }: Pick<Location, "pathname" | "search" | "hash">): string | null {
     if (pathname === "/" && saved === "en") return `/en/${search}${hash}`;
-    if (pathname === "/en/" && saved === "bg") return `/${search}${hash}`;
+    if ((pathname === "/en/" || pathname === "/en") && saved === "bg") return `/${search}${hash}`;
     return null;
 }
 
@@ -28,6 +28,8 @@ export function openChosenLanguage(): boolean {
 const dictionary = (globalThis as { kartarenaEnglish?: Dictionary }).kartarenaEnglish;
 
 export const language: Language = dictionary ? "en" : "bg";
+/** The app's address in this language, in front of its "#/…" routes. */
+export const homePath = language === "en" ? "/en/" : "/";
 /** For dates, numbers and capital letters. */
 export const locale = language === "en" ? "en-GB" : "bg-BG";
 
@@ -89,6 +91,3 @@ export function everyText<T>(data: T): T {
     if (Array.isArray(data)) return data.map(everyText) as T;
     return data && typeof data === "object" ? Object.fromEntries(Object.entries(data).map(([key, value]) => [key, everyText(value)])) as T : data;
 }
-
-/** Shown to everyone once every page is in English; until then only to someone who already has the site in English. */
-export const languageSwitchReady = language === "en";

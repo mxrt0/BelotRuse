@@ -11,29 +11,40 @@ export function siteOrigin(value: string | undefined): string {
   }
 }
 
-/** Tags for index.html's head: canonical address and the absolute share-image URL scrapers need. */
+/** One page's addresses in the two languages, from the site's root. */
+export interface TwinPages { bg: string; en: string }
+
+/** Tells search engines which address is for which language; English is for everyone who reads neither. */
+function languageLinks(site: string, { bg, en }: TwinPages): Record<string, string>[] {
+  return [['bg', bg], ['en', en], ['x-default', en]].map(([hreflang, path]) => ({ rel: 'alternate', hreflang, href: site + path }))
+}
+const homePages: TwinPages = { bg: '/', en: '/en/' }
+
+/** Tags for index.html's head: canonical address, the other language's, and the absolute share-image URL scrapers need. */
 export function siteTags(value: string | undefined): Record<string, string>[] {
   const site = siteOrigin(value)
   if (!site) return []
   return [
     { rel: 'canonical', href: `${site}/` },
+    ...languageLinks(site, homePages),
     { property: 'og:url', content: `${site}/` },
     { property: 'og:image', content: `${site}/og-image.png` },
     { name: 'twitter:image', content: `${site}/og-image.png` },
   ]
 }
 
-/** robots.txt always; sitemap.xml only when the address is known. The app's pages are hash routes, so the sitemap lists the home page and the pre-rendered pages passed in. */
-export function siteFiles(value: string | undefined, pages: readonly string[] = []): Record<string, string> {
+/** robots.txt always; sitemap.xml only when the address is known. The app's pages are hash routes, so the sitemap lists the home pages and the pre-rendered pages passed in. */
+export function siteFiles(value: string | undefined, pages: readonly TwinPages[] = []): Record<string, string> {
   const site = siteOrigin(value)
   const files: Record<string, string> = {
     'robots.txt': `User-agent: *\nAllow: /\n${site ? `\nSitemap: ${site}/sitemap.xml\n` : ''}`,
   }
   if (site) {
     files['sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-      `  <url><loc>${site}/</loc><changefreq>weekly</changefreq></url>\n` +
-      pages.map(path => `  <url><loc>${site}${path}</loc><changefreq>monthly</changefreq></url>\n`).join('') +
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+      [homePages, ...pages].flatMap(page => [page.bg, page.en].map(path => `  <url><loc>${site}${path}</loc>` +
+        languageLinks(site, page).map(link => `<xhtml:link rel="alternate" hreflang="${link.hreflang}" href="${link.href}"/>`).join('') +
+        `<changefreq>${page === homePages ? 'weekly' : 'monthly'}</changefreq></url>\n`)).join('') +
       '</urlset>\n'
   }
   return files
@@ -45,13 +56,13 @@ export function brandHtml(html: string): string {
 }
 
 /** The installed-app manifest. PNG icons are what Android and iOS use for "add to home screen". */
-export function webManifest(): string {
+export function webManifest(language: 'bg' | 'en' = 'bg'): string {
   return JSON.stringify({
     name: brand.name,
     short_name: brand.name,
-    description: brand.appDescription,
-    lang: 'bg',
-    start_url: '/',
+    description: language === 'en' ? englishHead.app : brand.appDescription,
+    lang: language,
+    start_url: language === 'en' ? '/en/' : '/',
     scope: '/',
     display: 'standalone',
     background_color: '#0b1413',
@@ -70,8 +81,9 @@ export const englishHead = {
   title: `${brand.name} — Belote, Poker and Santase online`,
   description: 'Free online Belote with friends, nothing to install, with Ruse or classic rules. Private tables with a link, quick games, bots, statistics and rankings. Also Texas Hold’em Poker and Santase (66) for two.',
   share: 'Create a table, invite your friends with a link and play right away. Free, nothing to install, on phone and computer.',
-  imageAlt: `${brand.name} — four jacks and the words “Belote online with friends”`,
+  imageAlt: `${brand.name} — four jacks and the words “Belote online with friends — Ruse or classic rules”`,
   short: 'Free online Belote with friends, with Ruse or classic rules, Texas Hold’em Poker and Santase.',
+  app: 'Belote, Santase and Poker with friends',
   browser: 'Any modern browser',
   noscript: 'Free Belote, Poker and Santase in your browser. To play, turn on JavaScript.',
 }
@@ -99,8 +111,11 @@ export function englishHtml(indexHtml: string, textsScript: string): string {
   set(/("operatingSystem": ")[^"]*(")/, englishHead.browser)
   set(/(<noscript>\s*<h1>)[^<]*(<\/h1>)/, escapeAttr(englishHead.title))
   set(/(<\/h1>\s*<p>)[^<]*(<\/p>\s*<\/noscript>)/, englishHead.noscript)
-  // Not for search engines until everything is translated.
-  set(/(<head>)()/, `\n    <meta name="robots" content="noindex" />\n    <script defer src="${textsScript}"></script>`)
+  set(/(<link rel="manifest" href=")[^"]*(")/, '/en/manifest.webmanifest')
+  // Its own address and picture, when the build knows the site's address.
+  html = html.replace(/(<link rel="canonical" href="[^"]*\/)(")/, '$1en/$2').replace(/(<meta property="og:url" content="[^"]*\/)(")/, '$1en/$2')
+    .replaceAll('/og-image.png"', '/og-image-en.png"')
+  set(/(<head>)()/, `\n    <script defer src="${textsScript}"></script>`)
   if (/[А-Яа-я]/.test(html)) throw new Error('The English page still has Bulgarian text.')
   return html
 }
@@ -115,6 +130,8 @@ export interface StaticPage {
   path: string
   title: string
   description: string
+  /** The same page in the other language. */
+  twins: TwinPages
 }
 
 function escapeAttr(value: string) { return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') }
@@ -127,6 +144,8 @@ export function staticPageHtml(indexHtml: string, page: StaticPage, body: string
   const site = siteOrigin(siteUrl)
   const styles = indexHtml.match(/<link rel="stylesheet"[^>]*>/g) ?? []
   const absolute = site ? `${site}${page.path}` : ''
+  const english = page.path === page.twins.en
+  const image = `${site}/og-image${english ? '-en' : ''}.png`
   const meta = [
     '<meta charset="UTF-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
@@ -138,17 +157,18 @@ export function staticPageHtml(indexHtml: string, page: StaticPage, body: string
     '<meta name="theme-color" content="#0b1413" />',
     '<meta property="og:type" content="article" />',
     `<meta property="og:site_name" content="${escapeAttr(brand.name)}" />`,
-    '<meta property="og:locale" content="bg_BG" />',
+    `<meta property="og:locale" content="${english ? 'en_GB' : 'bg_BG'}" />`,
     `<meta property="og:title" content="${escapeAttr(page.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(page.description)}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
     ...(site ? [
       `<link rel="canonical" href="${absolute}" />`,
+      ...languageLinks(site, page.twins).map(link => `<link rel="alternate" hreflang="${link.hreflang}" href="${link.href}" />`),
       `<meta property="og:url" content="${absolute}" />`,
-      `<meta property="og:image" content="${site}/og-image.png" />`,
-      `<meta name="twitter:image" content="${site}/og-image.png" />`,
+      `<meta property="og:image" content="${image}" />`,
+      `<meta name="twitter:image" content="${image}" />`,
     ] : []),
     ...styles,
   ]
-  return `<!doctype html>\n<html lang="bg">\n  <head>\n    ${meta.join('\n    ')}\n  </head>\n  <body>\n    <div id="root">${body}</div>\n  </body>\n</html>\n`
+  return `<!doctype html>\n<html lang="${english ? 'en' : 'bg'}">\n  <head>\n    ${meta.join('\n    ')}\n  </head>\n  <body>\n    <div id="root">${body}</div>\n  </body>\n</html>\n`
 }

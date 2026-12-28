@@ -29,9 +29,10 @@ test("cleaning the address drops the sign-in parameters and keeps the hash route
 });
 
 test("return addresses point at the site's root", () => {
-    assert.equal(authReturnUrl("https://site.test", "google"), "https://site.test/?google");
-    assert.equal(authReturnUrl("https://site.test", "reset"), "https://site.test/?reset");
-    assert.equal(authReturnUrl("https://site.test", "confirm"), "https://site.test/?confirm");
+    assert.equal(authReturnUrl("https://site.test/", "google"), "https://site.test/?google");
+    assert.equal(authReturnUrl("https://site.test/en/", "google"), "https://site.test/en/?google");
+    assert.equal(authReturnUrl("https://site.test/", "reset"), "https://site.test/?reset");
+    assert.equal(authReturnUrl("https://site.test/", "confirm"), "https://site.test/?confirm");
     assert.equal(cleanAuthUrl("https://site.test/?confirm&code=abc#/"), "https://site.test/#/");
 });
 

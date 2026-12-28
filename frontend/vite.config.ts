@@ -7,13 +7,15 @@ import { createServer, defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 import { precompress } from './scripts/compress.ts'
 import { brandHtml, englishHtml, englishScript, siteFiles, siteTags, staticPageHtml, webManifest } from './scripts/site.ts'
-import { rulesPages } from './src/services/rulesPages.ts'
+import { englishRulesPages, rulesPages } from './src/services/rulesPages.ts'
 import type { RulesGame } from './src/services/rulesPages.ts'
+
+const twins = (Object.keys(rulesPages) as RulesGame[]).map(game => ({ game, bg: rulesPages[game].path, en: englishRulesPages[game].path }))
 
 // Canonical address, share image and sitemap need the public URL, which only the
 // deployment knows (VITE_SITE_URL). Without it the build simply leaves them out.
 // After the bundle is written, the rules screens are rendered to plain HTML pages
-// (/pravila/belot/, /pravila/poker/) that search engines can index. Then every text file
+// (/pravila/belot/, /en/rules/belote/ and so on) that search engines can index. Then every text file
 // gets .br and .gz copies, which the API sends to browsers that accept them.
 function siteMeta(site: string): Plugin {
   let root = process.cwd()
@@ -36,6 +38,10 @@ function siteMeta(site: string): Plugin {
         response.setHeader('Content-Type', 'application/manifest+json')
         response.end(webManifest())
       })
+      server.middlewares.use('/en/manifest.webmanifest', (_request, response) => {
+        response.setHeader('Content-Type', 'application/manifest+json')
+        response.end(webManifest('en'))
+      })
       // The English page, as the build writes it.
       const english = '/en/texts.js'
       server.middlewares.use(async (request, response, next) => {
@@ -51,31 +57,40 @@ function siteMeta(site: string): Plugin {
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: webManifest() })
-      for (const [fileName, source] of Object.entries(siteFiles(site, Object.values(rulesPages).map(page => page.path))))
+      this.emitFile({ type: 'asset', fileName: 'en/manifest.webmanifest', source: webManifest('en') })
+      for (const [fileName, source] of Object.entries(siteFiles(site, twins)))
         this.emitFile({ type: 'asset', fileName, source })
     },
     async closeBundle() {
       if (this.environment && this.environment.name !== 'client') return
-      const server = await createServer({
-        root, configFile: false, plugins: [react()], logLevel: 'error', appType: 'custom',
-        server: { middlewareMode: true, hmr: false, ws: false },
-      })
-      try {
-        const { renderRules } = await server.ssrLoadModule('/src/prerender.tsx') as { renderRules: (game: RulesGame) => string }
-        const indexHtml = await readFile(path.join(outDir, 'index.html'), 'utf8')
-        const texts = englishScript((await server.ssrLoadModule('/src/i18n/en/index.ts')).default)
-        const textsFile = `assets/en-${createHash('sha256').update(texts).digest('hex').slice(0, 10)}.js`
-        await writeFile(path.join(outDir, textsFile), texts)
-        await mkdir(path.join(outDir, 'en'), { recursive: true })
-        await writeFile(path.join(outDir, 'en', 'index.html'), englishHtml(indexHtml, `/${textsFile}`))
-        for (const [game, page] of Object.entries(rulesPages) as [RulesGame, typeof rulesPages[RulesGame]][]) {
+      const indexHtml = await readFile(path.join(outDir, 'index.html'), 'utf8')
+      // A server per language: t() reads its texts once, when a module loads.
+      const load = async <T>(work: (module: (file: string) => Promise<Record<string, unknown>>) => Promise<T>) => {
+        const server = await createServer({
+          root, configFile: false, plugins: [react()], logLevel: 'error', appType: 'custom',
+          server: { middlewareMode: true, hmr: false, ws: false },
+        })
+        try { return await work(file => server.ssrLoadModule(file)) } finally { await server.close() }
+      }
+      const writeRules = (language: 'bg' | 'en') => load(async module => {
+        const { renderRules } = await module('/src/prerender.tsx') as { renderRules: (game: RulesGame) => string }
+        for (const { game, ...pages } of twins) {
+          const page = { ...(language === 'en' ? englishRulesPages : rulesPages)[game], twins: pages }
           const folder = path.join(outDir, ...page.path.split('/').filter(Boolean))
           await mkdir(folder, { recursive: true })
           await writeFile(path.join(folder, 'index.html'), staticPageHtml(indexHtml, page, renderRules(game), site))
         }
-      } finally {
-        await server.close()
-      }
+      })
+      await writeRules('bg')
+      const english = await load(async module => (await module('/src/i18n/en/index.ts')).default as object)
+      const texts = englishScript(english)
+      const textsFile = `assets/en-${createHash('sha256').update(texts).digest('hex').slice(0, 10)}.js`
+      await writeFile(path.join(outDir, textsFile), texts)
+      await mkdir(path.join(outDir, 'en'), { recursive: true })
+      await writeFile(path.join(outDir, 'en', 'index.html'), englishHtml(indexHtml, `/${textsFile}`))
+      const globals = globalThis as { kartarenaEnglish?: object }
+      globals.kartarenaEnglish = english
+      try { await writeRules('en') } finally { delete globals.kartarenaEnglish }
       // Last, so the pre-rendered pages are compressed too.
       await precompress(outDir)
     },

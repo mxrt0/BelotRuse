@@ -331,6 +331,7 @@ function open({ HubConnectionBuilder, LogLevel }: typeof import("@microsoft/sign
         attempts = 0;
         void refreshPresence(); void refreshFriends(); void refreshConversations();
     };
+    void import("./push.ts").then(({ updatePushLanguage }) => updatePushLanguage());
     let attempts = 0;
     const start = async () => {
         if (connection !== hub) return;

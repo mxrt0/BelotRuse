@@ -49,6 +49,10 @@ try {
     assert.match(rulesHtml, /<title>Правила на белот/);
     assert.doesNotMatch(rulesHtml, /<script/);
     assert.equal((await fetch(`${base}/pravila/poker/`, { signal: AbortSignal.timeout(10000) })).status, 200);
+    const englishRules = await fetch(`${base}/en/rules/belote`, { signal: AbortSignal.timeout(10000) });
+    assert.match(englishRules.url, /\/en\/rules\/belote\/$/);
+    assert.match(await englishRules.text(), /<title>Belote rules/);
+    assert.match((await fetch(`${base}/en`, { signal: AbortSignal.timeout(10000) })).url, /\/en\/$/);
     assert.equal((await fetch(`${base}/pravila/santase/`, { signal: AbortSignal.timeout(10000) })).status, 200);
 
     const players = new Map();

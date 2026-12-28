@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import TopbarFrame from "../ui/TopbarFrame";
 import type { GameSection } from "../../services/siteNav";
-import { t } from "../../services/i18n";
+import { language, t } from "../../services/i18n";
+import { englishRulesPages, rulesPages } from "../../services/rulesPages";
 
 export interface RulesSection<Id extends string> { id: Id; title: string }
+
+const otherLanguage = "inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-semibold text-soft transition hover:text-ink";
 
 // In the app the sections fold and the nav scrolls. With staticPage (the pre-rendered /pravila/... pages,
 // served without app JavaScript) everything is open and the nav uses plain anchor links.
@@ -65,7 +68,12 @@ export default function RulesLayout<Id extends string>({ sections, render, title
         <main className="min-h-dvh bg-felt-950 text-ink selection:bg-amber-400/30">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,#193d30_0%,transparent_75%)]" />
             {topbar ?? <TopbarFrame active={section} accounts staticLinks={staticPage}
-                right={<a href={playHref} className="inline-flex min-h-10 items-center rounded-full bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400">{t("Играй")}</a>} />}
+                right={<>
+                    {language === "en"
+                        ? <a href={rulesPages[section].path} lang="bg" aria-label="BG — Български" className={otherLanguage}>BG</a> // bg-only
+                        : <a href={englishRulesPages[section].path} lang="en" aria-label="EN — English" className={otherLanguage}>EN</a>}
+                    <a href={playHref} className="inline-flex min-h-10 items-center rounded-full bg-gold-500 px-4 text-sm font-bold text-felt-950 transition hover:bg-gold-400">{t("Играй")}</a>
+                </>} />}
             <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
 
                 <div className="py-8 sm:py-12">
