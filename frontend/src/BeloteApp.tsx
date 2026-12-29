@@ -23,13 +23,23 @@ import { useSettings } from "./services/settings";
 import { usePublicRooms } from "./services/usePublicRooms";
 import { track } from "./services/monitoring";
 import TableChat, { ChatButton } from "./components/chat/TableChat";
+import { useHeldResult } from "./hooks/useHeldResult";
+import { TableFrameContext } from "./hooks/useTableFrame";
 import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 import { isMuted, useMutes } from "./services/mutes";
 import { t } from "./services/i18n";
 
 function BeloteApp() {
     const belote = useBeloteRoom();
-    const { status, roomState, busy, error, setError, getConnection } = belote;
+    const { status, busy, error, setError, getConnection } = belote;
+    const live = belote.roomState;
+    const results = useHeldResult(live, live?.room.code ?? null, !live || live.isSpectator ? "other" : live.matchScore?.matchWinner ? "over" : live.game ? "other" : "lobby",
+        state => ({ ...state, rematch: null }));
+    const roomState = results.state;
+    const toLobby = async () => {
+        results.follow();
+        if (!results.holding) await belote.returnToLobby();
+    };
     const connected = status === "connected";
     const disabled = busy || !connected;
 
@@ -125,7 +135,7 @@ function BeloteApp() {
                             {t("Бот ще заеме мястото ти, а играта ще се брои за загуба, каквото и да стане после.")}
                         </LeaveMatchDialog>}
 
-                        {game ? <>
+                        {game ? <TableFrameContext value={{ chatButton, chatOpen: chatOpen.open, error, onLeave: () => void belote.leaveRoom(), onStartWithout: belote.startWithout }}>
                             <MatchViewport results={game.phase === "Scoring" && belote.resultsVisible}>
                                 <GameTable
                                     state={roomState!}
@@ -133,9 +143,9 @@ function BeloteApp() {
                                     busy={disabled}
                                     onBid={belote.submitBid}
                                     onPlayCard={belote.playCard}
-                                    onReturnToLobby={belote.returnToLobby}
+                                    onReturnToLobby={toLobby}
                                     onRematch={belote.rematch}
-                                    onQuickAgain={() => belote.playQuickAgain(name || me?.displayName || "", room.cupId ?? null)}
+                                    onQuickAgain={cup => belote.playQuickAgain(name || me?.displayName || "", cup ? room.cupId ?? null : null)}
                                     onDropRemaining={belote.dropRemaining}
                                     onCutDeck={belote.cutDeck}
                                     onReaction={belote.sendReaction}
@@ -148,7 +158,7 @@ function BeloteApp() {
                             </MatchViewport>
                             {scoreSheetOpen && <ScoreSheet state={roomState!} onClose={closeScoreSheet} loadLastDeal={belote.loadLastDeal}
                                 hideLatest={game.phase === "Scoring" && (!belote.resultsVisible || !!roomState!.dropReveal)} />}
-                        </> : (
+                        </TableFrameContext> : (
                             <LobbyScreen room={room} yourSeat={roomState!.yourSeat} spectating={spectating} isHost={isHost}
                                 disabled={disabled} canStart={room.canStart && isHost && !disabled}
                                 onAction={belote.lobbyAction}

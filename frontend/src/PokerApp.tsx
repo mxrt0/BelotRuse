@@ -20,12 +20,21 @@ import { playPokerSounds, pokerSoundEvents } from "./services/pokerSounds";
 import { startTitleAlert, unlockAudio } from "./services/sound";
 import { track } from "./services/monitoring";
 import TableChat, { ChatButton } from "./components/chat/TableChat";
+import { useHeldResult } from "./hooks/useHeldResult";
+import { TableFrameContext } from "./hooks/useTableFrame";
 import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 import { t } from "./services/i18n";
 
 export default function PokerApp() {
     const poker = usePokerRoom();
-    const { state, connected, restoring, busy, error, setError, send } = poker;
+    const { state: live, connected, restoring, busy, error, setError, send } = poker;
+    const results = useHeldResult(live, live?.code ?? null, !live || live.isSpectator ? "other" : live.phase === "Complete" ? "over" : live.phase === "Lobby" ? "lobby" : "other",
+        state => ({ ...state, rematch: null }));
+    const { state } = results;
+    const toLobby = async () => {
+        results.follow();
+        if (!results.holding) await send("ReturnToLobby");
+    };
     const [createRequest, requestCreate] = useCreateRequest(!!state);
     const { name, ready: nameReady, signedIn, withName, askName, nameDialog } = usePlayerName({
         lobby: !state && !restoring && connected && !busy && !createRequest, error, clearError: () => setError(null)
@@ -130,10 +139,10 @@ export default function PokerApp() {
                             {!state.isSpectator && <RoomCodeCard code={state.code} game="poker" width="max-w-lg" />}
                             <PokerLobby state={state} host={host} disabled={disabled} send={send} />
                         </>
-                        : <PokerTable state={state} disabled={disabled}
+                        : <TableFrameContext value={{ chatButton: <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} className="size-11" />, chatOpen: chatOpen.open, error, onLeave: () => void poker.leave(), onStartWithout: () => send("StartWithout") }}><PokerTable state={state} disabled={disabled}
                             onAct={(action, amount = 0) => send("Act", action, amount)}
-                            onReturn={() => send("ReturnToLobby")}
-                            onRematch={() => send("Rematch")} />}
+                            onReturn={toLobby}
+                            onRematch={() => send("Rematch")} /></TableFrameContext>}
                 </>}
             </div>
             {nameDialog}

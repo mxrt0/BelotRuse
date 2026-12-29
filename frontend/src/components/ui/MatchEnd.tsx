@@ -1,44 +1,25 @@
-import { useEffect, useState } from "react";
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
-import { loadStats, useAccount } from "../../services/account";
-import { achievementTexts } from "../../services/achievements";
-import { finishedMatch } from "../../services/matchEnd";
-import { ratingChangeLabel } from "../../services/ranks";
-import { dismissAchievement, useSocial } from "../../services/social";
-import AchievementBadge from "./AchievementBadge";
-import MatchEndActions from "./MatchEndActions";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useTableFrame } from "../../hooks/useTableFrame";
+import { useStanding } from "../../hooks/useStanding";
+import { useAccount } from "../../services/account";
+import { tableKind } from "../../services/matchEnd";
+import type { EndedMatch } from "../../services/matchEnd";
+import { rematchText } from "../../services/rematch";
+import type { RematchView } from "../../services/rematch";
 import { t } from "../../services/i18n";
-
-/** What the server needs to have saved before the rating change can be shown. */
-export interface RatedMatch { game: "belote" | "santase"; scores: number[]; endedAt: string }
-
-/** The rating change arrives a moment after the game, because the server saves results in the background. */
-function useRatingChange(match: RatedMatch | undefined, sawTheEnd: boolean): number | null {
-    const signedIn = useAccount().status === "signedIn";
-    const [ended] = useState(match);
-    const [change, setChange] = useState<number | null>(null);
-    useEffect(() => {
-        if (!ended || !signedIn) return;
-        let stopped = false;
-        let timer = 0;
-        const waits = [300, 1200, 3000, 6000];
-        const look = async (attempt: number) => {
-            const stats = await loadStats();
-            if (stopped) return;
-            const saved = stats && finishedMatch(stats.recent, ended.game, ended.scores, ended.endedAt, sawTheEnd);
-            if (saved) setChange(saved.ratingChange ?? null);
-            else if (attempt + 1 < waits.length) timer = window.setTimeout(() => void look(attempt + 1), waits[attempt + 1]);
-        };
-        timer = window.setTimeout(() => void look(0), waits[0]);
-        return () => { stopped = true; window.clearTimeout(timer); };
-    }, [ended, signedIn, sawTheEnd]);
-    return change;
-}
+import AccountDialog from "../AccountDialog";
+import { LogoMark } from "./Brand";
+import MatchEndPlayers from "./MatchEndPlayers";
+import type { EndTeam } from "./MatchEndPlayers";
+import MatchEndProgress, { CupResult } from "./MatchEndProgress";
+import { compactOutline, goldOutlineButton } from "./styles";
 
 const suits = ["♠", "♥", "♦", "♣"];
 /** One short burst behind the result. It never takes a click. */
 function WinBurst() {
-    return <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+    return <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-0">
         {Array.from({ length: 16 }, (_, index) => {
             const angle = index / 16 * 2 * Math.PI;
             const reach = index % 2 ? 150 : 105;
@@ -50,48 +31,127 @@ function WinBurst() {
     </span>;
 }
 
-/** The end of a match, the same in every game: result, score, rating and achievements, then what to do next. */
-export default function MatchEnd({ title, won, fresh, note, score, rated, actions, children }: {
+/** Whole seconds left of a quick game's offer, counted from the snapshot that brought it; null when it stays open. */
+function useSecondsLeft(rematch: RematchView | null | undefined): number | null {
+    const [left, setLeft] = useState<{ of: RematchView; seconds: number } | null>(null);
+    useEffect(() => {
+        if (rematch?.secondsLeft == null) return;
+        const ends = performance.now() + rematch.secondsLeft * 1000;
+        const timer = window.setInterval(() => setLeft({ of: rematch, seconds: Math.max(0, Math.ceil((ends - performance.now()) / 1000)) }), 250);
+        return () => window.clearInterval(timer);
+    }, [rematch]);
+    if (rematch?.secondsLeft == null) return null;
+    return left?.of === rematch ? left.seconds : Math.ceil(rematch.secondsLeft);
+}
+
+const footerButton = "min-h-12 min-w-0 cursor-pointer whitespace-nowrap rounded-xl px-3 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:px-6 sm:text-base";
+const mainButton = `${footerButton} flex-1 bg-gold-500 text-felt-950 hover:bg-gold-400`;
+const quietButton = `${footerButton} border border-white/20 text-ink hover:border-gold-500/60`;
+const leaveButton = `${footerButton} border border-red-300/35 text-red-200 hover:bg-red-950/50`;
+
+/**
+ * The end of a match, the same in every game: result, players, what the game brought and what to do next. It covers
+ * the table, so the chat button and errors come with it (TableFrameContext). What is offered depends on the table:
+ * a quick game moves on, a cup goes to its next game, and people at their own table stay together.
+ */
+export default function MatchEnd({ title, won, fresh, note, teams, mySeat, ended, rated, isQuick, cupId, rematch, disabled, onRematch, onQuickAgain, onLobby, children }: {
     title: string;
     /** You won; spectators and losers get no burst. */
     won: boolean;
     /** The match ended while this page was open. */
     fresh: boolean;
     note?: ReactNode;
-    score?: { label: string; value: number }[];
-    rated?: RatedMatch;
-    /** Missing for spectators. */
-    actions?: ComponentProps<typeof MatchEndActions>;
+    /** Yours first. Poker has everyone in one. */
+    teams: EndTeam[];
+    /** Null for spectators, who only watch. */
+    mySeat: string | null;
+    ended: EndedMatch;
+    /** Whether the game may move ratings. */
+    rated: boolean;
+    isQuick?: boolean;
+    cupId?: string | null;
+    rematch?: RematchView | null;
+    disabled: boolean;
+    onRematch: () => Promise<void>;
+    /** Looks for the next game: of the same cup or league, or an ordinary quick one. */
+    onQuickAgain?: (cup: boolean) => Promise<void>;
+    onLobby: () => Promise<void>;
     children?: ReactNode;
 }) {
+    const frame = useTableFrame();
+    const account = useAccount();
     const [celebrate] = useState(won && fresh);
-    const change = useRatingChange(actions ? rated : undefined, fresh);
-    // Achievements shown here leave the corner of the screen, so nothing is said twice.
-    const { earned } = useSocial();
-    const [kept, setKept] = useState<string[]>([]);
-    const incoming = actions ? earned.filter(id => !kept.includes(id)) : [];
-    if (incoming.length) setKept([...kept, ...incoming]);
-    useEffect(() => { kept.filter(id => earned.includes(id)).forEach(dismissAchievement); }, [kept, earned]);
+    const [signUp, setSignUp] = useState(false);
+    // What went wrong during play is over with the game.
+    const [oldError] = useState(frame?.error ?? null);
+    const screen = useRef<HTMLElement>(null);
+    const kind = tableKind(isQuick, cupId);
+    const playing = mySeat !== null;
+    const standing = useStanding(playing ? cupId : null, fresh);
+    const seconds = useSecondsLeft(rematch);
+    const offered = rematch && seconds !== 0 ? rematch : null;
+    const people = teams.flatMap(team => team.players).filter(player => !player.isBot);
+    const agreed = playing && !!offered?.agreed.includes(mySeat);
+    const silent = offered?.canStartWithout && people.find(player => player.seat === mySeat)?.isHost
+        ? people.filter(player => player.seat !== mySeat && !offered.agreed.includes(player.seat)).map(player => player.name) : [];
 
-    return <section aria-label={title} className="match-end-enter relative w-full rounded-2xl border border-gold-500/60 bg-[var(--felt-menu)] p-4 text-center text-white shadow-2xl sm:p-5">
-        {celebrate && <WinBurst />}
-        <div className="relative">
-            <h2 role="status" className={`text-2xl font-bold sm:text-3xl ${won ? "text-gold-400" : "text-white"}`}>{title}</h2>
-            {note && <p className="mt-1 text-sm text-balance text-white/80">{note}</p>}
-            {score && <dl className="mx-auto mt-3 flex max-w-xs items-end justify-center gap-4">
-                {score.map(({ label, value }, index) => <div key={index} className="flex min-w-0 flex-1 flex-col-reverse">
-                    <dt className="truncate text-xs text-white/75">{label}</dt>
-                    <dd className="text-3xl font-bold tabular-nums">{value}</dd>
-                </div>)}
-            </dl>}
-            {change !== null && <p role="status" className="mt-3 text-sm text-white/85">{t("Рейтинг")} <strong className={`tabular-nums ${change > 0 ? "text-emerald-300" : change < 0 ? "text-red-300" : ""}`}>{ratingChangeLabel(change)}</strong></p>}
-            {kept.length > 0 && <ul aria-label={t("Нови постижения")} className="mt-3 flex flex-wrap justify-center gap-2">
-                {kept.map(id => <li key={id} className="flex items-center gap-2 rounded-xl bg-black/25 py-1 pl-1.5 pr-3 text-sm font-semibold">
-                    <AchievementBadge icon={achievementTexts[id].icon} earned className="h-9 w-8" />{achievementTexts[id].title}
-                </li>)}
-            </ul>}
-            {actions && <MatchEndActions {...actions} />}
-            {children}
+    // The page behind stays where it is, and keys start here without a button being one Enter away.
+    useEffect(() => {
+        const { overflow } = document.body.style;
+        document.body.style.overflow = "hidden";
+        screen.current?.focus({ preventScroll: true });
+        return () => { document.body.style.overflow = overflow; };
+    }, []);
+
+    const answer = offered && rematchText(offered);
+    const quickRematch = playing && !!offered && kind === "quick";
+    const cupOpen = kind === "cup" && standing?.open !== false;
+    const rematchLabel = agreed ? t("Чакаме…") : seconds === null ? t("Реванш") : t("Реванш ({seconds})", { seconds });
+
+    return <>{createPortal(<section ref={screen} role="dialog" aria-modal={!frame?.chatOpen} aria-label={title} tabIndex={-1}
+        className={`match-end-enter fixed inset-0 z-[60] flex flex-col bg-felt-950 text-ink outline-none ${frame?.chatOpen ? "xl:right-80" : ""}`}>
+        <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${won ? "bg-[radial-gradient(ellipse_70%_45%_at_50%_0%,#e5be7838,transparent),radial-gradient(ellipse_100%_70%_at_50%_10%,var(--felt-mid),transparent)]" : "bg-[radial-gradient(ellipse_100%_60%_at_50%_0%,var(--felt-dark),transparent)]"}`} />
+        <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="absolute right-2 top-2 z-10 sm:right-4 sm:top-4">{frame?.chatButton}</div>
+            <div className="mx-auto w-full max-w-2xl px-3 pb-5 pt-5 sm:px-6 sm:pt-8">
+                <header className="relative px-12 text-center">
+                    {celebrate && <WinBurst />}
+                    <LogoMark className="mx-auto size-9 sm:size-11" />
+                    <h2 role="status" className={`mt-1.5 text-balance text-3xl font-extrabold tracking-tight sm:text-5xl ${won ? "text-gold-400" : "text-ink"}`}>{title}</h2>
+                    {note && <p className="mt-1.5 text-balance text-sm text-soft">{note}</p>}
+                </header>
+                {frame?.error && frame.error !== oldError && <p role="alert" className="mt-3 rounded-xl border border-red-400/30 bg-red-950/60 px-4 py-3 text-center text-sm text-red-200">{frame.error}</p>}
+
+                <MatchEndPlayers teams={teams} mySeat={mySeat} rematch={offered}>
+                    {(answer || quickRematch || silent.length > 0) && <>
+                    {answer && <p role="status" className="text-center text-sm text-soft">{answer}</p>}
+                    {quickRematch && <button type="button" disabled={disabled || agreed} onClick={() => void onRematch()} className={`${compactOutline} tabular-nums`}>{rematchLabel}</button>}
+                    {silent.length > 0 && <button type="button" disabled={disabled} onClick={() => void frame?.onStartWithout()} className={goldOutlineButton}>
+                        {t("Започни без {names}", { names: silent.join(", ") })}
+                    </button>}
+                    </>}
+                </MatchEndPlayers>
+
+                {playing && kind === "cup" && standing && <CupResult standing={standing} />}
+                {playing && account.status === "signedIn" && <MatchEndProgress ended={ended} fresh={fresh} rated={rated} />}
+                {playing && account.status === "guest" && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-500/35 bg-felt-900/90 p-4">
+                    <p className="min-w-0 flex-[1_1_12rem] text-pretty text-sm font-semibold">{t("Пази рейтинг, победи и постижения")}</p>
+                    <button type="button" onClick={() => setSignUp(true)} className={compactOutline}>{t("Създай профил")}</button>
+                </div>}
+                {children}
+            </div>
         </div>
-    </section>;
+        <footer className="relative border-t border-white/10 bg-felt-950/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+            <div className="mx-auto flex w-full max-w-2xl gap-2 px-3 sm:gap-3 sm:px-6">
+                <button type="button" disabled={disabled} onClick={() => frame?.onLeave()} className={playing ? leaveButton : `${leaveButton} flex-1`}>{playing ? t("Напусни") : t("Спри наблюдаването")}</button>
+                {playing && (kind !== "table" ? <button type="button" disabled={disabled} onClick={() => void onQuickAgain?.(cupOpen)} className={mainButton}>
+                    {!cupOpen ? t("Нова бърза игра") : t("Следваща игра")}
+                </button> : <>
+                    <button type="button" disabled={disabled} onClick={() => void onLobby()} className={offered ? quietButton : mainButton}>{t("Към лобито")}</button>
+                    {offered && <button type="button" disabled={disabled || agreed} onClick={() => void onRematch()} className={mainButton}>{rematchLabel}</button>}
+                </>)}
+            </div>
+        </footer>
+    </section>, document.body)}
+    {signUp && <AccountDialog initialMode="signUp" onClose={() => setSignUp(false)} />}</>;
 }

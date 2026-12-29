@@ -12,5 +12,6 @@ export const labels = {
     roomSettings: t("Настройки на масата"),
     startGame: t("Започни игра"),
     needName: t("Въведи име, за да продължиш."),
+    startedWithoutYou: t("Реваншът започна без теб. За да се върнеш, излез и влез отново с кода."),
     needCode: t("Кодът е 6 знака.")
 } as const;

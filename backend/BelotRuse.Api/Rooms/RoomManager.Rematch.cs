@@ -20,9 +20,42 @@ public sealed partial class RoomManager
             if (_cupRooms.ContainsKey(code)) throw new InvalidOperationException(RematchVotes.NotHere);
             if (_dropReveals.TryGetValue(code, out var reveal) && _time.GetUtcNow() < reveal.EndsAtUtc)
                 throw new InvalidOperationException(RematchVotes.NotFinished);
+            if (!VotesLocked(code).Offered(RematchPeople(code), _time.GetUtcNow())) throw new InvalidOperationException(RematchVotes.NotHere);
 
             VotesLocked(code).Agree(_rooms[code].Single(player => player.ConnectionId == connectionId).Seat.ToString());
             if (!TryRematchLocked(code)) IncrementVersion(code);
+            return GetSnapshotInternal(code);
+        }
+    }
+
+    /// <summary>
+    /// The host stops waiting: the match starts again with those who agreed. Bots take the other seats, and whoever
+    /// had one but is still connected goes on watching.
+    /// </summary>
+    public RoomSnapshot StartWithout(string connectionId)
+    {
+        lock (_lock)
+        {
+            if (!_connectionRooms.TryGetValue(connectionId, out var code))
+                throw new InvalidOperationException("You are not in a room.");
+            var players = _rooms[code];
+            var host = players.Single(player => player.ConnectionId == connectionId);
+            if (!host.IsHost) throw new InvalidOperationException("Only the host can do this.");
+            if (!MatchIsOver(code)) throw new InvalidOperationException(RematchVotes.NotFinished);
+            var votes = VotesLocked(code);
+            var people = RematchPeople(code);
+            if (_cupRooms.ContainsKey(code) || !votes.CanStartWithout(people, _time.GetUtcNow()))
+                throw new InvalidOperationException(RematchVotes.NotHere);
+
+            votes.Agree(host.Seat.ToString());
+            for (var index = 0; index < players.Count; index++)
+            {
+                var player = players[index];
+                if (player.IsBot || votes.HasAgreed(player.Seat.ToString())) continue;
+                if (_connectionRooms.Remove(player.ConnectionId)) _spectators[player.ConnectionId] = code;
+                players[index] = CreateBot(player.Seat);
+            }
+            TryRematchLocked(code);
             return GetSnapshotInternal(code);
         }
     }
@@ -32,6 +65,9 @@ public sealed partial class RoomManager
     private RematchVotes VotesLocked(string code)
     {
         if (!_rematches.TryGetValue(code, out var votes)) _rematches[code] = votes = new RematchVotes();
+        // Time spent looking at dropped hands doesn't count.
+        var now = _time.GetUtcNow();
+        votes.Open(_dropReveals.TryGetValue(code, out var reveal) && reveal.EndsAtUtc > now ? reveal.EndsAtUtc : now, _quickRooms.Contains(code));
         return votes;
     }
 
@@ -39,13 +75,18 @@ public sealed partial class RoomManager
         .Where(player => RematchVotes.Counts(player.IsBot, player.IsConnected, player.DisconnectedAt, _time.GetUtcNow()))
         .Select(player => player.Seat.ToString()).ToArray();
 
-    private RematchView? RematchViewLocked(string code) =>
-        MatchIsOver(code) && !_cupRooms.ContainsKey(code) ? VotesLocked(code).View(RematchPeople(code)) : null;
+    private RematchView? RematchViewLocked(string code)
+    {
+        if (!MatchIsOver(code) || _cupRooms.ContainsKey(code)) return null;
+        var (votes, people, now) = (VotesLocked(code), RematchPeople(code), _time.GetUtcNow());
+        return votes.Offered(people, now) ? votes.View(people, now) : null;
+    }
 
     private bool TryRematchLocked(string code)
     {
         var people = RematchPeople(code);
-        if (!VotesLocked(code).Ready(people)) return false;
+        var votes = VotesLocked(code);
+        if (!votes.Offered(people, _time.GetUtcNow()) || !votes.Ready(people)) return false;
 
         // Someone who has been gone too long gives up the seat, as if they had left.
         var players = _rooms[code];
@@ -75,7 +116,7 @@ public sealed partial class RoomManager
             try
             {
                 if (TryRematchLocked(code)) changed.Add(code);
-                else if (VotesLocked(code).CountChanged(RematchPeople(code)))
+                else if (VotesLocked(code).Changed(RematchPeople(code), _time.GetUtcNow()))
                 {
                     IncrementVersion(code);
                     changed.Add(code);

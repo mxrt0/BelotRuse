@@ -17,6 +17,7 @@ import { track } from "../services/monitoring";
 import { defaultTableRules, ruleCalls } from "../services/ruleSets";
 import type { NewRoom } from "../services/publicRooms";
 import { leagueCodeOf } from "../services/leagues";
+import { labels } from "../services/uiText";
 import { fromServer, t } from "../services/i18n";
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "disconnected";
@@ -77,8 +78,14 @@ export function useBeloteRoom() {
         const snapshot = fromServer(received);
         // Ignore snapshots from an old room and responses older than the latest accepted state.
         if (snapshot.room.code !== roomCodeRef.current || snapshot.version < versionRef.current) return;
+        const known = versionRef.current >= 0;
         versionRef.current = snapshot.version;
         if (!snapshot.isSpectator) setBlockedSeats("belote", snapshot.room.code, snapshot.mutedSeats ?? []);
+        // The host started again without waiting for you: the seat is gone, so a reload has to watch too.
+        else if (known && shownSnapshotRef.current?.room.code === snapshot.room.code && !shownSnapshotRef.current.isSpectator) {
+            saveSession({ roomCode: snapshot.room.code, reconnectToken: "", spectator: true });
+            setError(labels.startedWithoutYou);
+        }
 
         const shown = shownSnapshotRef.current;
         const allPassed = shown?.room.code === snapshot.room.code &&
@@ -425,6 +432,7 @@ export function useBeloteRoom() {
             }), { syncOnError: true }),
         cutDeck: (position: number) => perform(() => invoke("CutDeck", position), { syncOnError: true }),
         returnToLobby: () => perform(() => invoke("ReturnToLobby")).then(() => undefined),
+        startWithout: () => perform(() => invoke("StartWithout"), { syncOnError: true }).then(() => undefined),
         rematch: () => perform(() => invoke("Rematch"), { syncOnError: true }).then(() => undefined),
         dropRemaining: () => perform(() => invoke("DropRemaining")).then(() => undefined),
         sendReaction: async (reaction: TableReaction) => { await invoke("SendReaction", reaction); },

@@ -53,7 +53,8 @@ public sealed class RematchTests
             _clock.Now = _clock.Now.AddSeconds(31);
             rooms.ProcessExpiredActions();
         }
-        _clock.Now = _clock.Now.AddSeconds(31);
+        // Past any dropped hands, but well inside the time for a rematch.
+        _clock.Now = _clock.Now.AddSeconds(5);
         rooms.ProcessExpiredActions();
         Assert.That(rooms.SyncRoom(viewer).MatchScore!.MatchWinner, Is.Not.Null);
     }
@@ -145,6 +146,7 @@ public sealed class RematchTests
         var (rooms, _) = FinishedBelote();
         rooms.Rematch("b");
         _clock.Now = _clock.Now.AddMinutes(5);
+        Assert.That(rooms.ProcessExpiredActions(), Has.Count.EqualTo(1), "the host may now go ahead");
         Assert.That(rooms.ProcessExpiredActions(), Is.Empty);
         Assert.That(rooms.SyncRoom("a").MatchScore!.MatchWinner, Is.Not.Null);
 
@@ -152,6 +154,75 @@ public sealed class RematchTests
         rooms.StartGame("a");
         PlayOut(rooms, "a");
         Assert.That(rooms.SyncRoom("a").Rematch!.Agreed, Is.Empty, "old votes went with the old match");
+    }
+
+    [Test]
+    public void AnyoneCanTakeAFinishedTableBackToTheLobby()
+    {
+        var (rooms, _) = FinishedBelote();
+        rooms.ReturnToLobby("b");
+        Assert.That(rooms.SyncRoom("a").Game, Is.Null);
+
+        var santase = FinishedSantase();
+        santase.ReturnToLobby("b");
+        Assert.That(santase.Sync("a").Phase, Is.EqualTo("Lobby"));
+
+        var poker = FinishedPoker();
+        poker.ReturnToLobby("c");
+        Assert.That(poker.Sync("a").Phase, Is.EqualTo("Lobby"));
+    }
+
+    [Test]
+    public void TheHostStartsWithoutWhoeverDoesNotAnswer()
+    {
+        var (rooms, code) = FinishedBelote();
+        rooms.Rematch("a");
+        Assert.That(rooms.SyncRoom("a").Rematch!.CanStartWithout, Is.False);
+        Assert.Throws<InvalidOperationException>(() => rooms.StartWithout("a"), "too early");
+        _clock.Now = _clock.Now.AddSeconds(20);
+        rooms.ProcessExpiredActions();
+        Assert.That(rooms.SyncRoom("a").Rematch, Has.Property("CanStartWithout").True.And.Property("SecondsLeft").Null);
+        Assert.Throws<InvalidOperationException>(() => rooms.StartWithout("b"), "only the host");
+
+        rooms.StartWithout("a");
+        var again = rooms.SyncRoom("a");
+        var watching = rooms.SyncRoom("b");
+        Assert.Multiple(() =>
+        {
+            Assert.That(again.Game!.Phase, Is.EqualTo("Cutting"));
+            Assert.That(again.Room.Players.Count(player => player.IsBot), Is.EqualTo(3));
+            Assert.That(watching.IsSpectator, Is.True, "still connected, so they watch");
+            Assert.That(watching.LegalActions, Is.Null);
+        });
+        rooms.JoinRoom("b", code, "Player B");
+        Assert.That(rooms.SyncRoom("b").IsSpectator, Is.False, "and can take a bot's seat back");
+    }
+
+    [Test]
+    public void AQuickGameOffersARematchForHalfAMinute()
+    {
+        var rooms = Belote();
+        rooms.FindMatch("a", "Player A");
+        rooms.FindMatch("b", "Player B");
+        _clock.Now = _clock.Now.AddSeconds(20);
+        rooms.ProcessQuickMatches();
+        PlayOut(rooms, "a");
+        // PlayOut's last tick opened the offer.
+        rooms.Rematch("a");
+        Assert.That(rooms.SyncRoom("a").Rematch, Has.Property("SecondsLeft").InRange(1, 30).And.Property("CanStartWithout").False);
+        Assert.Throws<InvalidOperationException>(() => rooms.StartWithout("a"));
+        Assert.Throws<InvalidOperationException>(() => rooms.ReturnToLobby(
+            rooms.SyncRoom("a").Room.Players.Single(player => player.DisplayName == "Player A").IsHost ? "b" : "a"));
+
+        _clock.Now = _clock.Now.AddSeconds(31);
+        Assert.That(rooms.ProcessExpiredActions(), Is.Not.Empty, "the table is told");
+        Assert.That(rooms.SyncRoom("a").Rematch, Is.Null);
+        Assert.Throws<InvalidOperationException>(() => rooms.Rematch("b"));
+
+        rooms.LeaveRoom("b");
+        rooms.ProcessExpiredActions();
+        Assert.That(rooms.SyncRoom("a").MatchScore!.MatchWinner, Is.Not.Null, "an old vote starts nothing");
+        Assert.That(rooms.SyncRoom("a").Rematch, Has.Property("SecondsLeft").Null, "alone with bots, it is offered again");
     }
 
     [Test]
@@ -241,7 +312,45 @@ public sealed class RematchTests
         if (!leave) Assert.That(changed, Is.Not.Empty, "the table is told that the offer is gone");
     }
 
+    [Test]
+    public void AQuickSantaseGameOffersARematchForHalfAMinute()
+    {
+        var rooms = new SantaseRooms(_clock, new RoomLifecycleOptions(), new ActionTimingOptions(), _recorder);
+        rooms.FindMatch("a", "Player A");
+        rooms.FindMatch("b", "Player B");
+        rooms.ProcessQuickMatches();
+        PlayOut(rooms, "a");
+        rooms.Rematch("a");
+        Assert.That(rooms.Sync("a").Rematch, Has.Property("SecondsLeft").InRange(1, 30));
+        _clock.Now = _clock.Now.AddSeconds(31);
+        Assert.That(rooms.Tick(), Is.Not.Empty);
+        Assert.That(rooms.Sync("a").Rematch, Is.Null);
+        Assert.Throws<InvalidOperationException>(() => rooms.Rematch("b"));
+    }
+
     // ---- Poker ----
+
+    [Test]
+    public void PokerStartsWithoutWhoeverDoesNotAnswer()
+    {
+        var rooms = FinishedPoker();
+        rooms.Tick();
+        rooms.Rematch("a");
+        _clock.Now = _clock.Now.AddSeconds(20);
+        Assert.That(rooms.Tick(), Is.Not.Empty);
+        Assert.That(rooms.Sync("a").Rematch!.CanStartWithout, Is.False, "nobody to play against yet");
+        rooms.Rematch("b");
+        Assert.That(rooms.Sync("a").Rematch!.CanStartWithout, Is.True);
+        Assert.Throws<InvalidOperationException>(() => rooms.StartWithout("b"), "only the host");
+        rooms.StartWithout("a");
+        Assert.Multiple(() =>
+        {
+            Assert.That(rooms.Sync("a"), Has.Property("HandNumber").EqualTo(1).And.Property("Phase").Not.EqualTo("Complete"));
+            Assert.That(rooms.Sync("a").Players, Has.Count.EqualTo(2));
+            Assert.That(rooms.Sync("c").IsSpectator, Is.True);
+            Assert.That(rooms.Views(rooms.Sync("a").Code).Select(view => view.Item1), Is.EquivalentTo(new[] { "a", "b", "c" }));
+        });
+    }
 
     private PokerRooms FinishedPoker(int people = 3)
     {

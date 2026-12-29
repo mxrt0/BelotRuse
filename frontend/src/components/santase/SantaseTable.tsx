@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStandingBefore } from "../../hooks/useStanding";
 import type { CSSProperties, ReactNode } from "react";
 import type { CardDto, VisibleCallout } from "../../types/game";
 import type { SantasePlayer, SantaseSnapshot } from "../../types/santase";
@@ -36,7 +37,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     onNext: () => Promise<void>;
     onReturn: () => Promise<void>;
     onRematch: () => Promise<void>;
-    onQuickAgain: () => Promise<void>;
+    onQuickAgain: (cup: boolean) => Promise<void>;
     onReaction: (reaction: TableReaction) => Promise<void>;
     /** Blocks your signed-in opponent; offered in their name's menu only when you are signed in. */
     onBlock?: (seat: number) => Promise<unknown>;
@@ -75,6 +76,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
     const trickDone = trick.length === 2;
     const result = useSettled(state.phase === "DealOver" || state.phase === "Complete", state.leftName ? 0 : resultPause);
     // The match result has the score, so the side panels make room for it.
+    useStandingBefore(state.cupId, !state.isSpectator && state.phase !== "Complete");
     const matchOver = result.settled && state.phase === "Complete";
     const [initialVersion] = useState(state.version);
     const collected = trickDone && deal?.lastTrick ? (deal.lastTrick.winner === topSeat ? "-150px" : "170px") : undefined;
@@ -352,22 +354,17 @@ function DealResult({ state, names, bottomSeat, receivedAt, disabled, onNext }: 
 
 function MatchResult({ state, fresh, names, bottomSeat, disabled, onReturn, onRematch, onQuickAgain }: {
     state: SantaseSnapshot; fresh: boolean; names: [string, string]; bottomSeat: number; disabled: boolean;
-    onReturn: () => Promise<void>; onRematch: () => Promise<void>; onQuickAgain: () => Promise<void>;
+    onReturn: () => Promise<void>; onRematch: () => Promise<void>; onQuickAgain: (cup: boolean) => Promise<void>;
 }) {
     const winner = state.winner ?? 0;
     const youWon = winner === state.yourSeat;
-    const host = state.players.find(player => player.seat === state.yourSeat)?.isHost;
-    const title = state.yourSeat < 0 ? t("{names} печели", { names: names[winner] }) : youWon ? t("Победа!") : t("{names} печели", { names: names[winner] });
+    const title = state.yourSeat < 0 ? t("{names} печели", { names: names[winner] }) : youWon ? t("Победа!") : t("Загуба");
     const seats = [bottomSeat, 1 - bottomSeat];
-    return <div className="absolute inset-x-0 top-1/2 z-30 mx-auto w-[min(24rem,100%)] -translate-y-1/2">
-        <MatchEnd fresh={fresh} won={youWon} title={title}
+    return <MatchEnd fresh={fresh} won={youWon} title={title}
             note={state.leftName && <>{t("{leftName} напусна масата.{value}", { leftName: state.leftName, value: state.history.length === 0 && t(" Мачът не се брои, защото нямаше завършено раздаване.") })}</>}
-            score={seats.map(seat => ({ label: state.yourSeat === seat ? t("Ти") : names[seat], value: state.score[seat] }))}
-            rated={state.players.some(player => player.isBot) ? undefined : { game: "santase", scores: state.score, endedAt: state.serverTimeUtc }}
-            actions={state.yourSeat < 0 ? undefined : {
-                rematch: state.rematch, mySeat: String(state.yourSeat), disabled, onRematch,
-                onQuickAgain: state.isQuick ? onQuickAgain : undefined, onLobby: host && !state.isQuick ? onReturn : undefined,
-                others: state.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat)).map(player => ({ ...player, seat: String(player.seat) }))
-            }} />
-    </div>;
+            teams={seats.map(seat => ({ label: state.yourSeat === seat ? t("Ти") : names[seat], score: state.score[seat], won: seat === winner,
+                players: state.players.filter(player => player.seat === seat).map(player => ({ ...player, seat: String(seat), blocked: state.mutedSeats?.includes(seat) })) }))}
+            mySeat={state.yourSeat < 0 ? null : String(state.yourSeat)} ended={{ game: "santase", scores: state.score, endedAt: state.serverTimeUtc }}
+            rated={!state.players.some(player => player.isBot)} isQuick={state.isQuick} cupId={state.cupId}
+            rematch={state.rematch} disabled={disabled} onRematch={onRematch} onQuickAgain={onQuickAgain} onLobby={onReturn} />;
 }

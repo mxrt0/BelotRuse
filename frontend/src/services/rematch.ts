@@ -2,6 +2,10 @@
 import { t } from "./i18n.ts";
 
 export interface RematchView {
+    /** Seconds until a quick game's offer runs out; null when it stays open. */
+    secondsLeft?: number | null;
+    /** The host has waited long enough to start without whoever has not answered. */
+    canStartWithout?: boolean;
     /** The seats that want to play again. */
     agreed: string[];
     /** How many people have to agree; bots always do. */

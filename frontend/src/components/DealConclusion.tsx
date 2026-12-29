@@ -16,7 +16,7 @@ export default function DealConclusion({ state, busy, onReturnToLobby, onRematch
     busy: boolean;
     onReturnToLobby: () => Promise<void>;
     onRematch: () => Promise<void>;
-    onQuickAgain: () => Promise<void>;
+    onQuickAgain: (cup: boolean) => Promise<void>;
     nextDealSeconds: number | null;
     positions: Record<keyof typeof handPositions, string>;
     revealDuration: number;

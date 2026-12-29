@@ -200,16 +200,11 @@ export default function PokerTable({ state, disabled, onAct, onReturn, onRematch
                         </div>
                     );
                 })}
-                {end.settled && <div className="absolute inset-0 z-30 grid overflow-y-auto bg-black/45 p-3 lg:rounded-2xl">
-                    <div className="m-auto w-full max-w-sm">
-                        <MatchEnd fresh={end.fresh} won={!!you && champion === you} title={!!you && champion === you ? t("Победа!") : t("{value} печели", { value: champion?.name ?? "" })}
-                            note={state.handNumber === 1 ? t("След 1 ръка") : t("След {handNumber} ръце", { handNumber: state.handNumber })}
-                            actions={!you ? undefined : {
-                                rematch: state.rematch, mySeat: String(state.yourSeat), disabled, onRematch, onLobby: you.isHost ? onReturn : undefined,
-                                others: state.players.filter(player => player.seat !== state.yourSeat).map(player => ({ ...player, seat: String(player.seat) }))
-                            }} />
-                    </div>
-                </div>}
+                {end.settled && <MatchEnd fresh={end.fresh} won={!!you && champion === you} title={!!you && champion === you ? t("Победа!") : t("{value} печели", { value: champion?.name ?? "" })}
+                    note={state.handNumber === 1 ? t("След 1 ръка") : t("След {handNumber} ръце", { handNumber: state.handNumber })}
+                    teams={[{ won: true, winner: String(champion?.seat), players: [...state.players].sort((a, b) => Number(b === champion) - Number(a === champion)).map(player => ({ ...player, seat: String(player.seat) })) }]}
+                    mySeat={you ? String(state.yourSeat) : null} ended={{ game: "poker", scores: null, endedAt: state.serverTimeUtc }} rated={false}
+                    rematch={state.rematch} disabled={disabled} onRematch={onRematch} onLobby={onReturn} />}
             </section>
             <p role="status" className="sr-only">{results || !actor ? "" : yourTurn ? t("Твой ред е.{word}", { word: state.toCall > 0 ? t(" За плащане: {number}.", { number: number(state.toCall) }) : "" }) : t("На ход е {name}.", { name: actor.name })}</p>
             {results ? <section aria-label={t("Резултат от ръката")} className="mx-auto mt-3 max-w-xl rounded-xl border border-gold-500/50 bg-felt-800 p-3 text-center">

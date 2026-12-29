@@ -27,6 +27,8 @@ import { callText } from "./services/santase";
 import { quickChats } from "./services/callouts";
 import { isMuted, useMutes } from "./services/mutes";
 import TableChat, { ChatButton } from "./components/chat/TableChat";
+import { useHeldResult } from "./hooks/useHeldResult";
+import { TableFrameContext } from "./hooks/useTableFrame";
 import { useChatOpen, useTableChat } from "./hooks/useTableChat";
 import { t } from "./services/i18n";
 
@@ -49,7 +51,14 @@ export default function SantaseApp() {
     }, [say]);
 
     const santase = useSantaseRoom(onReaction);
-    const { state, receivedAt, queue, connected, restoring, busy, error, setError, send } = santase;
+    const { state: live, receivedAt, queue, connected, restoring, busy, error, setError, send } = santase;
+    const results = useHeldResult(live, live?.code ?? null, !live || live.isSpectator ? "other" : live.phase === "Complete" ? "over" : live.phase === "Lobby" ? "lobby" : "other",
+        state => ({ ...state, rematch: null }));
+    const { state } = results;
+    const toLobby = async () => {
+        results.follow();
+        if (!results.holding) await send("ReturnToLobby");
+    };
     useEffect(() => { table.current = state; }, [state]);
     const account = useAccount();
     const [createRequest, requestCreate] = useCreateRequest(!!state || !!queue);
@@ -179,14 +188,14 @@ export default function SantaseApp() {
                                 {!state.isSpectator && <RoomCodeCard code={state.code} game="santase" width="max-w-lg" />}
                                 <SantaseLobby state={state} host={host} disabled={disabled} send={send} />
                             </>
-                            : <SantaseTable state={state} receivedAt={receivedAt} disabled={!connected} bubbles={bubbles}
+                            : <TableFrameContext value={{ chatButton: <ChatButton open={chatOpen.open} unread={chat.unread} onToggle={chatOpen.toggle} className="size-11" />, chatOpen: chatOpen.open, error, onLeave: () => void santase.leave(), onStartWithout: async () => { /* Two players: nobody to go on without. */ } }}><SantaseTable state={state} receivedAt={receivedAt} disabled={!connected} bubbles={bubbles}
                                 onAct={santase.act}
                                 onNext={() => send("NextDeal")}
-                                onReturn={() => send("ReturnToLobby")}
+                                onReturn={toLobby}
                                 onRematch={() => send("Rematch")}
-                                onQuickAgain={() => santase.nextQuickMatch(you?.name ?? name, state.cupId ?? null)}
+                                onQuickAgain={cup => santase.nextQuickMatch(you?.name ?? name, cup ? state.cupId ?? null : null)}
                                 onReaction={santase.sendReaction}
-                                onBlock={santase.block} onReport={santase.report} signedIn={account.status === "signedIn"} />}
+                                onBlock={santase.block} onReport={santase.report} signedIn={account.status === "signedIn"} /></TableFrameContext>}
                     </>}
             </div>
             {nameDialog}

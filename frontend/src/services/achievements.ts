@@ -38,3 +38,8 @@ export function orderAchievements(list: AchievementProgress[]): AchievementProgr
     return list.filter(item => item.id in achievementTexts).sort((a, b) =>
         a.earnedAt && b.earnedAt ? b.earnedAt.localeCompare(a.earnedAt) : a.earnedAt ? -1 : b.earnedAt ? 1 : share(b) - share(a));
 }
+
+/** The ones a player is closest to after a game of this kind: started, not earned, and countable. */
+export function closestAchievements(list: AchievementProgress[], game: GameKind, count: number): AchievementProgress[] {
+    return orderAchievements(list.filter(item => !item.earnedAt && item.target > 1 && item.progress > 0 && (!item.game || item.game === game))).slice(0, count);
+}
