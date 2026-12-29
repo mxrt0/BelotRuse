@@ -361,14 +361,13 @@ public sealed class SantaseRoomTests
     }
 
     [Test]
-    public void AfterTheMatchTheHostReturnsToTheLobby()
+    public void AfterTheMatchEitherPlayerReturnsToTheLobby()
     {
         var (rooms, _) = Table(Rooms());
         Assert.Throws<InvalidOperationException>(() => rooms.ReturnToLobby("host"));
         rooms.Start("host");
         PlayOut(rooms, "host");
-        Assert.Throws<InvalidOperationException>(() => rooms.ReturnToLobby("guest"));
-        rooms.ReturnToLobby("host");
+        rooms.ReturnToLobby("guest");
         var lobby = rooms.Sync("guest");
         Assert.That(lobby.Phase, Is.EqualTo("Lobby"));
         Assert.That(lobby.Score, Is.EqualTo(new[] { 0, 0 }));

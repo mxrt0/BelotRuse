@@ -53,7 +53,7 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
     busy: boolean;
     onReturnToLobby: () => Promise<void>;
     onRematch: () => Promise<void>;
-    onQuickAgain: () => Promise<void>;
+    onQuickAgain: (cup: boolean) => Promise<void>;
     nextDealSeconds: number | null;
     fresh: boolean;
 }) {
@@ -67,7 +67,6 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
     const deltas = [deal.northSouthDelta, deal.westEastDelta];
     const penalties = [deal.northSouthKertikPenalty, deal.westEastKertikPenalty];
     const contract = state.bidding?.contract;
-    const host = !state.isSpectator && state.room.players.some(player => player.seat === state.yourSeat && player.isHost);
     const labels = teamLabels(state.isSpectator);
     const winner = state.matchScore?.matchWinner;
     const wonMatch = winner === (us === 0 ? "NorthSouth" : "WestEast");
@@ -164,21 +163,19 @@ export default function DealResultsPanel({ state, busy, onReturnToLobby, onRemat
     if (!winner) return results;
 
     const totals = [state.matchScore!.northSouthScore, state.matchScore!.westEastScore];
-    return <div className="mx-auto max-w-md">
-        <MatchEnd fresh={fresh} won={!state.isSpectator && wonMatch}
-            title={state.isSpectator ? t("Печелят {labels}", { labels: labels[wonMatch ? 0 : 1] }) : wonMatch ? t("Победа!") : t("Загуба")}
-            score={teams.map((team, index) => ({ label: labels[index], value: totals[team] }))}
-            rated={state.room.players.some(player => player.isBot) ? undefined : { game: "belote", scores: totals, endedAt: state.game!.serverTimeUtc }}
-            actions={state.isSpectator ? undefined : {
-                rematch: state.rematch, mySeat: state.yourSeat, disabled: busy, onRematch,
-                onQuickAgain: state.room.isQuick ? onQuickAgain : undefined, onLobby: host && !state.room.isQuick ? onReturnToLobby : undefined,
-                others: state.room.players.filter(player => player.seat !== state.yourSeat && !state.mutedSeats?.includes(player.seat))
-                    .map(player => ({ seat: player.seat, name: player.displayName, playerId: player.playerId }))
-            }}>
-            <details className="mt-3 border-t border-white/10 pt-1 text-left">
-                <summary className="flex min-h-11 cursor-pointer items-center justify-center text-sm font-semibold text-gold-400">{t("Последно раздаване")}</summary>
-                {results}
-            </details>
-        </MatchEnd>
-    </div>;
+    const mine = state.yourSeat === "North" || state.yourSeat === "South" ? ["South", "North"] : ["West", "East"];
+    const seated = (own: boolean) => state.room.players.filter(player => mine.includes(player.seat) === own)
+        .sort((a, b) => Number(b.seat === state.yourSeat) - Number(a.seat === state.yourSeat))
+        .map(player => ({ ...player, name: player.displayName, blocked: state.mutedSeats?.includes(player.seat) }));
+    return <MatchEnd fresh={fresh} won={!state.isSpectator && wonMatch}
+        title={state.isSpectator ? t("Печелят {labels}", { labels: labels[wonMatch ? 0 : 1] }) : wonMatch ? t("Победа!") : t("Загуба")}
+        teams={teams.map((team, index) => ({ label: labels[index], score: totals[team], won: wonMatch === (index === 0), players: seated(index === 0) }))}
+        mySeat={state.isSpectator ? null : state.yourSeat} ended={{ game: "belote", scores: totals, endedAt: state.game!.serverTimeUtc }}
+        rated={!state.room.players.some(player => player.isBot)} isQuick={state.room.isQuick} cupId={state.room.cupId}
+        rematch={state.rematch} disabled={busy} onRematch={onRematch} onQuickAgain={onQuickAgain} onLobby={onReturnToLobby}>
+        <details className="mt-3 rounded-2xl border border-white/10 bg-felt-900/90 px-3 sm:px-5">
+            <summary className="flex min-h-12 cursor-pointer items-center justify-center text-sm font-semibold text-gold-400">{t("Последно раздаване")}</summary>
+            <div className="pb-4">{results}</div>
+        </details>
+    </MatchEnd>;
 }

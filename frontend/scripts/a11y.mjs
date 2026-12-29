@@ -1,5 +1,6 @@
 // Runs axe-core's WCAG 2.2 A and AA rules over every page, on a phone and on a desktop, against a server with test
 // accounts (see CLAUDE.md). Only what a machine can judge: keyboard use and reading order still need a person.
+import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import { readFile } from "node:fs/promises";
 import { launch } from "./chrome.mjs";
 
@@ -52,6 +53,30 @@ const states = [
     { name: "poker table", hash: "#/poker", text: "Публични маси", open: async page => { await sitWithBots(page, "poker", 2); await page.until(press("Започни"), "the start button"); await page.until(shows("Fold"), "your turn", 30_000); } },
     { name: "Santase table", hash: "#/santase", text: "Публични маси", open: async page => { await sitWithBots(page, "santase", 1); await page.until(press("Започни"), "the start button"); await page.until(`!${shows("Започни")}`, "the table"); } }
 ];
+// The end of a real game: two people go all in until one has the chips, then the page takes the first seat.
+async function finishedPoker() {
+    const hubs = await Promise.all([0, 1].map(async () => {
+        const hub = new HubConnectionBuilder().withUrl(`${base}/hubs/poker`).configureLogging(LogLevel.Error).build();
+        await hub.start();
+        return hub;
+    }));
+    const { snapshot, token } = await hubs[0].invoke("CreateRoom", "Гост");
+    await hubs[1].invoke("JoinRoom", snapshot.code, "Мария");
+    await hubs[0].invoke("StartGame");
+    for (let state; (state = await hubs[0].invoke("SyncRoom")).phase !== "Complete";) {
+        const view = state.actorSeat === null ? null : await hubs[state.actorSeat].invoke("SyncRoom");
+        if (!view || view.actorSeat !== view.yourSeat) await new Promise(resolve => setTimeout(resolve, 300));
+        else if (view.canRaise) await hubs[view.yourSeat].invoke("Act", "Raise", view.maximumRaiseTo);
+        else await hubs[view.yourSeat].invoke("Act", view.toCall ? "Call" : "Check", 0);
+    }
+    return { code: snapshot.code, token, close: () => Promise.all(hubs.map(hub => hub.stop())) };
+}
+states.push({ name: "end of a game", hash: "#/poker", text: "Публични маси", open: async page => {
+    const game = await finishedPoker();
+    await page.run(`sessionStorage.setItem("belotruse_poker_session", ${JSON.stringify(JSON.stringify({ code: game.code, token: game.token }))}), location.reload()`);
+    await page.until(`!!document.querySelector("[role=dialog] footer") && ${shows("Реванш")}`, "the results", 30_000);
+    await game.close();
+} });
 const signedIn = [
     { name: "own profile", hash: "#/profile", text: "Последни игри" },
     { name: "edit profile", hash: "#/profile?edit", text: "Кой вижда профила ти" },

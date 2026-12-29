@@ -67,6 +67,7 @@ public sealed class PokerHub(PokerRooms rooms, IPlayerAccounts accounts, TableCh
     public Task FillWithBots() => Execute(() => rooms.FillWithBots(Context.ConnectionId));
     public Task Act(string action, int amount = 0) => Execute(() => rooms.Act(Context.ConnectionId, action, amount));
     public Task Rematch() => Execute(() => rooms.Rematch(Context.ConnectionId));
+    public Task StartWithout() => Execute(() => rooms.StartWithout(Context.ConnectionId));
     public Task ReturnToLobby() => Execute(() => rooms.ReturnToLobby(Context.ConnectionId));
     public async Task LeaveRoom()
     {

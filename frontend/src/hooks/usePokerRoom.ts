@@ -7,6 +7,7 @@ import { showPhotoOnSeat } from "../services/account";
 import { pokerErrorText } from "../services/pokerText";
 import { apiBase } from "../services/apiBase";
 import { track } from "../services/monitoring";
+import { labels } from "../services/uiText";
 import { fromServer, t } from "../services/i18n";
 
 function errorMessage(error: unknown) {
@@ -28,6 +29,12 @@ export function usePokerRoom() {
     const accept = useCallback((snapshot: PokerSnapshot) => {
         if (snapshot.code !== credentials.current?.code || snapshot.version < version.current) return;
         version.current = snapshot.version;
+        // The host started again without waiting for you: the seat is gone, so a reload has to watch too.
+        if (snapshot.isSpectator && !credentials.current.spectator) {
+            credentials.current = { code: snapshot.code, token: "", spectator: true };
+            savePokerSession(credentials.current);
+            setError(labels.startedWithoutYou);
+        }
         setState(fromServer(snapshot));
     }, []);
 

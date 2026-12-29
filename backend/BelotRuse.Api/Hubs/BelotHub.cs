@@ -513,6 +513,15 @@ public sealed class BelotHub : Hub
         await PublishRoomChanged(room.Code);
     }
 
+    /// <summary>The host plays the finished match again without whoever hasn't answered.</summary>
+    public async Task StartWithout()
+    {
+        RoomSnapshot room;
+        try { room = _rooms.StartWithout(Context.ConnectionId); }
+        catch (InvalidOperationException ex) { throw new HubException(ex.Message); }
+        await PublishRoomChanged(room.Code);
+    }
+
     public async Task ReturnToLobby()
     {
         RoomSnapshot room;

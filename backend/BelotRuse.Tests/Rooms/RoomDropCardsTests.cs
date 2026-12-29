@@ -183,7 +183,6 @@ public sealed class RoomDropCardsTests
         Assert.That(finished.Game!.NextDealAtUtc, Is.Null);
         Assert.Throws<InvalidOperationException>(() => _manager.ReturnToLobby("North"));
         _clock.Advance(4);
-        Assert.Throws<InvalidOperationException>(() => _manager.ReturnToLobby("West"));
         Assert.That(_manager.SyncRoom("North").Version, Is.EqualTo(finished.Version));
 
         _manager.Disconnect("East");

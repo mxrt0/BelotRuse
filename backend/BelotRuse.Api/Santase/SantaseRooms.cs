@@ -392,14 +392,25 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
 
     // Not in cups and leagues, whose points come only from the queue, and not once the opponent is gone.
     private bool CanRematch(SantaseRoom room) => room.Phase == "Complete" && room.Cup is null && room.Members.Count == 2 &&
-        RematchPeople(room).Length == room.Members.Count(member => !member.IsBot);
+        RematchPeople(room).Length == room.Members.Count(member => !member.IsBot) && Votes(room).Offered(RematchPeople(room), time.GetUtcNow());
 
-    /// <summary>After a finished match, the host takes the table back to the lobby for another one.</summary>
+    private RematchVotes Votes(SantaseRoom room)
+    {
+        room.Rematch.Open(time.GetUtcNow(), room.IsQuick);
+        return room.Rematch;
+    }
+
+    // With two players there is nobody to go on without.
+    private RematchView? RematchView(SantaseRoom room) =>
+        CanRematch(room) ? Votes(room).View(RematchPeople(room), time.GetUtcNow()) with { CanStartWithout = false } : null;
+
+    /// <summary>After a finished match, takes the table back to the lobby for another one. In a quick game only the host can.</summary>
     public string ReturnToLobby(string connection)
     {
         lock (_lock)
         {
-            var room = HostRoom(connection);
+            var room = Room(connection);
+            if (room.IsQuick) HostRoom(connection);
             if (room.Phase != "Complete") throw new InvalidOperationException("Мачът още не е приключил.");
             room.Match = null;
             room.Deadline = null;
@@ -577,7 +588,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             }
         }
         // An opponent who went offline takes the offer of a rematch with them, and brings it back if they return.
-        if (room.Phase == "Complete" && room.Cup is null && room.Rematch.CountChanged(RematchPeople(room)))
+        if (room.Phase == "Complete" && room.Cup is null && Votes(room).Changed(RematchPeople(room), now))
         {
             room.Version++;
             if (!changed.Contains(room.Code)) changed.Add(room.Code);
@@ -918,7 +929,7 @@ public sealed class SantaseRooms(TimeProvider time, RoomLifecycleOptions lifecyc
             LastCall = room.LastCall,
             ReadyForNext = room.ReadyForNext.Contains(viewer.Seat),
             LeavingIsALoss = seated && LeavingLoses(room, viewer),
-            Rematch = CanRematch(room) ? room.Rematch.View(RematchPeople(room)) : null,
+            Rematch = RematchView(room),
             LeftName = room.Leaver?.Name
         };
     }

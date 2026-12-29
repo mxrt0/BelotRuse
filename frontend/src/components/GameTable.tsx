@@ -17,6 +17,7 @@ import BiddingPanel from "./BiddingPanel";
 import type { AvailableAnnouncement } from "../types/game";
 import type { VisibleCallout } from "../types/game";
 import AnnouncementPanel from "./AnnouncementPanel";
+import { useStandingBefore } from "../hooks/useStanding";
 import DealConclusion from "./DealConclusion";
 import PlayedCard from "./table/PlayedCard";
 import MatchScorePanel from "./MatchScorePanel";
@@ -52,7 +53,7 @@ interface GameTableProps {
     onPlayCard: (card: CardDto, belote: boolean, announcements?: AvailableAnnouncement[]) => Promise<boolean>;
     onReturnToLobby: () => Promise<void>;
     onRematch: () => Promise<void>;
-    onQuickAgain: () => Promise<void>;
+    onQuickAgain: (cup: boolean) => Promise<void>;
     onDropRemaining: () => Promise<void>;
     onCutDeck: (position: number) => Promise<boolean>;
     onReaction: (reaction: TableReaction) => Promise<void>;
@@ -220,6 +221,7 @@ export default function GameTable({
     onReport,
     signedIn = false
 }: GameTableProps) {
+    useStandingBefore(state.room.cupId, !state.isSpectator && !state.matchScore?.matchWinner);
     const [menuSeat, setMenuSeat] = useState<string | null>(null);
     // Other people (not bots) get a menu on their name; spectators have none.
     const menuFor = (seat: string) => {

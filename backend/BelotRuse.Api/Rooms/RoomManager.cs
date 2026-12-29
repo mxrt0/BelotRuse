@@ -945,7 +945,8 @@ public sealed partial class RoomManager
                 throw new InvalidOperationException("You are not in a room.");
 
             var player = _rooms[code].Single(p => p.ConnectionId == connectionId);
-            if (!player.IsHost)
+            // A finished table is anyone's to take back; the others keep their results until they follow.
+            if (!player.IsHost && _quickRooms.Contains(code))
                 throw new InvalidOperationException("Only the host can return everyone to the lobby.");
 
             if (!_games.TryGetValue(code, out var game) ||
