@@ -104,7 +104,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
 
             {/* Opponent */}
             <div className="flex items-start justify-between gap-2 lg:flex-col lg:items-center lg:gap-1.5">
-                <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="below"
+                <PlayerPlate player={opponent} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="belowStart"
                     onOpenMenu={!state.isSpectator && opponent && !opponent.isBot ? () => setMenuOpen(true) : undefined} canBlock={signedIn && !!onBlock} />
                 {menuOpen && opponent && <PlayerMenu game="santase" code={state.code} seat={String(opponent.seat)} name={opponent.name} playerId={opponent.playerId}
                     signedIn={signedIn && !!onBlock} onBlock={async () => { await onBlock!(opponent.seat); }}
@@ -140,7 +140,7 @@ export default function SantaseTable({ state, receivedAt, disabled, bubbles, onA
             {/* You */}
             <div className="lg:grid lg:grid-cols-[1fr_auto_1fr] lg:grid-rows-[2.75rem_auto] lg:items-end lg:gap-x-4 lg:gap-y-2">
                 <div className="mb-2 flex flex-wrap items-end justify-between gap-2 lg:contents">
-                    <div className="min-w-0 lg:row-start-2 lg:mb-5 lg:justify-self-end"><PlayerPlate player={me} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="above" showPoints /></div>
+                    <div className="min-w-0 lg:row-start-2 lg:mb-5 lg:justify-self-end"><PlayerPlate player={me} state={state} receivedAt={receivedAt} bubbles={bubbles} bubbleAt="aboveStart" showPoints /></div>
                     {yourTurn && legal && <div role="group" aria-label={t("Обяви")} className="flex flex-wrap justify-end gap-1.5 lg:col-span-3 lg:row-start-1 lg:flex-nowrap lg:justify-center lg:gap-2.5 lg:[&>button]:min-w-24 lg:[&>button]:px-4 lg:[&>button]:shadow-[0_6px_18px_#0006]">
                         {legal.marriages.map(suit => {
                             const points = suit === deal!.trump ? 40 : 20;
@@ -227,7 +227,7 @@ function PlayerPlate({ player, state, receivedAt, bubbles, bubbleAt, showPoints 
     state: SantaseSnapshot;
     receivedAt: number;
     bubbles: VisibleCallout[];
-    bubbleAt: "above" | "below";
+    bubbleAt: "aboveStart" | "belowStart";
     showPoints?: boolean;
     /** Set for your opponent: their name opens the mute and block menu. */
     onOpenMenu?: () => void;
